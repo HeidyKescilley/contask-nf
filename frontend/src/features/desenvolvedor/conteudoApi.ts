@@ -1,0 +1,735 @@
+/**
+ * Documentação da API pública do Contask NF: fonte única da página do desenvolvedor (/desenvolvedores e
+ * Desenvolvedor > Documentação) e do arquivo entregue aos clientes.
+ *
+ * MANTENHA ATUALIZADA: toda mudança em backend/app/api/publica.py precisa aparecer aqui (campos, regras, exemplos)
+ * e no HISTORICO. O teste backend/tests/test_api_publica.py::test_toda_rota_publica_esta_na_documentacao falha se
+ * uma rota pública não estiver documentada (campo `rota`, no formato "MÉTODO /api/v1/caminho").
+ */
+
+export const VERSAO = "1.0";
+export const ATUALIZADA_EM = "30/11/2026";
+export const URL_BASE = "https://app.contasknf.com.br/api/v1";
+
+export type Obrigatorio = "sim" | "não" | "condicional";
+
+export interface CampoDoc {
+  nome: string;
+  tipo: string;
+  obrigatorio?: Obrigatorio;
+  descricao: string;
+}
+
+export interface Exemplo {
+  titulo: string;
+  linguagem: "json" | "bash" | "javascript" | "python" | "php" | "http" | "texto";
+  codigo: string;
+}
+
+export interface EndpointDoc {
+  id: string;
+  /** "MÉTODO /api/v1/caminho" (o teste do backend procura exatamente isto) */
+  rota: string;
+  titulo: string;
+  resumo: string;
+  detalhes?: string[];
+  campos?: { titulo: string; itens: CampoDoc[] }[];
+  exemplos?: Exemplo[];
+  respostas?: { status: string; quando: string }[];
+}
+
+export interface SecaoDoc {
+  id: string;
+  titulo: string;
+  paragrafos?: string[];
+  lista?: string[];
+  tabela?: { colunas: string[]; linhas: string[][] };
+  exemplos?: Exemplo[];
+  campos?: { titulo: string; itens: CampoDoc[] }[];
+}
+
+// ---------------------------------------------------------------------------
+// Introdução e conceitos
+// ---------------------------------------------------------------------------
+
+export const INTRODUCAO: SecaoDoc[] = [
+  {
+    id: "visao-geral",
+    titulo: "Visão geral",
+    paragrafos: [
+      "A API do Contask NF permite que o seu sistema emita NFS-e (padrão nacional), consulte a situação das notas, baixe o PDF (DANFSe) e o XML, cancele e envie a nota por e-mail, sem abrir o Contask.",
+      "A ideia é que o seu sistema mande o mínimo: os dados do tomador e o valor. O resto (empresa, serviço, códigos de tributação, descrição, texto fixo das informações complementares) vem do que foi configurado na plataforma, na área do desenvolvedor. Se precisar, cada chamada pode mudar qualquer um desses padrões.",
+      "A nota é assinada com o certificado digital A1 da própria empresa (e-CNPJ), enviado na plataforma, e transmitida à Sefin Nacional (ou ao ISSNet, no caso das empresas do DF fora do Simples). A API nunca usa certificado de contador por procuração. O Contask cuida da numeração da DPS, dos leiautes e das regras de validação.",
+    ],
+    tabela: {
+      colunas: ["Item", "Valor"],
+      linhas: [
+        ["URL base", URL_BASE],
+        ["Formato", "JSON em UTF-8 (Content-Type: application/json)"],
+        ["Autenticação", "Authorization: Bearer <sua chave>"],
+        ["Datas", "aaaa-mm-dd (ex.: 2026-11-30). Data e hora: ISO 8601 em UTC (ex.: 2026-11-30T13:45:10Z)"],
+        ["Valores", "Número com ponto decimal e até 2 casas (ex.: 1500.50)"],
+        ["CNPJ e CPF", "Com ou sem pontuação: o Contask considera só os dígitos"],
+      ],
+    },
+  },
+  {
+    id: "inicio-rapido",
+    titulo: "Início rápido",
+    lista: [
+      "1. Na plataforma, abra Desenvolvedor > Certificado digital e envie o e-CNPJ A1 da empresa (arquivo .pfx ou .p12 e a senha).",
+      "2. Em Desenvolvedor > Chaves de API, crie uma chave. Copie e guarde: ela aparece uma vez só.",
+      "3. Em Desenvolvedor > Padrões da API, escolha o serviço padrão da empresa. Assim as chamadas não precisam informar códigos nem descrição.",
+      "4. Teste a conexão com GET /conta e emita a primeira nota com POST /nfse, mandando só o tomador e o valor.",
+      "5. Use uma chave de homologação enquanto integra: as notas vão para a produção restrita da Sefin e não têm valor fiscal.",
+    ],
+    exemplos: [
+      {
+        titulo: "Testar a conexão",
+        linguagem: "bash",
+        codigo: `curl ${URL_BASE}/conta \\
+  -H "Authorization: Bearer cnf_test_SUA_CHAVE"`,
+      },
+      {
+        titulo: "Emitir a primeira nota (com o serviço padrão configurado)",
+        linguagem: "bash",
+        codigo: `curl -X POST ${URL_BASE}/nfse \\
+  -H "Authorization: Bearer cnf_test_SUA_CHAVE" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "referencia": "PEDIDO-1001",
+    "valor": 1500.00,
+    "tomador": { "documento": "11.444.777/0001-61", "email": "financeiro@cliente.com.br" }
+  }'`,
+      },
+    ],
+  },
+  {
+    id: "autenticacao",
+    titulo: "Autenticação e chaves",
+    paragrafos: [
+      "Toda chamada leva a chave de API no cabeçalho Authorization, no formato Bearer. Também é aceito o cabeçalho X-API-Key. Nunca coloque a chave na URL.",
+      "A chave é secreta: guarde no servidor (variável de ambiente ou cofre de segredos) e nunca no navegador ou em aplicativo. Chamadas feitas direto de um navegador, de outro site, são recusadas.",
+      "Ao criar a chave você escolhe o ambiente e, se quiser, prende a chave a uma empresa. A chave aparece uma vez só, na criação; o Contask guarda apenas uma impressão dela (hash). Perdeu a chave? Revogue e crie outra. A chave revogada para de funcionar na hora.",
+    ],
+    tabela: {
+      colunas: ["Tipo de chave", "Começa com", "Para que serve"],
+      linhas: [
+        ["Produção", "cnf_prod_", "Emite no ambiente escolhido para a empresa na plataforma (em geral, produção, com valor fiscal)."],
+        ["Homologação", "cnf_test_", "Sempre na produção restrita da Sefin: notas sem valor fiscal, para testar a integração. Só enxerga as notas de homologação."],
+        ["Presa a uma empresa", "(qualquer uma)", "Só emite e só enxerga as notas dessa empresa. As chamadas não precisam informar prestador_cnpj."],
+      ],
+    },
+    exemplos: [
+      {
+        titulo: "Cabeçalhos de toda chamada",
+        linguagem: "http",
+        codigo: `Authorization: Bearer cnf_prod_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+Content-Type: application/json`,
+      },
+    ],
+  },
+  {
+    id: "padroes",
+    titulo: "Padrões configurados na plataforma",
+    paragrafos: [
+      "Tudo o que se repete em toda nota pode ficar configurado na plataforma (Desenvolvedor > Padrões da API). A regra é sempre a mesma: o que vier na requisição vale; o que não vier sai do padrão.",
+      "Se a empresa presta um único serviço, marque \"Sempre usar este serviço nas chamadas da API\" e escolha o serviço: toda nota sai com a descrição e os códigos dele (código de tributação nacional, NBS, código municipal e IBS/CBS). A requisição pode mandar outro serviço (servico_id) ou outros códigos (servico) quando precisar.",
+    ],
+    tabela: {
+      colunas: ["Informação", "Se não vier na requisição"],
+      linhas: [
+        ["Empresa (prestador_cnpj)", "A empresa da chave, ou a única empresa emissora da conta. Com várias, é obrigatório."],
+        ["Serviço (servico_id ou servico)", "O serviço padrão da empresa. Sem padrão, é obrigatório."],
+        ["Descrição (descricao)", "A descrição do serviço usado."],
+        ["Competência (competencia)", "A data de hoje (horário de Brasília)."],
+        ["Dados do tomador", "Os do tomador já salvo com esse CPF/CNPJ; se for CNPJ novo, os da Receita Federal."],
+        ["Local da prestação (municipio_prestacao)", "O município da empresa."],
+        ["Informações complementares", "O texto fixo da empresa e, no Simples, o texto legal obrigatório entram sozinhos."],
+        ["Envio por e-mail (enviar_email)", "A opção \"Enviar a nota ao tomador\" da empresa."],
+      ],
+    },
+  },
+  {
+    id: "ambientes",
+    titulo: "Ambientes: produção e homologação",
+    lista: [
+      "Produção: a nota tem valor fiscal. Com chave de produção, vale o ambiente escolhido para a empresa na plataforma (Emissor > Empresas emissoras > Ambiente de emissão).",
+      "Homologação (produção restrita): a nota não tem valor fiscal. Use a chave de homologação (cnf_test_) para testar sem mexer na empresa.",
+      "O campo ambiente de cada nota diz onde ela saiu: producao ou homologacao.",
+      "Empresas do DF fora do Simples emitem pelo ISSNet, que não tem homologação: para elas só existe a chave de produção.",
+      "Nos dois ambientes, a nota é assinada com o certificado A1 da própria empresa.",
+    ],
+  },
+  {
+    id: "idempotencia",
+    titulo: "Referência e chamadas repetidas (sem nota em dobro)",
+    paragrafos: [
+      "Mande sempre o campo referencia com um identificador do seu sistema (o número do pedido, da venda ou da fatura). Ele vale uma vez por empresa e é o que garante que uma chamada repetida nunca gere nota em dobro.",
+    ],
+    tabela: {
+      colunas: ["Se já existe nota com a mesma referência e ela está…", "O que acontece"],
+      linhas: [
+        ["autorizada, cancelada ou enviando", "Nada é emitido. A resposta traz a nota existente (HTTP 200) e o cabeçalho Idempotent-Replayed: true. Os dados da nova chamada são ignorados."],
+        ["rejeitada", "A nota é corrigida com os dados da nova chamada e reenviada com o mesmo número de DPS."],
+        ["pendente", "O Contask confere na Sefin se a nota foi gerada. Se foi, conclui; se não foi, reenvia com o mesmo número. Nunca sai nota em dobro."],
+      ],
+    },
+    lista: [
+      "Sem referencia, cada chamada é uma nota nova. Se a conexão cair no meio, consulte GET /nfse antes de chamar de novo.",
+      "Caracteres aceitos na referência: letras, números e . _ : / - (até 60).",
+    ],
+  },
+  {
+    id: "situacoes",
+    titulo: "Situações da nota e respostas da emissão",
+    tabela: {
+      colunas: ["situacao", "HTTP no POST /nfse", "Significado e o que fazer"],
+      linhas: [
+        ["autorizada", "201", "Nota gerada. chave_acesso, numero_nfse, PDF e XML disponíveis."],
+        ["pendente", "202", "A Sefin não respondeu (falha de rede ou instabilidade). Repita a mesma chamada, com a mesma referencia, em alguns minutos."],
+        ["enviando", "202", "Transmissão em andamento. Consulte GET /nfse/{id} em seguida."],
+        ["rejeitada", "422", "A Sefin recusou. O corpo traz detail (motivo) e nota (com erros). Corrija e repita com a mesma referencia: sai com o mesmo número."],
+        ["cancelada", "-", "Cancelada pelo Contask ou fora dele (consultada nos eventos oficiais)."],
+      ],
+    },
+  },
+  {
+    id: "erros",
+    titulo: "Erros",
+    paragrafos: [
+      "Todo erro responde em JSON com o campo detail, uma mensagem em português pensada para ser mostrada ao usuário do seu sistema. A rejeição da Sefin traz também a nota, com os códigos oficiais em erros.",
+    ],
+    tabela: {
+      colunas: ["HTTP", "Quando"],
+      linhas: [
+        ["400", "Requisição malformada (JSON inválido) ou endereço não permitido."],
+        ["401", "Chave ausente, inválida ou revogada."],
+        ["402", "Recurso fora do teste grátis (XML, e-mail, mais de uma emissão)."],
+        ["403", "Conta suspensa ou com o teste vencido, chave presa a outra empresa, ou chamada vinda de um navegador."],
+        ["404", "Nota, empresa ou serviço não encontrado (ou de outra conta)."],
+        ["409", "A ação não cabe na situação atual (ex.: empresa sem o certificado A1 próprio, cancelar nota não autorizada, PDF antes da autorização)."],
+        ["422", "Dados inválidos ou faltando (detail diz qual campo) ou nota rejeitada pela Sefin."],
+        ["429", "Limite de chamadas por minuto. Espere os segundos do cabeçalho Retry-After."],
+        ["502", "A Sefin ou o servidor de e-mail falhou. Confira a nota antes de tentar de novo."],
+        ["503", "Serviço temporariamente indisponível (ex.: e-mail do sistema fora do ar)."],
+      ],
+    },
+    exemplos: [
+      {
+        titulo: "Exemplo de erro",
+        linguagem: "json",
+        codigo: `{
+  "detail": "Dados inválidos ou ausentes: tomador.documento."
+}`,
+      },
+    ],
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Objeto nota (resposta)
+// ---------------------------------------------------------------------------
+
+export const EXEMPLO_NOTA = `{
+  "id": 1842,
+  "referencia": "PEDIDO-1001",
+  "situacao": "autorizada",
+  "ambiente": "producao",
+  "prestador": { "cnpj": "12345678000190", "razao_social": "SUA EMPRESA LTDA" },
+  "numero_nfse": "315",
+  "chave_acesso": "53001082212345678000190000000000031525112345678901",
+  "dps": { "serie": "1", "numero": 412 },
+  "competencia": "2026-11-30",
+  "data_emissao": "2026-11-30T13:45:10Z",
+  "criado_em": "2026-11-30T13:45:08Z",
+  "valores": {
+    "servico": 1500.0, "desconto": 0.0, "iss": 30.0, "aliquota_iss": 2.0, "iss_retido": false, "liquido": 1500.0,
+    "retencoes": { "pis": 0.0, "cofins": 0.0, "csll": 0.0, "irrf": 0.0, "inss": 0.0 }
+  },
+  "tomador": { "documento": "11444777000161", "nome": "CLIENTE EXEMPLO LTDA", "email": "financeiro@cliente.com.br" },
+  "servico": { "id": 7, "descricao": "Honorários contábeis", "ctribnac": "171901", "cnbs": "113022100", "ctribmun": null },
+  "mensagem": null,
+  "erros": [],
+  "cancelamento": null,
+  "email": { "situacao": "enviado", "para": "financeiro@cliente.com.br", "erro": null, "em": "2026-11-30T13:45:12Z" },
+  "links": {
+    "nota": "/api/v1/nfse/1842",
+    "pdf": "/api/v1/nfse/1842/pdf",
+    "xml": "/api/v1/nfse/1842/xml"
+  }
+}`;
+
+export const CAMPOS_NOTA: CampoDoc[] = [
+  { nome: "id", tipo: "inteiro", descricao: "Identificador da nota no Contask. Use nas outras rotas (/nfse/{id})." },
+  { nome: "referencia", tipo: "texto | null", descricao: "A referência enviada pelo seu sistema." },
+  { nome: "situacao", tipo: "texto", descricao: "enviando, autorizada, rejeitada, pendente ou cancelada." },
+  { nome: "ambiente", tipo: "texto", descricao: "producao (com valor fiscal) ou homologacao (sem valor fiscal)." },
+  { nome: "prestador", tipo: "objeto", descricao: "cnpj e razao_social da empresa que emitiu." },
+  { nome: "numero_nfse", tipo: "texto | null", descricao: "Número da NFS-e dado pela Sefin (depois da autorização)." },
+  { nome: "chave_acesso", tipo: "texto | null", descricao: "Chave de acesso de 50 dígitos (depois da autorização)." },
+  { nome: "dps", tipo: "objeto", descricao: "serie e numero da DPS (declaração enviada à Sefin)." },
+  { nome: "competencia", tipo: "data", descricao: "Competência da nota." },
+  { nome: "data_emissao", tipo: "data e hora | null", descricao: "Momento da autorização, em UTC." },
+  { nome: "valores", tipo: "objeto", descricao: "servico, desconto, iss, aliquota_iss, iss_retido, liquido e retencoes (pis, cofins, csll, irrf, inss)." },
+  { nome: "tomador", tipo: "objeto | null", descricao: "documento, nome e email do tomador usados na nota." },
+  { nome: "servico", tipo: "objeto", descricao: "id do serviço cadastrado (ou null), descricao, ctribnac, cnbs e ctribmun." },
+  { nome: "mensagem", tipo: "texto | null", descricao: "Observação do Contask ou da Sefin (ex.: motivo da pendência)." },
+  { nome: "erros", tipo: "lista", descricao: "Erros da Sefin na rejeição: codigo (ex.: E0160), descricao e complemento." },
+  { nome: "cancelamento", tipo: "objeto | null", descricao: "em (data e hora) e justificativa, quando cancelada." },
+  { nome: "email", tipo: "objeto | null", descricao: "Último envio da nota por e-mail: situacao (enviado, erro ou pendente), para, erro e em." },
+  { nome: "links", tipo: "objeto", descricao: "Caminhos da nota, do PDF e do XML (pdf e xml são null até a autorização)." },
+];
+
+// ---------------------------------------------------------------------------
+// Rotas
+// ---------------------------------------------------------------------------
+
+const TOMADOR: CampoDoc[] = [
+  { nome: "tomador.documento", tipo: "texto", obrigatorio: "condicional", descricao: "CPF ou CNPJ. Obrigatório para tomador no Brasil. Se o tomador já foi usado antes, basta o documento: nome, endereço e e-mail vêm do cadastro. CNPJ novo sem nome: os dados vêm da Receita Federal." },
+  { nome: "tomador.nome", tipo: "texto", obrigatorio: "condicional", descricao: "Nome ou razão social. Obrigatório para CPF ainda não cadastrado e para tomador no exterior." },
+  { nome: "tomador.email", tipo: "texto", descricao: "E-mail do tomador (usado no envio automático da nota)." },
+  { nome: "tomador.telefone", tipo: "texto", descricao: "DDD e número." },
+  { nome: "tomador.inscricao_municipal", tipo: "texto", descricao: "Inscrição municipal do tomador, se houver." },
+  { nome: "tomador.endereco", tipo: "objeto", descricao: "Endereço completo ou nenhum: cep, codigo_municipio (IBGE, 7 dígitos), logradouro, numero, complemento e bairro. Se vier, substitui o endereço salvo." },
+  { nome: "tomador.pais", tipo: "texto", descricao: "Tomador no exterior: código ISO de 2 letras (ex.: US). Vazio = Brasil." },
+  { nome: "tomador.nif", tipo: "texto", descricao: "Tomador no exterior: número de identificação fiscal no país dele." },
+  { nome: "tomador.motivo_sem_nif", tipo: "texto", descricao: "Tomador no exterior sem NIF: 1 (dispensado) ou 2 (não exigido)." },
+  { nome: "tomador.endereco (exterior)", tipo: "objeto", descricao: "codigo_postal, cidade, estado_provincia, logradouro, numero, bairro e complemento (todos obrigatórios, menos complemento)." },
+];
+
+export const ENDPOINTS: EndpointDoc[] = [
+  {
+    id: "conta",
+    rota: "GET /api/v1/conta",
+    titulo: "Consultar a conta e a chave",
+    resumo: "Mostra a conta, a chave usada e as empresas que ela pode emitir, com o certificado, os padrões configurados e o que falta para emitir (pronta e pendencias). Use para testar a conexão.",
+    exemplos: [
+      {
+        titulo: "Resposta (200)",
+        linguagem: "json",
+        codigo: `{
+  "conta": { "nome": "Sua Empresa", "tipo": "empresa" },
+  "chave": { "nome": "Sistema de vendas", "prefixo": "cnf_prod_Ab3x", "ambiente": "producao", "empresa_cnpj": null },
+  "empresas": [
+    {
+      "cnpj": "12345678000190",
+      "razao_social": "SUA EMPRESA LTDA",
+      "nome_fantasia": "Sua Empresa",
+      "ambiente": "producao",
+      "pronta": true,
+      "pendencias": [],
+      "certificado": { "titular": "SUA EMPRESA LTDA", "validade": "2027-08-15T23:59:59Z", "situacao": "ok" },
+      "padroes": {
+        "servico": { "id": 7, "descricao": "Honorários contábeis", "ctribnac": "171901", "cnbs": "113022100",
+                     "ctribmun": null, "cindop": null, "cclasstrib": null, "padrao": true },
+        "enviar_email": true
+      }
+    }
+  ]
+}`,
+      },
+    ],
+    respostas: [{ status: "200", quando: "Chave válida." }, { status: "401", quando: "Chave ausente, inválida ou revogada." }],
+  },
+  {
+    id: "servicos",
+    rota: "GET /api/v1/empresas/{cnpj}/servicos",
+    titulo: "Listar os serviços da empresa",
+    resumo: "Serviços ativos cadastrados para a empresa, com os códigos. O campo padrao indica o serviço padrão da API. Use o id em servico_id para emitir com um serviço diferente do padrão.",
+    exemplos: [
+      {
+        titulo: "Resposta (200)",
+        linguagem: "json",
+        codigo: `[
+  { "id": 7, "descricao": "Honorários contábeis", "ctribnac": "171901", "cnbs": "113022100",
+    "ctribmun": null, "cindop": null, "cclasstrib": null, "padrao": true },
+  { "id": 9, "descricao": "Consultoria tributária", "ctribnac": "171701", "cnbs": "113011000",
+    "ctribmun": null, "cindop": null, "cclasstrib": null, "padrao": false }
+]`,
+      },
+    ],
+    respostas: [{ status: "200", quando: "Lista (pode ser vazia)." }, { status: "403 / 404", quando: "Empresa de outra chave ou fora da conta." }],
+  },
+  {
+    id: "emitir",
+    rota: "POST /api/v1/nfse",
+    titulo: "Emitir uma NFS-e",
+    resumo: "Monta, assina e transmite a nota. A resposta já traz o resultado da Sefin (em geral, em poucos segundos).",
+    detalhes: [
+      "Mínimo necessário, com o serviço padrão configurado: valor e tomador (documento; e o nome quando for CPF novo).",
+      "Mande referencia em toda chamada: é o que garante que uma repetição não gere nota em dobro (veja Referência e chamadas repetidas).",
+      "Os valores de ISS são calculados pela Sefin. Empresa do Simples com ISS retido precisa informar aliquota_iss.",
+    ],
+    campos: [
+      {
+        titulo: "Corpo da requisição",
+        itens: [
+          { nome: "referencia", tipo: "texto (até 60)", obrigatorio: "não", descricao: "Identificador no seu sistema (pedido, venda, fatura). Recomendado em toda chamada." },
+          { nome: "valor", tipo: "número", obrigatorio: "sim", descricao: "Valor do serviço, maior que zero, até 2 casas decimais." },
+          { nome: "tomador", tipo: "objeto", obrigatorio: "condicional", descricao: "Quem contratou o serviço (campos abaixo). Recomendado: sem ele, a nota sai sem tomador identificado, o que nem todo município aceita." },
+          { nome: "prestador_cnpj", tipo: "texto", obrigatorio: "condicional", descricao: "CNPJ da empresa que emite. Só é obrigatório quando a conta tem mais de uma empresa emissora e a chave não está presa a uma empresa." },
+          { nome: "servico_id", tipo: "inteiro", obrigatorio: "não", descricao: "Serviço cadastrado na plataforma (veja GET /empresas/{cnpj}/servicos). Sem ele, vale o serviço padrão." },
+          { nome: "servico", tipo: "objeto", obrigatorio: "não", descricao: "Códigos avulsos, no lugar de um serviço cadastrado: ctribnac (código de tributação nacional, 6 dígitos), cnbs (NBS, 9 dígitos), ctribmun (código municipal, opcional), cindop e cclasstrib (IBS/CBS, opcionais). Com servico, informe também descricao." },
+          { nome: "descricao", tipo: "texto (até 2.000)", obrigatorio: "não", descricao: "Discriminação do serviço. Padrão: a descrição do serviço usado." },
+          { nome: "competencia", tipo: "data", obrigatorio: "não", descricao: "Competência (aaaa-mm-dd). Padrão: hoje." },
+          { nome: "desconto", tipo: "número", obrigatorio: "não", descricao: "Desconto incondicionado. Padrão: 0." },
+          { nome: "iss_retido", tipo: "booleano", obrigatorio: "não", descricao: "true quando o tomador retém o ISS. Padrão: false." },
+          { nome: "aliquota_iss", tipo: "número (até 5)", obrigatorio: "condicional", descricao: "Alíquota do ISS em %. Obrigatória para empresa do Simples com ISS retido." },
+          { nome: "retencoes", tipo: "objeto", obrigatorio: "não", descricao: "Valores retidos em reais: pis, cofins, csll, irrf e inss. Padrão: 0." },
+          { nome: "municipio_prestacao", tipo: "texto", obrigatorio: "não", descricao: "Código IBGE (7 dígitos) do local da prestação. Padrão: o município da empresa." },
+          { nome: "informacoes_complementares", tipo: "texto (até 2.000)", obrigatorio: "não", descricao: "Texto livre. O texto fixo da empresa e o texto legal do Simples entram sozinhos." },
+          { nome: "comercio_exterior", tipo: "objeto", obrigatorio: "condicional", descricao: "Obrigatório com tomador no exterior: moeda (código do Banco Central, ex.: 220 = dólar), valor_moeda e, se precisar, modo, vinculo, mec_prestador, mec_tomador, mov_temp_bens, mdic e exportacao (true quando o resultado do serviço se verifica no exterior)." },
+          { nome: "enviar_email", tipo: "booleano", obrigatorio: "não", descricao: "Envia o PDF e o XML por e-mail assim que a nota for autorizada. Padrão: a opção configurada na empresa." },
+          { nome: "email_para", tipo: "texto ou lista", obrigatorio: "não", descricao: "Até 5 e-mails. Padrão: o e-mail do tomador. Informar email_para já liga o envio. Com enviar_email: true e sem destino, a nota não é emitida (422)." },
+        ],
+      },
+      { titulo: "Campos do tomador", itens: TOMADOR },
+    ],
+    exemplos: [
+      {
+        titulo: "Mínimo (serviço padrão configurado na plataforma)",
+        linguagem: "json",
+        codigo: `{
+  "referencia": "PEDIDO-1001",
+  "valor": 1500.00,
+  "tomador": { "documento": "11444777000161" }
+}`,
+      },
+      {
+        titulo: "Completo (tudo informado na requisição)",
+        linguagem: "json",
+        codigo: `{
+  "referencia": "FATURA-2026-0042",
+  "prestador_cnpj": "12.345.678/0001-90",
+  "servico": { "ctribnac": "171901", "cnbs": "113022100" },
+  "descricao": "Honorários contábeis referentes a novembro de 2026",
+  "competencia": "2026-11-30",
+  "valor": 2500.00,
+  "desconto": 0,
+  "iss_retido": false,
+  "retencoes": { "irrf": 37.50 },
+  "tomador": {
+    "documento": "123.456.789-09",
+    "nome": "Maria da Silva",
+    "email": "maria@exemplo.com.br",
+    "telefone": "61999998888",
+    "endereco": {
+      "cep": "70040010", "codigo_municipio": "5300108", "logradouro": "SBS Quadra 2",
+      "numero": "10", "complemento": "Sala 301", "bairro": "Asa Sul"
+    }
+  },
+  "informacoes_complementares": "Pagamento via PIX.",
+  "enviar_email": true
+}`,
+      },
+      {
+        titulo: "Resposta (201: autorizada)",
+        linguagem: "json",
+        codigo: EXEMPLO_NOTA,
+      },
+      {
+        titulo: "Resposta (422: rejeitada pela Sefin)",
+        linguagem: "json",
+        codigo: `{
+  "detail": "A nota foi rejeitada: E0160: Simples divergente.",
+  "nota": {
+    "id": 1843, "referencia": "PEDIDO-1002", "situacao": "rejeitada",
+    "erros": [ { "codigo": "E0160", "descricao": "Simples divergente.", "complemento": null } ],
+    "...": "demais campos do objeto nota"
+  }
+}`,
+      },
+    ],
+    respostas: [
+      { status: "201", quando: "Nota autorizada." },
+      { status: "202", quando: "Pendente ou enviando: consulte depois ou repita com a mesma referencia." },
+      { status: "200", quando: "Já existia nota com essa referencia (nada foi emitido). Cabeçalho Idempotent-Replayed: true." },
+      { status: "422", quando: "Dados inválidos (nada foi transmitido) ou nota rejeitada pela Sefin (corpo com detail e nota)." },
+      { status: "402", quando: "Teste grátis: a emissão do teste já foi usada." },
+      { status: "409", quando: "Empresa sem o certificado A1 próprio, ou sem condição de emitir naquele ambiente (ex.: ISSNet com chave de homologação)." },
+    ],
+  },
+  {
+    id: "listar",
+    rota: "GET /api/v1/nfse",
+    titulo: "Listar notas",
+    resumo: "Notas da conta (ou da empresa da chave), das mais novas para as mais antigas, em páginas. A chave de homologação só lista as notas de homologação.",
+    campos: [
+      {
+        titulo: "Parâmetros (query string)",
+        itens: [
+          { nome: "referencia", tipo: "texto", descricao: "Só a nota com essa referência." },
+          { nome: "situacao", tipo: "texto", descricao: "autorizada, rejeitada, pendente, enviando ou cancelada." },
+          { nome: "prestador_cnpj", tipo: "texto", descricao: "Só as notas dessa empresa." },
+          { nome: "desde / ate", tipo: "data", descricao: "Período pela data de criação (aaaa-mm-dd, horário de Brasília)." },
+          { nome: "pagina", tipo: "inteiro", descricao: "Página, começando em 1. Padrão: 1." },
+          { nome: "por_pagina", tipo: "inteiro", descricao: "Itens por página, até 100. Padrão: 50." },
+        ],
+      },
+    ],
+    exemplos: [
+      {
+        titulo: "Requisição",
+        linguagem: "bash",
+        codigo: `curl "${URL_BASE}/nfse?referencia=PEDIDO-1001" \\
+  -H "Authorization: Bearer cnf_prod_SUA_CHAVE"`,
+      },
+      {
+        titulo: "Resposta (200)",
+        linguagem: "json",
+        codigo: `{
+  "dados": [ { "id": 1842, "referencia": "PEDIDO-1001", "situacao": "autorizada", "...": "objeto nota" } ],
+  "pagina": 1,
+  "por_pagina": 50,
+  "total": 1
+}`,
+      },
+    ],
+  },
+  {
+    id: "consultar",
+    rota: "GET /api/v1/nfse/{id}",
+    titulo: "Consultar uma nota",
+    resumo: "Devolve o objeto nota com a situação atual. Use para acompanhar uma nota pendente e para saber se a nota foi cancelada.",
+    respostas: [{ status: "200", quando: "Objeto nota." }, { status: "404", quando: "Nota não encontrada para esta chave." }],
+  },
+  {
+    id: "pdf",
+    rota: "GET /api/v1/nfse/{id}/pdf",
+    titulo: "Baixar o PDF (DANFSe)",
+    resumo: "PDF da nota no leiaute oficial do DANFSe (NT 008/2026), gerado a partir do XML autorizado. Nota cancelada sai com a marca d'água CANCELADA.",
+    detalhes: ["Resposta: application/pdf, com Content-Disposition de anexo (DANFSe_<número>_<chave>.pdf)."],
+    exemplos: [
+      {
+        titulo: "Salvar o PDF",
+        linguagem: "bash",
+        codigo: `curl -o nota.pdf ${URL_BASE}/nfse/1842/pdf \\
+  -H "Authorization: Bearer cnf_prod_SUA_CHAVE"`,
+      },
+    ],
+    respostas: [{ status: "200", quando: "PDF." }, { status: "409", quando: "A nota ainda não foi autorizada." }],
+  },
+  {
+    id: "xml",
+    rota: "GET /api/v1/nfse/{id}/xml",
+    titulo: "Baixar o XML",
+    resumo: "XML oficial da NFS-e autorizada (o arquivo que vale juridicamente e que vai para o contador).",
+    campos: [
+      {
+        titulo: "Parâmetros (query string)",
+        itens: [{ nome: "tipo", tipo: "texto", descricao: "nfse (padrão): a NFS-e autorizada. dps: a declaração enviada. cancelamento: o evento de cancelamento." }],
+      },
+    ],
+    respostas: [
+      { status: "200", quando: "application/xml." },
+      { status: "402", quando: "Teste grátis: o XML só sai no plano pago." },
+      { status: "404 / 409", quando: "Arquivo não existe (ex.: nota não autorizada ou sem cancelamento)." },
+    ],
+  },
+  {
+    id: "cancelar",
+    rota: "POST /api/v1/nfse/{id}/cancelamento",
+    titulo: "Cancelar uma nota",
+    resumo: "Registra o evento de cancelamento na Sefin. A resposta é o objeto nota, já cancelada.",
+    detalhes: [
+      "Só nota autorizada. Os prazos e regras de cancelamento do município valem (a Sefin pode recusar).",
+      "O cancelamento também é assinado com o certificado A1 da própria empresa.",
+    ],
+    campos: [
+      {
+        titulo: "Corpo da requisição",
+        itens: [
+          { nome: "motivo", tipo: "texto", obrigatorio: "sim", descricao: "1 (erro na emissão), 2 (serviço não prestado) ou 9 (outros)." },
+          { nome: "justificativa", tipo: "texto", obrigatorio: "sim", descricao: "De 15 a 255 caracteres." },
+        ],
+      },
+    ],
+    exemplos: [
+      {
+        titulo: "Requisição",
+        linguagem: "json",
+        codigo: `{
+  "motivo": "1",
+  "justificativa": "Valor informado errado na nota"
+}`,
+      },
+    ],
+    respostas: [
+      { status: "200", quando: "Cancelada." },
+      { status: "409", quando: "Nota não autorizada, já cancelada ou empresa sem o certificado A1 próprio." },
+      { status: "422", quando: "Recusado pela Sefin (detail traz o motivo)." },
+    ],
+  },
+  {
+    id: "email",
+    rota: "POST /api/v1/nfse/{id}/email",
+    titulo: "Enviar a nota por e-mail",
+    resumo: "Envia o PDF e o XML da nota pelo e-mail do Contask NF (notas@contasknf.com.br). Para enviar sozinho a cada emissão, use enviar_email no POST /nfse ou o padrão da empresa.",
+    campos: [
+      {
+        titulo: "Corpo da requisição",
+        itens: [
+          { nome: "para", tipo: "texto ou lista", obrigatorio: "sim", descricao: "Até 5 e-mails (texto separado por vírgula ou lista)." },
+          { nome: "mensagem", tipo: "texto (até 2.000)", obrigatorio: "não", descricao: "Vai no corpo do e-mail, junto com número, valor e chave de acesso." },
+        ],
+      },
+    ],
+    exemplos: [
+      {
+        titulo: "Resposta (200)",
+        linguagem: "json",
+        codigo: `{ "situacao": "enviado", "para": "financeiro@cliente.com.br", "em": "2026-11-30T14:02:11Z" }`,
+      },
+    ],
+    respostas: [
+      { status: "200", quando: "Enviado." },
+      { status: "402", quando: "Teste grátis." },
+      { status: "409", quando: "Nota não autorizada." },
+      { status: "429", quando: "Limite de 200 envios por e-mail em 24 horas da conta." },
+    ],
+  },
+  {
+    id: "openapi",
+    rota: "GET /api/v1/openapi.json",
+    titulo: "Especificação OpenAPI",
+    resumo: "Descrição da API em OpenAPI 3, para importar no Postman, no Insomnia ou gerar um cliente. Não exige chave.",
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Recursos da plataforma, limites, exemplos e histórico
+// ---------------------------------------------------------------------------
+
+export const COMPLEMENTOS: SecaoDoc[] = [
+  {
+    id: "envio-mensal",
+    titulo: "Envio mensal dos XMLs (para o contador)",
+    paragrafos: [
+      "Configurado na plataforma, em Desenvolvedor > Envio mensal dos XMLs, empresa por empresa: no dia 1º de cada mês, o Contask envia por e-mail um ZIP com os XMLs de todas as NFS-e do mês anterior. Exemplo: no dia 1º de dezembro saem as notas de novembro.",
+      "O ZIP traz as pastas autorizadas e canceladas (com o evento de cancelamento) e o resumo.csv com número, data, tomador, valor, situação e chave de cada nota. Cancelamentos feitos no mês de notas de meses anteriores também vão, na pasta eventos.",
+    ],
+    lista: [
+      "Entram as notas de produção com data de emissão no mês, emitidas pelo Contask (pela API ou pela tela) e também as emitidas fora dele que chegaram pelo ADN.",
+      "Mês sem nota: o e-mail sai do mesmo jeito, avisando que não houve emissão.",
+      "Até 5 destinatários. Arquivos grandes são divididos em partes.",
+      "Ao ligar, o primeiro envio é o do mês corrente, no dia 1º seguinte. Meses passados podem ser enviados na hora, pelo botão Enviar agora.",
+      "Se o e-mail falhar, o Contask tenta de novo ao longo do dia (até 5 vezes) e mostra o erro na plataforma.",
+    ],
+  },
+  {
+    id: "limites",
+    titulo: "Limites",
+    tabela: {
+      colunas: ["Limite", "Valor"],
+      linhas: [
+        ["Chamadas por chave", "120 por minuto (acima disso: 429 com Retry-After)"],
+        ["Chaves ativas por conta", "20"],
+        ["Destinatários por e-mail", "5"],
+        ["E-mails de notas por conta", "200 a cada 24 horas"],
+        ["Registro das chamadas na plataforma", "30 dias"],
+        ["Teste grátis", "1 emissão; XML e e-mail só no plano pago"],
+      ],
+    },
+  },
+  {
+    id: "registro",
+    titulo: "Registro das chamadas",
+    paragrafos: [
+      "Em Desenvolvedor > Registro de chamadas você vê as chamadas dos últimos 30 dias: data, chave, método, rota, resultado (HTTP), tempo e a mensagem de erro. O corpo das requisições e os dados do tomador não são guardados.",
+    ],
+  },
+];
+
+export const EXEMPLOS_CODIGO: Exemplo[] = [
+  {
+    titulo: "JavaScript (Node.js 18+)",
+    linguagem: "javascript",
+    codigo: `const resposta = await fetch("${URL_BASE}/nfse", {
+  method: "POST",
+  headers: {
+    "Authorization": \`Bearer \${process.env.CONTASK_API_KEY}\`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    referencia: pedido.id,
+    valor: pedido.total,
+    tomador: { documento: cliente.cnpj, email: cliente.email },
+  }),
+});
+const corpo = await resposta.json();
+if (resposta.status === 201 || resposta.status === 200) {
+  console.log("NFS-e", corpo.numero_nfse, corpo.links.pdf);
+} else if (resposta.status === 202) {
+  // pendente: repita a mesma chamada (mesma referencia) em alguns minutos
+} else {
+  console.error(corpo.detail);
+}`,
+  },
+  {
+    titulo: "Python (requests)",
+    linguagem: "python",
+    codigo: `import os
+import requests
+
+URL = "${URL_BASE}"
+CABECALHOS = {"Authorization": f"Bearer {os.environ['CONTASK_API_KEY']}"}
+
+r = requests.post(f"{URL}/nfse", headers=CABECALHOS, timeout=60, json={
+    "referencia": "PEDIDO-1001",
+    "valor": 1500.00,
+    "tomador": {"documento": "11444777000161", "email": "financeiro@cliente.com.br"},
+})
+nota = r.json()
+if r.status_code in (200, 201):
+    pdf = requests.get(URL + nota["links"]["pdf"].removeprefix("/api/v1"), headers=CABECALHOS, timeout=60)
+    open(f"NFSe_{nota['numero_nfse']}.pdf", "wb").write(pdf.content)
+else:
+    print(r.status_code, nota["detail"])`,
+  },
+  {
+    titulo: "PHP (cURL)",
+    linguagem: "php",
+    codigo: `<?php
+$ch = curl_init("${URL_BASE}/nfse");
+curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_TIMEOUT => 60,
+    CURLOPT_HTTPHEADER => [
+        "Authorization: Bearer " . getenv("CONTASK_API_KEY"),
+        "Content-Type: application/json",
+    ],
+    CURLOPT_POSTFIELDS => json_encode([
+        "referencia" => "PEDIDO-1001",
+        "valor" => 1500.00,
+        "tomador" => ["documento" => "11444777000161"],
+    ]),
+]);
+$corpo = json_decode(curl_exec($ch), true);
+$status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+echo $status === 201 ? "NFS-e " . $corpo["numero_nfse"] : $corpo["detail"];`,
+  },
+];
+
+export const BOAS_PRATICAS: string[] = [
+  "Mande referencia em toda emissão e, se a conexão cair, repita a mesma chamada: nunca sai nota em dobro.",
+  "Use timeout de pelo menos 60 segundos no POST /nfse: a resposta espera o retorno da Sefin.",
+  "Trate 202 (pendente) repetindo a chamada alguns minutos depois, ou consultando GET /nfse/{id}.",
+  "Mostre ao usuário a mensagem do campo detail: ela já explica o problema em português.",
+  "Guarde o id e a chave_acesso da nota no seu sistema. O PDF e o XML podem ser baixados de novo quando precisar.",
+  "Integre com uma chave de homologação e só depois troque para a de produção.",
+];
+
+export const HISTORICO: { versao: string; data: string; mudancas: string[] }[] = [
+  {
+    versao: "1.0",
+    data: "30/11/2026",
+    mudancas: [
+      "Primeira versão: emissão com padrões da plataforma, referência sem nota em dobro, consulta, lista, PDF, XML, cancelamento e envio por e-mail.",
+      "Chaves de produção e de homologação, presas ou não a uma empresa.",
+      "Emissão e cancelamento sempre com o certificado A1 da própria empresa, enviado na plataforma.",
+      "Envio mensal dos XMLs no dia 1º e registro das chamadas na plataforma.",
+    ],
+  },
+];

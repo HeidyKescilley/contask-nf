@@ -136,6 +136,14 @@ def executar_pendentes(db: Session, hoje: date | None = None) -> list[int]:
     return criadas
 
 
+def _limpar_requisicoes(db: Session, dias: int = 30) -> None:
+    """O registro das chamadas à API pública fica 30 dias."""
+    from sqlalchemy import delete
+    from app.models import ApiRequisicao
+    db.execute(delete(ApiRequisicao).where(ApiRequisicao.criado_em < agora() - timedelta(days=dias)))
+    db.commit()
+
+
 class Agendador:
     """Thread que confere as recorrências a cada 10 minutos (a partir das 7h de Brasília)."""
 
@@ -166,4 +174,13 @@ class Agendador:
                         log.info("Recorrências: %d nota(s) emitida(s).", len(criadas))
                 except Exception:  # noqa: BLE001
                     log.exception("Falha ao conferir as recorrências")
+                try:
+                    from app.emissor import envio_mensal
+                    with self._fabrica() as db:
+                        enviados = envio_mensal.processar(db)
+                        _limpar_requisicoes(db)
+                    if enviados:
+                        log.info("Envio mensal dos XMLs: %d e-mail(s).", enviados)
+                except Exception:  # noqa: BLE001
+                    log.exception("Falha no envio mensal dos XMLs")
             self._parar.wait(self._intervalo)

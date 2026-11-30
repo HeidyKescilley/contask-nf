@@ -24,6 +24,10 @@ import { Leads } from "@/features/admin/Leads";
 import { Monitoramento } from "@/features/admin/Monitoramento";
 import { Administradores } from "@/features/admin/Administradores";
 import { Notificacoes } from "@/layout/Notificacoes";
+import {
+  CertificadoApi, ChavesApi, DocumentacaoDesenvolvedor, EnvioMensalXmls, InicioDesenvolvedor, PadroesApi, RegistroChamadas,
+} from "@/features/desenvolvedor/Desenvolvedor";
+import { PortalDesenvolvedor } from "@/features/desenvolvedor/Documentacao";
 import { Cadastrar, Entrar, TrocarSenha } from "@/features/acesso/Acesso";
 import { Protegido } from "@/lib/sessao";
 import { ProtegidoAdmin } from "@/lib/sessaoAdmin";
@@ -41,6 +45,7 @@ const consultas = new QueryClient({
 
 const rotas = createBrowserRouter([
   { path: "entrar", element: <Entrar /> },
+  { path: "desenvolvedores", element: <PortalDesenvolvedor /> },
   { path: "cadastrar", element: <Cadastrar /> },
   { path: "trocar-senha", element: <TrocarSenha /> },
   // Administração: ambiente separado do sistema, com login, sessão e menu próprios
@@ -81,6 +86,13 @@ const rotas = createBrowserRouter([
       { path: "contabilidade", element: <AssistenteContabilidade /> },
       { path: "minha-empresa", element: <MinhaEmpresa /> },
       { path: "configuracoes", element: <Configuracoes /> },
+      { path: "desenvolvedor", element: <InicioDesenvolvedor /> },
+      { path: "desenvolvedor/chaves", element: <ChavesApi /> },
+      { path: "desenvolvedor/certificado", element: <CertificadoApi /> },
+      { path: "desenvolvedor/padroes", element: <PadroesApi /> },
+      { path: "desenvolvedor/envio-mensal", element: <EnvioMensalXmls /> },
+      { path: "desenvolvedor/registro", element: <RegistroChamadas /> },
+      { path: "desenvolvedor/documentacao", element: <DocumentacaoDesenvolvedor /> },
       { path: "*", element: <NaoEncontrada /> },
     ],
   },

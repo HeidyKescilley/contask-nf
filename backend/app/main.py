@@ -3,13 +3,15 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import (
-    acessos, admin, auth, buscas, dashboard, emissor, emissor_notas, empresas, exportacoes, importacao, leads, monitoramento, notas,
-    sistema, uso,
+    acessos, admin, auth, buscas, dashboard, desenvolvedor, emissor, emissor_notas, empresas, exportacoes, importacao, leads,
+    monitoramento, notas, publica, sistema, uso,
 )
 from app.core import cripto
 from app.core.config import config
@@ -17,6 +19,12 @@ from app.core.migracao import migrar
 from app.core.seguranca import ProtecaoLocalMiddleware
 
 log = logging.getLogger("contask")
+
+
+def _campo(loc: tuple) -> str:
+    """Caminho do campo sem o "body" (ex.: tomador.documento), para o desenvolvedor achar o erro."""
+    partes = [str(p) for p in loc if p not in ("body", "query", "path", "header")]
+    return ".".join(partes) or str(loc[-1])
 
 
 @asynccontextmanager
@@ -94,12 +102,21 @@ def criar_app() -> FastAPI:
     app.include_router(importacao.router)
     app.include_router(emissor.router)
     app.include_router(emissor_notas.router)
+    app.include_router(desenvolvedor.router)
+    app.include_router(publica.router)
 
     @app.exception_handler(RequestValidationError)
-    async def validacao(_req: Request, exc: RequestValidationError):
+    async def validacao(req: Request, exc: RequestValidationError):
         # Mensagem em pt-BR e sem ecoar valores enviados (podem conter senha)
-        campos = sorted({str(e["loc"][-1]) for e in exc.errors() if e.get("loc")})
-        return JSONResponse({"detail": f"Dados inválidos ou ausentes: {', '.join(campos)}."}, status_code=422)
+        campos = sorted({_campo(e.get("loc") or ()) for e in exc.errors() if e.get("loc")})
+        detalhe = f"Dados inválidos ou ausentes: {', '.join(campos)}."
+        req.state.api_erro = detalhe
+        return JSONResponse({"detail": detalhe}, status_code=422)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def erro_http(req: Request, exc: StarletteHTTPException):
+        req.state.api_erro = exc.detail  # vai para o registro de chamadas da API pública
+        return await http_exception_handler(req, exc)
 
     @app.api_route("/api/{_resto:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
     def api_inexistente(_resto: str):

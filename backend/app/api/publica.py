@@ -1,0 +1,583 @@
+"""API pública de emissão de NFS-e (/api/v1), autenticada por chave de API.
+
+Feita para o sistema do cliente emitir a nota sem abrir o Contask: o mínimo vai na requisição (tomador e valor)
+e o resto sai dos padrões que a empresa configurou na plataforma (área do desenvolvedor).
+A documentação para o cliente fica em frontend/src/features/desenvolvedor/conteudoApi.ts e precisa acompanhar
+toda mudança aqui (tests/test_api_publica.py confere se cada rota está documentada).
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.api.emissor import (
+    CodigosServicoIn, ComercioExteriorIn, EmissaoIn, TomadorIn, _dig, _documento, _entrada, config_prestador,
+    tomador_da_brasilapi,
+)
+from app.core import chaves_api
+from app.core.db import sessao
+from app.emissor.dps import PRODUCAO, RESTRITA
+from app.models import (
+    ApiEmpresa, ChaveApi, Empresa, Escritorio, NotaEmitida, NotaEnvio, ServicoEmissor, Tomador,
+)
+
+PREFIXO = "/api/v1"
+router = APIRouter(prefix=PREFIXO, tags=["API pública"])
+
+
+# ---------------------------------------------------------------------------
+# Autenticação por chave
+# ---------------------------------------------------------------------------
+
+@dataclass
+class Contexto:
+    escritorio_id: int
+    chave_id: int
+    chave_nome: str
+    chave_prefixo: str
+    ambiente: str           # producao | homologacao
+    empresa_id: int | None  # chave presa a uma empresa
+
+
+def contexto(request: Request, db: Session = Depends(sessao),
+             authorization: str | None = Header(None), x_api_key: str | None = Header(None)) -> Contexto:
+    from app.core.escritorios import motivo_bloqueio
+    bruta = chaves_api.da_requisicao(authorization, x_api_key)
+    c = chaves_api.localizar(db, bruta) if bruta else None
+    if c is None:
+        raise HTTPException(401, "Chave de API ausente ou inválida. Envie no cabeçalho Authorization: Bearer <chave>.",
+                            headers={"WWW-Authenticate": "Bearer"})
+    request.state.chave_api_id, request.state.chave_escritorio_id = c.id, c.escritorio_id
+    motivo = motivo_bloqueio(db.get(Escritorio, c.escritorio_id))
+    if motivo:
+        raise HTTPException(403, motivo)
+    ok, espera = chaves_api.dentro_do_limite(c.id, chaves_api.LIMITE_POR_MINUTO)
+    if not ok:
+        raise HTTPException(429, f"Limite de {chaves_api.LIMITE_POR_MINUTO} chamadas por minuto atingido. "
+                                 f"Tente de novo em {espera} segundos.", headers={"Retry-After": str(espera)})
+    chaves_api.marcar_uso(db, c)
+    return Contexto(escritorio_id=c.escritorio_id, chave_id=c.id, chave_nome=c.nome, chave_prefixo=c.prefixo,
+                    ambiente=c.ambiente, empresa_id=c.empresa_id)
+
+
+# ---------------------------------------------------------------------------
+# Entrada
+# ---------------------------------------------------------------------------
+
+class EnderecoApiIn(BaseModel):
+    cep: str | None = None
+    codigo_municipio: str | None = None  # IBGE, 7 dígitos
+    logradouro: str | None = None
+    numero: str | None = None
+    complemento: str | None = None
+    bairro: str | None = None
+    # Tomador no exterior
+    codigo_postal: str | None = None
+    cidade: str | None = None
+    estado_provincia: str | None = None
+
+
+class TomadorApiIn(BaseModel):
+    documento: str | None = Field(None, max_length=20)  # CPF ou CNPJ (no exterior, deixe vazio)
+    nome: str | None = Field(None, max_length=300)
+    email: str | None = Field(None, max_length=200)
+    telefone: str | None = Field(None, max_length=20)
+    inscricao_municipal: str | None = Field(None, max_length=15)
+    endereco: EnderecoApiIn | None = None
+    # Tomador no exterior
+    pais: str | None = Field(None, max_length=2)   # ISO de 2 letras (ex.: US); vazio = Brasil
+    nif: str | None = Field(None, max_length=40)
+    motivo_sem_nif: str | None = Field(None, pattern="^[12]$")
+
+
+class ServicoApiIn(BaseModel):
+    ctribnac: str
+    cnbs: str
+    ctribmun: str | None = None
+    cindop: str | None = None
+    cclasstrib: str | None = None
+
+
+class RetencoesIn(BaseModel):
+    pis: Decimal = Field(Decimal("0"), ge=0)
+    cofins: Decimal = Field(Decimal("0"), ge=0)
+    csll: Decimal = Field(Decimal("0"), ge=0)
+    irrf: Decimal = Field(Decimal("0"), ge=0)
+    inss: Decimal = Field(Decimal("0"), ge=0)
+
+
+class NfseIn(BaseModel):
+    referencia: str | None = Field(None, min_length=1, max_length=60, pattern=r"^[A-Za-z0-9._:/\-]+$")
+    prestador_cnpj: str | None = None
+    servico_id: int | None = None
+    servico: ServicoApiIn | None = None
+    descricao: str | None = Field(None, max_length=2000)
+    competencia: date | None = None
+    valor: Decimal = Field(gt=0, max_digits=15, decimal_places=2)
+    desconto: Decimal = Field(Decimal("0"), ge=0, max_digits=15, decimal_places=2)
+    tomador: TomadorApiIn | None = None
+    iss_retido: bool = False
+    aliquota_iss: Decimal | None = Field(None, gt=0, le=5)
+    retencoes: RetencoesIn | None = None
+    municipio_prestacao: str | None = None
+    informacoes_complementares: str | None = Field(None, max_length=2000)
+    comercio_exterior: ComercioExteriorIn | None = None
+    enviar_email: bool | None = None
+    email_para: str | list[str] | None = None
+
+
+class CancelamentoApiIn(BaseModel):
+    motivo: str = Field(pattern="^[129]$")  # 1 erro na emissão | 2 serviço não prestado | 9 outros
+    justificativa: str = Field(min_length=15, max_length=255)
+
+
+class EmailApiIn(BaseModel):
+    para: str | list[str]
+    mensagem: str | None = Field(None, max_length=2000)
+
+
+# ---------------------------------------------------------------------------
+# Saída
+# ---------------------------------------------------------------------------
+
+def _f(v):
+    return float(v) if v is not None else None
+
+
+def _utc(dt):
+    from datetime import timezone
+    return dt.replace(tzinfo=timezone.utc) if dt is not None and dt.tzinfo is None else dt
+
+
+def _email_da_nota(db: Session, n: NotaEmitida) -> dict | None:
+    if n.email_pendente:
+        return {"situacao": "pendente", "para": n.email_pendente.get("para"), "erro": None, "em": None}
+    r = db.scalar(select(NotaEnvio).where(NotaEnvio.nota_emitida_id == n.id).order_by(NotaEnvio.id.desc()))
+    if r is None:
+        return None
+    return {"situacao": r.situacao, "para": r.para, "erro": r.erro, "em": _utc(r.criado_em)}
+
+
+def saida(db: Session, n: NotaEmitida) -> dict:
+    e = db.get(Empresa, n.empresa_id)
+    t = n.tomador or {}
+    base = f"{PREFIXO}/nfse/{n.id}"
+    autorizada = bool(n.xml_nfse_path)
+    return {
+        "id": n.id,
+        "referencia": n.referencia,
+        "situacao": n.situacao,
+        "ambiente": "producao" if n.ambiente == PRODUCAO else "homologacao",
+        "prestador": {"cnpj": e.cnpj, "razao_social": e.razao_social},
+        "numero_nfse": n.numero_nfse,
+        "chave_acesso": n.chave,
+        "dps": {"serie": n.serie, "numero": n.numero},
+        "competencia": n.competencia,
+        "data_emissao": _utc(n.autorizado_em),
+        "criado_em": _utc(n.criado_em),
+        "valores": {
+            "servico": _f(n.valor_servico), "desconto": _f(n.desconto), "iss": _f(n.valor_iss),
+            "aliquota_iss": _f(n.aliquota_iss), "iss_retido": n.iss_retido, "liquido": _f(n.valor_liquido),
+            "retencoes": {"pis": _f(n.ret_pis), "cofins": _f(n.ret_cofins), "csll": _f(n.ret_csll),
+                          "irrf": _f(n.ret_irrf), "inss": _f(n.ret_cp)},
+        },
+        "tomador": {"documento": t.get("documento"), "nome": t.get("nome"), "email": t.get("email")} if t else None,
+        "servico": {"id": n.servico_id, "descricao": n.descricao, "ctribnac": n.ctribnac, "cnbs": n.cnbs,
+                    "ctribmun": n.ctribmun},
+        "mensagem": n.mensagem,
+        "erros": [{"codigo": x.get("codigo"), "descricao": x.get("descricao"), "complemento": x.get("complemento")}
+                  for x in (n.erros or [])],
+        "cancelamento": {"em": _utc(n.cancelado_em), "justificativa": n.motivo_cancelamento}
+        if n.situacao == "cancelada" else None,
+        "email": _email_da_nota(db, n),
+        "links": {"nota": base, "pdf": f"{base}/pdf" if autorizada else None, "xml": f"{base}/xml" if autorizada else None},
+    }
+
+
+def _empresa_out(db: Session, e: Empresa, ctx: Contexto) -> dict:
+    from app.emissor.motor import ambiente as ambiente_empresa
+    from app.api.emissor import _item_empresa
+    item = _item_empresa(db, e)
+    pad = db.get(ApiEmpresa, e.id)
+    serv = db.get(ServicoEmissor, pad.servico_id) if pad and pad.servico_id else None
+    from app.api.emissor import certificado_proprio
+    from app.core.certificados import situacao_validade
+    amb = RESTRITA if ctx.ambiente == "homologacao" else ambiente_empresa(config_prestador(db, e))
+    cert = certificado_proprio(db, e)
+    pendencias = list(item["pendencias"])
+    if cert is None:  # procuração do contador não vale na API
+        pendencias = [p for p in pendencias if "certificado" not in p.lower()] + [MSG_CERTIFICADO]
+    return {
+        "cnpj": e.cnpj, "razao_social": e.razao_social, "nome_fantasia": e.nome_fantasia,
+        "ambiente": "producao" if amb == PRODUCAO else "homologacao",
+        "pronta": item["pronta"] and cert is not None, "pendencias": pendencias,
+        "certificado": {"titular": cert.titular_nome, "validade": cert.validade,
+                        "situacao": situacao_validade(cert.validade)} if cert else None,
+        "padroes": {
+            "servico": _servico_out(serv, True) if serv and serv.ativo else None,
+            "enviar_email": bool(pad and pad.enviar_email),
+        },
+    }
+
+
+def _servico_out(s: ServicoEmissor, padrao: bool) -> dict:
+    return {"id": s.id, "descricao": s.descricao, "ctribnac": s.ctribnac, "cnbs": s.cnbs, "ctribmun": s.ctribmun,
+            "cindop": s.cindop, "cclasstrib": s.cclasstrib, "padrao": padrao}
+
+
+# ---------------------------------------------------------------------------
+# Resolução: empresa, serviço e tomador (o que falta vem dos padrões e dos cadastros)
+# ---------------------------------------------------------------------------
+
+MSG_CERTIFICADO = ("A API emite só com o certificado A1 da própria empresa (e-CNPJ do mesmo CNPJ), nunca por procuração "
+                   "do contador. Envie o certificado em Desenvolvedor > Certificado digital.")
+
+
+def _exigir_certificado_proprio(db: Session, e: Empresa) -> None:
+    from app.api.emissor import certificado_proprio
+    if certificado_proprio(db, e) is None:
+        raise HTTPException(409, MSG_CERTIFICADO)
+
+
+def _empresas_emissoras(db: Session, ctx: Contexto) -> list[Empresa]:
+    stmt = select(Empresa).where(Empresa.escritorio_id == ctx.escritorio_id, Empresa.emite_nfse.is_(True),
+                                 Empresa.ativa.is_(True))
+    if ctx.empresa_id:
+        stmt = stmt.where(Empresa.id == ctx.empresa_id)
+    return list(db.scalars(stmt.order_by(Empresa.razao_social)))
+
+
+def _empresa(db: Session, ctx: Contexto, cnpj: str | None) -> Empresa:
+    cnpj = _dig(cnpj)
+    if ctx.empresa_id:
+        e = db.get(Empresa, ctx.empresa_id)
+        if e is None:
+            raise HTTPException(404, "A empresa desta chave não existe mais.")
+        if cnpj and cnpj != e.cnpj:
+            raise HTTPException(403, f"Esta chave só emite pela empresa de CNPJ {e.cnpj}.")
+        return e
+    if cnpj:
+        e = db.scalar(select(Empresa).where(Empresa.escritorio_id == ctx.escritorio_id, Empresa.cnpj == cnpj))
+        if e is None:
+            raise HTTPException(404, f"Empresa de CNPJ {cnpj} não encontrada na sua conta.")
+        return e
+    emissoras = _empresas_emissoras(db, ctx)
+    if len(emissoras) == 1:
+        return emissoras[0]
+    if not emissoras:
+        raise HTTPException(422, "Nenhuma empresa da sua conta está marcada para emitir NFS-e.")
+    raise HTTPException(422, f"Sua conta tem {len(emissoras)} empresas emissoras: informe prestador_cnpj "
+                             "ou use uma chave presa a uma empresa.")
+
+
+def _servico(db: Session, e: Empresa, d: NfseIn) -> tuple[int | None, CodigosServicoIn | None]:
+    if d.servico_id:
+        s = db.get(ServicoEmissor, d.servico_id)
+        if s is None or s.empresa_id != e.id or not s.ativo:
+            raise HTTPException(404, "Serviço não encontrado nesta empresa (ou inativo).")
+        return s.id, None
+    if d.servico:
+        return None, CodigosServicoIn(**d.servico.model_dump())
+    pad = db.get(ApiEmpresa, e.id)
+    s = db.get(ServicoEmissor, pad.servico_id) if pad and pad.servico_id else None
+    if s is None or not s.ativo:
+        raise HTTPException(422, "Informe o serviço (servico_id ou os códigos em servico) ou configure o serviço "
+                                 "padrão da empresa na área do desenvolvedor.")
+    return s.id, None
+
+
+CAMPOS_SALVOS = ("nome", "inscricao_municipal", "cep", "cod_municipio", "municipio", "uf", "logradouro", "numero",
+                 "complemento", "bairro", "telefone", "email")
+
+
+def _tomador(db: Session, esc: int, t: TomadorApiIn | None) -> TomadorIn | None:
+    """Junta o que veio na requisição com o tomador já salvo (ou, se for CNPJ novo sem nome, a Receita)."""
+    if t is None:
+        return None
+    end = t.endereco or EnderecoApiIn()
+    pedido = {
+        "documento": t.documento or "", "nome": t.nome, "email": t.email, "telefone": t.telefone,
+        "inscricao_municipal": t.inscricao_municipal, "cep": end.cep, "cod_municipio": end.codigo_municipio,
+        "logradouro": end.logradouro, "numero": end.numero, "complemento": end.complemento, "bairro": end.bairro,
+        "pais": t.pais, "nif": t.nif, "nao_nif": t.motivo_sem_nif, "cod_postal": end.codigo_postal,
+        "cidade": end.cidade, "estado_provincia": end.estado_provincia,
+    }
+    pedido = {k: v for k, v in pedido.items() if v not in (None, "")}
+    if (t.pais or "BR").upper() != "BR":
+        return TomadorIn(**{"documento": "", **pedido})
+    doc = _documento(t.documento or "")
+    base: dict = {}
+    salvo = db.scalar(select(Tomador).where(Tomador.escritorio_id == esc, Tomador.documento == doc))
+    if salvo is not None:
+        base = {k: getattr(salvo, k) for k in CAMPOS_SALVOS if getattr(salvo, k) not in (None, "")}
+    elif not t.nome:
+        if len(doc) == 11:
+            raise HTTPException(422, "Tomador pessoa física ainda não cadastrado: informe o nome (CPF não é consultado).")
+        from app.core import brasilapi
+        try:
+            base = {k: v for k, v in tomador_da_brasilapi(brasilapi.consultar(doc)["bruto"]).items() if v}
+        except brasilapi.BrasilApiErro as ex:
+            raise HTTPException(422, f"Não foi possível consultar o CNPJ do tomador na Receita ({ex}). "
+                                     "Informe o nome e o endereço.") from None
+    if t.endereco is not None:  # endereço enviado substitui o salvo por inteiro (não mistura dois endereços)
+        for k in ("cep", "cod_municipio", "municipio", "uf", "logradouro", "numero", "complemento", "bairro"):
+            base.pop(k, None)
+    return TomadorIn(**{**base, **pedido, "documento": doc})
+
+
+def _destino_email(db: Session, e: Empresa, d: NfseIn, tomador: TomadorIn | None) -> str | None:
+    """Destinatários do envio automático, conferidos antes de emitir (para não descobrir o erro depois)."""
+    from app.core.escritorios import em_teste
+    from app.emissor import envio_email
+    pad = db.get(ApiEmpresa, e.id)
+    # email_para sozinho já pede o envio; sem nada, vale o padrão da empresa
+    querer = d.enviar_email if d.enviar_email is not None else bool(d.email_para or (pad and pad.enviar_email))
+    if not querer:
+        return None
+    if em_teste(db, e.escritorio_id):
+        if d.enviar_email:
+            from app.core.escritorios import CONTRATE
+            raise HTTPException(402, f"O envio da nota por e-mail não faz parte do teste grátis. {CONTRATE}")
+        return None
+    para = d.email_para or (tomador.email if tomador else None)
+    if not para:
+        if d.enviar_email:
+            raise HTTPException(422, "Para enviar por e-mail, informe email_para ou o e-mail do tomador.")
+        return None  # padrão ligado, mas o tomador não tem e-mail: segue sem enviar
+    try:
+        return ", ".join(envio_email.destinatarios(para))
+    except envio_email.ErroEnvio as ex:
+        raise HTTPException(422, str(ex)) from None
+
+
+# ---------------------------------------------------------------------------
+# Rotas
+# ---------------------------------------------------------------------------
+
+@router.get("/conta")
+def conta(ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
+    """Quem é a chave e quais empresas ela emite. Serve também para testar a conexão."""
+    esc = db.get(Escritorio, ctx.escritorio_id)
+    return {
+        "conta": {"nome": esc.nome, "tipo": esc.tipo},
+        "chave": {"nome": ctx.chave_nome, "prefixo": ctx.chave_prefixo, "ambiente": ctx.ambiente,
+                  "empresa_cnpj": db.get(Empresa, ctx.empresa_id).cnpj if ctx.empresa_id else None},
+        "empresas": [_empresa_out(db, e, ctx) for e in _empresas_emissoras(db, ctx)],
+    }
+
+
+@router.get("/empresas/{cnpj}/servicos")
+def servicos(cnpj: str, ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
+    e = _empresa(db, ctx, cnpj)
+    pad = db.get(ApiEmpresa, e.id)
+    padrao = pad.servico_id if pad else None
+    lista = db.scalars(select(ServicoEmissor).where(ServicoEmissor.empresa_id == e.id, ServicoEmissor.ativo.is_(True))
+                       .order_by(ServicoEmissor.descricao))
+    return [_servico_out(s, s.id == padrao) for s in lista]
+
+
+def _resposta(db: Session, request: Request, n: NotaEmitida, repetida: bool = False):
+    request.state.api_nota_id = n.id
+    corpo = saida(db, n)
+    if repetida:
+        return JSONResponse(_json(corpo), status_code=200, headers={"Idempotent-Replayed": "true"})
+    if n.situacao == "rejeitada":
+        erros = "; ".join(f"{x['codigo']}: {x['descricao']}" for x in corpo["erros"] if x.get("codigo")) or n.mensagem
+        detalhe = f"A nota foi rejeitada: {erros}" if erros else "A nota foi rejeitada."
+        request.state.api_erro = detalhe[:300]
+        return JSONResponse(_json({"detail": detalhe, "nota": corpo}), status_code=422)
+    return JSONResponse(_json(corpo), status_code=201 if n.situacao == "autorizada" else 202)
+
+
+def _json(v):
+    from fastapi.encoders import jsonable_encoder
+    return jsonable_encoder(v)
+
+
+@router.post("/nfse", status_code=201)
+def emitir(d: NfseIn, request: Request, ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
+    from app.emissor import envio_email, motor
+    e = _empresa(db, ctx, d.prestador_cnpj)
+    existente = None
+    if d.referencia:
+        existente = db.scalar(select(NotaEmitida).where(NotaEmitida.empresa_id == e.id,
+                                                        NotaEmitida.referencia == d.referencia))
+        # Rejeitada: corrige e reenvia. Pendente: confere na Sefin e só reenvia se não gerou. O resto: devolve a nota.
+        if existente is not None and existente.situacao not in ("rejeitada", "pendente"):
+            return _resposta(db, request, existente, repetida=True)
+    _exigir_certificado_proprio(db, e)
+    servico_id, servico = _servico(db, e, d)
+    tomador = _tomador(db, ctx.escritorio_id, d.tomador)
+    para = _destino_email(db, e, d, tomador)
+    r = d.retencoes or RetencoesIn()
+    try:
+        ent = _entrada(EmissaoIn(
+            empresa_id=e.id, servico_id=servico_id, servico=servico, descricao=d.descricao,
+            competencia=d.competencia or _hoje(), valor=d.valor, desconto=d.desconto, tomador=tomador,
+            iss_retido=d.iss_retido, aliquota_iss=d.aliquota_iss, ret_pis=r.pis, ret_cofins=r.cofins, ret_csll=r.csll,
+            ret_irrf=r.irrf, ret_cp=r.inss, cod_municipio_prestacao=d.municipio_prestacao,
+            info_complementar=d.informacoes_complementares, comercio_exterior=d.comercio_exterior,
+            cindop=servico.cindop if servico else None, cclasstrib=servico.cclasstrib if servico else None,
+        ))
+    except ValueError as ex:  # pydantic
+        raise HTTPException(422, f"Dados inválidos: {ex}") from None
+    ent.ambiente_forcado = RESTRITA if ctx.ambiente == "homologacao" else None
+    ent.chave_api_id, ent.referencia = ctx.chave_id, d.referencia
+    try:
+        if existente is not None:  # mesmo número (mesma DPS): a Sefin recusa duplicidade, nunca sai nota em dobro
+            n = motor.reenviar(db, ctx.escritorio_id, existente.id, ent)
+        else:
+            n = motor.emitir(db, ctx.escritorio_id, None, ent)
+    except motor.ErroEmissao as ex:
+        raise HTTPException(ex.status, str(ex)) from None
+    except IntegrityError:  # a mesma referência chegou duas vezes ao mesmo tempo
+        db.rollback()
+        n = db.scalar(select(NotaEmitida).where(NotaEmitida.empresa_id == e.id, NotaEmitida.referencia == d.referencia))
+        if n is None:
+            raise
+        return _resposta(db, request, n, repetida=True)
+    if para:
+        n.email_pendente = {"para": para, "mensagem": "", "tentativas": 0}
+        db.commit()
+        envio_email.processar_pendentes(db, [n.id])
+        db.refresh(n)
+    return _resposta(db, request, n)
+
+
+def _hoje() -> date:
+    from app.emissor.envio_mensal import hoje
+    return hoje()
+
+
+def _nota(db: Session, ctx: Contexto, nota_id: int) -> NotaEmitida:
+    n = db.get(NotaEmitida, nota_id)
+    if (n is None or n.escritorio_id != ctx.escritorio_id or (ctx.empresa_id and n.empresa_id != ctx.empresa_id)
+            or (ctx.ambiente == "homologacao" and n.ambiente != RESTRITA)):
+        raise HTTPException(404, "Nota não encontrada.")
+    return n
+
+
+@router.get("/nfse")
+def listar(request: Request, referencia: str | None = None, situacao: str | None = None, prestador_cnpj: str | None = None,
+           desde: date | None = None, ate: date | None = None, pagina: int = Query(1, ge=1),
+           por_pagina: int = Query(50, ge=1, le=100), ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
+    from datetime import datetime, time, timedelta
+    stmt = select(NotaEmitida).where(NotaEmitida.escritorio_id == ctx.escritorio_id)
+    if ctx.empresa_id:
+        stmt = stmt.where(NotaEmitida.empresa_id == ctx.empresa_id)
+    if ctx.ambiente == "homologacao":
+        stmt = stmt.where(NotaEmitida.ambiente == RESTRITA)
+    if prestador_cnpj:
+        stmt = stmt.where(NotaEmitida.empresa_id == _empresa(db, ctx, prestador_cnpj).id)
+    if referencia:
+        stmt = stmt.where(NotaEmitida.referencia == referencia)
+    if situacao:
+        if situacao not in ("enviando", "autorizada", "rejeitada", "pendente", "cancelada"):
+            raise HTTPException(422, "Situação inválida: use autorizada, rejeitada, pendente, enviando ou cancelada.")
+        stmt = stmt.where(NotaEmitida.situacao == situacao)
+    if desde:  # data de criação, em UTC (margem de 3 horas pelo fuso de Brasília)
+        stmt = stmt.where(NotaEmitida.criado_em >= datetime.combine(desde, time.min) + timedelta(hours=3))
+    if ate:
+        stmt = stmt.where(NotaEmitida.criado_em < datetime.combine(ate + timedelta(days=1), time.min) + timedelta(hours=3))
+    total = db.scalar(select(func.count()).select_from(stmt.subquery()))
+    notas = db.scalars(stmt.order_by(NotaEmitida.id.desc()).offset((pagina - 1) * por_pagina).limit(por_pagina))
+    return {"dados": [saida(db, n) for n in notas], "pagina": pagina, "por_pagina": por_pagina, "total": total}
+
+
+@router.get("/nfse/{nota_id}")
+def obter(nota_id: int, request: Request, ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
+    n = _nota(db, ctx, nota_id)
+    request.state.api_nota_id = n.id
+    return saida(db, n)
+
+
+@router.get("/nfse/{nota_id}/pdf")
+def pdf(nota_id: int, request: Request, ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
+    from app.core.config import config
+    from app.fiscal import danfse_receita
+    n = _nota(db, ctx, nota_id)
+    request.state.api_nota_id = n.id
+    if not n.xml_nfse_path or not (config().dados_dir / n.xml_nfse_path).is_file():
+        raise HTTPException(409, "A nota ainda não foi autorizada: o PDF só existe depois da autorização.")
+    marca = ("SUBSTITUÍDA" if n.substituida_por_id else "CANCELADA") if n.situacao == "cancelada" else None
+    conteudo, _ = danfse_receita.gerar((config().dados_dir / n.xml_nfse_path).read_bytes(), marca_dagua=marca)
+    return Response(conteudo, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="DANFSe_{n.numero_nfse or n.id}_{n.chave}.pdf"'})
+
+
+@router.get("/nfse/{nota_id}/xml")
+def xml(nota_id: int, request: Request, tipo: str = Query("nfse", pattern="^(nfse|dps|cancelamento)$"),
+        ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
+    from app.core.config import config
+    from app.core.escritorios import exigir_plano
+    n = _nota(db, ctx, nota_id)
+    request.state.api_nota_id = n.id
+    exigir_plano(db, ctx.escritorio_id)
+    rel = {"nfse": n.xml_nfse_path, "dps": n.xml_dps_path, "cancelamento": n.xml_cancelamento_path}[tipo]
+    if not rel or not (config().dados_dir / rel).is_file():
+        raise HTTPException(409 if tipo == "nfse" else 404,
+                            "A nota ainda não foi autorizada." if tipo == "nfse" else "Arquivo não disponível para esta nota.")
+    arq = config().dados_dir / rel
+    return Response(arq.read_bytes(), media_type="application/xml",
+                    headers={"Content-Disposition": f'attachment; filename="{arq.name}"'})
+
+
+@router.post("/nfse/{nota_id}/cancelamento")
+def cancelar(nota_id: int, d: CancelamentoApiIn, request: Request, ctx: Contexto = Depends(contexto),
+             db: Session = Depends(sessao)):
+    from app.emissor import motor
+    n = _nota(db, ctx, nota_id)
+    request.state.api_nota_id = n.id
+    _exigir_certificado_proprio(db, db.get(Empresa, n.empresa_id))
+    try:
+        n = motor.cancelar(db, ctx.escritorio_id, n.id, d.motivo, d.justificativa)
+    except motor.ErroEmissao as ex:
+        raise HTTPException(ex.status, str(ex)) from None
+    return saida(db, n)
+
+
+@router.post("/nfse/{nota_id}/email")
+def enviar_email(nota_id: int, d: EmailApiIn, request: Request, ctx: Contexto = Depends(contexto),
+                 db: Session = Depends(sessao)):
+    from app.core.escritorios import CONTRATE, exigir_plano
+    from app.emissor import envio_email
+    n = _nota(db, ctx, nota_id)
+    request.state.api_nota_id = n.id
+    exigir_plano(db, ctx.escritorio_id, f"O envio da nota por e-mail não faz parte do teste grátis. {CONTRATE}")
+    try:
+        r = envio_email.enviar(db, envio_email.pacote_emitida(db, n), envio_email.destinatarios(d.para), d.mensagem, None)
+    except envio_email.ErroEnvio as ex:
+        raise HTTPException(ex.status, str(ex)) from None
+    return {"situacao": r.situacao, "para": r.para, "em": _utc(r.criado_em)}
+
+
+@router.get("/openapi.json", include_in_schema=False)
+def openapi(request: Request):
+    """Especificação OpenAPI só da API pública (para importar no Postman, Insomnia etc.). Não exige chave."""
+    from fastapi.openapi.utils import get_openapi
+    esquema = get_openapi(title="Contask NF - API de NFS-e", version="1.0",
+                          description="Emissão de NFS-e, PDF (DANFSe) e XML. Autenticação: Authorization: Bearer <chave>.",
+                          routes=[r for r in router.routes if getattr(r, "include_in_schema", True)])
+    esquema["servers"] = [{"url": str(request.base_url).rstrip("/")}]
+    esquema.setdefault("components", {})["securitySchemes"] = {"chave": {"type": "http", "scheme": "bearer"}}
+    esquema["security"] = [{"chave": []}]
+    return esquema
+
+
+def rotas_documentadas() -> list[tuple[str, str]]:
+    """(método, caminho) de cada rota pública, para o teste que confere a documentação."""
+    saida_ = []
+    for r in router.routes:
+        for m in sorted(getattr(r, "methods", []) or []):
+            if m != "HEAD":
+                saida_.append((m, re.sub(r"\{[^}]+\}", "{id}", r.path)))
+    return saida_

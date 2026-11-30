@@ -1,4 +1,4 @@
-import { Activity, BarChart3, ArrowDownToLine, Inbox, ArrowUpFromLine, Building2, FileArchive, LayoutDashboard, ReceiptText, Settings, ShieldCheck, UserCog, type LucideIcon } from "lucide-react";
+import { Activity, BarChart3, Code2, ArrowDownToLine, Inbox, ArrowUpFromLine, Building2, FileArchive, LayoutDashboard, ReceiptText, Settings, ShieldCheck, UserCog, type LucideIcon } from "lucide-react";
 
 export interface ItemNav {
   rota: string;
@@ -14,6 +14,7 @@ export const NAVEGACAO: ItemNav[] = [
   { rota: "/exportacoes", rotulo: "Exportações", icone: FileArchive, descricao: "ZIP com XMLs e relatório" },
   { rota: "/emissor", rotulo: "Emissor NFS-e", icone: ReceiptText, descricao: "Empresas emissoras, serviços e tomadores" },
   { rota: "/empresas", rotulo: "Empresas", icone: Building2, descricao: "Cadastro, certificados e procurações" },
+  { rota: "/desenvolvedor", rotulo: "Desenvolvedor", icone: Code2, descricao: "API, chaves e envio mensal dos XMLs" },
   { rota: "/configuracoes", rotulo: "Configurações", icone: Settings, descricao: "Sistema e preferências" },
 ];
 
@@ -25,6 +26,7 @@ export const NAVEGACAO_EMPRESA: ItemNav[] = [
   { rota: "/tomados", rotulo: "Notas recebidas", icone: ArrowDownToLine, descricao: "Serviços tomados (entradas)" },
   { rota: "/exportacoes", rotulo: "Exportações", icone: FileArchive, descricao: "ZIP com XMLs e relatório" },
   { rota: "/minha-empresa", rotulo: "Minha empresa", icone: Building2, descricao: "Dados e certificado digital" },
+  { rota: "/desenvolvedor", rotulo: "Desenvolvedor", icone: Code2, descricao: "API, chaves e envio mensal dos XMLs" },
   { rota: "/configuracoes", rotulo: "Configurações", icone: Settings, descricao: "Sistema e preferências" },
 ];
 

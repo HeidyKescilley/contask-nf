@@ -190,7 +190,11 @@ class EmissorEmpresa(Base):
 class NotaEmitida(Base):
     """NFS-e emitida pelo Contask (DPS enviada à Sefin Nacional) e o que aconteceu com ela."""
     __tablename__ = "nota_emitida"
-    __table_args__ = (UniqueConstraint("ambiente", "id_dps", name="uq_nota_emitida_ambiente_id_dps"),)
+    __table_args__ = (
+        UniqueConstraint("ambiente", "id_dps", name="uq_nota_emitida_ambiente_id_dps"),
+        # Idempotência da API pública: uma referência do sistema do cliente vale por uma nota da empresa
+        UniqueConstraint("empresa_id", "referencia", name="uq_nota_emitida_empresa_referencia"),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"), index=True)
     empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"), index=True)
@@ -249,6 +253,9 @@ class NotaEmitida(Base):
     substituida_por_id: Mapped[int | None] = mapped_column(ForeignKey("nota_emitida.id", ondelete="SET NULL"))
     # Envio automático por e-mail (nota recorrente), aguardando a autorização: {para, mensagem, tentativas}
     email_pendente: Mapped[dict | None] = mapped_column(JSON)
+    # Emitida pela API pública: a chave usada e a referência do sistema do cliente
+    chave_api_id: Mapped[int | None] = mapped_column(ForeignKey("chave_api.id", ondelete="SET NULL"))
+    referencia: Mapped[str | None] = mapped_column(String(60))
 
 
 class RpsDisponivel(Base):
@@ -593,3 +600,81 @@ class PedidoSuporte(Base):
     pagina: Mapped[str | None] = mapped_column(String(120))
     situacao: Mapped[str] = mapped_column(String(10), default="aberto")  # aberto | resolvido
     resolvido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# ---------------------------------------------------------------------------
+# API pública (área do desenvolvedor): chaves, padrões por empresa, envio mensal dos XMLs
+# ---------------------------------------------------------------------------
+
+class ChaveApi(Base):
+    """Chave de API do escritório. Só o SHA-256 fica gravado; a chave aparece uma vez, ao ser criada."""
+    __tablename__ = "chave_api"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"), index=True)
+    nome: Mapped[str] = mapped_column(String(80))
+    prefixo: Mapped[str] = mapped_column(String(20))  # início da chave, para reconhecer na lista
+    hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # producao: segue o ambiente da empresa | homologacao: sempre a produção restrita (sem valor fiscal)
+    ambiente: Mapped[str] = mapped_column(String(12), default="producao", server_default="producao")
+    # Chave presa a uma empresa: as chamadas não precisam informar o CNPJ do prestador
+    empresa_id: Mapped[int | None] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"))
+    criado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    ultimo_uso_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revogada_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ApiRequisicao(Base):
+    """Registro das chamadas à API pública (sem corpo nem dados do tomador), guardado por 30 dias."""
+    __tablename__ = "api_requisicao"
+    __table_args__ = (Index("ix_api_requisicao_escritorio_criado", "escritorio_id", "criado_em"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"))
+    chave_id: Mapped[int | None] = mapped_column(ForeignKey("chave_api.id", ondelete="SET NULL"))
+    metodo: Mapped[str] = mapped_column(String(8))
+    caminho: Mapped[str] = mapped_column(String(200))
+    status: Mapped[int] = mapped_column(Integer)
+    duracao_ms: Mapped[int] = mapped_column(Integer)
+    nota_id: Mapped[int | None] = mapped_column(ForeignKey("nota_emitida.id", ondelete="SET NULL"))
+    erro: Mapped[str | None] = mapped_column(Text)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class ApiEmpresa(Base):
+    """Padrões da empresa para a API: o que não vier na requisição sai daqui."""
+    __tablename__ = "api_empresa"
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"), primary_key=True)
+    # Serviço usado quando a requisição não informa o serviço (descrição e códigos)
+    servico_id: Mapped[int | None] = mapped_column(ForeignKey("servico_emissor.id", ondelete="SET NULL"))
+    # Envia a nota ao e-mail do tomador assim que for autorizada (a requisição pode mudar, nota a nota)
+    enviar_email: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class EnvioMensal(Base):
+    """Envio automático, no dia 1º, dos XMLs das NFS-e do mês anterior (em geral, para o contador)."""
+    __tablename__ = "envio_mensal"
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"), primary_key=True)
+    ativo: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    para: Mapped[str] = mapped_column(Text)  # destinatários separados por vírgula
+    # aaaa-mm do último mês enviado (ou já coberto ao ligar o envio: não manda meses antigos sozinho)
+    ultimo_mes: Mapped[str | None] = mapped_column(String(7))
+    tentativas: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # falhas no mês tentativa_mes
+    tentativa_mes: Mapped[str | None] = mapped_column(String(7))
+    ultimo_erro: Mapped[str | None] = mapped_column(Text)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class EnvioMensalLog(Base):
+    """Histórico do envio mensal: mês, destino, quantas notas e o resultado."""
+    __tablename__ = "envio_mensal_log"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"), index=True)
+    mes: Mapped[str] = mapped_column(String(7))
+    para: Mapped[str] = mapped_column(Text)
+    notas: Mapped[int] = mapped_column(Integer, default=0)
+    situacao: Mapped[str] = mapped_column(String(10))  # enviado | erro
+    erro: Mapped[str | None] = mapped_column(Text)
+    automatico: Mapped[bool] = mapped_column(Boolean, default=True)
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)

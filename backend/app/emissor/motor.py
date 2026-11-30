@@ -148,13 +148,18 @@ class Entrada:
     ibscbs: dict = field(default_factory=dict)
     # Tomador no exterior: grupo comExt e exportação (ver api.emissor.ComercioExteriorIn)
     comercio_exterior: dict | None = None
+    # API pública: chave de homologação força a produção restrita; a referência do sistema do cliente
+    ambiente_forcado: int | None = None
+    chave_api_id: int | None = None
+    referencia: str | None = None
 
 
 # ---------------------------------------------------------------------------
 # Preparação
 # ---------------------------------------------------------------------------
 
-def _empresa_pronta(db: Session, esc: int, empresa_id: int) -> tuple[Empresa, EmissorEmpresa]:
+def _empresa_pronta(db: Session, esc: int, empresa_id: int,
+                    amb_forcado: int | None = None) -> tuple[Empresa, EmissorEmpresa]:
     from app.api.emissor import certificado_emissor, config_prestador, emite_por_procuracao
     e = db.get(Empresa, empresa_id)
     if e is None or e.escritorio_id != esc:
@@ -169,7 +174,9 @@ def _empresa_pronta(db: Session, esc: int, empresa_id: int) -> tuple[Empresa, Em
     if situacao_validade(cert.validade) == "vencido":
         raise ErroEmissao(f"O certificado da empresa venceu em {cert.validade:%d/%m/%Y}.")
     cfg = config_prestador(db, e)
-    if canal(cfg) == NACIONAL and emite_por_procuracao(db, e) and ambiente(cfg) == RESTRITA:
+    if amb_forcado == RESTRITA and canal(cfg) == ISSNET_DF:
+        raise ErroEmissao("Esta empresa emite pelo ISSNet do DF, que não tem homologação. Use uma chave de produção.", 409)
+    if canal(cfg) == NACIONAL and emite_por_procuracao(db, e) and (amb_forcado or ambiente(cfg)) == RESTRITA:
         # Barrado antes de gastar número: a produção restrita não reconhece procurações
         raise ErroEmissao("Na homologação a Sefin recusa a emissão por procuração (E0718). Escolha Produção no ambiente "
                           "de emissão desta empresa ou cadastre o certificado A1 dela.")
@@ -554,10 +561,11 @@ def emitir(db: Session, esc: int, usuario_id: int | None, ent: Entrada) -> NotaE
         from app.core.escritorios import CONTRATE
         raise ErroEmissao(f"O teste grátis permite emitir {config().teste_max_emissoes} nota, e ela já foi usada. "
                           f"{CONTRATE}", 402)
-    e, cfg = _empresa_pronta(db, esc, ent.empresa_id)
-    amb = ambiente(cfg)
+    e, cfg = _empresa_pronta(db, esc, ent.empresa_id, ent.ambiente_forcado)
+    amb = ent.ambiente_forcado or ambiente(cfg)
     nota = NotaEmitida(escritorio_id=esc, empresa_id=e.id, usuario_id=usuario_id, ambiente=amb, serie=cfg.serie,
-                       numero=0, id_dps="", situacao="enviando", recorrente_id=ent.recorrente_id, canal=canal(cfg))
+                       numero=0, id_dps="", situacao="enviando", recorrente_id=ent.recorrente_id, canal=canal(cfg),
+                       chave_api_id=ent.chave_api_id, referencia=ent.referencia)
     _preencher(db, nota, e, cfg, ent)
     if ent.substituicao:
         nota.subst_chave, _ = _substituida(db, esc, e, amb, ent.substituicao)
@@ -617,8 +625,9 @@ def reenviar(db: Session, esc: int, nota_id: int, ent: Entrada | None) -> NotaEm
     nota = _nota(db, esc, nota_id)
     if nota.situacao not in ("rejeitada", "pendente"):
         raise ErroEmissao("Só dá para reenviar uma nota rejeitada ou com resultado pendente.", 409)
-    e, cfg = _empresa_pronta(db, esc, nota.empresa_id)
-    if nota.ambiente != ambiente(cfg):
+    forcado = ent.ambiente_forcado if ent is not None else None
+    e, cfg = _empresa_pronta(db, esc, nota.empresa_id, forcado)
+    if nota.ambiente != (forcado or ambiente(cfg)):
         raise ErroEmissao("Esta nota é de outro ambiente (homologação x produção).", 409)
     if nota.situacao == "pendente" and nota.canal == ISSNET_DF:
         with _cliente_issnet(db, e, nota.ambiente) as cli:

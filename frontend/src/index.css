@@ -156,3 +156,13 @@ html.dark[data-conta="empresa"] {
 @media (hover: none) {
   .acoes-linha { opacity: 1 !important; }
 }
+
+/* Documentação da API: impressão / PDF (página pública /desenvolvedores) */
+@media print {
+  .doc-sem-impressao { display: none !important; }
+  .doc-codigo pre { white-space: pre-wrap; word-break: break-word; overflow: visible; }
+  .doc-tabela { overflow: visible; }
+  .doc-codigo, .doc-tabela tr { break-inside: avoid; }
+  .doc-secao h2, .doc-secao h3, .doc-secao h4 { break-after: avoid; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

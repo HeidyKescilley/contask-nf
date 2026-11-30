@@ -27,6 +27,22 @@ ROTAS_PUBLICAS_ADMIN = {"/api/admin/auth/eu", "/api/admin/auth/entrar", "/api/ad
 ROTAS_TROCA_SENHA_ADMIN = ROTAS_PUBLICAS_ADMIN | {"/api/admin/auth/senha"}
 
 
+PREFIXO_API_PUBLICA = "/api/v1/"
+
+
+def _registrar_chamada(request: Request, status: int, duracao_ms: int) -> None:
+    """Registro da chamada à API pública: método, rota, resultado e tempo (sem corpo nem dados do tomador)."""
+    from app.core.db import nova_sessao
+    from app.models import ApiRequisicao
+    erro = getattr(request.state, "api_erro", None) if status >= 400 else None
+    with nova_sessao() as db:
+        db.add(ApiRequisicao(escritorio_id=request.state.chave_escritorio_id, chave_id=request.state.chave_api_id,
+                             metodo=request.method, caminho=request.url.path[:200], status=status,
+                             duracao_ms=duracao_ms, nota_id=getattr(request.state, "api_nota_id", None),
+                             erro=(str(erro)[:300] if erro else None)))
+        db.commit()
+
+
 def _usuario(token: str | None, area: str = "cliente"):
     from app.core import autenticacao
     from app.core.db import nova_sessao
@@ -55,6 +71,19 @@ class ProtecaoLocalMiddleware(BaseHTTPMiddleware):
             return JSONResponse({"detail": "Origem não permitida."}, status_code=403)
 
         caminho = request.url.path
+        if caminho.startswith(PREFIXO_API_PUBLICA):
+            # API pública: autenticada pela chave de API na própria rota (app/api/publica.py), sem sessão
+            import time
+            inicio = time.monotonic()
+            resposta = await call_next(request)
+            if getattr(request.state, "chave_api_id", None):
+                await run_in_threadpool(_registrar_chamada, request, resposta.status_code,
+                                        int((time.monotonic() - inicio) * 1000))
+            resposta.headers.setdefault("X-Content-Type-Options", "nosniff")
+            resposta.headers.setdefault("Cache-Control", "no-store")
+            if cfg.cookie_secure:
+                resposta.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+            return resposta
         if caminho.startswith(PREFIXO_ADMIN):
             if caminho not in ROTAS_PUBLICAS_ADMIN:
                 from app.core.autenticacao import COOKIE_ADMIN
