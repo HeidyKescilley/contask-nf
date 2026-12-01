@@ -70,8 +70,10 @@ interface Experiencia {
   abandono: { rota: string; sessoes: number; pct_saidas: number | null }[];
   cliques_mortos: { rota: string; alvo: string; vezes: number }[];
   rota?: { rota: string; cliques: { x: number; y: number; w: number; morto: boolean }[]; alvos: { alvo: string; vezes: number }[];
-    rolagem: { ate: number; pct: number | null }[]; visitas_rolagem: number };
+    rolagem: { ate: number; pct: number | null }[]; visitas_rolagem: number; fundo: Fundo | null };
 }
+/** Momento de uma gravação em que a tela estava aberta (fundo do mapa de calor). */
+interface Fundo { gravacao_id: number; momento_ms: number }
 interface GravacaoItem { id: number; iniciado_em: string; duracao_s: number; usuario: string; escritorio: string; paginas: string[]; tamanho: number }
 
 const ABAS = [
@@ -459,7 +461,7 @@ function AbaExperiencia({ dias }: { dias: number }) {
   const pr = x.rota;
   return (
     <div className="space-y-5">
-      <Painel titulo="Mapa de calor e de rolagem" descricao="Escolha a tela. Os cliques são desenhados sobre a tela aberta com a sua conta (o layout é o mesmo; os dados, não).">
+      <Painel titulo="Mapa de calor e de rolagem" descricao="Escolha a tela. Os cliques são desenhados sobre a tela como um cliente a viu, tirada de uma gravação (todo texto mascarado).">
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <Select aria-label="Tela" value={rota ?? ""} onChange={(e) => setRota(e.target.value)} className="w-80">
             {x.paginas.map((p) => <option key={p.rota} value={p.rota}>{p.rota} ({p.acessos} acesso{p.acessos === 1 ? "" : "s"})</option>)}
@@ -468,7 +470,7 @@ function AbaExperiencia({ dias }: { dias: number }) {
         </div>
         {pr && (
           <div className="mt-4 grid gap-5 xl:grid-cols-[1fr_18rem]">
-            <MapaDeCalor rota={pr.rota} cliques={pr.cliques} />
+            <MapaDeCalor key={pr.rota} cliques={pr.cliques} fundo={pr.fundo} />
             <div className="space-y-5">
               <div>
                 <h3 className="mb-2 text-sm font-medium">Até onde rolam</h3>
@@ -507,7 +509,7 @@ function AbaExperiencia({ dias }: { dias: number }) {
   );
 }
 
-function MapaDeCalor({ rota, cliques }: { rota: string; cliques: { x: number; y: number; w: number; morto: boolean }[] }) {
+function MapaDeCalor({ cliques, fundo }: { cliques: { x: number; y: number; w: number; morto: boolean }[]; fundo: Fundo | null }) {
   const caixa = useRef<HTMLDivElement>(null);
   const tela = useRef<HTMLCanvasElement>(null);
   const [largura, setLargura] = useState(800);
@@ -518,7 +520,6 @@ function MapaDeCalor({ rota, cliques }: { rota: string; cliques: { x: number; y:
     for (const k of cliques) { const b = Math.round((k.w || 1280) / 10) * 10; c.set(b, (c.get(b) ?? 0) + 1); }
     return [...c.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || 1280;
   }, [cliques]);
-  const comId = rota.includes(":id");
   const escala = Math.min(1, largura / larguraBase);
   const doGrupo = cliques.filter((k) => Math.abs((k.w || 1280) - larguraBase) <= 160);
   const altura = Math.max(alturaDoc, ...doGrupo.map((k) => k.y + 40));
@@ -566,17 +567,68 @@ function MapaDeCalor({ rota, cliques }: { rota: string; cliques: { x: number; y:
       </div>
       <div ref={caixa} className="relative overflow-hidden rounded-lg border border-borda bg-fundo" style={{ height: altura * escala }}>
         <div className="absolute left-0 top-0 origin-top-left" style={{ width: larguraBase, height: altura, transform: `scale(${escala})` }}>
-          {comId ? (
-            <div className="flex h-full items-start justify-center p-10 text-sm text-texto-2">Tela com identificador ({rota}): os cliques aparecem sem a tela de fundo.</div>
-          ) : (
-            <iframe title={`Tela ${rota}`} src={rota} className="pointer-events-none h-full w-full border-0" tabIndex={-1}
-              onLoad={(e) => { try { setAlturaDoc(e.currentTarget.contentDocument?.documentElement.scrollHeight ?? 900); } catch { /* sem acesso */ } }} />
-          )}
+          {fundo ? <FundoGravado fundo={fundo} largura={larguraBase} aoMedir={setAlturaDoc} />
+            : <div className="flex h-full items-start justify-center p-10 text-center text-sm text-texto-2">
+                Nenhuma gravação desta tela nos últimos 30 dias: os cliques aparecem sem a tela de fundo.
+              </div>}
           <canvas ref={tela} className="pointer-events-none absolute left-0 top-0" style={{ width: larguraBase, height: altura }} aria-hidden />
         </div>
       </div>
     </div>
   );
+}
+
+/** A tela como o cliente a viu, tirada de uma gravação (texto mascarado), na largura do mapa e com a
+ *  página inteira à mostra. A tela real do cliente não abre aqui: a sessão da administração é separada. */
+function FundoGravado({ fundo, largura, aoMedir }: { fundo: Fundo; largura: number; aoMedir: (h: number) => void }) {
+  const dados = useQuery({
+    queryKey: ["monitoramento", "gravacao", fundo.gravacao_id],
+    queryFn: () => api<{ eventos: { timestamp: number }[] }>(`/api/admin/monitoramento/gravacoes/${fundo.gravacao_id}`),
+    staleTime: Infinity,
+  });
+  const palco = useRef<HTMLDivElement>(null);
+  const [falhou, setFalhou] = useState(false);
+
+  useEffect(() => {
+    const evs = dados.data?.eventos;
+    if (!evs || !palco.current) return;
+    if (evs.length < 2) { setFalhou(true); return; }
+    let ativo = true;
+    let rep: ReplayerT | null = null;
+    void (async () => {
+      try {
+        const { Replayer } = await import("rrweb");
+        await import("rrweb/dist/style.css");
+        if (!ativo || !palco.current) return;
+        palco.current.innerHTML = "";
+        rep = new Replayer(evs as never, { root: palco.current, showWarning: false, mouseTail: false, triggerFocus: false });
+        const { startTime, totalTime } = rep.getMetaData();
+        rep.pause(Math.min(totalTime, Math.max(0, fundo.momento_ms - startTime)));
+        const quadro = rep.iframe;
+        const ajustar = () => {
+          const doc = quadro.contentDocument?.documentElement;
+          quadro.setAttribute("width", String(largura));
+          quadro.style.width = `${largura}px`;
+          if (!doc) return;
+          const h = Math.max(doc.scrollHeight, 400);
+          quadro.setAttribute("height", String(h));
+          quadro.style.height = `${h}px`;
+          quadro.contentWindow?.scrollTo(0, 0);
+          aoMedir(h);
+        };
+        ajustar();
+        // a página reflui na largura nova: mede de novo depois do layout
+        window.setTimeout(() => { if (ativo) ajustar(); }, 300);
+      } catch {
+        if (ativo) setFalhou(true);
+      }
+    })();
+    return () => { ativo = false; rep?.pause(); };
+  }, [dados.data, fundo.momento_ms, largura, aoMedir]);
+
+  if (dados.isLoading) return <div className="flex h-full items-start justify-center p-10"><Loader2 className="size-6 animate-spin text-texto-2" aria-label="Carregando a tela" /></div>;
+  if (dados.isError || falhou) return <div className="p-10 text-center text-sm text-texto-2">Não foi possível montar a tela de fundo: os cliques aparecem sem ela.</div>;
+  return <div ref={palco} className="fundo-gravado pointer-events-none absolute left-0 top-0 bg-white" aria-hidden />;
 }
 
 // ---------------------------------------------------------------------------

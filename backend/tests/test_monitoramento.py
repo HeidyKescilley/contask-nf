@@ -122,6 +122,10 @@ def test_painel_so_para_admin_e_sem_o_proprio_admin(app_teste, cliente):
 
     gs = cliente.get("/api/admin/monitoramento/gravacoes").json()
     assert len(gs) == 1 and gs[0]["usuario"] == "Ana"
+    # o fundo do mapa de calor vem da gravação (a tela do cliente não abre na sessão da administração)
+    fundo = x["rota"]["fundo"]
+    assert fundo["gravacao_id"] == gs[0]["id"] and fundo["momento_ms"] > 0
+    assert cliente.get("/api/admin/monitoramento/experiencia", params={"rota": "/nunca"}).json()["rota"]["fundo"] is None
     assert cliente.get(f"/api/admin/monitoramento/gravacoes/{gs[0]['id']}").json()["eventos"] == [{"type": 4, "timestamp": 1}]
     pid = d["suporte"]["pedidos"][0]["id"]
     assert cliente.put(f"/api/admin/monitoramento/suporte/{pid}").json()["situacao"] == "resolvido"
@@ -147,3 +151,27 @@ def test_limpeza_de_gravacoes_antigas(cliente):
         db.commit()
         assert limpar_antigos(db) == 1
     assert not arq.exists()
+
+
+def test_volume_por_escritorio_e_empresa(app_teste, cliente):
+    from app.models import DocumentoDfe, Empresa, NotaEmitida
+    assert cliente.get("/api/admin/volume").status_code == 401
+    ana = _cliente_ana(app_teste, cliente)
+    assert ana.get("/api/admin/volume").status_code == 401
+    with nova_sessao() as db:
+        u = db.scalar(select(Usuario).where(Usuario.email == "ana@silva.com"))
+        emp = Empresa(escritorio_id=u.escritorio_id, cnpj="11222333000181", razao_social="Cliente Um Ltda")
+        db.add(emp)
+        db.flush()
+        for nsu in (1, 2, 3):
+            db.add(DocumentoDfe(empresa_id=emp.id, nsu=nsu, tipo_documento="NFSE"))
+        for i, (amb, sit) in enumerate([(1, "autorizada"), (1, "cancelada"), (1, "rejeitada"), (2, "autorizada")]):
+            db.add(NotaEmitida(escritorio_id=u.escritorio_id, empresa_id=emp.id, ambiente=amb, serie="1", numero=i + 1,
+                               id_dps=f"DPS{i}", situacao=sit, competencia=datetime.now().date(), descricao="x",
+                               ctribnac="171901", cnbs="113022100", cod_municipio_prestacao="5300108", valor_servico=1, autorizado_em=datetime.now(timezone.utc) if sit != "rejeitada" else None))
+        db.commit()
+    d = cliente.get("/api/admin/volume").json()
+    assert d["totais"]["xmls"] == 3 and d["totais"]["emitidas"] == 2 and d["totais"]["homologacao"] == 1
+    esc = next(e for e in d["escritorios"] if e["nome"] == "Contábil Silva")
+    assert esc["xmls"] == 3 and esc["emitidas"] == 2 and esc["emitidas_mes"] == 2
+    assert esc["empresas"][0]["nome"] == "Cliente Um Ltda" and esc["empresas"][0]["xmls"] == 3

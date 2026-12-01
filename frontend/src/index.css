@@ -166,3 +166,5 @@ html.dark[data-conta="empresa"] {
   .doc-secao h2, .doc-secao h3, .doc-secao h4 { break-after: avoid; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+.fundo-gravado .replayer-mouse { display: none; }

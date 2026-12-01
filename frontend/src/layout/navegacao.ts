@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Code2, ArrowDownToLine, Inbox, ArrowUpFromLine, Building2, FileArchive, LayoutDashboard, ReceiptText, Settings, ShieldCheck, UserCog, type LucideIcon } from "lucide-react";
+import { Activity, BarChart3, Code2, Database, ArrowDownToLine, Inbox, ArrowUpFromLine, Building2, FileArchive, LayoutDashboard, ReceiptText, Settings, ShieldCheck, UserCog, type LucideIcon } from "lucide-react";
 
 export interface ItemNav {
   rota: string;
@@ -33,6 +33,7 @@ export const NAVEGACAO_EMPRESA: ItemNav[] = [
 /** Administração (ambiente separado, em /admin): gestão dos clientes, sem as telas do sistema. */
 export const NAVEGACAO_ADMIN: ItemNav[] = [
   { rota: "/admin", rotulo: "Clientes", icone: ShieldCheck, descricao: "Escritórios, usuários, plano e mensalidade" },
+  { rota: "/admin/volume", rotulo: "Volume", icone: Database, descricao: "XMLs capturados e notas emitidas" },
   { rota: "/admin/leads", rotulo: "Leads", icone: Inbox, descricao: "Pedidos de teste grátis do site" },
   { rota: "/admin/acessos", rotulo: "Acessos do site", icone: BarChart3, descricao: "Visitas, canais e conversão do site" },
   { rota: "/admin/monitoramento", rotulo: "Monitoramento", icone: Activity, descricao: "Uso da plataforma, gravações e suporte" },

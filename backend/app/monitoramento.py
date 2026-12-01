@@ -18,7 +18,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import (
-    BuscaJob, Certificado, Empresa, Escritorio, Exportacao, NotaEmitida, PedidoSuporte, PesquisaResposta,
+    BuscaJob, Certificado, Empresa, Escritorio, Exportacao, Gravacao, NotaEmitida, PedidoSuporte, PesquisaResposta,
     UsoEvento, Usuario,
 )
 
@@ -405,8 +405,37 @@ def experiencia(b: Base, rota: str | None = None) -> dict:
             # % das visitas que chegaram a cada profundidade
             "rolagem": [{"ate": p, "pct": _pct(sum(1 for x in rol if x >= p), len(rol))} for p in range(0, 101, 10)],
             "visitas_rolagem": len(rol),
+            "fundo": fundo_da_rota(b, rota),
         }
     return saida
+
+
+def fundo_da_rota(b: Base, rota: str) -> dict | None:
+    """Momento de uma gravação em que a tela estava aberta: é o fundo do mapa de calor (layout real, texto
+    mascarado). A tela do cliente não abre dentro da administração: as sessões são separadas."""
+    gravadas = {g.sessao: g for g in b.db.scalars(select(Gravacao).where(Gravacao.iniciado_em >= b.inicio))}
+    if not gravadas:
+        return None
+    por_sessao: dict[str, list[UsoEvento]] = defaultdict(list)
+    for e in b.periodo:
+        if e.tipo == "pagina" and e.sessao in gravadas:
+            por_sessao[e.sessao].append(e)
+    candidatos = []
+    for sessao_id, evs in por_sessao.items():
+        evs.sort(key=lambda e: _utc(e.momento))
+        for i, e in enumerate(evs):
+            if e.nome != rota:
+                continue
+            ini = _utc(e.momento)
+            prox = next((_utc(x.momento) for x in evs[i + 1:] if x.nome != rota), None)
+            ficou = (prox - ini).total_seconds() if prox else 60.0
+            # espera a tela carregar (até 3 s), sem passar da troca de tela
+            momento = ini + timedelta(seconds=max(0.5, min(3.0, ficou - 0.5)))
+            candidatos.append((ficou >= 3, momento, gravadas[sessao_id].id))
+    if not candidatos:
+        return None
+    _, momento, gid = max(candidatos)
+    return {"gravacao_id": gid, "momento_ms": int(momento.timestamp() * 1000)}
 
 
 # ---------------------------------------------------------------------------

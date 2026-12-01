@@ -20,9 +20,11 @@ from app.core import autenticacao as auth
 from app.core import escritorios as regras
 from app.core.config import config
 from app.core.db import sessao
-from app.core.uso import xmls_no_mes
+from app.core.uso import inicio_do_mes, xmls_no_mes
 from app.api.auth import TrocaSenha
-from app.models import Empresa, Escritorio, EscritorioEvento, SessaoUsuario, Usuario
+from app.models import (
+    BuscaJob, DocumentoDfe, Empresa, Escritorio, EscritorioEvento, NotaEmitida, SessaoUsuario, Usuario,
+)
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -368,3 +370,48 @@ def remover_administrador(usuario_id: int, db: Session = Depends(sessao), adm: U
     db.execute(delete(SessaoUsuario).where(SessaoUsuario.usuario_id == u.id, SessaoUsuario.area == "admin"))
     db.commit()
     return _usuario_out(u)
+
+
+# --- Volume: XMLs capturados do ADN e notas emitidas pelo Contask NF ----------------------------
+
+EMITIDAS = ("autorizada", "cancelada", "substituida")  # passaram pela Sefin/ISSNet e viraram NFS-e
+
+
+@router.get("/volume")
+def volume(db: Session = Depends(sessao), _adm: Usuario = Depends(exigir_admin)):
+    """Contadores por escritório e por empresa. XMLs = documentos recebidos do ADN (notas e eventos);
+    no mês = recebidos nas buscas do mês (o que conta para o plano). Emitidas = NFS-e geradas pelo
+    Contask NF em produção (autorizadas, depois canceladas ou substituídas); homologação à parte."""
+    ini = inicio_do_mes()
+
+    def por_empresa(consulta) -> dict[int, int]:
+        return {k: int(v or 0) for k, v in db.execute(consulta).all()}
+
+    xmls = por_empresa(select(DocumentoDfe.empresa_id, func.count()).group_by(DocumentoDfe.empresa_id))
+    xmls_mes = por_empresa(select(BuscaJob.empresa_id, func.sum(BuscaJob.docs_recebidos))
+                           .where(BuscaJob.tipo == "incremental", BuscaJob.iniciado_em >= ini).group_by(BuscaJob.empresa_id))
+    emitida = NotaEmitida.situacao.in_(EMITIDAS)
+    emitidas = por_empresa(select(NotaEmitida.empresa_id, func.count())
+                           .where(emitida, NotaEmitida.ambiente == 1).group_by(NotaEmitida.empresa_id))
+    emitidas_mes = por_empresa(select(NotaEmitida.empresa_id, func.count())
+                               .where(emitida, NotaEmitida.ambiente == 1, NotaEmitida.autorizado_em >= ini)
+                               .group_by(NotaEmitida.empresa_id))
+    homologacao = por_empresa(select(NotaEmitida.empresa_id, func.count())
+                              .where(emitida, NotaEmitida.ambiente != 1).group_by(NotaEmitida.empresa_id))
+    campos = {"xmls": xmls, "xmls_mes": xmls_mes, "emitidas": emitidas, "emitidas_mes": emitidas_mes,
+              "homologacao": homologacao}
+
+    empresas: dict[int, list[dict]] = {}
+    for emp in db.scalars(select(Empresa).order_by(Empresa.razao_social)):
+        linha = {"id": emp.id, "nome": emp.razao_social, "cnpj": emp.cnpj, **{k: v.get(emp.id, 0) for k, v in campos.items()}}
+        empresas.setdefault(emp.escritorio_id, []).append(linha)
+
+    def somar(linhas: list[dict]) -> dict:
+        return {k: sum(x[k] for x in linhas) for k in campos}
+
+    escritorios = []
+    for e in db.scalars(select(Escritorio).order_by(Escritorio.nome)):
+        lista = sorted(empresas.get(e.id, []), key=lambda x: (-x["xmls"] - x["emitidas"], x["nome"]))
+        escritorios.append({"id": e.id, "nome": e.nome, "tipo": e.tipo, "situacao": e.situacao, **somar(lista), "empresas": lista})
+    escritorios.sort(key=lambda x: (-x["xmls"] - x["emitidas"], x["nome"]))
+    return {"totais": somar(escritorios), "inicio_mes": ini, "escritorios": escritorios}

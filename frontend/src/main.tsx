@@ -22,6 +22,7 @@ import { Administracao } from "@/features/admin/Administracao";
 import { Acessos } from "@/features/admin/Acessos";
 import { Leads } from "@/features/admin/Leads";
 import { Monitoramento } from "@/features/admin/Monitoramento";
+import { Volume } from "@/features/admin/Volume";
 import { Administradores } from "@/features/admin/Administradores";
 import { Notificacoes } from "@/layout/Notificacoes";
 import {
@@ -56,6 +57,7 @@ const rotas = createBrowserRouter([
     element: <ProtegidoAdmin><EstruturaAdmin /></ProtegidoAdmin>,
     children: [
       { index: true, element: <Administracao /> },
+      { path: "volume", element: <Volume /> },
       { path: "leads", element: <Leads /> },
       { path: "acessos", element: <Acessos /> },
       { path: "monitoramento", element: <Monitoramento /> },
