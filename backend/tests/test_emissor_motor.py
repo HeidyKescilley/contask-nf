@@ -46,6 +46,16 @@ def _assinada(d):
     return raiz
 
 
+def test_dh_emissao_um_pouco_no_passado_sem_passar_da_competencia():
+    """E0008: o relógio da Sefin fica uns segundos atrás do nosso; dhEmi sai 1 minuto antes, mas nunca antes
+    do dia da competência (dCompet <= data do dhEmi)."""
+    raiz = montar(_dados())
+    assert raiz[0].find("n:dhEmi", NS).text == "2026-11-09T09:59:00-03:00"
+    d = _dados()
+    d.emitido_em = datetime(2026, 11, 9, 0, 0, 30, tzinfo=BRASILIA)
+    assert montar(d)[0].find("n:dhEmi", NS).text == "2026-11-09T00:00:00-03:00"
+
+
 @pytest.mark.parametrize("amb", [RESTRITA, PRODUCAO])
 def test_dps_valida_no_xsd_dos_dois_ambientes(amb):
     raiz = _assinada(_dados(amb))

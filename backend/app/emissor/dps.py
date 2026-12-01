@@ -302,10 +302,18 @@ def _e(pai, tag, texto=None):
     return el
 
 
+def _dh_emissao(d: DadosDps, margem: timedelta) -> datetime:
+    """dhEmi um pouco no passado: o relógio da Sefin Nacional e o do ISSNet ficam alguns segundos atrás do
+    nosso, e um dhEmi "no futuro" para eles volta E0008. Nunca antes do dia da competência (dCompet <= dhEmi)."""
+    agora = (d.emitido_em or datetime.now(BRASILIA)).astimezone(BRASILIA).replace(microsecond=0)
+    inicio_competencia = datetime.combine(d.competencia, datetime.min.time(), BRASILIA)
+    return max(agora - margem, min(agora, inicio_competencia))
+
+
 def montar(d: DadosDps, leiaute: str | None = None) -> etree._Element:
     validar(d)
     nt009 = (leiaute or leiaute_do_ambiente(d.ambiente)) == NT009
-    emitido = (d.emitido_em or datetime.now(BRASILIA)).astimezone(BRASILIA).replace(microsecond=0)
+    emitido = _dh_emissao(d, timedelta(minutes=1))
     raiz = etree.Element(f"{{{NS}}}DPS", nsmap={None: NS}, versao="1.01")
     inf = etree.SubElement(raiz, f"{{{NS}}}infDPS", Id=d.id_dps)
     _e(inf, "tpAmb", d.ambiente)
@@ -499,9 +507,7 @@ def montar_issnet(d: DadosDps) -> etree._Element:
     """DPS no leiaute do ISSNet do DF. Mesmo namespace e Id da DPS nacional; a assinatura é outra
     (assinatura.ISSNET) e o envio vai dentro de GerarNfseEnvio."""
     validar_issnet(d)
-    # O relógio do ISSNet de produção estava atrás do nosso: dhEmi "no futuro" volta E0008
-    emitido = ((d.emitido_em or datetime.now(BRASILIA)).astimezone(BRASILIA).replace(microsecond=0)
-               - timedelta(minutes=2))
+    emitido = _dh_emissao(d, timedelta(minutes=2))
     raiz = etree.Element(f"{{{NS}}}DPS", nsmap={None: NS}, versao="1.01")
     inf = etree.SubElement(raiz, f"{{{NS}}}infDPS", Id=d.id_dps)
     _e(inf, "tpAmb", d.ambiente)
