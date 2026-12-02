@@ -379,7 +379,8 @@ EMITIDAS = ("autorizada", "cancelada", "substituida")  # passaram pela Sefin/ISS
 
 @router.get("/volume")
 def volume(db: Session = Depends(sessao), _adm: Usuario = Depends(exigir_admin)):
-    """Contadores por escritório e por empresa. XMLs = documentos recebidos do ADN (notas e eventos);
+    """Contadores no total e por escritório (sem a lista de empresas: são clientes dos
+    nossos clientes). XMLs = documentos recebidos do ADN (notas e eventos);
     no mês = recebidos nas buscas do mês (o que conta para o plano). Emitidas = NFS-e geradas pelo
     Contask NF em produção (autorizadas, depois canceladas ou substituídas); homologação à parte."""
     ini = inicio_do_mes()
@@ -401,17 +402,18 @@ def volume(db: Session = Depends(sessao), _adm: Usuario = Depends(exigir_admin))
     campos = {"xmls": xmls, "xmls_mes": xmls_mes, "emitidas": emitidas, "emitidas_mes": emitidas_mes,
               "homologacao": homologacao}
 
-    empresas: dict[int, list[dict]] = {}
-    for emp in db.scalars(select(Empresa).order_by(Empresa.razao_social)):
-        linha = {"id": emp.id, "nome": emp.razao_social, "cnpj": emp.cnpj, **{k: v.get(emp.id, 0) for k, v in campos.items()}}
-        empresas.setdefault(emp.escritorio_id, []).append(linha)
+    # só o total por escritório: nome e CNPJ das empresas (clientes dos nossos clientes) não saem daqui
+    empresas: dict[int, list[int]] = {}
+    for emp_id, esc_id in db.execute(select(Empresa.id, Empresa.escritorio_id)).all():
+        empresas.setdefault(esc_id, []).append(emp_id)
 
     def somar(linhas: list[dict]) -> dict:
         return {k: sum(x[k] for x in linhas) for k in campos}
 
     escritorios = []
     for e in db.scalars(select(Escritorio).order_by(Escritorio.nome)):
-        lista = sorted(empresas.get(e.id, []), key=lambda x: (-x["xmls"] - x["emitidas"], x["nome"]))
-        escritorios.append({"id": e.id, "nome": e.nome, "tipo": e.tipo, "situacao": e.situacao, **somar(lista), "empresas": lista})
+        ids = empresas.get(e.id, [])
+        conta = {k: sum(v.get(i, 0) for i in ids) for k, v in campos.items()}
+        escritorios.append({"id": e.id, "nome": e.nome, "tipo": e.tipo, "situacao": e.situacao, "empresas": len(ids), **conta})
     escritorios.sort(key=lambda x: (-x["xmls"] - x["emitidas"], x["nome"]))
     return {"totais": somar(escritorios), "inicio_mes": ini, "escritorios": escritorios}

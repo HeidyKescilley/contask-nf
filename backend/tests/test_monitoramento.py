@@ -174,4 +174,5 @@ def test_volume_por_escritorio_e_empresa(app_teste, cliente):
     assert d["totais"]["xmls"] == 3 and d["totais"]["emitidas"] == 2 and d["totais"]["homologacao"] == 1
     esc = next(e for e in d["escritorios"] if e["nome"] == "Contábil Silva")
     assert esc["xmls"] == 3 and esc["emitidas"] == 2 and esc["emitidas_mes"] == 2
-    assert esc["empresas"][0]["nome"] == "Cliente Um Ltda" and esc["empresas"][0]["xmls"] == 3
+    assert esc["empresas"] == 1  # só a quantidade: nome e CNPJ das empresas não aparecem
+    assert "Cliente Um" not in str(d) and "11222333000181" not in str(d)
