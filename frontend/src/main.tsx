@@ -24,6 +24,10 @@ import { Leads } from "@/features/admin/Leads";
 import { Monitoramento } from "@/features/admin/Monitoramento";
 import { Volume } from "@/features/admin/Volume";
 import { Administradores } from "@/features/admin/Administradores";
+import { AssistenteIA } from "@/features/admin/AssistenteIA";
+import { ErrosEmissao } from "@/features/admin/ErrosEmissao";
+import { Assistente } from "@/features/assistente/Assistente";
+import { Perfil } from "@/features/assistente/Perfil";
 import { Notificacoes } from "@/layout/Notificacoes";
 import {
   CertificadoApi, ChavesApi, DocumentacaoDesenvolvedor, EnvioMensalXmls, InicioDesenvolvedor, PadroesApi, RegistroChamadas,
@@ -60,6 +64,8 @@ const rotas = createBrowserRouter([
       { path: "volume", element: <Volume /> },
       { path: "leads", element: <Leads /> },
       { path: "acessos", element: <Acessos /> },
+      { path: "erros", element: <ErrosEmissao /> },
+      { path: "assistente", element: <AssistenteIA /> },
       { path: "monitoramento", element: <Monitoramento /> },
       { path: "administradores", element: <Administradores /> },
       { path: "*", element: <NaoEncontrada /> },
@@ -88,6 +94,8 @@ const rotas = createBrowserRouter([
       { path: "contabilidade", element: <AssistenteContabilidade /> },
       { path: "minha-empresa", element: <MinhaEmpresa /> },
       { path: "configuracoes", element: <Configuracoes /> },
+      { path: "assistente", element: <Assistente /> },
+      { path: "perfil", element: <Perfil /> },
       { path: "desenvolvedor", element: <InicioDesenvolvedor /> },
       { path: "desenvolvedor/chaves", element: <ChavesApi /> },
       { path: "desenvolvedor/certificado", element: <CertificadoApi /> },

@@ -1,0 +1,168 @@
+"""Conversa do chat: confere acesso e limites, chama a LLM, roda as ferramentas e guarda o histórico."""
+from __future__ import annotations
+
+import json
+import logging
+import threading
+import time
+from collections import defaultdict, deque
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.assistente import configuracao, ferramentas, instrucao, provedores
+from app.models import IaConversa, IaMensagem, IaUso, Usuario, agora
+
+log = logging.getLogger("contask.assistente")
+
+HISTORICO_MAX = 30  # mensagens anteriores enviadas à LLM
+
+
+class Bloqueio(Exception):
+    """Mensagem para o usuário (acesso, limite ou falha do provedor)."""
+
+    def __init__(self, mensagem: str, status: int = 409):
+        super().__init__(mensagem)
+        self.status = status
+
+
+_janelas: dict[int, deque] = defaultdict(deque)
+_trava = threading.Lock()
+
+
+def zerar_limites() -> None:
+    with _trava:
+        _janelas.clear()
+
+
+def _por_minuto(usuario_id: int, limite: int) -> bool:
+    agora_s = time.monotonic()
+    with _trava:
+        j = _janelas[usuario_id]
+        while j and agora_s - j[0] >= 60:
+            j.popleft()
+        if len(j) >= limite:
+            return False
+        j.append(agora_s)
+        return True
+
+
+def _conferir_limites(db: Session, u: Usuario, texto: str, lim: dict) -> None:
+    if len(texto) > lim["caracteres_mensagem"]:
+        raise Bloqueio(f"Mensagem longa demais (máximo de {lim['caracteres_mensagem']} caracteres).", 422)
+    dia = agora() - timedelta(days=1)
+    n = db.scalar(select(func.count()).select_from(IaUso).where(IaUso.usuario_id == u.id, IaUso.criado_em >= dia)) or 0
+    if n >= lim["mensagens_dia"]:
+        raise Bloqueio("Você chegou ao limite de mensagens do dia no assistente. Tente amanhã.", 429)
+    from app.core.uso import inicio_do_mes
+    tokens = db.scalar(select(func.coalesce(func.sum(IaUso.tokens_entrada + IaUso.tokens_saida), 0)).where(
+        IaUso.escritorio_id == u.escritorio_id, IaUso.criado_em >= inicio_do_mes())) or 0
+    if tokens >= lim["tokens_mes_escritorio"]:
+        raise Bloqueio("A conta chegou ao limite mensal do assistente. Fale com o suporte.", 429)
+    if not _por_minuto(u.id, lim["mensagens_minuto"]):
+        raise Bloqueio("Muitas mensagens seguidas. Espere um minuto.", 429)
+
+
+def _historico(db: Session, conversa_id: int, ate_id: int) -> list[tuple[str, str]]:
+    msgs = list(db.scalars(select(IaMensagem).where(IaMensagem.conversa_id == conversa_id, IaMensagem.id < ate_id,
+                                                    IaMensagem.papel.in_(("usuario", "assistente", "resumo")))
+                           .order_by(IaMensagem.id.desc()).limit(HISTORICO_MAX)))
+    saida = []
+    for m in reversed(msgs):
+        if m.papel == "usuario":
+            saida.append(("user", m.texto))
+        elif m.papel == "resumo":
+            saida.append(("assistant", f"[Resumo mostrado pelo sistema]\n{m.texto}"))
+        else:
+            saida.append(("assistant", m.texto))
+    return saida
+
+
+def _contexto_do_dia() -> str:
+    from app.emissor.dps import BRASILIA
+    return f"\n\nHoje é {datetime.now(BRASILIA):%d/%m/%Y}."
+
+
+def responder(db: Session, u: Usuario, conversa: IaConversa, texto: str) -> list[IaMensagem]:
+    """Recebe a mensagem do usuário e devolve as mensagens novas (resumos do servidor e a resposta)."""
+    motivo = configuracao.motivo_chat(db, u)
+    if motivo:
+        raise Bloqueio(motivo, 403)
+    cfg = configuracao.obter(db)
+    lim = configuracao.limites(cfg)
+    texto = (texto or "").strip()
+    if not texto:
+        raise Bloqueio("Escreva uma mensagem.", 422)
+    _conferir_limites(db, u, texto, lim)
+
+    pergunta = IaMensagem(conversa_id=conversa.id, papel="usuario", texto=texto)
+    db.add(pergunta)
+    if not conversa.titulo:
+        conversa.titulo = texto[:80]
+    conversa.atualizado_em = agora()
+    db.commit()
+
+    ctx = ferramentas.Contexto(db=db, escritorio_id=u.escritorio_id, usuario_id=u.id, canal="chat",
+                               conversa_id=conversa.id)
+    historico = _historico(db, conversa.id, pergunta.id) + [("user", texto)]
+    sistema = instrucao.SISTEMA + _contexto_do_dia()
+    defs = ferramentas.definicoes("chat")
+    uso = IaUso(escritorio_id=u.escritorio_id, usuario_id=u.id, canal="chat", provedor=cfg.provedor, modelo=cfg.modelo,
+                tokens_entrada=0, tokens_saida=0, ferramentas=0)
+
+    def abrir(provedor: str, modelo: str, esforco: str | None):
+        chave = configuracao.chave(db, provedor)
+        if not chave:
+            raise provedores.ErroProvedor("Provedor sem chave.")
+        return provedores.fabrica_dialogo(provedor, chave, modelo, esforco, sistema, defs, list(historico))
+
+    resposta, ferramentas_usadas = "", 0
+    try:
+        try:
+            dialogo = abrir(cfg.provedor, cfg.modelo, cfg.esforco)
+            passo = dialogo.passo()
+        except provedores.ErroProvedor as ex:
+            if not (cfg.provedor_reserva and cfg.modelo_reserva):
+                raise
+            log.warning("Modelo principal falhou (%s); usando o reserva.", ex)
+            uso.provedor, uso.modelo = cfg.provedor_reserva, cfg.modelo_reserva
+            dialogo = abrir(cfg.provedor_reserva, cfg.modelo_reserva, None)
+            passo = dialogo.passo()
+        while True:
+            uso.tokens_entrada += passo.tokens_entrada
+            uso.tokens_saida += passo.tokens_saida
+            if not passo.chamadas:
+                resposta = passo.texto
+                break
+            if ferramentas_usadas + len(passo.chamadas) > lim["ferramentas_mensagem"]:
+                resposta = "Não consegui concluir o pedido. Pode reformular em partes menores?"
+                break
+            itens = []
+            for c in passo.chamadas:
+                ferramentas_usadas += 1
+                r = ferramentas.executar(ctx, c.nome, c.args)
+                itens.append((c.id, json.dumps(r, ensure_ascii=False, default=str)))
+            dialogo.resultados(itens)
+            passo = dialogo.passo()
+    except provedores.ErroProvedor as ex:
+        db.rollback()
+        uso.erro = str(ex)[:300]
+        resposta = ""
+    uso.ferramentas = ferramentas_usadas
+    db.add(uso)
+    if uso.erro:
+        final = IaMensagem(conversa_id=conversa.id, papel="aviso",
+                           texto="O assistente está com instabilidade agora. Tente de novo em instantes.")
+    else:
+        dados = {"notas": ctx.anexos} if ctx.anexos else None
+        final = IaMensagem(conversa_id=conversa.id, papel="assistente", texto=resposta or "Pronto.", dados=dados)
+    db.add(final)
+    conversa.atualizado_em = agora()
+    db.commit()
+    return [*ctx.resumos, final]
+
+
+def mensagem_out(m: IaMensagem) -> dict:
+    criado = m.criado_em.replace(tzinfo=m.criado_em.tzinfo or timezone.utc) if m.criado_em else None
+    return {"id": m.id, "papel": m.papel, "texto": m.texto, "dados": m.dados, "criado_em": criado}

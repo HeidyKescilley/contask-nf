@@ -503,6 +503,13 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
                 {nota.erros.map((e, i) => <li key={i}><span className="font-mono">{e.codigo}</span>: {e.descricao}{e.complemento && ` (${e.complemento})`}</li>)}
               </ul>
             ) : <p className="mt-1">{nota.mensagem}</p>}
+            {nota.ajuda?.map((a) => (
+              <div key={a.codigo} className="mt-2 rounded-lg bg-superficie/70 px-3 py-2">
+                <p className="font-medium">Como resolver ({a.codigo}): {a.titulo}</p>
+                <p className="mt-0.5 text-texto-2">{a.causa}</p>
+                <p className="mt-0.5">{a.solucao}</p>
+              </div>
+            ))}
             <p className="mt-2 text-texto-2">Corrija abaixo e envie de novo: a nota usa o mesmo número da DPS.</p>
           </Aviso>
         )}

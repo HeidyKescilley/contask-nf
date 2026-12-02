@@ -1,6 +1,7 @@
 import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Dica } from "@/components/ui/tooltip";
+import { useEstadoAssistente } from "@/features/assistente/estado";
 import { useContaEmpresa } from "@/lib/sessao";
 import { cn, useCelular } from "@/lib/utils";
 import { type ItemNav, NAVEGACAO, NAVEGACAO_EMPRESA } from "./navegacao";
@@ -18,7 +19,8 @@ export function BarraLateral({ recolhida: recolhidaDesktop, alternar, aberta, fe
   // Rota ativa calculada aqui: o Slot do tooltip não aceita className em forma de função.
   const { search, pathname } = useLocation();
   const base = useContaEmpresa() ? NAVEGACAO_EMPRESA : NAVEGACAO;
-  const itens = itensFixos ?? base;
+  const assistente = useEstadoAssistente(!itensFixos);
+  const itens = itensFixos ?? base.filter((i) => !i.assistente || assistente.data?.disponivel);
   return (
     <>
     {celular && aberta && <div className="fixed inset-0 z-40 bg-black/40" onClick={fechar} aria-hidden />}

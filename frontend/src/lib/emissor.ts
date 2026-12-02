@@ -261,6 +261,8 @@ export function mascararCep(v: string | null | undefined) {
 export type SituacaoEmitida = "enviando" | "autorizada" | "rejeitada" | "pendente" | "cancelada";
 
 export interface ErroSefin { codigo: string | null; descricao: string | null; complemento: string | null }
+/** Solução do catálogo de erros conhecidos (monitor de erros de emissão). */
+export interface AjudaErro { codigo: string; titulo: string; causa: string; solucao: string; quem: string }
 
 export interface NotaEmitida {
   comercio_exterior?: ComercioExterior | null;
@@ -302,6 +304,7 @@ export interface NotaEmitida {
   valor_iss: number | null;
   valor_liquido: number | null;
   erros: ErroSefin[];
+  ajuda?: AjudaErro[];
   mensagem: string | null;
   motivo_cancelamento: string | null;
   criado_em: string;

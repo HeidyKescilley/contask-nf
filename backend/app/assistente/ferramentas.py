@@ -1,0 +1,640 @@
+"""Ferramentas do assistente (chat e MCP).
+
+Segurança (seção 3 do plano docs/assistente/PLANO_ASSISTENTE_IA.md):
+- O escritório e o usuário vêm só do contexto (sessão ou token do MCP). A LLM fala em CNPJ, e o CNPJ é procurado
+  dentro do escritório do contexto.
+- Só valem empresas ativas, marcadas para emitir e com certificado válido (A1 próprio ou procuração). Isso vale para
+  emitir, cancelar e também para consultar.
+- A nota só sai com a confirmação conferida pelo servidor (emitir_nota / cancelar_nota): no chat, a última mensagem do
+  usuário depois do resumo escrito pelo servidor, afirmativa pela regra fixa de confirmacao.py; no MCP, o escopo
+  "emitir" ligado no token e os limites dele. O rascunho vale 10 minutos, uma vez, com os dados iguais ao resumo.
+- Todo resultado de ferramenta é dado: o texto vindo de fora (nomes, descrições, mensagens do fisco) não é instrução.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation
+
+from fastapi import HTTPException
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.models import (
+    ApiEmpresa, Empresa, IaAuditoria, IaMensagem, IaRascunho, NotaEmitida, ServicoEmissor, Tomador, TokenMcp, agora,
+)
+
+VALIDADE_RASCUNHO = timedelta(minutes=10)
+LIMITE_LISTA = 20
+
+
+class ErroFerramenta(Exception):
+    """Mensagem curta, sem detalhe interno, devolvida à LLM."""
+
+
+@dataclass
+class Contexto:
+    db: Session
+    escritorio_id: int
+    usuario_id: int
+    canal: str                       # chat | mcp
+    conversa_id: int | None = None   # chat
+    token: TokenMcp | None = None    # mcp
+    anexos: list[dict] = field(default_factory=list)       # notas autorizadas (PDF) desta resposta
+    resumos: list[IaMensagem] = field(default_factory=list)  # resumos escritos pelo servidor no chat
+
+
+# ---------------------------------------------------------------------------
+# Formatação
+# ---------------------------------------------------------------------------
+
+def brl(v) -> str:
+    v = Decimal(str(v or 0)).quantize(Decimal("0.01"))
+    inteiro, _, cent = f"{v:,.2f}".partition(".")
+    return f"R$ {inteiro.replace(',', '.')},{cent}"
+
+
+def doc_fmt(d: str | None) -> str:
+    d = re.sub(r"\D", "", d or "")
+    if len(d) == 14:
+        return f"{d[:2]}.{d[2:5]}.{d[5:8]}/{d[8:12]}-{d[12:]}"
+    if len(d) == 11:
+        return f"{d[:3]}.{d[3:6]}.{d[6:9]}-{d[9:]}"
+    return d or "-"
+
+
+def data_fmt(d) -> str:
+    if d is None:
+        return "-"
+    if isinstance(d, datetime):
+        d = d.replace(tzinfo=d.tzinfo or timezone.utc).astimezone(timezone(timedelta(hours=-3)))
+    return d.strftime("%d/%m/%Y")
+
+
+def _data(v: str | None) -> date | None:
+    if not v:
+        return None
+    v = v.strip()
+    for f in ("%d/%m/%Y", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(v, f).date()
+        except ValueError:
+            pass
+    raise ErroFerramenta("Data inválida: use dd/mm/aaaa.")
+
+
+def _decimal(v, nome: str) -> Decimal:
+    try:
+        t = str(v).replace("R$", "").strip()
+        if "," in t:  # formato brasileiro: 1.500,50
+            t = t.replace(".", "").replace(",", ".")
+        d = Decimal(t)
+    except (InvalidOperation, ValueError):
+        raise ErroFerramenta(f"{nome} inválido.") from None
+    return d.quantize(Decimal("0.01"))
+
+
+def _hash(dados: dict) -> str:
+    return hashlib.sha256(json.dumps(dados, sort_keys=True, default=str, ensure_ascii=False).encode()).hexdigest()
+
+
+def _utc(dt: datetime | None) -> datetime | None:
+    return dt.replace(tzinfo=timezone.utc) if dt is not None and dt.tzinfo is None else dt
+
+
+# ---------------------------------------------------------------------------
+# Escopo: só empresas do escritório, ativas, emissoras e com certificado válido (próprio ou procuração)
+# ---------------------------------------------------------------------------
+
+def elegivel(db: Session, e: Empresa) -> bool:
+    from app.api.emissor import certificado_emissor
+    from app.core.certificados import situacao_validade
+    if not (e.emite_nfse and e.ativa):
+        return False
+    cert = certificado_emissor(db, e)
+    return cert is not None and situacao_validade(cert.validade) != "vencido"
+
+
+def empresas_elegiveis(ctx: Contexto) -> list[Empresa]:
+    lista = ctx.db.scalars(select(Empresa).where(Empresa.escritorio_id == ctx.escritorio_id,
+                                                 Empresa.emite_nfse.is_(True), Empresa.ativa.is_(True))
+                           .order_by(Empresa.razao_social))
+    return [e for e in lista if elegivel(ctx.db, e)]
+
+
+def _empresa(ctx: Contexto, cnpj: str | None) -> Empresa:
+    cnpj = re.sub(r"\D", "", cnpj or "")
+    if not cnpj:
+        lista = empresas_elegiveis(ctx)
+        if len(lista) == 1:
+            return lista[0]
+        raise ErroFerramenta("Informe o CNPJ da empresa prestadora (há mais de uma disponível)." if lista
+                             else "Nenhuma empresa da conta está pronta para emitir pelo assistente.")
+    e = ctx.db.scalar(select(Empresa).where(Empresa.escritorio_id == ctx.escritorio_id, Empresa.cnpj == cnpj))
+    if e is None or not elegivel(ctx.db, e):
+        raise ErroFerramenta("Empresa não encontrada ou não disponível para você.")
+    return e
+
+
+def _nota(ctx: Contexto, nota_id) -> NotaEmitida:
+    try:
+        n = ctx.db.get(NotaEmitida, int(nota_id))
+    except (TypeError, ValueError):
+        n = None
+    if n is None or n.escritorio_id != ctx.escritorio_id:
+        raise ErroFerramenta("Nota não encontrada.")
+    e = ctx.db.get(Empresa, n.empresa_id)
+    if e is None or not elegivel(ctx.db, e):
+        raise ErroFerramenta("Nota não encontrada.")
+    return n
+
+
+def _nome(e: Empresa) -> str:
+    return e.razao_social or e.nome_fantasia or e.cnpj
+
+
+# ---------------------------------------------------------------------------
+# Definições (JSON Schema). A descrição é para a LLM; os nomes nunca aparecem ao usuário.
+# ---------------------------------------------------------------------------
+
+def _obj(props: dict, obrig: list[str] | None = None) -> dict:
+    return {"type": "object", "properties": props, "required": obrig or [], "additionalProperties": False}
+
+
+S = {"type": "string"}
+CNPJ = {"type": "string", "description": "CNPJ da empresa prestadora (só números ou formatado)."}
+
+DEFINICOES: list[dict] = [
+    {"name": "listar_empresas", "description": "Lista as empresas da conta que podem emitir NFS-e pelo assistente.",
+     "schema": _obj({})},
+    {"name": "listar_servicos", "description": "Lista os serviços cadastrados de uma empresa e qual é o padrão.",
+     "schema": _obj({"cnpj_prestador": CNPJ})},
+    {"name": "buscar_tomador",
+     "description": "Procura um tomador já usado (por CPF/CNPJ ou parte do nome). Para CNPJ novo, consulta a Receita.",
+     "schema": _obj({"documento": S, "nome": S})},
+    {"name": "preparar_nota",
+     "description": "Monta e valida a nota (não emite). O sistema mostra o resumo ao usuário e guarda um rascunho "
+                    "por 10 minutos.",
+     "schema": _obj({
+         "cnpj_prestador": CNPJ,
+         "valor": {"type": "number", "description": "Valor do serviço em reais."},
+         "tomador_documento": {"type": "string", "description": "CPF ou CNPJ do tomador (vazio: sem tomador)."},
+         "tomador_nome": {"type": "string", "description": "Nome do tomador (obrigatório para CPF ou tomador novo)."},
+         "tomador_email": S,
+         "servico_id": {"type": "integer", "description": "Serviço cadastrado (listar_servicos). Vazio: o padrão."},
+         "descricao": {"type": "string", "description": "Discriminação do serviço. Vazio: a do serviço cadastrado."},
+         "competencia": {"type": "string", "description": "dd/mm/aaaa. Vazio: hoje."},
+         "desconto": {"type": "number"},
+         "iss_retido": {"type": "boolean"},
+         "aliquota_iss": {"type": "number", "description": "Só quando o ISS é retido pelo tomador."},
+         "retencoes": _obj({k: {"type": "number"} for k in ("pis", "cofins", "csll", "irrf", "inss")}),
+         "informacoes_complementares": S,
+     }, ["valor"])},
+    {"name": "emitir_nota",
+     "description": "Emite a nota preparada, só depois de o usuário confirmar o resumo em uma mensagem nova.",
+     "schema": _obj({"rascunho_id": {"type": "integer", "description": "Rascunho devolvido por preparar_nota."}})},
+    {"name": "consultar_notas", "description": "Lista as notas emitidas pelo Contask NF (mais recentes primeiro).",
+     "schema": _obj({"cnpj_prestador": CNPJ, "situacao": {"type": "string", "enum": [
+         "autorizada", "rejeitada", "pendente", "cancelada"]}, "desde": S, "ate": S, "tomador": S})},
+    {"name": "ver_nota", "description": "Detalhes de uma nota emitida pelo Contask NF.",
+     "schema": _obj({"nota_id": {"type": "integer"}}, ["nota_id"])},
+    {"name": "preparar_cancelamento",
+     "description": "Confere se a nota pode ser cancelada e mostra o resumo ao usuário (não cancela).",
+     "schema": _obj({"nota_id": {"type": "integer"},
+                     "motivo": {"type": "string", "enum": ["1", "2", "9"],
+                                "description": "1 erro na emissão, 2 serviço não prestado, 9 outros."},
+                     "justificativa": {"type": "string", "description": "De 15 a 255 caracteres."}},
+                    ["nota_id", "motivo", "justificativa"])},
+    {"name": "cancelar_nota",
+     "description": "Cancela a nota preparada, só depois de o usuário confirmar o resumo em uma mensagem nova.",
+     "schema": _obj({"rascunho_id": {"type": "integer"}})},
+    {"name": "explicar_erro", "description": "Explica um código de rejeição da Sefin ou do ISSNet e a solução.",
+     "schema": _obj({"codigo": S, "nota_id": {"type": "integer"}})},
+]
+
+ESCRITA = {"emitir_nota", "cancelar_nota"}
+
+
+def definicoes(canal: str, token: TokenMcp | None = None) -> list[dict]:
+    """No MCP, emitir e cancelar só aparecem com o escopo "emitir" ligado no token."""
+    if canal == "mcp" and not (token and token.emitir):
+        return [d for d in DEFINICOES if d["name"] not in ESCRITA]
+    return DEFINICOES
+
+
+# ---------------------------------------------------------------------------
+# Execução
+# ---------------------------------------------------------------------------
+
+def executar(ctx: Contexto, nome: str, args: dict) -> dict:
+    """Roda a ferramenta e registra na auditoria. Erros previstos voltam como {"erro": ...}."""
+    funcs = {"listar_empresas": listar_empresas, "listar_servicos": listar_servicos, "buscar_tomador": buscar_tomador,
+             "preparar_nota": preparar_nota, "emitir_nota": emitir_nota, "consultar_notas": consultar_notas,
+             "ver_nota": ver_nota, "preparar_cancelamento": preparar_cancelamento, "cancelar_nota": cancelar_nota,
+             "explicar_erro": explicar_erro}
+    f = funcs.get(nome)
+    nota_id = None
+    if f is None or nome not in {d["name"] for d in definicoes(ctx.canal, ctx.token)}:
+        res, resultado = {"erro": "Ferramenta indisponível."}, "indisponivel"
+    elif args.get("_invalido"):
+        res, resultado = {"erro": "Argumentos inválidos."}, "argumentos inválidos"
+    else:
+        try:
+            res = f(ctx, **{k: v for k, v in (args or {}).items() if v is not None})
+            resultado = res.pop("_auditoria", "ok")
+            nota_id = res.get("nota_id")
+        except ErroFerramenta as ex:
+            res, resultado = {"erro": str(ex)}, f"recusado: {ex}"
+        except TypeError:
+            ctx.db.rollback()
+            res, resultado = {"erro": "Argumentos inválidos."}, "argumentos inválidos"
+    try:
+        ctx.db.add(IaAuditoria(escritorio_id=ctx.escritorio_id, usuario_id=ctx.usuario_id, canal=ctx.canal,
+                               conversa_id=ctx.conversa_id, token_id=ctx.token.id if ctx.token else None,
+                               ferramenta=nome[:40], entrada=_resumo_entrada(args), resultado=str(resultado)[:300],
+                               nota_id=nota_id if isinstance(nota_id, int) else None))
+        ctx.db.commit()
+    except Exception:  # noqa: BLE001
+        ctx.db.rollback()
+    return res
+
+
+def _resumo_entrada(args: dict) -> dict:
+    """Entrada da auditoria sem texto longo (descrição e informações ficam só com o tamanho)."""
+    saida = {}
+    for k, v in (args or {}).items():
+        if isinstance(v, str) and len(v) > 60:
+            saida[k] = f"<{len(v)} caracteres>"
+        else:
+            saida[k] = v
+    return saida
+
+
+def listar_empresas(ctx: Contexto) -> dict:
+    from app.api.emissor import config_prestador, emite_por_procuracao, certificado_emissor
+    from app.emissor import motor
+    saida = []
+    for e in empresas_elegiveis(ctx):
+        cfg = config_prestador(ctx.db, e)
+        cert = certificado_emissor(ctx.db, e)
+        saida.append({
+            "cnpj": doc_fmt(e.cnpj), "nome": _nome(e), "nome_fantasia": e.nome_fantasia,
+            "ambiente": "produção (com valor fiscal)" if motor.ambiente(cfg) == 1 else "homologação (sem valor fiscal)",
+            "canal": "ISSNet do DF" if motor.canal(cfg) == motor.ISSNET_DF else "Sefin Nacional",
+            "certificado": "procuração" if emite_por_procuracao(ctx.db, e) else "próprio",
+            "certificado_validade": data_fmt(cert.validade) if cert else None,
+        })
+    ctx.db.rollback()  # config_prestador pode criar a configuração em memória
+    return {"empresas": saida}
+
+
+def listar_servicos(ctx: Contexto, cnpj_prestador: str | None = None) -> dict:
+    from app.emissor.tabelas import formatar_ctribnac
+    e = _empresa(ctx, cnpj_prestador)
+    pad = ctx.db.get(ApiEmpresa, e.id)
+    lista = ctx.db.scalars(select(ServicoEmissor).where(ServicoEmissor.empresa_id == e.id,
+                                                        ServicoEmissor.ativo.is_(True)).order_by(ServicoEmissor.descricao))
+    servs = list(lista)
+    padrao = pad.servico_id if pad and pad.servico_id else (servs[0].id if len(servs) == 1 else None)
+    return {"empresa": _nome(e), "servicos": [
+        {"servico_id": s.id, "descricao": s.descricao[:300], "codigo": formatar_ctribnac(s.ctribnac),
+         "padrao": s.id == padrao} for s in servs]}
+
+
+def buscar_tomador(ctx: Contexto, documento: str | None = None, nome: str | None = None) -> dict:
+    doc = re.sub(r"\D", "", documento or "")
+    if doc:
+        t = ctx.db.scalar(select(Tomador).where(Tomador.escritorio_id == ctx.escritorio_id, Tomador.documento == doc))
+        if t is not None:
+            return {"tomadores": [_tomador_out(t)]}
+        if len(doc) == 14:
+            from app.api.emissor import tomador_da_brasilapi
+            from app.core import brasilapi
+            try:
+                d = tomador_da_brasilapi(brasilapi.consultar(doc)["bruto"])
+            except Exception:  # noqa: BLE001
+                return {"tomadores": [], "aviso": "Tomador novo e a consulta à Receita falhou: peça o nome."}
+            return {"tomadores": [], "receita": {"documento": doc_fmt(doc), "nome": d.get("nome"),
+                                                 "municipio": d.get("municipio"), "uf": d.get("uf")}}
+        return {"tomadores": [], "aviso": "Tomador não encontrado. Para CPF, peça o nome."}
+    if nome and len(nome.strip()) >= 3:
+        lista = ctx.db.scalars(select(Tomador).where(Tomador.escritorio_id == ctx.escritorio_id,
+                                                     Tomador.nome.ilike(f"%{nome.strip()[:60]}%")).limit(5))
+        return {"tomadores": [_tomador_out(t) for t in lista]}
+    raise ErroFerramenta("Informe o CPF/CNPJ ou parte do nome do tomador (3 letras ou mais).")
+
+
+def _tomador_out(t: Tomador) -> dict:
+    return {"documento": doc_fmt(t.documento) if not t.documento.startswith("EX") else "exterior", "nome": t.nome,
+            "municipio": t.municipio, "uf": t.uf, "email": t.email}
+
+
+def _servico(ctx: Contexto, e: Empresa, servico_id) -> ServicoEmissor:
+    if servico_id:
+        s = ctx.db.get(ServicoEmissor, int(servico_id))
+        if s is None or s.empresa_id != e.id or not s.ativo:
+            raise ErroFerramenta("Serviço não encontrado nesta empresa.")
+        return s
+    pad = ctx.db.get(ApiEmpresa, e.id)
+    if pad and pad.servico_id:
+        s = ctx.db.get(ServicoEmissor, pad.servico_id)
+        if s is not None and s.ativo:
+            return s
+    servs = list(ctx.db.scalars(select(ServicoEmissor).where(ServicoEmissor.empresa_id == e.id,
+                                                             ServicoEmissor.ativo.is_(True)).limit(2)))
+    if len(servs) == 1:
+        return servs[0]
+    raise ErroFerramenta("A empresa tem mais de um serviço: pergunte qual usar (listar_servicos)." if servs
+                         else "A empresa não tem serviço cadastrado: cadastre em Emissor > Empresas.")
+
+
+def preparar_nota(ctx: Contexto, valor, cnpj_prestador: str | None = None, tomador_documento: str | None = None,
+                  tomador_nome: str | None = None, tomador_email: str | None = None, servico_id=None,
+                  descricao: str | None = None, competencia: str | None = None, desconto=None, iss_retido: bool = False,
+                  aliquota_iss=None, retencoes: dict | None = None, informacoes_complementares: str | None = None) -> dict:
+    from app.api.emissor import EmissaoIn, _entrada
+    from app.api.publica import TomadorApiIn, _tomador
+    from app.emissor import validacao
+    from app.emissor.envio_mensal import hoje
+    db = ctx.db
+    e = _empresa(ctx, cnpj_prestador)
+    s = _servico(ctx, e, servico_id)
+    v = _decimal(valor, "Valor")
+    if v <= 0:
+        raise ErroFerramenta("O valor precisa ser maior que zero.")
+    tomador = None
+    if tomador_documento or tomador_nome:
+        try:
+            t = _tomador(db, ctx.escritorio_id, TomadorApiIn(documento=tomador_documento, nome=tomador_nome,
+                                                              email=tomador_email))
+        except HTTPException as ex:
+            raise ErroFerramenta(str(ex.detail)) from None
+        except ValueError as ex:
+            raise ErroFerramenta(f"Dados do tomador inválidos: {ex}") from None
+        tomador = t.model_dump(mode="json") if t is not None else None
+    r = {k: _decimal(x, k.upper()) for k, x in (retencoes or {}).items() if x}
+    dados = {
+        "empresa_id": e.id, "servico_id": s.id, "descricao": (descricao or "").strip() or s.descricao,
+        "competencia": (_data(competencia) or hoje()).isoformat(), "valor": str(v),
+        "desconto": str(_decimal(desconto, "Desconto")) if desconto else "0", "tomador": tomador,
+        "iss_retido": bool(iss_retido), "aliquota_iss": str(_decimal(aliquota_iss, "Alíquota")) if aliquota_iss else None,
+        "ret_pis": str(r.get("pis", 0)), "ret_cofins": str(r.get("cofins", 0)), "ret_csll": str(r.get("csll", 0)),
+        "ret_irrf": str(r.get("irrf", 0)), "ret_cp": str(r.get("inss", 0)),
+        "info_complementar": (informacoes_complementares or "").strip() or None,
+    }
+    try:
+        ent = _entrada(EmissaoIn(**dados))
+    except HTTPException as ex:
+        raise ErroFerramenta(str(ex.detail)) from None
+    except ValueError as ex:
+        raise ErroFerramenta(f"Dados inválidos: {ex}") from None
+    res = validacao.validar(db, ctx.escritorio_id, ent, consultar_municipio=False)
+    erros = [i["detalhe"] for i in res["itens"] if i["situacao"] == "erro"]
+    if erros:
+        return {"pronta": False, "problemas": erros, "_auditoria": "nota com problemas"}
+    texto = resumo_emissao(db, e, s, dados, res.get("ambiente"), res.get("canal"), ctx.canal)
+    rascunho = _novo_rascunho(ctx, "emissao", dados, v)
+    _mostrar_resumo(ctx, rascunho, texto)
+    saida = {"pronta": True, "rascunho_id": rascunho.id, "resumo": texto,
+             "_auditoria": f"rascunho {rascunho.id}"}
+    if ctx.canal == "chat":
+        saida["instrucao"] = "O resumo já foi mostrado ao usuário. Peça que confira e responda sim para emitir."
+    return saida
+
+
+def resumo_emissao(db: Session, e: Empresa, s: ServicoEmissor, d: dict, ambiente: int | None, canal: str | None,
+                   canal_conversa: str) -> str:
+    from app.emissor import motor
+    from app.emissor.tabelas import formatar_ctribnac
+    t = d.get("tomador")
+    linhas = ["Confira a nota antes de emitir:",
+              f"Prestador: {_nome(e)} (CNPJ {doc_fmt(e.cnpj)})",
+              f"Tomador: {t['nome']} ({doc_fmt(t.get('documento'))})" if t else "Tomador: não identificado",
+              f"Serviço: {formatar_ctribnac(s.ctribnac)}, {(d['descricao'] or '')[:200]}",
+              f"Competência: {data_fmt(date.fromisoformat(d['competencia']))}",
+              f"Valor do serviço: {brl(d['valor'])}"]
+    if Decimal(d["desconto"] or 0):
+        linhas.append(f"Desconto: {brl(d['desconto'])}")
+    if d["iss_retido"]:
+        aliq = f" (alíquota {str(d['aliquota_iss']).replace('.', ',')}%)" if d.get("aliquota_iss") else ""
+        linhas.append(f"ISS retido pelo tomador{aliq}")
+    ret = [f"{n} {brl(d[k])}" for n, k in (("PIS", "ret_pis"), ("COFINS", "ret_cofins"), ("CSLL", "ret_csll"),
+                                            ("IRRF", "ret_irrf"), ("INSS", "ret_cp")) if Decimal(d[k] or 0)]
+    if ret:
+        linhas.append("Retenções: " + ", ".join(ret))
+    linhas.append("Ambiente: " + ("Produção (nota com valor fiscal)" if ambiente == 1
+                                  else "Homologação (sem valor fiscal)"))
+    linhas.append("Emitida por: " + ("ISSNet do DF" if canal == motor.ISSNET_DF else "Sefin Nacional"))
+    if canal_conversa == "chat":
+        linhas.append('Para emitir, responda "sim". Para mudar algo, diga o que mudar.')
+    return "\n".join(linhas)
+
+
+def _novo_rascunho(ctx: Contexto, tipo: str, dados: dict, valor: Decimal | None) -> IaRascunho:
+    db = ctx.db
+    # Rascunhos anteriores do mesmo tipo nesta conversa (ou token) deixam de valer
+    cond = (IaRascunho.conversa_id == ctx.conversa_id) if ctx.canal == "chat" else (IaRascunho.token_id == ctx.token.id)
+    for r in db.scalars(select(IaRascunho).where(cond, IaRascunho.usado_em.is_(None))):
+        r.usado_em = agora()
+    r = IaRascunho(escritorio_id=ctx.escritorio_id, usuario_id=ctx.usuario_id, tipo=tipo, dados=dados,
+                   hash=_hash(dados), valor=valor,
+                   conversa_id=ctx.conversa_id if ctx.canal == "chat" else None,
+                   token_id=ctx.token.id if ctx.token else None)
+    db.add(r)
+    db.commit()
+    return r
+
+
+def _mostrar_resumo(ctx: Contexto, r: IaRascunho, texto: str) -> None:
+    """No chat, o próprio servidor escreve o resumo na conversa (não é a LLM quem monta)."""
+    if ctx.canal != "chat":
+        return
+    m = IaMensagem(conversa_id=ctx.conversa_id, papel="resumo", texto=texto,
+                   dados={"rascunho_id": r.id, "tipo": r.tipo})
+    ctx.db.add(m)
+    ctx.db.flush()
+    r.resumo_id = m.id
+    ctx.db.commit()
+    ctx.resumos.append(m)
+
+
+def _rascunho_confirmado(ctx: Contexto, tipo: str, rascunho_id) -> IaRascunho:
+    """A trava: o rascunho certo, dentro do prazo, com os dados iguais e confirmado pelo usuário."""
+    db = ctx.db
+    if ctx.canal == "chat":
+        r = db.scalar(select(IaRascunho).where(IaRascunho.conversa_id == ctx.conversa_id, IaRascunho.tipo == tipo)
+                      .order_by(IaRascunho.id.desc()))
+    else:
+        try:
+            r = db.get(IaRascunho, int(rascunho_id)) if rascunho_id is not None else None
+        except (TypeError, ValueError):
+            r = None
+        if r is not None and (ctx.token is None or r.token_id != ctx.token.id or r.tipo != tipo):
+            r = None
+    if r is None or r.escritorio_id != ctx.escritorio_id or r.usuario_id != ctx.usuario_id:
+        raise ErroFerramenta("Não há nota preparada para confirmar. Prepare de novo.")
+    if r.usado_em is not None:
+        raise ErroFerramenta("Este rascunho já foi usado ou foi substituído. Prepare de novo.")
+    if agora() - _utc(r.criado_em) > VALIDADE_RASCUNHO:
+        raise ErroFerramenta("O rascunho venceu (10 minutos). Prepare de novo.")
+    if _hash(r.dados) != r.hash:
+        raise ErroFerramenta("Os dados mudaram depois do resumo. Prepare de novo.")
+    if ctx.canal == "chat":
+        from app.assistente.confirmacao import eh_confirmacao
+        ultima = db.scalar(select(IaMensagem).where(IaMensagem.conversa_id == ctx.conversa_id,
+                                                    IaMensagem.papel == "usuario").order_by(IaMensagem.id.desc()))
+        if r.resumo_id is None or ultima is None or ultima.id < r.resumo_id or not eh_confirmacao(ultima.texto, tipo):
+            raise ErroFerramenta("Falta a confirmação do usuário. Peça que ele confira o resumo e responda sim.")
+    else:
+        t = ctx.token
+        if t is None or not t.emitir:
+            raise ErroFerramenta("Este token não pode emitir nem cancelar. Ligue o escopo no perfil do Contask NF.")
+        if tipo == "emissao":
+            if r.valor is not None and Decimal(r.valor) > Decimal(t.valor_maximo):
+                raise ErroFerramenta(f"O valor passa do máximo por nota deste token ({brl(t.valor_maximo)}).")
+            from app.emissor.dps import BRASILIA
+            inicio = datetime.now(BRASILIA).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+            feitas = db.scalar(select(func.count()).select_from(IaRascunho).where(
+                IaRascunho.token_id == t.id, IaRascunho.tipo == "emissao", IaRascunho.nota_id.is_not(None),
+                IaRascunho.usado_em >= inicio)) or 0
+            if feitas >= t.limite_dia:
+                raise ErroFerramenta(f"Limite de {t.limite_dia} notas por dia deste token atingido.")
+    r.usado_em = agora()  # um "sim" vale para um rascunho só
+    db.commit()
+    return r
+
+
+def _nota_out(db: Session, n: NotaEmitida) -> dict:
+    from app.emissor.catalogo_erros import ajuda, ajuda_da_nota
+    e = db.get(Empresa, n.empresa_id)
+    t = n.tomador or {}
+    saida = {
+        "nota_id": n.id, "situacao": n.situacao, "numero_nfse": n.numero_nfse, "chave_acesso": n.chave,
+        "prestador": _nome(e) if e else None, "tomador": t.get("nome"),
+        "valor": brl(n.valor_servico), "valor_liquido": brl(n.valor_liquido) if n.valor_liquido is not None else None,
+        "competencia": data_fmt(n.competencia), "emitida_em": data_fmt(n.autorizado_em or n.criado_em),
+        "ambiente": "produção" if n.ambiente == 1 else "homologação", "pdf_disponivel": bool(n.xml_nfse_path),
+    }
+    if n.situacao in ("rejeitada", "pendente"):
+        saida["mensagem_do_fisco"] = (n.mensagem or "")[:500]
+        saida["solucao"] = [{"codigo": a["codigo"], "causa": a["causa"], "solucao": a["solucao"]}
+                            for a in ([ajuda("PENDENTE")] if n.situacao == "pendente" else ajuda_da_nota(n.erros))]
+    if n.situacao == "cancelada":
+        saida["cancelada_em"] = data_fmt(n.cancelado_em)
+    return saida
+
+
+def emitir_nota(ctx: Contexto, rascunho_id=None) -> dict:
+    from app.api.emissor import EmissaoIn, _entrada
+    from app.emissor import motor
+    r = _rascunho_confirmado(ctx, "emissao", rascunho_id)
+    ent = _entrada(EmissaoIn(**r.dados))
+    ent.extras["origem"] = "assistente" if ctx.canal == "chat" else "mcp"
+    try:
+        n = motor.emitir(ctx.db, ctx.escritorio_id, ctx.usuario_id, ent)
+    except motor.ErroEmissao as ex:
+        raise ErroFerramenta(str(ex)) from None
+    r.nota_id = n.id
+    ctx.db.commit()
+    if n.situacao == "autorizada":
+        ctx.anexos.append({"nota_id": n.id, "numero_nfse": n.numero_nfse})
+    return {**_nota_out(ctx.db, n), "_auditoria": f"emissão: {n.situacao}"}
+
+
+def consultar_notas(ctx: Contexto, cnpj_prestador: str | None = None, situacao: str | None = None,
+                    desde: str | None = None, ate: str | None = None, tomador: str | None = None) -> dict:
+    ids = [e.id for e in empresas_elegiveis(ctx)]
+    if cnpj_prestador:
+        ids = [_empresa(ctx, cnpj_prestador).id]
+    if not ids:
+        return {"notas": []}
+    stmt = select(NotaEmitida).where(NotaEmitida.escritorio_id == ctx.escritorio_id, NotaEmitida.empresa_id.in_(ids))
+    if situacao:
+        stmt = stmt.where(NotaEmitida.situacao == situacao)
+    d0, d1 = _data(desde), _data(ate)
+    if d0:
+        stmt = stmt.where(NotaEmitida.criado_em >= datetime.combine(d0, datetime.min.time()) + timedelta(hours=3))
+    if d1:
+        stmt = stmt.where(NotaEmitida.criado_em < datetime.combine(d1 + timedelta(days=1), datetime.min.time())
+                          + timedelta(hours=3))
+    notas = list(ctx.db.scalars(stmt.order_by(NotaEmitida.id.desc()).limit(200)))
+    if tomador:
+        alvo = tomador.lower().strip()
+        dig = re.sub(r"\D", "", tomador)
+        notas = [n for n in notas if alvo in ((n.tomador or {}).get("nome") or "").lower()
+                 or (dig and dig == (n.tomador or {}).get("documento"))]
+    return {"notas": [{"nota_id": n.id, "numero_nfse": n.numero_nfse, "situacao": n.situacao,
+                       "data": data_fmt(n.autorizado_em or n.criado_em), "tomador": (n.tomador or {}).get("nome"),
+                       "valor": brl(n.valor_servico)} for n in notas[:LIMITE_LISTA]],
+            "total_encontrado": len(notas)}
+
+
+def ver_nota(ctx: Contexto, nota_id) -> dict:
+    n = _nota(ctx, nota_id)
+    if n.situacao == "autorizada":
+        ctx.anexos.append({"nota_id": n.id, "numero_nfse": n.numero_nfse, "so_link": True})
+    return _nota_out(ctx.db, n)
+
+
+def preparar_cancelamento(ctx: Contexto, nota_id, motivo: str, justificativa: str) -> dict:
+    from app.api.emissor import certificado_proprio
+    from app.emissor import motor
+    n = _nota(ctx, nota_id)
+    if n.situacao != "autorizada" or not n.chave:
+        raise ErroFerramenta("Só dá para cancelar uma nota autorizada.")
+    if str(motivo) not in ("1", "2", "9"):
+        raise ErroFerramenta("Motivo inválido: 1 erro na emissão, 2 serviço não prestado ou 9 outros.")
+    just = " ".join((justificativa or "").split())
+    if not 15 <= len(just) <= 255:
+        raise ErroFerramenta("A justificativa precisa ter de 15 a 255 caracteres.")
+    e = ctx.db.get(Empresa, n.empresa_id)
+    if n.canal != motor.ISSNET_DF and certificado_proprio(ctx.db, e) is None:
+        raise ErroFerramenta("A Sefin não aceita cancelamento por procuração. Cancele pelo Emissor Nacional Web ou "
+                             "cadastre o certificado A1 da empresa.")
+    dados = {"nota_id": n.id, "motivo": str(motivo), "justificativa": just}
+    rot = {"1": "erro na emissão", "2": "serviço não prestado", "9": "outros"}[str(motivo)]
+    linhas = ["Confira o cancelamento:", f"Nota: nº {n.numero_nfse or '-'} de {_nome(e)}",
+              f"Tomador: {(n.tomador or {}).get('nome') or 'não identificado'}", f"Valor: {brl(n.valor_servico)}",
+              f"Motivo: {rot}", f"Justificativa: {just}",
+              "Ambiente: " + ("Produção (nota com valor fiscal)" if n.ambiente == 1 else "Homologação (sem valor fiscal)")]
+    if ctx.canal == "chat":
+        linhas.append('Para cancelar, responda "sim". O cancelamento não pode ser desfeito.')
+    texto = "\n".join(linhas)
+    r = _novo_rascunho(ctx, "cancelamento", dados, None)
+    _mostrar_resumo(ctx, r, texto)
+    return {"pronto": True, "rascunho_id": r.id, "resumo": texto, "_auditoria": f"rascunho {r.id}"}
+
+
+def cancelar_nota(ctx: Contexto, rascunho_id=None) -> dict:
+    from app.emissor import motor
+    r = _rascunho_confirmado(ctx, "cancelamento", rascunho_id)
+    n = _nota(ctx, r.dados["nota_id"])
+    try:
+        n = motor.cancelar(ctx.db, ctx.escritorio_id, n.id, r.dados["motivo"], r.dados["justificativa"])
+    except motor.ErroEmissao as ex:
+        raise ErroFerramenta(str(ex)) from None
+    r.nota_id = n.id
+    ctx.db.commit()
+    return {**_nota_out(ctx.db, n), "_auditoria": f"cancelamento: {n.situacao}"}
+
+
+def explicar_erro(ctx: Contexto, codigo: str | None = None, nota_id=None) -> dict:
+    from app.emissor.catalogo_erros import QUEM, ajuda, ajuda_da_nota
+    itens = []
+    if nota_id is not None:
+        n = _nota(ctx, nota_id)
+        itens = [ajuda("PENDENTE")] if n.situacao == "pendente" else ajuda_da_nota(n.erros)
+        if not itens and n.mensagem:
+            return {"conhecido": False, "mensagem_do_fisco": n.mensagem[:500],
+                    "orientacao": "Erro sem explicação cadastrada: o suporte do Contask já foi avisado."}
+    elif codigo:
+        a = ajuda(codigo)
+        itens = [a] if a else []
+    if not itens:
+        return {"conhecido": False, "orientacao": "Erro sem explicação cadastrada: o suporte do Contask já foi avisado."}
+    return {"conhecido": True, "erros": [{"codigo": a["codigo"], "titulo": a["titulo"], "causa": a["causa"],
+                                          "solucao": a["solucao"], "quem_resolve": QUEM.get(a["quem"], a["quem"])}
+                                         for a in itens]}

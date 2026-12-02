@@ -10,8 +10,8 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import (
-    acessos, admin, auth, buscas, dashboard, desenvolvedor, emissor, emissor_notas, empresas, exportacoes, importacao, leads,
-    monitoramento, notas, publica, sistema, uso,
+    acessos, admin, admin_assistente, admin_erros, assistente, auth, buscas, dashboard, desenvolvedor, emissor,
+    emissor_notas, empresas, exportacoes, importacao, leads, mcp, monitoramento, notas, publica, sistema, uso,
 )
 from app.core import cripto
 from app.core.config import config
@@ -104,6 +104,11 @@ def criar_app() -> FastAPI:
     app.include_router(emissor_notas.router)
     app.include_router(desenvolvedor.router)
     app.include_router(publica.router)
+    app.include_router(admin_erros.router)
+    app.include_router(admin_assistente.router)
+    app.include_router(assistente.router)
+    app.include_router(assistente.perfil)
+    app.include_router(mcp.router)
 
     @app.exception_handler(RequestValidationError)
     async def validacao(req: Request, exc: RequestValidationError):

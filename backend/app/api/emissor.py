@@ -791,6 +791,7 @@ def _nota_out(db: Session, n: NotaEmitida) -> dict:
         "ret_csll": f(n.ret_csll), "ret_irrf": f(n.ret_irrf), "ret_cp": f(n.ret_cp),
         "info_complementar": n.info_complementar, "chave": n.chave, "numero_nfse": n.numero_nfse,
         "valor_iss": f(n.valor_iss), "valor_liquido": f(n.valor_liquido), "erros": n.erros or [],
+        "ajuda": _ajuda_erros(n),
         "mensagem": n.mensagem, "motivo_cancelamento": n.motivo_cancelamento,
         "criado_em": _utc(n.criado_em), "enviado_em": _utc(n.enviado_em), "autorizado_em": _utc(n.autorizado_em),
         "cancelado_em": _utc(n.cancelado_em),
@@ -798,6 +799,14 @@ def _nota_out(db: Session, n: NotaEmitida) -> dict:
         "substitui": _ref(db, NotaEmitida.chave == n.subst_chave, n) if n.subst_chave else None,
         "substituida_por": _ref(db, NotaEmitida.id == n.substituida_por_id, n) if n.substituida_por_id else None,
     }
+
+
+def _ajuda_erros(n: NotaEmitida) -> list[dict]:
+    """Solução do catálogo de erros conhecidos para a tela Corrigir e reenviar."""
+    from app.emissor.catalogo_erros import ajuda, ajuda_da_nota
+    if n.situacao == "pendente":
+        return [ajuda("PENDENTE")]
+    return ajuda_da_nota(n.erros) if n.situacao == "rejeitada" else []
 
 
 def _ref(db: Session, cond, n: NotaEmitida) -> dict | None:

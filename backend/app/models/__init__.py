@@ -678,3 +678,165 @@ class EnvioMensalLog(Base):
     automatico: Mapped[bool] = mapped_column(Boolean, default=True)
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+# ---------------------------------------------------------------------------
+# Monitor de erros de emissão (administração). Sem dados do tomador: a mensagem é gravada com CPF/CNPJ mascarados.
+# ---------------------------------------------------------------------------
+
+class FalhaEmissao(Base):
+    """Uma rejeição (ou resultado pendente) da Sefin Nacional ou do ISSNet, por código de erro."""
+    __tablename__ = "falha_emissao"
+    __table_args__ = (Index("ix_falha_emissao_codigo_criado", "codigo", "criado_em"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"), index=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"))
+    nota_id: Mapped[int | None] = mapped_column(ForeignKey("nota_emitida.id", ondelete="SET NULL"), index=True)
+    codigo: Mapped[str] = mapped_column(String(20))
+    mensagem: Mapped[str | None] = mapped_column(Text)
+    canal: Mapped[str] = mapped_column(String(10))       # nacional | issnet_df
+    ambiente: Mapped[int] = mapped_column(Integer)
+    origem: Mapped[str] = mapped_column(String(12))      # tela | api | recorrente | assistente | mcp
+    resolvida_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # a mesma nota saiu depois
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class AcompanhamentoErro(Base):
+    """Situação e anotação da administração sobre um código de erro."""
+    __tablename__ = "acompanhamento_erro"
+    codigo: Mapped[str] = mapped_column(String(20), primary_key=True)
+    situacao: Mapped[str] = mapped_column(String(10), default="novo")  # novo | analise | resolvido
+    anotacao: Mapped[str | None] = mapped_column(Text)
+    alertado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+# ---------------------------------------------------------------------------
+# Assistente de emissão (chat, MCP). A LLM é configurada pela administração; as chaves ficam cifradas.
+# ---------------------------------------------------------------------------
+
+class IaProvedor(Base):
+    """Chave de um provedor de LLM (openai | anthropic | xai | deepseek | openrouter), cifrada com a chave-mestra."""
+    __tablename__ = "ia_provedor"
+    id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    chave_cifrada: Mapped[str | None] = mapped_column(Text)
+    final_chave: Mapped[str | None] = mapped_column(String(8))
+    teste_ok: Mapped[bool | None] = mapped_column(Boolean)
+    teste_msg: Mapped[str | None] = mapped_column(Text)
+    testado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class IaConfig(Base):
+    """Configuração única do assistente (id = 1)."""
+    __tablename__ = "ia_config"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ligado: Mapped[bool] = mapped_column(Boolean, default=False)
+    provedor: Mapped[str | None] = mapped_column(String(20))
+    modelo: Mapped[str | None] = mapped_column(String(120))
+    esforco: Mapped[str | None] = mapped_column(String(10))
+    provedor_reserva: Mapped[str | None] = mapped_column(String(20))
+    modelo_reserva: Mapped[str | None] = mapped_column(String(120))
+    liberar_todos: Mapped[bool] = mapped_column(Boolean, default=False)
+    liberar_teste: Mapped[bool] = mapped_column(Boolean, default=False)
+    escritorios: Mapped[list | None] = mapped_column(JSON)  # escritórios liberados quando não é para todos
+    limites: Mapped[dict | None] = mapped_column(JSON)
+    precos: Mapped[dict | None] = mapped_column(JSON)       # {modelo: [entrada, saída]} em US$ por milhão de tokens
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class IaUsuario(Base):
+    """Preferência do usuário: assistente ligado ou não para si."""
+    __tablename__ = "ia_usuario"
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuario.id", ondelete="CASCADE"), primary_key=True)
+    ligado: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class IaConversa(Base):
+    __tablename__ = "ia_conversa"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"), index=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuario.id", ondelete="CASCADE"), index=True)
+    canal: Mapped[str] = mapped_column(String(10), default="chat")
+    titulo: Mapped[str | None] = mapped_column(String(120))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class IaMensagem(Base):
+    """usuario | assistente | resumo (escrito pelo servidor) | aviso (erro ou bloqueio)."""
+    __tablename__ = "ia_mensagem"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    conversa_id: Mapped[int] = mapped_column(ForeignKey("ia_conversa.id", ondelete="CASCADE"), index=True)
+    papel: Mapped[str] = mapped_column(String(12))
+    texto: Mapped[str] = mapped_column(Text)
+    dados: Mapped[dict | None] = mapped_column(JSON)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class TokenMcp(Base):
+    """Token pessoal do MCP. Só o SHA-256 fica gravado; o token aparece uma vez."""
+    __tablename__ = "token_mcp"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuario.id", ondelete="CASCADE"), index=True)
+    escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"))
+    nome: Mapped[str] = mapped_column(String(80))
+    prefixo: Mapped[str] = mapped_column(String(20))
+    hash: Mapped[str] = mapped_column(String(64), unique=True)
+    emitir: Mapped[bool] = mapped_column(Boolean, default=False)  # emitir e cancelar (desligado por padrão)
+    limite_dia: Mapped[int] = mapped_column(Integer, default=10)
+    valor_maximo: Mapped[Decimal] = mapped_column(Numeric(15, 2), default=Decimal("5000"))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    ultimo_uso_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revogado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class IaRascunho(Base):
+    """Nota (ou cancelamento) preparada pelo assistente, à espera da confirmação. Vale 10 minutos e uma vez."""
+    __tablename__ = "ia_rascunho"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"))
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuario.id", ondelete="CASCADE"))
+    conversa_id: Mapped[int | None] = mapped_column(ForeignKey("ia_conversa.id", ondelete="CASCADE"), index=True)
+    token_id: Mapped[int | None] = mapped_column(ForeignKey("token_mcp.id", ondelete="CASCADE"), index=True)
+    tipo: Mapped[str] = mapped_column(String(12))  # emissao | cancelamento
+    dados: Mapped[dict] = mapped_column(JSON)
+    hash: Mapped[str] = mapped_column(String(64))
+    resumo_id: Mapped[int | None] = mapped_column(Integer)  # IaMensagem com o resumo mostrado ao usuário
+    valor: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    usado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    nota_id: Mapped[int | None] = mapped_column(ForeignKey("nota_emitida.id", ondelete="SET NULL"))
+
+
+class IaUso(Base):
+    """Uma mensagem respondida pelo assistente: tokens gastos e ferramentas usadas."""
+    __tablename__ = "ia_uso"
+    __table_args__ = (Index("ix_ia_uso_escritorio_criado", "escritorio_id", "criado_em"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"))
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"), index=True)
+    canal: Mapped[str] = mapped_column(String(10))
+    provedor: Mapped[str | None] = mapped_column(String(20))
+    modelo: Mapped[str | None] = mapped_column(String(120))
+    tokens_entrada: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_saida: Mapped[int] = mapped_column(Integer, default=0)
+    ferramentas: Mapped[int] = mapped_column(Integer, default=0)
+    erro: Mapped[str | None] = mapped_column(String(300))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class IaAuditoria(Base):
+    """Tudo o que o assistente (chat ou MCP) fez: ferramenta, entrada resumida e resultado."""
+    __tablename__ = "ia_auditoria"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"), index=True)
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+    canal: Mapped[str] = mapped_column(String(10))
+    conversa_id: Mapped[int | None] = mapped_column(ForeignKey("ia_conversa.id", ondelete="SET NULL"))
+    token_id: Mapped[int | None] = mapped_column(ForeignKey("token_mcp.id", ondelete="SET NULL"))
+    ferramenta: Mapped[str] = mapped_column(String(40))
+    entrada: Mapped[dict | None] = mapped_column(JSON)
+    resultado: Mapped[str] = mapped_column(String(300))
+    nota_id: Mapped[int | None] = mapped_column(ForeignKey("nota_emitida.id", ondelete="SET NULL"))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)

@@ -593,6 +593,7 @@ def emitir(db: Session, esc: int, usuario_id: int | None, ent: Entrada) -> NotaE
         nota.xml_dps_path = _gravar(e, amb, f"{nota.id_dps}.xml", xml)
         _enviar_issnet(db, e, cfg, nota, xml)
         db.commit()
+        _monitorar(db, nota, ent)
         return nota
 
     with _trava(e.id):
@@ -610,7 +611,14 @@ def emitir(db: Session, esc: int, usuario_id: int | None, ent: Entrada) -> NotaE
     nota.xml_dps_path = _gravar(e, amb, f"{nota.id_dps}.xml", xml)
     _enviar(db, e, nota, xml, cfg)
     db.commit()
+    _monitorar(db, nota, ent)
     return nota
+
+
+def _monitorar(db: Session, nota: NotaEmitida, ent: Entrada | None) -> None:
+    """Monitor de erros de emissão (administração): registra a rejeição ou resolve as anteriores."""
+    from app.emissor import monitor_erros
+    monitor_erros.registrar(db, nota, (ent.extras.get("origem") if ent is not None else None))
 
 
 def _nota(db: Session, esc: int, nota_id: int) -> NotaEmitida:
@@ -634,6 +642,8 @@ def reenviar(db: Session, esc: int, nota_id: int, ent: Entrada | None) -> NotaEm
             resultado = _recuperar_issnet(cli, db, e, cfg, nota, motivo="Conferência antes do reenvio.")
         if resultado != "nao_gerada":
             db.commit()
+            if nota.situacao == "autorizada":
+                _monitorar(db, nota, ent)
             return nota
     elif nota.situacao == "pendente":
         from app.api.emissor import certificado_emissor
@@ -642,6 +652,8 @@ def reenviar(db: Session, esc: int, nota_id: int, ent: Entrada | None) -> NotaEm
             resultado = _recuperar(cli, db, e, nota, motivo="Conferência antes do reenvio.")
         if resultado != "nao_gerada":
             db.commit()
+            if nota.situacao == "autorizada":
+                _monitorar(db, nota, ent)
             return nota
     if ent is not None:
         if ent.empresa_id != nota.empresa_id:
@@ -662,6 +674,7 @@ def reenviar(db: Session, esc: int, nota_id: int, ent: Entrada | None) -> NotaEm
     else:
         _enviar(db, e, nota, xml, cfg)
     db.commit()
+    _monitorar(db, nota, ent)
     return nota
 
 

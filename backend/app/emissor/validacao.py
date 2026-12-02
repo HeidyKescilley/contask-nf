@@ -33,7 +33,7 @@ def _municipio(cod: str | None) -> str:
     return municipio_uf(cod) or (cod or "-")
 
 
-def validar(db: Session, esc: int, ent) -> dict:
+def validar(db: Session, esc: int, ent, consultar_municipio: bool = True) -> dict:
     from app.api.emissor import certificado_emissor, emite_por_procuracao
     from app.core.certificados import carregar_pfx
     from app.core.config import config
@@ -102,7 +102,7 @@ def validar(db: Session, esc: int, ent) -> dict:
         itens.append(Item("convenio", "Parâmetros do município", PULADO,
                           "No ISSNet do DF a alíquota vem do cadastro da empresa no próprio ISSNet."))
         return fim(amb, canal)
-    if not nota.ctribnac:
+    if not nota.ctribnac or not consultar_municipio:
         return fim(amb, canal)
     try:
         pfx, senha = carregar_pfx(cert)

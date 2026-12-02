@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, LogOut, UserRound } from "lucide-react";
+import { KeyRound, LogOut, Plug, UserRound } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -38,6 +38,8 @@ export function MenuUsuario() {
           <div className="truncate text-xs font-normal text-texto-2">{u.email}</div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => navegar("/perfil")}><UserRound /> Meu perfil</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => navegar("/perfil?aba=assistente")}><Plug /> Assistente e MCP</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => navegar("/trocar-senha")}><KeyRound /> Trocar senha</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => sair.mutate()} disabled={sair.isPending}><LogOut /> Sair</DropdownMenuItem>
       </DropdownMenuContent>
