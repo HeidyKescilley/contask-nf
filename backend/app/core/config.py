@@ -67,6 +67,8 @@ class Config(BaseSettings):
     pausa_paginas: float = 1.5
     intervalo_busca_h: float = 6.0
     buscar_ao_abrir: bool = True
+    # CONTASK_STATUS_NFSE: verifica a cada minuto se ADN, Sefin Nacional e portal estão no ar (bolinha do topo)
+    status_nfse: bool = True
 
     @property
     def db_url(self) -> str:

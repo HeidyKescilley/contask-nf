@@ -3,7 +3,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.api.escopo import escritorio_atual
-from app.core import cripto, uso
+from app.core import cripto, status_nfse, uso
 from app.core.db import sessao
 
 router = APIRouter(prefix="/api", tags=["sistema"])
@@ -25,6 +25,12 @@ def saude(db: Session = Depends(sessao)):
 def ping():
     """Público: para o monitor de disponibilidade e o healthcheck do contêiner."""
     return {"ok": True}
+
+
+@router.get("/status-nfse")
+def status_do_sistema_nacional():
+    """Público: situação do Sistema Nacional da NFS-e para a bolinha do topo. Só lê o que o monitor já apurou."""
+    return status_nfse.situacao()
 
 
 @router.get("/uso")

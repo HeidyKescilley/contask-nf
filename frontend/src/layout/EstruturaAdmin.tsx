@@ -14,6 +14,7 @@ import { api } from "@/lib/api";
 import { CHAVE_SESSAO_ADMIN, type SessaoAdmin, useSessaoAdmin } from "@/lib/sessaoAdmin";
 import { gravarLocal, lerLocal } from "@/lib/utils";
 import { BarraLateral } from "./BarraLateral";
+import { StatusNfse } from "./StatusNfse";
 import { MenuTema } from "./MenuTema";
 import { NAVEGACAO_ADMIN } from "./navegacao";
 
@@ -177,6 +178,7 @@ export function EstruturaAdmin() {
             <span className="truncate">Administração<span className="hidden sm:inline"> do Contask NF</span></span>
           </span>
           <div className="flex-1" />
+          <StatusNfse />
           <MenuTema />
           <MenuAdmin />
         </header>

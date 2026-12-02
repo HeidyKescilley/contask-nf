@@ -6,6 +6,7 @@ import { BuscaRapida } from "./BuscaRapida";
 import { MenuTema } from "./MenuTema";
 import { MenuUsuario } from "./MenuUsuario";
 import { SeletorEmpresa } from "./SeletorEmpresa";
+import { StatusNfse } from "./StatusNfse";
 import { BotaoSuporte } from "./Suporte";
 
 /** Indicador da Central de Buscas: abre o painel lateral em qualquer tela. */
@@ -41,6 +42,7 @@ export function Topo({ abrirMenu }: { abrirMenu: () => void }) {
       <div className="hidden flex-1 md:block" />
       <div data-privado className="shrink-0"><BuscaRapida /></div>
       <IndicadorBuscas />
+      <StatusNfse />
       <BotaoSuporte />
       {/* No celular o tema segue o do aparelho: o botão sai para dar espaço ao seletor de empresa */}
       <div className="hidden shrink-0 sm:block"><MenuTema /></div>

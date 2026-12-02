@@ -66,9 +66,17 @@ async def lifespan(_app: FastAPI):
 
         rec = Agendador(nova_sessao)
         rec.iniciar()
+    mon = None
+    if cfg.fila_ativa and cfg.status_nfse:
+        from app.core.status_nfse import Monitor
+
+        mon = Monitor()
+        mon.iniciar()
     try:
         yield
     finally:
+        if mon is not None:
+            mon.parar()
         if rec is not None:
             rec.parar()
         if exp is not None:

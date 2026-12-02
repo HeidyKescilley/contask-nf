@@ -91,10 +91,16 @@ class ClienteSefin:
         self._http.close()
 
     def _req(self, metodo: str, url: str, **kw) -> httpx.Response:
+        from app.core import status_nfse
+
+        base = str(self._http.base_url)
         try:
             r = self._http.request(metodo, url, **kw)
         except httpx.TransportError as e:
+            if not any(s in f"{e!r}".upper() for s in ("SSL", "TLS", "CERTIFICATE", "HANDSHAKE")):
+                status_nfse.registrar_chamada(base, False)  # erro de certificado do cliente não conta
             raise ErroSefin(f"Sem resposta da Sefin ({type(e).__name__}).") from None
+        status_nfse.registrar_chamada(base, r.status_code < 500)
         if r.status_code >= 500 or r.status_code == 429:
             raise ErroSefin(f"A Sefin respondeu com erro temporário (HTTP {r.status_code}).")
         return r

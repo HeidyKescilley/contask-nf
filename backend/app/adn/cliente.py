@@ -25,6 +25,8 @@ import certifi
 import httpx
 from cryptography.hazmat.primitives.serialization import BestAvailableEncryption, Encoding, PrivateFormat, pkcs12
 
+from app.core import status_nfse
+
 log = logging.getLogger("contask.adn")
 
 URL_PADRAO = "https://adn.nfse.gov.br"
@@ -156,8 +158,10 @@ class ClienteADN:
                 if _erro_tls(e):
                     raise ErroCertificadoADN(
                         "O ADN recusou a conexão com o certificado (vencido, revogado ou inválido).") from None
+                status_nfse.registrar_chamada(str(self._http.base_url), False)
                 ultimo = f"falha de rede ({type(e).__name__})"
             else:
+                status_nfse.registrar_chamada(str(self._http.base_url), r.status_code < 500)
                 if r.status_code == 429:
                     ra = r.headers.get("Retry-After")
                     try:
