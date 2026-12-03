@@ -17,7 +17,8 @@ from app.core.config import config
 from app.core.db import sessao
 from app.emissor import tabelas, textos
 from app.emissor.dps import BRASILIA, PRODUCAO
-from app.emissor.motor import ambiente
+from app.emissor.issnet import ctribmun_df
+from app.emissor.motor import ISSNET_DF, ambiente, canal
 from app.models import EmissorEmpresa, Empresa, Nota, NotaEmitida, NotaRascunho, NotaRecorrente, ServicoEmissor, Tomador
 
 router = APIRouter(prefix="/api/emissor", tags=["emissor"])
@@ -231,9 +232,34 @@ def modelo_nota_adn(empresa_id: int, nota_id: int, db: Session = Depends(sessao)
             for k, v in m["tomador"].items():
                 if not v and getattr(salvo, k, None):
                     m["tomador"][k] = getattr(salvo, k)
+    if not m.get("ctribmun") and canal(cfg) == ISSNET_DF:
+        m["ctribmun"] = ctribmun_df_da_nota(db, e.id, m)
     serv = servico_igual(db, e.id, m)
     return {**m, **_rotulos(m), "servico_id": serv.id if serv else None, "numero_nfse": n.numero, "empresa_id": e.id,
             "competencia": n.competencia or m.get("competencia"), "chave": n.chave, "situacao": n.status}
+
+
+def ctribmun_df_da_nota(db: Session, empresa_id: int, m: dict) -> str | None:
+    """Código municipal do DF de uma nota emitida direto no ISSNet: o ISSNet não o leva ao XML nacional (só o
+    cTribNac). Vem, nessa ordem, do serviço cadastrado com os mesmos códigos, da última nota do Contask com o
+    mesmo cTribNac ou do código principal da tabela do DF para o cTribNac (04.01.01 -> 401)."""
+    ctribnac = m.get("ctribnac") or ""
+    if not ctribnac:
+        return None
+    mesmos = ("cnbs", "cindop", "cclasstrib")
+    for s in db.scalars(select(ServicoEmissor).where(ServicoEmissor.empresa_id == empresa_id, ServicoEmissor.ativo,
+                                                     ServicoEmissor.ctribnac == ctribnac, ServicoEmissor.ctribmun.is_not(None))
+                        .order_by(ServicoEmissor.id)):
+        if all((getattr(s, k) or None) == (m.get(k) or None) for k in mesmos):
+            return s.ctribmun
+    anterior = db.scalar(select(NotaEmitida.ctribmun).where(
+        NotaEmitida.empresa_id == empresa_id, NotaEmitida.ctribnac == ctribnac, NotaEmitida.ctribmun.is_not(None),
+        NotaEmitida.canal == ISSNET_DF, NotaEmitida.situacao.in_(("autorizada", "cancelada"))).order_by(NotaEmitida.id.desc()).limit(1))
+    if anterior:
+        return anterior
+    principal = str(int(ctribnac[:4])) if ctribnac[:4].isdigit() and int(ctribnac[:4]) else ""
+    item = ctribmun_df.item(principal) if principal else None
+    return principal if item and ctribnac in item["ctribnac"] else None
 
 
 def servico_igual(db: Session, empresa_id: int, m: dict) -> ServicoEmissor | None:

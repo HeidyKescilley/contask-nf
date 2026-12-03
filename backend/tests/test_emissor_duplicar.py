@@ -87,3 +87,28 @@ def test_ultima_nota_preenche_prestador_e_servico(cliente, sefin):
     nid2 = _nota_adn(e["id"], d2, numero="36")
     assert cliente.get(url).json()["servico_cadastrado"] is True
     assert cliente.get(f"/api/emissor/empresas/{e['id']}/notas/adn/{nid2}/modelo").json()["servico_id"] == s["id"]
+
+
+def test_nota_do_issnet_sem_codigo_municipal_recupera_o_do_servico(cliente, sefin):
+    """O ISSNet do DF não leva o cTribMun ao XML nacional: a duplicação usa o do serviço cadastrado com os mesmos
+    códigos ou, sem ele, o código principal da tabela do DF."""
+    e, s = _pronta(cliente)
+    cfg = cliente.get(f"/api/emissor/empresas/{e['id']}").json()["config"]
+    base = {k: cfg[k] for k in ("inscricao_municipal", "op_simples", "reg_ap_trib_sn", "reg_esp_trib", "serie", "proximo_numero")}
+    r = cliente.put(f"/api/emissor/empresas/{e['id']}/config", json={**base, "regime_tributario": "presumido", "cod_municipio": "5300108"})
+    assert r.status_code == 200 and r.json()["canal"] == "issnet_df", r.text
+    ibs = {"cindop": "030101", "cclasstrib": "000001"}
+    r = cliente.put(f"/api/emissor/servicos/{s['id']}", json={"descricao": "Honorários contábeis", **CODIGOS, "ctribmun": "1719", **ibs})
+    assert r.status_code == 200, r.text
+
+    d = _dados(op="1")  # como o ISSNet manda ao ADN: cTribNac e cNBS, sem cTribMun
+    d.cindop, d.cclasstrib = ibs["cindop"], ibs["cclasstrib"]
+    nid = _nota_adn(e["id"], d)
+    url = f"/api/emissor/empresas/{e['id']}/notas/adn/{nid}/modelo"
+    m = cliente.get(url).json()
+    assert (m["ctribmun"], m["cindop"], m["cclasstrib"], m["servico_id"]) == ("1719", "030101", "000001", s["id"])
+
+    # sem serviço cadastrado: o código principal da tabela do DF para o 17.19.01
+    assert cliente.delete(f"/api/emissor/servicos/{s['id']}").status_code == 204
+    m = cliente.get(url).json()
+    assert (m["ctribmun"], m["servico_id"]) == ("1719", None)

@@ -310,7 +310,8 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
   const servicoAtual = f.servicoId ? servicos.data?.find((x) => x.id === f.servicoId) ?? null : null;
   const codigosAtuais: Partial<CodigosServico> | null = f.servicoId ? servicoAtual : f.servicoNota;
   // Grupo IBS/CBS na nota: empresa fora do Simples (Sefin) ou ISSNet do DF
-  const mostraIbs = !!cfg?.exige_ibscbs || empresa.canal === "issnet_df";
+  const issnet = empresa.canal === "issnet_df";
+  const mostraIbs = !!cfg?.exige_ibscbs || issnet;
   const cindopFinal = f.cindop || codigosAtuais?.cindop || "";
   const cclasstribFinal = f.cclasstrib || codigosAtuais?.cclasstrib || "";
 
@@ -340,6 +341,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
   }
   if (!f.servicoId && !f.servicoNota) problemas.push("Escolha o serviço.");
   else if (mostraIbs && (!cindopFinal || !cclasstribFinal)) problemas.push("Escolha o cIndOp e o cClassTrib (IBS/CBS) da nota.");
+  if (issnet && usaNota && !f.servicoNota?.ctribmun) problemas.push("Informe o código municipal do DF (cTribMun) do serviço.");
   if (f.localPrestacao && apenasDigitos(f.localPrestacao).length !== 7) problemas.push("O local da prestação deve ter o código IBGE de 7 dígitos.");
   if (!f.descricao.trim()) problemas.push("Informe a descrição do serviço.");
   if (!(valor > 0)) problemas.push("Informe o valor do serviço.");
@@ -776,6 +778,13 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
                       </Button>
                     )}
                   </div>
+                )}
+                {issnet && usaNota && f.servicoNota && (
+                  <Campo rotulo="Código municipal do DF (cTribMun)" obrigatorio className="max-w-xs"
+                    ajuda="O ISSNet não leva este código ao XML nacional: veio do serviço cadastrado ou da tabela do DF. Confira.">
+                    {(p) => <Input {...p} value={f.servicoNota?.ctribmun ?? ""} inputMode="numeric" maxLength={10} placeholder="Ex.: 401"
+                      onChange={(ev) => { const v = apenasDigitos(ev.target.value); setF((a) => a.servicoNota ? { ...a, servicoNota: { ...a.servicoNota, ctribmun: v || null } } : a); }} />}
+                  </Campo>
                 )}
                 {mostraIbs && codigosAtuais && (
                   <div className="rounded-xl border border-borda p-3">
