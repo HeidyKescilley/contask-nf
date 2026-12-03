@@ -169,6 +169,9 @@ def processar_documento(db: Session, empresa: Empresa, doc: DocDFe, chaves: set[
             nota.valor_servico, nota.valor_liquido, nota.valor_iss = d.valor_servico, d.valor_liquido, d.valor_iss
             nota.data_emissao, nota.competencia, nota.municipio = d.data_emissao, d.competencia, d.municipio
             nota.c_stat, nota.xml_path, nota.nsu = d.c_stat, _rel(caminho), doc.nsu
+            for k, val in (d.retencoes or {}).items():
+                setattr(nota, k, val)
+            nota.origem = None  # chegou pelo ADN (mesmo que antes tenha sido importada)
             chaves.add(d.chave)
             r.notas += 1
         elif doc.tipo_documento == "EVENTO":

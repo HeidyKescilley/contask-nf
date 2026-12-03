@@ -19,6 +19,12 @@ export interface Nota {
   valor_servico: number | null;
   valor_liquido: number | null;
   valor_iss: number | null;
+  ret_pis: number | null;
+  ret_cofins: number | null;
+  ret_csll: number | null;
+  ret_irrf: number | null;
+  ret_iss: number | null;
+  origem: "importada_nacional" | "importada_abrasf" | null;
   data_emissao: string | null;
   competencia: string | null;
   municipio: string | null;
@@ -42,7 +48,10 @@ export interface ListaNotas {
   pagina: number;
   limite: number;
   paginas: number;
-  totais: { valor_autorizado: number; autorizadas: number; canceladas: number; rejeitadas: number };
+  totais: {
+    valor_autorizado: number; autorizadas: number; canceladas: number; rejeitadas: number;
+    ret_pis: number; ret_cofins: number; ret_csll: number; ret_irrf: number; ret_iss: number;
+  };
 }
 
 export interface FiltrosNotas {

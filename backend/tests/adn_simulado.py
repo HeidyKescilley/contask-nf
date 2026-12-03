@@ -20,14 +20,15 @@ def chave_fake(seq: int, cnpj: str = "11444777000161") -> str:
 
 
 def nfse_xml(chave: str, *, prest: str, toma: str | None, valor: str = "100.00", numero: int = 1,
-             dh: str = "2026-10-05T10:00:00-03:00", nome_emit: str = "PRESTADOR FICTICIO LTDA") -> bytes:
+             dh: str = "2026-10-05T10:00:00-03:00", nome_emit: str = "PRESTADOR FICTICIO LTDA",
+             trib: str = "", iss: str = "2.00") -> bytes:
     tomador = f"<toma><CNPJ>{toma}</CNPJ><xNome>TOMADOR FICTICIO</xNome></toma>" if toma else ""
     return f"""<?xml version="1.0" encoding="utf-8"?><NFSe versao="1.00" xmlns="{NS}"><infNFSe Id="NFS{chave}">
 <xLocPrestacao>Brasilia</xLocPrestacao><nNFSe>{numero}</nNFSe><cStat>100</cStat><dhProc>{dh}</dhProc>
 <emit><CNPJ>{prest}</CNPJ><xNome>{nome_emit}</xNome><enderNac><UF>DF</UF></enderNac></emit>
-<valores><vLiq>{valor}</vLiq><vISSQN>2.00</vISSQN></valores>
+<valores><vLiq>{valor}</vLiq><vISSQN>{iss}</vISSQN></valores>
 <DPS versao="1.00"><infDPS Id="DPS1"><dhEmi>{dh}</dhEmi><serie>1</serie><nDPS>{numero}</nDPS><dCompet>{dh[:10]}</dCompet>
-<prest><CNPJ>{prest}</CNPJ></prest>{tomador}<valores><vServPrest><vServ>{valor}</vServ></vServPrest></valores>
+<prest><CNPJ>{prest}</CNPJ></prest>{tomador}<valores><vServPrest><vServ>{valor}</vServ></vServPrest>{trib}</valores>
 </infDPS></DPS></infNFSe></NFSe>""".encode()
 
 

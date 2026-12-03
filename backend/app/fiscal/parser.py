@@ -90,6 +90,7 @@ class DadosNfse:
     valor_iss: Decimal | None
     municipio: str | None
     c_stat: str | None
+    retencoes: dict | None = None  # ret_pis, ret_cofins, ret_csll, ret_irrf, ret_cp, ret_iss (Decimal, 0 se não retido)
 
     def papel(self, doc_empresa: str) -> str:
         if (self.prestador_doc or self.emitente_doc) == doc_empresa:
@@ -140,7 +141,52 @@ def parse_nfse(xml: bytes) -> DadosNfse:
         valor_iss=_dec(_t(inf, "n:valores/n:vISSQN")),
         municipio=_t(inf, "n:xLocPrestacao"),
         c_stat=_t(inf, "n:cStat"),
+        retencoes=retencoes(inf, dps),
     )
+
+
+# tpRetPisCofins a partir da NT 004: quais contribuições foram retidas (vRetCSLL traz a soma delas)
+_RETIDAS = {"3": ("pis", "cofins", "csll"), "4": ("pis", "cofins"), "5": ("pis",), "6": ("cofins",),
+            "7": ("cofins", "csll"), "8": ("csll",), "9": ("pis", "csll")}
+_PADRAO = {"pis": Decimal("0.65"), "cofins": Decimal("3"), "csll": Decimal("1")}
+_ZERO = Decimal("0.00")
+
+
+def retencoes(inf, dps) -> dict:
+    """Valores retidos da nota. Dois leiautes de tpRetPisCofins:
+    - v1.00: 1 = PIS/COFINS retidos (vPis, vCofins), 2 = não retidos; vRetCSLL é só a CSLL retida.
+    - NT 004: 0 = nada retido; 3 a 9 dizem quais foram retidas e vRetCSLL é a soma de PIS, COFINS e CSLL retidos.
+    ISS retido = vISSQN quando tpRetISSQN é 2 (tomador) ou 3 (intermediário)."""
+    trib = dps.find("n:valores/n:trib", N) if dps is not None else None
+    fed = trib.find("n:tribFed", N) if trib is not None else None
+    v = lambda el, c: _dec(_t(el, c)) or _ZERO  # noqa: E731
+    tp = _t(fed, "n:piscofins/n:tpRetPisCofins")
+    vpis, vcof, vcsll = v(fed, "n:piscofins/n:vPis"), v(fed, "n:piscofins/n:vCofins"), v(fed, "n:vRetCSLL")
+    pis = cof = csll = _ZERO
+    if tp == "1":
+        pis, cof, csll = vpis, vcof, vcsll
+    elif tp in _RETIDAS:
+        quais = _RETIDAS[tp]
+        if (vpis or vcof) and vcsll:
+            pis = vpis if "pis" in quais else _ZERO
+            cof = vcof if "cofins" in quais else _ZERO
+            if "csll" in quais and vcsll < pis + cof:
+                csll = vcsll  # emissor (ISSNet e outros) pôs só a CSLL em vRetCSLL, não a soma
+            else:
+                csll = max(vcsll - pis - cof, _ZERO) if "csll" in quais else _ZERO
+            if "csll" not in quais and pis + cof != vcsll:  # soma informada diferente: vale o total retido
+                pis, cof = (vcsll, _ZERO) if quais == ("pis",) else (_ZERO, vcsll) if quais == ("cofins",) else (pis, vcsll - pis)
+        elif vcsll:  # só a soma: reparte pelas alíquotas padrão (0,65 / 3 / 1)
+            peso, acum, partes = sum(_PADRAO[k] for k in quais), _ZERO, {}
+            for i, k in enumerate(quais):
+                x = vcsll - acum if i == len(quais) - 1 else (vcsll * _PADRAO[k] / peso).quantize(Decimal("0.01"))
+                partes[k], acum = x, acum + x
+            pis, cof, csll = partes.get("pis", _ZERO), partes.get("cofins", _ZERO), partes.get("csll", _ZERO)
+    elif tp != "0":  # "2" (v1.00) ou ausente: só a CSLL retida
+        csll = vcsll
+    iss = v(inf, "n:valores/n:vISSQN") if _t(trib, "n:tribMun/n:tpRetISSQN") in ("2", "3") else _ZERO
+    return {"ret_pis": pis, "ret_cofins": cof, "ret_csll": csll, "ret_irrf": v(fed, "n:vRetIRRF"),
+            "ret_cp": v(fed, "n:vRetCP"), "ret_iss": iss}
 
 
 def email_tomador(xml: bytes) -> str | None:

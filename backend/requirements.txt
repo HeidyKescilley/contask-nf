@@ -15,3 +15,4 @@ python-multipart==0.0.33
 pypdf==6.21.4
 anthropic==2.16.0
 openai==3.62.2
+rarfile==4.5

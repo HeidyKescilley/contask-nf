@@ -114,9 +114,11 @@ def nota_resumo(n: Nota) -> dict:
         "emitente_doc": n.emitente_doc, "emitente_nome": n.emitente_nome, "emitente_uf": n.emitente_uf,
         "prestador_doc": n.prestador_doc, "tomador_doc": n.tomador_doc, "tomador_nome": n.tomador_nome,
         "valor_servico": n.valor_servico, "valor_liquido": n.valor_liquido, "valor_iss": n.valor_iss,
+        "ret_pis": n.ret_pis, "ret_cofins": n.ret_cofins, "ret_csll": n.ret_csll, "ret_irrf": n.ret_irrf,
+        "ret_cp": n.ret_cp, "ret_iss": n.ret_iss,
         "data_emissao": n.data_emissao.isoformat() if n.data_emissao else None,
         "competencia": n.competencia, "municipio": n.municipio, "status": n.status, "status_detalhe": n.status_detalhe,
-        "em_analise_fiscal": n.em_analise_fiscal, "bloqueada": n.bloqueada,
+        "em_analise_fiscal": n.em_analise_fiscal, "bloqueada": n.bloqueada, "origem": n.origem,
     }
 
 
@@ -136,6 +138,11 @@ def listar_notas(
                func.coalesce(func.sum(func.iif(Nota.status == "autorizada", Nota.valor_servico, 0)), 0))
         .where(onde)).one()
     por_status = dict(db.execute(select(Nota.status, func.count()).where(onde).group_by(Nota.status)).all())
+    # Soma das retenções das notas autorizadas do filtro inteiro (não só da página), para a linha de totais
+    col_ret = ("ret_pis", "ret_cofins", "ret_csll", "ret_irrf", "ret_iss")
+    somas_ret = db.execute(select(*[
+        func.coalesce(func.sum(func.iif(Nota.status == "autorizada", getattr(Nota, c), 0)), 0) for c in col_ret
+    ]).where(onde)).one()
     numero_int = cast(Nota.numero, Integer)
     ordens = {
         "emissao_desc": (Nota.data_emissao.desc(), Nota.id.desc()), "emissao": (Nota.data_emissao.asc(), Nota.id.asc()),
@@ -148,7 +155,8 @@ def listar_notas(
         "paginas": max(1, -(-total // limite)),
         "totais": {"valor_autorizado": Decimal(str(soma_aut)).quantize(Decimal("0.01")),
                    "autorizadas": por_status.get("autorizada", 0), "canceladas": por_status.get("cancelada", 0),
-                   "rejeitadas": por_status.get("rejeitada", 0)},
+                   "rejeitadas": por_status.get("rejeitada", 0),
+                   **{c: Decimal(str(v)).quantize(Decimal("0.01")) for c, v in zip(col_ret, somas_ret)}},
     }
 
 
@@ -204,6 +212,9 @@ def danfse(nota_id: int, download: int = 0, db: Session = Depends(sessao), esc: 
 
 def pdf_da_nota(db: Session, n: Nota) -> bytes:
     """DANFSe da nota do ADN, gerado do XML e guardado para os próximos acessos."""
+    if n.origem == "importada_abrasf":
+        raise HTTPException(422, "Esta nota municipal foi importada de um XML do padrão ABRASF: o DANFSe nacional não se "
+                                 "aplica a ela. Baixe o XML ou o PDF no site da prefeitura.")
     xml_path = _arquivo_xml(n)
     marca = marca_dagua(n)
     sufixo = "" if marca is None else ("-substituida" if marca == "SUBSTITUÍDA" else "-cancelada")

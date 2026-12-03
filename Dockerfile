@@ -24,6 +24,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     TZ=America/Sao_Paulo
 
 WORKDIR /app
+# bsdtar (libarchive) abre os RAR enviados na importação de XML
+RUN apt-get update && apt-get install -y --no-install-recommends libarchive-tools     && rm -rf /var/lib/apt/lists/*
 COPY backend/requirements.txt backend/requirements.txt
 RUN pip install --no-cache-dir -r backend/requirements.txt
 COPY backend/ backend/

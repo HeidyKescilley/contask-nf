@@ -443,6 +443,13 @@ class Nota(Base):
     valor_servico: Mapped[Decimal | None] = mapped_column(Numeric(15, 2), index=True)
     valor_liquido: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
     valor_iss: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    # Retenções lidas do XML (0 = não retido; nulo = nota anterior ainda não relida)
+    ret_pis: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    ret_cofins: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    ret_csll: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    ret_irrf: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    ret_cp: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    ret_iss: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
     data_emissao: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     competencia: Mapped[date | None] = mapped_column(Date)
     municipio: Mapped[str | None] = mapped_column(String(100))
@@ -454,6 +461,8 @@ class Nota(Base):
     xml_path: Mapped[str | None] = mapped_column(String(500))
     pdf_path: Mapped[str | None] = mapped_column(String(500))
     nsu: Mapped[int | None] = mapped_column(Integer)
+    # None: veio do ADN; importada_nacional / importada_abrasf: XML enviado pelo usuário
+    origem: Mapped[str | None] = mapped_column(String(20))
 
 
 class EventoNota(Base):

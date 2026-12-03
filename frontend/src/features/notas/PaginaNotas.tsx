@@ -9,11 +9,13 @@ import { Dica } from "@/components/ui/tooltip";
 import { useEmpresaSelecionada } from "@/lib/empresas";
 import { CONTRATE, useTesteGratis } from "@/lib/sessao";
 import { formatarDoc } from "@/lib/formato";
-import { dataHoraXml, moeda, periodo, useNotas, type Nota, type Papel } from "@/lib/notas";
+import { dataHoraXml, moeda, periodo, useNotas, type ListaNotas, type Nota, type Papel } from "@/lib/notas";
 import { cn } from "@/lib/utils";
 import { EstadoSemEmpresa } from "@/pages/paginas";
 import { PainelNota, type ModoPainel } from "./PainelNota";
 import { SeloNota } from "./SeloNota";
+import { CelulaCrf, CelulaRet } from "./Retencoes";
+import { ImportarXml } from "./ImportarXml";
 
 const STATUS = [
   { id: "", rotulo: "Todas" }, { id: "autorizada", rotulo: "Autorizadas" },
@@ -72,7 +74,7 @@ export function PaginaNotas({ papel }: { papel: Papel }) {
 
   return (
     <>
-      <Cabecalho titulo={titulo} descricao={descricao} />
+      <Cabecalho titulo={titulo} descricao={descricao} acoes={<ImportarXml />} />
 
       <div className="sticky top-14 z-20 -mx-4 mb-4 space-y-3 border-b border-borda bg-fundo/95 px-4 pb-3 pt-1 backdrop-blur sm:-mx-6 sm:px-6">
         <div className="flex flex-wrap items-center gap-2">
@@ -145,7 +147,7 @@ export function PaginaNotas({ papel }: { papel: Papel }) {
       )}
       {d && d.total > 0 && (
         <>
-          <Tabela itens={d.itens} papel={papel} ordem={f.ordem} aoOrdenar={(o) => f.definir({ ordem: o === "emissao_desc" ? null : o }, true)}
+          <Tabela itens={d.itens} totais={d.totais} papel={papel} ordem={f.ordem} aoOrdenar={(o) => f.definir({ ordem: o === "emissao_desc" ? null : o }, true)}
             carregando={lista.isFetching} abrir={setPainel} />
           <Paginacao pagina={d.pagina} paginas={d.paginas} total={d.total} limite={d.limite} ir={(p) => f.definir({ page: p > 1 ? String(p) : null }, true)} />
         </>
@@ -175,14 +177,16 @@ function CabecalhoOrdenavel({ rotulo, campo, ordem, aoOrdenar, className }: { ro
   );
 }
 
-function Tabela({ itens, papel, ordem, aoOrdenar, carregando, abrir }: {
-  itens: Nota[]; papel: Papel; ordem: string; aoOrdenar: (o: string) => void; carregando: boolean; abrir: (m: ModoPainel) => void;
+function Tabela({ itens, totais, papel, ordem, aoOrdenar, carregando, abrir }: {
+  itens: Nota[]; totais: ListaNotas["totais"]; papel: Papel; ordem: string; aoOrdenar: (o: string) => void; carregando: boolean; abrir: (m: ModoPainel) => void;
 }) {
   return (
-    <div className={cn("overflow-hidden rounded-xl border border-borda bg-superficie transition-opacity duration-150", carregando && "opacity-70")}>
-      <table className="w-full table-fixed text-sm">
+    <div className={cn("overflow-x-auto rounded-xl border border-borda bg-superficie transition-opacity duration-150", carregando && "opacity-70")}>
+      <table className="w-full min-w-[1150px] table-fixed text-sm">
         <colgroup>
-          <col /><col className="w-12" /><col className="w-[130px]" /><col className="w-[130px]" /><col className="w-[140px]" /><col className="w-[150px]" /><col className="w-0" />
+          <col /><col className="w-12" /><col className="w-[100px]" /><col className="w-[115px]" />
+          <col className="w-[215px]" /><col className="w-[110px]" /><col className="w-[110px]" />
+          <col className="w-[140px]" /><col className="w-[130px]" /><col className="w-0" />
         </colgroup>
         <thead className="whitespace-nowrap border-b border-borda bg-fundo text-left text-xs text-texto-2">
           <tr>
@@ -190,6 +194,13 @@ function Tabela({ itens, papel, ordem, aoOrdenar, carregando, abrir }: {
             <th className="px-3 py-2.5 font-medium">UF</th>
             <CabecalhoOrdenavel rotulo="Número / Série" campo="numero" ordem={ordem} aoOrdenar={aoOrdenar} />
             <CabecalhoOrdenavel rotulo="Valor" campo="valor" ordem={ordem} aoOrdenar={aoOrdenar} className="text-right [&_button]:justify-end" />
+            <th className="px-3 py-2.5 font-medium">
+              <Dica texto="Valor retido e, entre parênteses, a alíquota calculada sobre o valor do serviço. Em destaque: alíquota fora do padrão." lado="top">
+                <span className="cursor-help underline decoration-dotted underline-offset-2">CRF (PIS · COFINS · CSLL)</span>
+              </Dica>
+            </th>
+            <th className="px-3 py-2.5 font-medium">ISS retido</th>
+            <th className="px-3 py-2.5 font-medium">IRRF</th>
             <CabecalhoOrdenavel rotulo="Emissão" campo="emissao" ordem={ordem} aoOrdenar={aoOrdenar} />
             <th className="px-3 py-2.5 font-medium">Status</th>
             <th className="p-0"><span className="sr-only">Ações</span></th>
@@ -198,6 +209,19 @@ function Tabela({ itens, papel, ordem, aoOrdenar, carregando, abrir }: {
         <tbody>
           {itens.map((n) => <LinhaNota key={n.id} n={n} papel={papel} abrir={abrir} />)}
         </tbody>
+        <tfoot className="border-t-2 border-borda bg-fundo text-[13px]">
+          <tr>
+            <td colSpan={3} className="px-4 py-2.5">
+              <span className="font-medium">Total do filtro</span>
+              <span className="block text-xs text-texto-2">{totais.autorizadas.toLocaleString("pt-BR")} autorizada{totais.autorizadas === 1 ? "" : "s"}, em todas as páginas</span>
+            </td>
+            <td className="px-3 py-2.5 text-right font-mono font-medium tabular-nums">{moeda(totais.valor_autorizado)}</td>
+            <td className="px-3 py-2.5 font-mono text-[13px]"><CelulaCrf r={totais} base={null} /></td>
+            <td className="px-3 py-2.5 font-mono text-[13px]"><CelulaRet tipo="iss" v={totais.ret_iss} base={null} /></td>
+            <td className="px-3 py-2.5 font-mono text-[13px]"><CelulaRet tipo="irrf" v={totais.ret_irrf} base={null} /></td>
+            <td colSpan={3} className="px-3 py-2.5 text-xs text-texto-2">Canceladas e rejeitadas não entram na soma.</td>
+          </tr>
+        </tfoot>
       </table>
     </div>
   );
@@ -221,8 +245,16 @@ function LinhaNota({ n, papel, abrir }: { n: Nota; papel: Papel; abrir: (m: Modo
         </div>
       </td>
       <td className="px-3 py-2 text-texto-2">{n.emitente_uf ?? "—"}</td>
-      <td className="truncate px-3 py-2 font-mono text-[13px] tabular-nums">{n.numero ?? "—"}<span className="text-texto-2"> / {n.serie ?? "—"}</span></td>
+      <td className="truncate px-3 py-2 font-mono text-[13px] tabular-nums">{n.numero ?? "—"}<span className="text-texto-2"> / {n.serie ?? "—"}</span>
+        {n.origem && (
+          <Dica texto={n.origem === "importada_abrasf" ? "Enviada por XML (padrão municipal ABRASF): não está no Portal Nacional e não tem DANFSe nacional." : "Enviada por XML (padrão nacional)."} lado="top">
+            <span className="block font-sans text-[11px] text-texto-2">{n.origem === "importada_abrasf" ? "XML municipal" : "XML enviado"}</span>
+          </Dica>
+        )}</td>
       <td className={cn("px-3 py-2 text-right font-mono text-[13px] tabular-nums", cancelada && "text-texto-2 line-through")}>{moeda(n.valor_servico)}</td>
+      <td className={cn("px-3 py-2 font-mono text-[13px]", cancelada && "opacity-60")}><CelulaCrf r={n} base={n.valor_servico === null ? null : Number(n.valor_servico)} /></td>
+      <td className={cn("px-3 py-2 font-mono text-[13px]", cancelada && "opacity-60")}><CelulaRet tipo="iss" v={n.ret_iss} base={n.valor_servico === null ? null : Number(n.valor_servico)} /></td>
+      <td className={cn("px-3 py-2 font-mono text-[13px]", cancelada && "opacity-60")}><CelulaRet tipo="irrf" v={n.ret_irrf} base={n.valor_servico === null ? null : Number(n.valor_servico)} /></td>
       <td className="whitespace-nowrap px-3 py-2 font-mono text-[13px] tabular-nums text-texto-2">{dataHoraXml(n.data_emissao)}</td>
       <td className="px-3 py-2"><SeloNota n={n} /></td>
       {/* Ações: dentro da própria linha (célula sem largura), sem cobrir a linha de baixo */}

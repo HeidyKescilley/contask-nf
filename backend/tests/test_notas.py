@@ -87,7 +87,8 @@ def test_filtros_papel_status_periodo(cliente, com_notas):
     emp, ids, _ = com_notas
     pres = _lista(cliente, emp, papel="prestada")
     assert pres["total"] == 3 and _lista(cliente, emp, papel="tomada")["total"] == 1
-    assert pres["totais"] == {"valor_autorizado": 2469.12, "autorizadas": 2, "canceladas": 1, "rejeitadas": 0}
+    assert pres["totais"] == {"valor_autorizado": 2469.12, "autorizadas": 2, "canceladas": 1, "rejeitadas": 0,
+                            "ret_pis": 0, "ret_cofins": 0, "ret_csll": 0, "ret_irrf": 0, "ret_iss": 0}
     assert [n["id"] for n in _lista(cliente, emp, status="cancelada")["itens"]] == [ids[2]]
     # Período por emissão, incluindo o último dia inteiro (nota às 23:30)
     out = _lista(cliente, emp, inicio="2026-10-01", fim="2026-10-20")
