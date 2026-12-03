@@ -332,6 +332,37 @@ class Exportacao(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
 
 
+class DominioEmpresa(Base):
+    """Ligação de uma empresa com a API do Domínio. As chaves só existem cifradas."""
+    __tablename__ = "dominio_empresa"
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"), primary_key=True)
+    chave_contador_cifrada: Mapped[str | None] = mapped_column(Text)
+    integration_key_cifrada: Mapped[str | None] = mapped_column(Text)
+    boxe: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    ativada_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    nome_contabilidade: Mapped[str | None] = mapped_column(String(200))
+    nome_cliente: Mapped[str | None] = mapped_column(String(200))
+    cnpj_confirmado: Mapped[str | None] = mapped_column(String(14))
+
+
+class DominioEnvio(Base):
+    """Uma nota enviada (ou à espera) na API do Domínio. Uma linha por nota."""
+    __tablename__ = "dominio_envio"
+    __table_args__ = (
+        UniqueConstraint("nota_id", name="uq_dominio_envio_nota"),
+        Index("ix_dominio_envio_status", "status"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"), index=True)
+    nota_id: Mapped[int] = mapped_column(ForeignKey("nota.id", ondelete="CASCADE"))
+    batch_id: Mapped[str | None] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(15), default="pendente")  # pendente|enviado|armazenado|erro
+    status_nota: Mapped[str | None] = mapped_column(String(15))  # status da nota no último armazenamento
+    mensagem: Mapped[str | None] = mapped_column(Text)
+    tentativas: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
 class Usuario(Base):
     """Pessoa do escritório. Nesta etapa não há papéis: vê todas as empresas do escritório."""
     __tablename__ = "usuario"

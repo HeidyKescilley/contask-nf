@@ -194,6 +194,10 @@ def processar_pagina(db: Session, empresa: Empresa, resp: RespostaDFe) -> Result
         processar_documento(db, empresa, doc, chaves, r)
     db.flush()
     recalcular_status(db, empresa.id, chaves)
+    from app.dominio.entrada import considerar_notas
+    from app.jobs import acordar_dominio
+    if considerar_notas(db, empresa.id, chaves):
+        acordar_dominio()
     return r
 
 

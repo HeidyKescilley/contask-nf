@@ -10,14 +10,22 @@ def app_teste(tmp_path, monkeypatch):
     monkeypatch.setenv("CONTASK_FRONTEND_DIST", str(tmp_path / "dist"))
     monkeypatch.setenv("CONTASK_FILA_ATIVA", "false")
     monkeypatch.setenv("CONTASK_EMISSOR_PRODUCAO", "false")  # nunca herdar a produção do .env real
+    for nome in ("CONTASK_DOMINIO_CLIENT_ID", "CONTASK_DOMINIO_CLIENT_SECRET",
+                 "CONTASK_DOMINIO_TOKEN_CHAVE", "CONTASK_DOMINIO_TOKEN_URL"):
+        monkeypatch.setenv(nome, "")
     from app.core import config as cfgmod, cripto, db
     cfgmod.config.cache_clear()
     db.reiniciar_para_testes()
     cripto.definir_chave_para_testes(Fernet.generate_key())
     from app.main import criar_app
+    from app.dominio import token as token_dominio
+    token_dominio.limpar()
+    token_dominio.definir_cliente_para_testes(None)
     yield criar_app()
     db.reiniciar_para_testes()
     cripto.definir_chave_para_testes(None)
+    token_dominio.limpar()
+    token_dominio.definir_cliente_para_testes(None)
     cfgmod.config.cache_clear()
 
 

@@ -62,6 +62,7 @@ function Detalhe({ e }: { e: Empresa }) {
       </Painel>
 
       <FormDados e={e} aoSalvar={atualizar} />
+      <PainelDominio empresaId={e.id} />
       <PainelEmissor e={e} aoSalvar={atualizar} />
       {e.is_contabilidade ? <CertContabilidade e={e} /> : <TrocaCertificado e={e} aoSalvar={atualizar} />}
       {!e.is_contabilidade && <ZonaPerigo e={e} aoSalvar={atualizar} />}
@@ -197,6 +198,155 @@ function PainelEmissor({ e, aoSalvar }: { e: Empresa; aoSalvar: () => void }) {
         {e.emite_nfse && <Button asChild><Link to={`/emissor/empresas/${e.id}`}><ReceiptText /> Serviços e dados do prestador</Link></Button>}
       </div>
     </Painel>
+  );
+}
+
+interface DominioPainel {
+  ligada: boolean;
+  nome_contabilidade: string | null;
+  nome_cliente: string | null;
+  cnpj_confirmado: string | null;
+  boxe: boolean;
+  ativada_em: string | null;
+  contagens: { pendente: number; enviado: number; armazenado: number; erro: number };
+  ultima_mensagem: string | null;
+}
+
+interface ConferenciaDominio {
+  nome_contabilidade: string;
+  nome_cliente: string;
+  cnpj: string;
+}
+
+function PainelDominio({ empresaId }: { empresaId: number }) {
+  const q = useQuery({
+    queryKey: ["dominio", empresaId],
+    queryFn: () => api<DominioPainel>(`/api/empresas/${empresaId}/dominio`),
+  });
+  return (
+    <Painel titulo="Domínio" descricao="Envia ao Onvio as NFS-e desta empresa, a partir da data em que a ligação é ativada.">
+      {q.isLoading && <Esqueleto className="h-24 w-full" />}
+      {q.isError && <EstadoErro mensagem={(q.error as Error).message} tentarDeNovo={() => q.refetch()} />}
+      {q.data && !q.data.ligada && <DominioVazio empresaId={empresaId} aoMudar={() => q.refetch()} />}
+      {q.data?.ligada && <DominioLigado empresaId={empresaId} painel={q.data} aoMudar={() => q.refetch()} />}
+    </Painel>
+  );
+}
+
+function DominioVazio({ empresaId, aoMudar }: { empresaId: number; aoMudar: () => void }) {
+  const [chave, setChave] = useState("");
+  const [guardada, setGuardada] = useState("");
+  const [boxe, setBoxe] = useState(false);
+  const [conferida, setConferida] = useState<ConferenciaDominio | null>(null);
+  const [erro, setErro] = useState("");
+
+  const conferir = useMutation({
+    mutationFn: (valor: string) => api<ConferenciaDominio>(`/api/empresas/${empresaId}/dominio/conferir`, {
+      method: "POST", body: JSON.stringify({ chave: valor }),
+    }),
+    onSuccess: (r, valor) => {
+      setConferida(r);
+      setGuardada(valor);
+      setChave("");
+      setErro("");
+    },
+    onError: (e) => {
+      setConferida(null);
+      setGuardada("");
+      setChave("");
+      setErro((e as Error).message);
+    },
+  });
+  const ativar = useMutation({
+    mutationFn: () => api<DominioPainel>(`/api/empresas/${empresaId}/dominio/ativar`, {
+      method: "POST", body: JSON.stringify({ chave: guardada, boxe }),
+    }),
+    onSuccess: () => {
+      setGuardada("");
+      setConferida(null);
+      aoMudar();
+      toast.success("Domínio ligado para esta empresa.");
+    },
+    onError: (e) => setErro((e as Error).message),
+  });
+
+  return (
+    <form className="space-y-4" onSubmit={(ev) => { ev.preventDefault(); if (chave.trim()) conferir.mutate(chave.trim()); }}>
+      <p className="text-sm text-texto-2">
+        Cole a chave gerada no Onvio em API, Chave, Nova habilitação. O Contask confere o CNPJ antes de enviar qualquer nota.
+      </p>
+      <Campo rotulo="Chave do Onvio" ajuda="A chave sai do campo depois de conferir. Ela não fica salva nesta tela.">
+        {(p) => (
+          <Input {...p} type="password" autoComplete="off" value={chave}
+            onChange={(ev) => { setChave(ev.target.value); setConferida(null); setGuardada(""); }} />
+        )}
+      </Campo>
+      {erro && <Aviso tom="erro">{erro}</Aviso>}
+      {conferida && (
+        <div className="rounded-xl border border-borda bg-superficie-2 px-3.5 py-3 text-sm">
+          <p><span className="text-texto-2">Contabilidade: </span>{conferida.nome_contabilidade}</p>
+          <p><span className="text-texto-2">Cliente: </span>{conferida.nome_cliente}</p>
+          <p><span className="text-texto-2">CNPJ: </span><span className="font-mono">{formatarDoc(conferida.cnpj)}</span></p>
+        </div>
+      )}
+      <label className="flex items-start gap-2.5">
+        <input type="checkbox" className="mt-0.5 size-4 cursor-pointer accent-destaque" checked={boxe}
+          onChange={(ev) => setBoxe(ev.target.checked)} />
+        <span className="text-sm">
+          <span className="block font-medium">Guardar no Box-e</span>
+          <span className="block text-texto-2">Só ligue se o contrato deste escritório tiver o Box-e. Sem ele, deixe desmarcado.</span>
+        </span>
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={!chave.trim() || conferir.isPending}>
+          {conferir.isPending && <Loader2 className="animate-spin" />} Conferir chave
+        </Button>
+        <Button type="button" variante="primario" disabled={!conferida || !guardada || ativar.isPending}
+          onClick={() => ativar.mutate()}>
+          {ativar.isPending && <Loader2 className="animate-spin" />} Ativar envio
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function DominioLigado({ empresaId, painel, aoMudar }: { empresaId: number; painel: DominioPainel; aoMudar: () => void }) {
+  const [aberto, setAberto] = useState(false);
+  const desligar = useMutation({
+    mutationFn: () => api<DominioPainel>(`/api/empresas/${empresaId}/dominio/desligar`, { method: "POST" }),
+    onSuccess: () => { setAberto(false); aoMudar(); toast.success("Envio ao Domínio desligado. O histórico de envios fica."); },
+    onError: (e) => toast.error((e as Error).message),
+  });
+  const c = painel.contagens;
+  return (
+    <div className="space-y-4">
+      <dl>
+        <LinhaResumo rotulo="Contabilidade">{painel.nome_contabilidade}</LinhaResumo>
+        <LinhaResumo rotulo="Cliente">{painel.nome_cliente}</LinhaResumo>
+        <LinhaResumo rotulo="CNPJ"><span className="font-mono">{formatarDoc(painel.cnpj_confirmado || "")}</span></LinhaResumo>
+        <LinhaResumo rotulo="Ativado em">{formatarData(painel.ativada_em)}</LinhaResumo>
+        <LinhaResumo rotulo="Box-e">{painel.boxe ? "Sim" : "Não"}</LinhaResumo>
+        <LinhaResumo rotulo="Na fila">{c.pendente.toLocaleString("pt-BR")}</LinhaResumo>
+        <LinhaResumo rotulo="Aguardando a Domínio">{c.enviado.toLocaleString("pt-BR")}</LinhaResumo>
+        <LinhaResumo rotulo="Armazenadas">{c.armazenado.toLocaleString("pt-BR")}</LinhaResumo>
+        <LinhaResumo rotulo="Com erro">{c.erro.toLocaleString("pt-BR")}</LinhaResumo>
+      </dl>
+      {painel.ultima_mensagem && <Aviso tom="erro">{painel.ultima_mensagem}</Aviso>}
+      <Dialog open={aberto} onOpenChange={setAberto}>
+        <DialogTrigger asChild>
+          <Button className="border-cancelada/40 text-cancelada hover:bg-cancelada-suave">Desligar envio</Button>
+        </DialogTrigger>
+        <DialogContent titulo="Desligar o Domínio" descricao="As notas deixam de ir para o Onvio. O que já foi enviado continua no histórico.">
+          <div className="flex justify-end gap-2">
+            <DialogClose asChild><Button type="button" variante="fantasma">Cancelar</Button></DialogClose>
+            <Button type="button" disabled={desligar.isPending} onClick={() => desligar.mutate()}
+              className="border-transparent bg-cancelada text-destaque-texto hover:bg-cancelada/90">
+              {desligar.isPending && <Loader2 className="animate-spin" />} Desligar
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
 

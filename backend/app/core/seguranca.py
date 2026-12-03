@@ -5,7 +5,11 @@
 - Sec-Fetch-Site cross-site em requisições que mudam estado também é recusado.
 - Toda rota /api exige sessão válida, exceto as públicas; quem precisa trocar a senha só acessa
   as rotas de login até trocar.
+- GET /api/dominio/token não entra nas rotas públicas: exige a chave interna do produto
+  (CONTASK_DOMINIO_TOKEN_CHAVE) e segue sem sessão de escritório.
 """
+import secrets
+
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
@@ -18,6 +22,24 @@ ROTAS_PUBLICAS = {
     "/api/auth/eu", "/api/auth/entrar", "/api/auth/sair", "/api/auth/cadastrar", "/api/ping", "/api/saude",
 }
 ROTAS_TROCA_SENHA = ROTAS_PUBLICAS | {"/api/auth/senha"}
+ROTA_TOKEN_DOMINIO = "/api/dominio/token"
+
+
+def _chave_interna_ok(request: Request) -> bool:
+    cfg = config()
+    esperado = ""
+    if cfg.dominio_token_chave is not None:
+        esperado = cfg.dominio_token_chave.get_secret_value().strip()
+    if not esperado:
+        return False
+    header = request.headers.get("authorization") or ""
+    if not header.lower().startswith("bearer "):
+        return False
+    recebido = header[7:].strip().encode()
+    guardado = esperado.encode()
+    if len(recebido) != len(guardado):
+        return False
+    return secrets.compare_digest(recebido, guardado)
 
 
 def _usuario(token: str | None):
@@ -46,7 +68,10 @@ class ProtecaoLocalMiddleware(BaseHTTPMiddleware):
             return JSONResponse({"detail": "Origem não permitida."}, status_code=403)
 
         caminho = request.url.path
-        if caminho.startswith("/api/") and caminho not in ROTAS_PUBLICAS:
+        if caminho == ROTA_TOKEN_DOMINIO:
+            if not _chave_interna_ok(request):
+                return JSONResponse({"detail": "Não autorizado."}, status_code=401)
+        elif caminho.startswith("/api/") and caminho not in ROTAS_PUBLICAS:
             from app.core.autenticacao import COOKIE
 
             u = await run_in_threadpool(_usuario, request.cookies.get(COOKIE))

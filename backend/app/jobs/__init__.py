@@ -33,3 +33,16 @@ def definir_exportador(x) -> None:
 
 def exportador_ativo():
     return _exportador
+
+
+_enviador = None
+
+
+def definir_enviador(enviador) -> None:
+    global _enviador
+    _enviador = enviador
+
+
+def acordar_dominio() -> None:
+    if _enviador is not None:
+        _enviador.acordar()

@@ -35,6 +35,13 @@ class Config(BaseSettings):
     # liberação expressa de quem é dono do projeto (CONTASK_EMISSOR_PRODUCAO=true).
     emissor_producao: bool = False
 
+    # API Domínio (Onvio). O client_secret fica só no processo que emite o token do produto.
+    # Os demais processos usam dominio_token_url + dominio_token_chave e não pedem token à Thomson Reuters.
+    dominio_client_id: str = ""
+    dominio_client_secret: SecretStr | None = None
+    dominio_token_chave: SecretStr | None = None
+    dominio_token_url: str = ""
+
     # Motor de busca
     adn_url: str = "https://adn.nfse.gov.br"
     fila_ativa: bool = True

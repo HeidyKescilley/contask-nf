@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import auth, buscas, dashboard, emissor, emissor_notas, empresas, exportacoes, importacao, notas, sistema
+from app.api import auth, buscas, dashboard, dominio, emissor, emissor_notas, empresas, exportacoes, importacao, notas, sistema
 from app.core import cripto
 from app.core.config import config
 from app.core.migracao import migrar
@@ -48,6 +48,15 @@ async def lifespan(_app: FastAPI):
         exp = Exportador(nova_sessao)
         definir_exportador(exp)
         exp.retomar_pendentes()
+    env = None
+    if cfg.fila_ativa:
+        from app.core.db import nova_sessao
+        from app.jobs import definir_enviador
+        from app.jobs.dominio import Enviador
+
+        env = Enviador(nova_sessao)
+        definir_enviador(env)
+        env.iniciar()
     rec = None
     if cfg.fila_ativa:
         from app.core.db import nova_sessao
@@ -60,6 +69,10 @@ async def lifespan(_app: FastAPI):
     finally:
         if rec is not None:
             rec.parar()
+        if env is not None:
+            env.parar()
+            from app.jobs import definir_enviador
+            definir_enviador(None)
         if exp is not None:
             exp.parar()
             from app.jobs import definir_exportador
@@ -84,6 +97,7 @@ def criar_app() -> FastAPI:
     app.include_router(importacao.router)
     app.include_router(emissor.router)
     app.include_router(emissor_notas.router)
+    app.include_router(dominio.router)
 
     @app.exception_handler(RequestValidationError)
     async def validacao(_req: Request, exc: RequestValidationError):
