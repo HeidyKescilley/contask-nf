@@ -298,6 +298,7 @@ export interface NotaEmitida {
   ret_csll: number;
   ret_irrf: number;
   ret_cp: number;
+  piscofins?: PisCofins | null;
   info_complementar: string | null;
   chave: string | null;
   numero_nfse: string | null;
@@ -402,6 +403,7 @@ export interface CorpoEmissao {
   iss_retido?: boolean;
   aliquota_iss?: string | null;
   ret_pis?: string; ret_cofins?: string; ret_csll?: string; ret_irrf?: string; ret_cp?: string;
+  piscofins?: PisCofins | null;
   info_complementar?: string | null;
   texto_simples?: boolean;
   texto_procon?: boolean;
@@ -488,6 +490,7 @@ export interface ModeloAdn {
   iss_retido: boolean;
   aliquota_iss: number | null;
   ret_pis: number; ret_cofins: number; ret_csll: number; ret_irrf: number; ret_cp: number;
+  piscofins?: PisCofins | null;
   info_usuario: string;
   texto_simples: boolean;
   texto_procon: boolean;
@@ -598,3 +601,14 @@ export async function abrirPrevia(corpo: CorpoEmissao & { empresa_id: number }):
     throw e;
   }
 }
+
+/** Apuração própria do PIS/COFINS (empresa fora do Simples): situação tributária e alíquotas. */
+export interface PisCofins { cst: string; aliq_pis: number | string | null; aliq_cofins: number | string | null }
+
+export const CST_PISCOFINS: [string, string][] = [
+  ["00", "Nenhum"], ["01", "Tributável com alíquota básica"], ["02", "Tributável com alíquota diferenciada"],
+  ["03", "Tributável com alíquota por unidade de medida"], ["04", "Monofásica, revenda a alíquota zero"],
+  ["05", "Substituição tributária"], ["06", "Alíquota zero"], ["07", "Isenta da contribuição"],
+  ["08", "Sem incidência da contribuição"], ["09", "Suspensão da contribuição"], ["49", "Outras operações de saída"],
+  ["99", "Outras operações"],
+];

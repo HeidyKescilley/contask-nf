@@ -218,6 +218,8 @@ class NotaEmitida(Base):
     ctribmun: Mapped[str | None] = mapped_column(String(10))  # no ISSNet DF: código municipal de até 10 dígitos
     cindop: Mapped[str | None] = mapped_column(String(6))     # IBS/CBS (obrigatório no ISSNet DF)
     cclasstrib: Mapped[str | None] = mapped_column(String(6))
+    # Apuração própria do PIS/COFINS (fora do Simples): {"cst": "01", "aliq_pis": 0.65, "aliq_cofins": 3.0}
+    piscofins: Mapped[dict | None] = mapped_column(JSON)
     cod_municipio_prestacao: Mapped[str] = mapped_column(String(7))
     valor_servico: Mapped[Decimal] = mapped_column(Numeric(15, 2))
     desconto: Mapped[Decimal] = mapped_column(Numeric(15, 2), default=Decimal("0"))

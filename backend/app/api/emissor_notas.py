@@ -199,6 +199,12 @@ def modelo_do_xml(xml: bytes, fixo: str | None = None) -> dict:
         ret["ret_csll"] = float(contrib)
     info, tem_simples, tem_procon = textos.separar(_t(dps, "n:serv/n:infoCompl/n:xInfComp"), fixo)
     ibs = dps.find("n:IBSCBS", N)
+    # Apuração própria do PIS/COFINS (fora do Simples): CST e alíquotas, como na original
+    cst = _t(fed, "n:piscofins/n:CST")
+    ap, ac = _t(fed, "n:piscofins/n:pAliqPis"), _t(fed, "n:piscofins/n:pAliqCofins")
+    piscofins = None
+    if cst and (cst != "00" or ap or ac):
+        piscofins = {"cst": cst, "aliq_pis": _num(ap) if ap and ac else None, "aliq_cofins": _num(ac) if ap and ac else None}
     return {
         "tomador": tomador, "descricao": _t(cs, "n:xDescServ") or "", "ctribnac": _t(cs, "n:cTribNac"),
         "cnbs": _t(cs, "n:cNBS"), "ctribmun": _t(cs, "n:cTribMun"), "cindop": _t(ibs, "n:cIndOp"),
@@ -212,7 +218,7 @@ def modelo_do_xml(xml: bytes, fixo: str | None = None) -> dict:
         "ret_irrf": _num(_t(fed, "n:vRetIRRF")), "ret_cp": _num(_t(fed, "n:vRetCP")), **ret,
         "info_usuario": info, "texto_simples": tem_simples, "texto_procon": tem_procon,
         "texto_fixo": textos.tem_fixo(_t(dps, "n:serv/n:infoCompl/n:xInfComp"), fixo),
-        "comercio_exterior": comercio_exterior,
+        "comercio_exterior": comercio_exterior, "piscofins": piscofins,
     }
 
 

@@ -15,7 +15,7 @@ import { api } from "@/lib/api";
 import {
   TEXTO_PROCON, TEXTO_SIMPLES, VARIAVEIS, abrirPrevia, aplicarVariaveis, apenasDigitos, arredondar, codigosIguais, escreverValor, lerValor, mascararCep,
   proximaData, useAtualizarEmissor, useEmpresasEmissoras, useServicos, variaveisDesconhecidas,
-  MOTIVOS_SUBSTITUICAO,
+  MOTIVOS_SUBSTITUICAO, CST_PISCOFINS, type PisCofins,
   type CodigosServico, type ConsultaTomador, type CorpoEmissao, type EmpresaEmissora, type ModeloAdn, type NotaEmitida, type Rascunho,
   type Recorrente, type Servico, type Tomador,
 } from "@/lib/emissor";
@@ -78,7 +78,15 @@ export interface Form {
   /** IBS/CBS escolhidos nesta nota; em branco, valem os do serviço */
   cindop: string;
   cclasstrib: string;
+  /** PIS/COFINS (fora do Simples): CST e alíquotas; CST em branco = 00, como antes */
+  pcCst: string;
+  pcAliqPis: string;
+  pcAliqCofins: string;
 }
+
+const aliqTxt = (v: number | string | null | undefined) => (v === null || v === undefined || v === "" ? "" : escreverValor(Number(v)));
+const pisCofinsDe = (p: PisCofins | null | undefined) =>
+  ({ pcCst: p?.cst ?? "", pcAliqPis: aliqTxt(p?.aliq_pis), pcAliqCofins: aliqTxt(p?.aliq_cofins) });
 
 export function hoje() {
   const d = new Date();
@@ -89,7 +97,7 @@ export function vazio(): Form {
   return { servicoId: null, servicoNota: null, localPrestacao: "", descricao: "", competencia: hoje(), valor: "", desconto: "", semTomador: false,
     exterior: false, comex: comexVazio(), tomador: TOMADOR_VAZIO, salvarTomador: true, issRetido: false, aliquota: "",
     ret: { ret_pis: "", ret_cofins: "", ret_csll: "", ret_irrf: "", ret_cp: "" }, info: "", textoSimples: true, textoProcon: true, textoFixo: true,
-    cindop: "", cclasstrib: "" };
+    cindop: "", cclasstrib: "", pcCst: "", pcAliqPis: "", pcAliqCofins: "" };
 }
 
 const doTomador = (t: Partial<Tomador> | null | undefined): Tomador =>
@@ -118,7 +126,7 @@ export function daNota(n: NotaEmitida | ModeloAdn, duplicar = false): Form {
     // Duplicar: o texto fixo vale (inclusive de notas anteriores a ele); corrigir ou substituir: como estava
     textoFixo: duplicar || (n.texto_fixo ?? true),
     // os códigos IBS/CBS da nota original (inclusive os escolhidos só nela)
-    cindop: n.cindop ?? "", cclasstrib: n.cclasstrib ?? "" };
+    cindop: n.cindop ?? "", cclasstrib: n.cclasstrib ?? "", ...pisCofinsDe(n.piscofins) };
 }
 
 /** Corpo salvo (rascunho ou recorrência) -> formulário. */
@@ -137,7 +145,7 @@ export function doCorpo(d: CorpoEmissao): Form {
     ret: { ret_pis: v(d.ret_pis), ret_cofins: v(d.ret_cofins), ret_csll: v(d.ret_csll), ret_irrf: v(d.ret_irrf), ret_cp: v(d.ret_cp) },
     info: d.info_complementar ?? "", textoSimples: d.texto_simples ?? true, textoProcon: d.texto_procon ?? true,
     textoFixo: d.texto_fixo ?? true,
-    cindop: d.cindop ?? "", cclasstrib: d.cclasstrib ?? "",
+    cindop: d.cindop ?? "", cclasstrib: d.cclasstrib ?? "", ...pisCofinsDe(d.piscofins),
   };
 }
 
@@ -382,6 +390,11 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
     salvar_tomador: f.salvarTomador, iss_retido: f.issRetido,
     aliquota_iss: precisaAliquota && num(f.aliquota) ? num(f.aliquota).toFixed(2) : null,
     ...Object.fromEntries(RETENCOES.map((r) => [r.id, mei ? "0" : num(f.ret[r.id]).toFixed(2)])),
+    piscofins: simples || !f.pcCst ? null : {
+      cst: f.pcCst,
+      aliq_pis: f.pcAliqPis || f.pcAliqCofins ? num(f.pcAliqPis).toFixed(2) : null,
+      aliq_cofins: f.pcAliqPis || f.pcAliqCofins ? num(f.pcAliqCofins).toFixed(2) : null,
+    },
     info_complementar: f.info.trim() || null,
     texto_simples: simples && f.textoSimples, texto_procon: f.textoProcon, texto_fixo: f.textoFixo,
   });
@@ -884,6 +897,32 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
               </div>
             </div>
           )}
+
+          {!simples && !mei && (
+            <div className="mt-4 rounded-xl border border-borda p-4">
+              <p className="mb-2 text-sm font-medium">PIS/COFINS da empresa <span className="font-normal text-texto-2">(apuração própria, fora do Simples)</span></p>
+              <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_1fr_1fr]">
+                <Campo rotulo="Situação tributária (CST)" ajuda={f.pcCst ? undefined : "Em branco, a nota sai com o CST 00 (nenhum)."}>
+                  {(p) => (
+                    <Select {...p} value={f.pcCst} onChange={(ev) => setF({ ...f, pcCst: ev.target.value })}>
+                      <option value="">Não informar (00)</option>
+                      {f.pcCst && !CST_PISCOFINS.some(([c]) => c === f.pcCst) && <option value={f.pcCst}>{f.pcCst} · da nota original</option>}
+                      {CST_PISCOFINS.map(([c, nome]) => <option key={c} value={c}>{c} · {nome}</option>)}
+                    </Select>
+                  )}
+                </Campo>
+                <Campo rotulo="Alíquota PIS (%)">
+                  {(p) => <Input {...p} value={f.pcAliqPis} inputMode="decimal" placeholder="0,65" disabled={!f.pcCst} className="text-right font-mono"
+                    onChange={(ev) => setF({ ...f, pcAliqPis: ev.target.value })} />}
+                </Campo>
+                <Campo rotulo="Alíquota COFINS (%)">
+                  {(p) => <Input {...p} value={f.pcAliqCofins} inputMode="decimal" placeholder="3,00" disabled={!f.pcCst} className="text-right font-mono"
+                    onChange={(ev) => setF({ ...f, pcAliqCofins: ev.target.value })} />}
+                </Campo>
+              </div>
+              <p className="mt-2 text-xs text-texto-2">Com as alíquotas, a nota informa a base (valor do serviço) e os valores de PIS e COFINS apurados. Não muda as retenções acima.</p>
+            </div>
+          )}
         </Secao>
 
         <Secao n={++n} titulo="Informações complementares">
@@ -968,6 +1007,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
             <Linha rotulo="Valor" valor={moeda(valor)} />
             <Linha rotulo="ISS" valor={f.issRetido ? "Retido pelo tomador" : "Não retido"} />
             {mostraIbs && <Linha rotulo="IBS/CBS" valor={`cIndOp ${cindopFinal || "-"} · cClassTrib ${cclasstribFinal || "-"}`} />}
+            {!simples && f.pcCst && <Linha rotulo="PIS/COFINS" valor={`CST ${f.pcCst}${f.pcAliqPis || f.pcAliqCofins ? ` · ${f.pcAliqPis || "0"}% e ${f.pcAliqCofins || "0"}%` : ""}`} />}
             {federais > 0 && <Linha rotulo="Retenções federais" valor={moeda(federais)} />}
           </dl>
           {problemas.length > 0 && (

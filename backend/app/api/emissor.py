@@ -686,6 +686,28 @@ class SubstituicaoIn(BaseModel):
     justificativa: str = Field(min_length=15, max_length=255)
 
 
+CST_PISCOFINS = {"00", "01", "02", "03", "04", "05", "06", "07", "08", "09", "49", "50", "51", "52", "53", "54", "55", "56",
+                 "60", "61", "62", "63", "64", "65", "66", "67", "70", "71", "72", "73", "74", "75", "98", "99"}
+
+
+class PisCofinsIn(BaseModel):
+    """Apuração própria do PIS/COFINS (empresa fora do Simples): situação tributária e alíquotas."""
+    cst: str = Field(pattern="^[0-9]{2}$")
+    aliq_pis: Decimal | None = Field(None, ge=0, lt=100)
+    aliq_cofins: Decimal | None = Field(None, ge=0, lt=100)
+
+
+def _piscofins(p: PisCofinsIn | None) -> dict | None:
+    if p is None:
+        return None
+    if p.cst not in CST_PISCOFINS:
+        raise HTTPException(422, f"Situação tributária do PIS/COFINS inválida: {p.cst}.")
+    if (p.aliq_pis is None) != (p.aliq_cofins is None):
+        raise HTTPException(422, "Informe as duas alíquotas (PIS e COFINS) ou nenhuma.")
+    f = lambda v: float(v) if v is not None else None  # noqa: E731
+    return {"cst": p.cst, "aliq_pis": f(p.aliq_pis), "aliq_cofins": f(p.aliq_cofins)}
+
+
 class EmissaoIn(BaseModel):
     empresa_id: int
     servico_id: int | None = None
@@ -706,6 +728,7 @@ class EmissaoIn(BaseModel):
     ret_csll: Decimal = Field(Decimal("0"), ge=0)
     ret_irrf: Decimal = Field(Decimal("0"), ge=0)
     ret_cp: Decimal = Field(Decimal("0"), ge=0)
+    piscofins: PisCofinsIn | None = None  # fora do Simples: CST e alíquotas do PIS/COFINS (em branco: CST 00)
     cod_municipio_prestacao: str | None = None
     info_complementar: str | None = Field(None, max_length=2000)
     texto_simples: bool = True
@@ -737,6 +760,7 @@ def _entrada(d: EmissaoIn):
         substituicao=_substituicao(d.substituicao),
         ibscbs={k: v for k, v in validar_ibscbs(d.cindop, d.cclasstrib).items() if v},
         comercio_exterior=_comex(d),
+        piscofins=_piscofins(d.piscofins),
     )
 
 
@@ -788,7 +812,7 @@ def _nota_out(db: Session, n: NotaEmitida) -> dict:
         "cod_municipio_prestacao": n.cod_municipio_prestacao,
         "valor_servico": f(n.valor_servico), "desconto": f(n.desconto), "iss_retido": n.iss_retido,
         "aliquota_iss": f(n.aliquota_iss), "ret_pis": f(n.ret_pis), "ret_cofins": f(n.ret_cofins),
-        "ret_csll": f(n.ret_csll), "ret_irrf": f(n.ret_irrf), "ret_cp": f(n.ret_cp),
+        "ret_csll": f(n.ret_csll), "ret_irrf": f(n.ret_irrf), "ret_cp": f(n.ret_cp), "piscofins": n.piscofins,
         "info_complementar": n.info_complementar, "chave": n.chave, "numero_nfse": n.numero_nfse,
         "valor_iss": f(n.valor_iss), "valor_liquido": f(n.valor_liquido), "erros": n.erros or [],
         "ajuda": _ajuda_erros(n),

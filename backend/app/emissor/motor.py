@@ -146,6 +146,8 @@ class Entrada:
     substituicao: dict | None = None
     # cIndOp/cClassTrib escolhidos na nota: valem no lugar dos do serviço
     ibscbs: dict = field(default_factory=dict)
+    # Apuração própria do PIS/COFINS: {"cst", "aliq_pis", "aliq_cofins"} (só fora do Simples)
+    piscofins: dict | None = None
     # Tomador no exterior: grupo comExt e exportação (ver api.emissor.ComercioExteriorIn)
     comercio_exterior: dict | None = None
     # API pública: chave de homologação força a produção restrita; a referência do sistema do cliente
@@ -204,7 +206,8 @@ def _dados(e: Empresa, cfg: EmissorEmpresa, nota: NotaEmitida) -> DadosDps:
         cod_municipio_prestacao=nota.cod_municipio_prestacao,
         aliquota_iss=nota.aliquota_iss,
         retencoes=Retencoes(iss=nota.iss_retido, pis=centavos(nota.ret_pis), cofins=centavos(nota.ret_cofins),
-                            csll=centavos(nota.ret_csll), irrf=centavos(nota.ret_irrf), cp=centavos(nota.ret_cp)),
+                            csll=centavos(nota.ret_csll), irrf=centavos(nota.ret_irrf), cp=centavos(nota.ret_cp),
+                            **_piscofins(nota.piscofins)),
         percentual_tributos_sn=cfg.percentual_tributos, info_complementar=nota.info_complementar,
         cindop=nota.cindop, cclasstrib=nota.cclasstrib,
         subst=Substituicao(nota.subst_chave, nota.subst_motivo or "", nota.subst_justificativa or "")
@@ -212,6 +215,13 @@ def _dados(e: Empresa, cfg: EmissorEmpresa, nota: NotaEmitida) -> DadosDps:
         comex=_comex(nota.comercio_exterior),
         exportacao=bool((nota.comercio_exterior or {}).get("exportacao")),
     )
+
+
+def _piscofins(p: dict | None) -> dict:
+    if not p:
+        return {}
+    dec = lambda v: Decimal(str(v)) if v is not None else None  # noqa: E731
+    return {"cst_piscofins": p.get("cst"), "aliq_pis": dec(p.get("aliq_pis")), "aliq_cofins": dec(p.get("aliq_cofins"))}
 
 
 def _comex(c: dict | None) -> ComercioExterior | None:
@@ -302,6 +312,7 @@ def _preencher(db: Session, nota: NotaEmitida, e: Empresa, cfg: EmissorEmpresa, 
     nota.aliquota_iss = Decimal(str(ent.aliquota_iss)) if ent.aliquota_iss is not None else None
     nota.ret_pis, nota.ret_cofins, nota.ret_csll = centavos(ent.ret_pis), centavos(ent.ret_cofins), centavos(ent.ret_csll)
     nota.ret_irrf, nota.ret_cp = centavos(ent.ret_irrf), centavos(ent.ret_cp)
+    nota.piscofins = ent.piscofins or None if not eh_simples(cfg) else None
     try:
         nota.info_complementar = textos.compor(ent.info_complementar, ent.texto_simples and eh_simples(cfg), ent.texto_procon,
                                                cfg.texto_fixo if ent.texto_fixo else None)

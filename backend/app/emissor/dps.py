@@ -135,6 +135,15 @@ class Retencoes:
     csll: Decimal = Decimal("0")
     irrf: Decimal = Decimal("0")
     cp: Decimal = Decimal("0")   # INSS
+    # Apuração própria do PIS/COFINS (empresa fora do Simples): situação tributária e alíquotas.
+    # Em branco, o grupo piscofins só vai com retenção e com o CST 00, como antes.
+    cst_piscofins: str | None = None
+    aliq_pis: Decimal | None = None
+    aliq_cofins: Decimal | None = None
+
+    @property
+    def apuracao_propria(self) -> bool:
+        return self.cst_piscofins not in (None, "", "00") or bool(self.aliq_pis) or bool(self.aliq_cofins)
 
     @property
     def tp_ret_pis_cofins(self) -> str:
@@ -368,19 +377,7 @@ def montar(d: DadosDps, leiaute: str | None = None) -> etree._Element:
     _e(tm, "tpRetISSQN", 2 if d.retencoes.iss else 1)  # 2 = retido pelo tomador
     if precisa_aliquota(d.prestador, d.retencoes.iss):
         _e(tm, "pAliq", _dec(d.aliquota_iss))
-    r = d.retencoes
-    if r.federais > 0:
-        tf = _e(tr, "tribFed")
-        if r.contribuicoes > 0:
-            pc = _e(tf, "piscofins")
-            _e(pc, "CST", "00")
-            _e(pc, "tpRetPisCofins", r.tp_ret_pis_cofins)
-        if r.cp > 0:
-            _e(tf, "vRetCP", _dec(r.cp))
-        if r.irrf > 0:
-            _e(tf, "vRetIRRF", _dec(r.irrf))
-        if r.contribuicoes > 0:
-            _e(tf, "vRetCSLL", _dec(r.contribuicoes))
+    _trib_fed(tr, d)
     tt = _e(tr, "totTrib")
     if d.prestador.op_simples == "3":
         # ME/EPP informa o percentual aproximado do Simples, nunca indTotTrib (E0712)
@@ -459,6 +456,32 @@ def _subst(inf, d: DadosDps) -> None:
     _e(s, "chSubstda", d.subst.chave)
     _e(s, "cMotivo", d.subst.motivo)
     _e(s, "xMotivo", " ".join(d.subst.justificativa.split())[:255])
+
+
+def _trib_fed(tr, d: DadosDps) -> None:
+    """tribFed: retenções federais e, fora do Simples, a apuração própria do PIS/COFINS (CST, base e alíquotas).
+    A base é o valor do serviço, como nas notas do emissor nacional e do ISSNet."""
+    r = d.retencoes
+    if r.federais <= 0 and not r.apuracao_propria:
+        return
+    tf = _e(tr, "tribFed")
+    if r.contribuicoes > 0 or r.apuracao_propria:
+        pc = _e(tf, "piscofins")
+        _e(pc, "CST", r.cst_piscofins or "00")
+        if r.aliq_pis is not None and r.aliq_cofins is not None and (r.aliq_pis or r.aliq_cofins):
+            base = d.valor
+            _e(pc, "vBCPisCofins", _dec(base))
+            _e(pc, "pAliqPis", _dec(r.aliq_pis))
+            _e(pc, "pAliqCofins", _dec(r.aliq_cofins))
+            _e(pc, "vPis", _dec((base * r.aliq_pis / 100).quantize(Decimal("0.01"), ROUND_HALF_UP)))
+            _e(pc, "vCofins", _dec((base * r.aliq_cofins / 100).quantize(Decimal("0.01"), ROUND_HALF_UP)))
+        _e(pc, "tpRetPisCofins", r.tp_ret_pis_cofins)
+    if r.cp > 0:
+        _e(tf, "vRetCP", _dec(r.cp))
+    if r.irrf > 0:
+        _e(tf, "vRetIRRF", _dec(r.irrf))
+    if r.contribuicoes > 0:
+        _e(tf, "vRetCSLL", _dec(r.contribuicoes))
 
 
 def _ibscbs(inf, d: DadosDps, nt009: bool) -> None:
@@ -553,19 +576,7 @@ def montar_issnet(d: DadosDps) -> etree._Element:
     _trib_issqn(tm, d)
     _e(tm, "tpRetISSQN", 2 if d.retencoes.iss else 1)
     # pAliq não vai: "a alíquota do ISS é definida pela legislação municipal e se informada será erro" (manual 5.1)
-    r = d.retencoes
-    if r.federais > 0:
-        tf = _e(tr, "tribFed")
-        if r.contribuicoes > 0:
-            pc = _e(tf, "piscofins")
-            _e(pc, "CST", "00")
-            _e(pc, "tpRetPisCofins", r.tp_ret_pis_cofins)
-        if r.cp > 0:
-            _e(tf, "vRetCP", _dec(r.cp))
-        if r.irrf > 0:
-            _e(tf, "vRetIRRF", _dec(r.irrf))
-        if r.contribuicoes > 0:
-            _e(tf, "vRetCSLL", _dec(r.contribuicoes))
+    _trib_fed(tr, d)
     tt = _e(tr, "totTrib")
     if d.prestador.op_simples == "3":
         _e(tt, "pTotTribSN", _dec(d.percentual_tributos_sn if d.percentual_tributos_sn is not None else Decimal("0")))
