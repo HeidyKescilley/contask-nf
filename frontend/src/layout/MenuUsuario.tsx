@@ -33,7 +33,7 @@ export function MenuUsuario() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-56">
-        <DropdownMenuLabel>
+        <DropdownMenuLabel data-privado>
           <div className="truncate text-sm font-medium text-texto">{u.nome}</div>
           <div className="truncate text-xs font-normal text-texto-2">{u.email}</div>
         </DropdownMenuLabel>

@@ -110,7 +110,7 @@ export function SeletorEmpresa() {
               className="h-9 w-full rounded-lg bg-fundo pl-8 pr-2 text-sm outline-none placeholder:text-texto-2"
             />
           </div>
-          <div className="max-h-80 overflow-auto">
+          <div data-privado className="max-h-80 overflow-auto">
             {filtradas.length === 0 && <div className="px-3 py-5 text-center text-sm text-texto-2">Nenhuma empresa encontrada.</div>}
             {filtradas.map((e) => (
               <DM.Item key={e.id} onSelect={() => selecionar(e.id)}

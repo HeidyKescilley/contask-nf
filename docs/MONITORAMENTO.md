@@ -19,7 +19,7 @@ Tudo fica no próprio servidor (tabelas `uso_evento`, `gravacao`, `pesquisa_resp
   - cadastro de empresa e de contabilidade;
   - abertura de DANFSe e de XML.
 - **Gravação da sessão** (rrweb 2.2.0):
-  - todo texto vira asterisco e todo campo é mascarado no navegador;
+  - todo campo é mascarado no navegador; o texto que pode ser dado do cliente vira asterisco (células de tabela, áreas `data-privado`, textos com 3 ou mais dígitos, e-mails, razão social, nomes em maiúsculas e nomes próprios fora do vocabulário da interface, ver `textoSensivel` em `frontend/src/lib/monitoramento.ts`); menus, botões, títulos e rótulos ficam legíveis (gravações até 03/12/2026 têm todo texto mascarado);
   - imagens, canvas e iframes ficam bloqueados;
   - limite de 8 MB por sessão, apagada depois de 30 dias.
 - **Rótulo de clique:** só vem de `aria-label`/`title`, ou do texto de botão, link ou aba com até 30 caracteres e sem números. Nunca vem de tabelas, listas de opções ou áreas com `data-privado` (seletor de empresa, busca rápida e menu do usuário).

@@ -461,7 +461,7 @@ function AbaExperiencia({ dias }: { dias: number }) {
   const pr = x.rota;
   return (
     <div className="space-y-5">
-      <Painel titulo="Mapa de calor e de rolagem" descricao="Escolha a tela. Os cliques são desenhados sobre a tela como um cliente a viu, tirada de uma gravação (todo texto mascarado).">
+      <Painel titulo="Mapa de calor e de rolagem" descricao="Escolha a tela. Os cliques são desenhados sobre a tela como um cliente a viu, tirada de uma gravação (dados do cliente mascarados).">
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <Select aria-label="Tela" value={rota ?? ""} onChange={(e) => setRota(e.target.value)} className="w-80">
             {x.paginas.map((p) => <option key={p.rota} value={p.rota}>{p.rota} ({p.acessos} acesso{p.acessos === 1 ? "" : "s"})</option>)}
@@ -578,7 +578,7 @@ function MapaDeCalor({ cliques, fundo }: { cliques: { x: number; y: number; w: n
   );
 }
 
-/** A tela como o cliente a viu, tirada de uma gravação (texto mascarado), na largura do mapa e com a
+/** A tela como o cliente a viu, tirada de uma gravação (dados do cliente mascarados), na largura do mapa e com a
  *  página inteira à mostra. A tela real do cliente não abre aqui: a sessão da administração é separada. */
 function FundoGravado({ fundo, largura, aoMedir }: { fundo: Fundo; largura: number; aoMedir: (h: number) => void }) {
   const dados = useQuery({
@@ -632,7 +632,7 @@ function FundoGravado({ fundo, largura, aoMedir }: { fundo: Fundo; largura: numb
 }
 
 // ---------------------------------------------------------------------------
-// Gravações (rrweb, com todo texto mascarado)
+// Gravações (rrweb, com os dados do cliente mascarados)
 // ---------------------------------------------------------------------------
 
 function AbaGravacoes({ dias }: { dias: number }) {
@@ -642,7 +642,7 @@ function AbaGravacoes({ dias }: { dias: number }) {
   if (q.isError) return <EstadoErro mensagem={(q.error as Error).message} tentarDeNovo={() => q.refetch()} />;
   return (
     <div className="space-y-4">
-      <Aviso tom="info">As gravações mostram o layout, os cliques e a rolagem. Todo texto aparece como asteriscos e os campos ficam mascarados no próprio navegador do cliente. Ficam 30 dias no servidor.</Aviso>
+      <Aviso tom="info">As gravações mostram o layout, os cliques e a rolagem. Menus, botões e títulos aparecem; nomes de empresa e de pessoa, números, valores, datas, e-mails, células de tabela e campos viram asteriscos no próprio navegador do cliente. Gravações anteriores a 04/12/2026 têm todo texto mascarado. Ficam 30 dias no servidor.</Aviso>
       {aberta && <Player g={aberta} fechar={() => setAberta(null)} />}
       {!q.data!.length ? <EstadoVazio icone={Film} titulo="Nenhuma gravação no período">As sessões dos clientes aparecem aqui assim que eles usarem a plataforma.</EstadoVazio> : (
         <Painel>

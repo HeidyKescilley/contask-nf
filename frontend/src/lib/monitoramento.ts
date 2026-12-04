@@ -1,8 +1,9 @@
 /**
  * Monitoramento do uso (painel do administrador). Tudo vai só para o nosso servidor (/api/uso).
  *
- * Privacidade: nenhum texto da tela sai do navegador. A gravação (rrweb) troca todo texto por asteriscos
- * e mascara todo campo; imagens e canvas ficam bloqueados. No clique, o rótulo só é guardado quando é de
+ * Privacidade: a gravação (rrweb) mascara todo campo e troca por asteriscos o texto que pode ser dado do cliente
+ * (ver textoSensivel): células de tabela, áreas data-privado, números, e-mails e nomes de empresa ou pessoa.
+ * Menus, botões, títulos e rótulos fixos ficam legíveis. Imagens e canvas ficam bloqueados. No clique, o rótulo só é guardado quando é de
  * botão, link ou aba (até 30 caracteres, sem números) e fora de tabelas, listas de opções e de áreas
  * marcadas com data-privado.
  */
@@ -55,6 +56,54 @@ function rotulo(el: Element | null): string {
   }
   return papel ? `${tag}[${papel}]` : tag;
 }
+
+/** Onde todo texto é dado (nunca rótulo da interface). */
+const AREA_DADOS = "td,dd,[data-privado],[role=option],[role=listbox],[contenteditable]";
+/** Sufixo de razão social (a palavra inteira, em qualquer caixa). */
+const SUFIXO_EMPRESA = /(^|[^\p{L}])(ltda|eireli|s\/a|s\.a\.?)(?=$|[^\p{L}])/iu;
+/** Duas ou mais palavras seguidas em maiúsculas: nome no cadastro da Receita ("TOMADOR EXEMPLO"). */
+const NOME_MAIUSCULO = /(^|[^\p{L}])\p{Lu}{2,}(\s+[\p{Lu}&.]{2,})+(?=$|[^\p{L}])/u;
+
+/** Palavras com inicial maiúscula que são da interface (menus, órgãos, sistemas), não nome de cliente. */
+const PALAVRAS_INTERFACE = new Set(("serviços tomados prestados emissor nfs-e nfse nacional sefin simples portal receita federal " +
+  "central buscas busca rápida banco sistema brasil estados unidos black friday fora contask web abrir whatsapp cancelar " +
+  "senhas procurações procuração texto solicitação documentos fiscais atualizar rps brasileira nomenclatura claude opus sonnet " +
+  "dashboard exportações empresas empresa desenvolvedor desenvolvedores configurações tomadores tomador recorrentes notas nota " +
+  "emitir emitidas leads acessos monitoramento administradores administração clientes cliente volume erros ajuda suporte tema " +
+  "conta escritório prestador serviço valores resumo informações complementares revisar validar salvar rascunho ver prévia " +
+  "novo nova enviar concluir ambiente mudar produção homologação restrita distrito brasília total filtro xml danfse pdf zip rar " +
+  "issnet abrasf ginfes betha adn api mcp iss irrf crf pis cofins csll inss ibs cbs cst cindop cclasstrib nbs cnpj cpf ie im " +
+  "e-cac certificado digital a1 site teste grátis plano planos preços assinatura sair entrar cadastrar perfil assistente " +
+  "importar exportar baixar mapa calor gravações sessões páginas eventos de da do das dos e em no na para com")
+  .split(" "));
+
+/** Duas ou mais palavras seguidas com inicial maiúscula fora do vocabulário da interface: nome de pessoa ou empresa. */
+function nomeProprio(t: string): boolean {
+  const palavras = t.split(/\s+/);
+  let seguidas = 0, estranha = false;
+  for (const w of palavras) {
+    const limpa = w.replace(/^[^\p{L}]+|[^\p{L}-]+$/gu, "");
+    if (/^\p{Lu}[\p{Ll}-]+$/u.test(limpa)) {
+      seguidas += 1;
+      if (!PALAVRAS_INTERFACE.has(limpa.toLowerCase())) estranha = true;
+      if (seguidas >= 2 && estranha) return true;
+    } else if (!["de", "da", "do", "das", "dos", "e"].includes(limpa)) {
+      seguidas = 0; estranha = false;
+    }
+  }
+  return false;
+}
+
+/** Texto que não pode sair do navegador na gravação: dado do cliente, não rótulo da interface. */
+export function textoSensivel(texto: string, el: Element | null): boolean {
+  const t = texto.trim();
+  if (!t) return false;
+  if (el?.closest(AREA_DADOS)) return true;
+  if ((t.match(/\d/g)?.length ?? 0) >= 3 || t.includes("@")) return true; // CNPJ, valores, datas, nº de nota, e-mails
+  return SUFIXO_EMPRESA.test(t) || NOME_MAIUSCULO.test(t) || nomeProprio(t);
+}
+
+export const mascarar = (texto: string, el: Element | null) => (textoSensivel(texto, el) ? texto.replace(/\S/g, "*") : texto);
 
 class Monitor {
   private fila: Evento[] = [];
@@ -163,7 +212,8 @@ class Monitor {
           if (this.gravacao.length >= 2000) this.enviarGravacao(false);
         },
         maskAllInputs: true,
-        maskTextSelector: "*",
+        maskTextSelector: "*",   // todo texto passa por maskTextFn, que só esconde o que é dado
+        maskTextFn: (texto, el) => mascarar(texto, el),
         blockSelector: "img,svg image,canvas,video,iframe,[data-bloquear-gravacao]",
         recordCanvas: false,
         collectFonts: false,
