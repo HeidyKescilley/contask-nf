@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Copiar } from "@/components/Copiar";
 import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
 import { Button } from "@/components/ui/button";
-import { Aviso, Campo, Input, Select } from "@/components/ui/campos";
+import { Aviso, Campo, Input, Select, estiloTexto } from "@/components/ui/campos";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Painel } from "@/features/empresas/Passos";
 import { api } from "@/lib/api";
@@ -256,7 +256,7 @@ function Secao({ n, titulo, children, acao }: { n: number; titulo: string; child
   );
 }
 
-const CLASSE_TEXTO = "w-full rounded-xl border border-borda bg-superficie shadow-1 px-3 py-2 text-sm outline-none hover:border-borda-forte focus-visible:border-destaque focus-visible:ring-2 focus-visible:ring-destaque/25";
+const CLASSE_TEXTO = estiloTexto;
 const dataBR = (d: Date) => d.toLocaleDateString("pt-BR");
 
 export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = null, recorrencia, substituir = null }: {
@@ -648,13 +648,13 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
             Nota sem tomador
           </label>}>
           {!f.semTomador && (
-            <div className="mb-3 inline-flex rounded-lg border border-borda p-0.5" role="radiogroup" aria-label="Onde está o tomador">
+            <div className="mb-3 inline-flex gap-0.5 rounded-xl border border-borda bg-superficie-2/70 p-0.5" role="radiogroup" aria-label="Onde está o tomador">
               {([[false, "No Brasil"], [true, "No exterior"]] as const).map(([v, rot]) => (
                 <button key={rot} type="button" role="radio" aria-checked={f.exterior === v}
                   onClick={() => setF((a) => ({ ...a, exterior: v, issRetido: v ? false : a.issRetido,
                     comex: v && !a.comex.valorMoeda ? comexVazio(empresa.canal === "issnet_df") : a.comex,
                     tomador: v ? { ...a.tomador, pais: a.tomador.pais && a.tomador.pais !== "BR" ? a.tomador.pais : "" } : { ...a.tomador, pais: null } }))}
-                  className={cn("rounded-md px-3 py-1.5 text-sm", f.exterior === v ? "bg-destaque text-white" : "text-texto-2 hover:text-texto")}>
+                  className={f.exterior === v ? "botao h-8 rounded-[9px] px-3 text-[13px] bg-superficie font-medium text-texto shadow-1 ring-1 ring-borda" : "botao h-8 rounded-[9px] px-3 text-[13px] text-texto-2 hover:text-texto disabled:opacity-50"}>
                   {rot}
                 </button>
               ))}
@@ -887,7 +887,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
                         <Input {...p} value={f.ret[r.id]} inputMode="decimal" placeholder="0,00" className="text-right font-num"
                           onChange={(ev) => setF({ ...f, ret: { ...f.ret, [r.id]: ev.target.value } })} />
                         <button type="button" disabled={!(valor > 0)} onClick={() => setF({ ...f, ret: { ...f.ret, [r.id]: escreverValor(arredondar(valor * r.padrao / 100)) } })}
-                          className="mt-1 text-xs text-destaque hover:underline disabled:text-texto-2 disabled:no-underline">
+                          className="-mb-1 mt-0.5 py-1 text-xs text-destaque hover:underline disabled:text-texto-2 disabled:no-underline">
                           {String(r.padrao).replace(".", ",")}% do valor
                         </button>
                       </div>

@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { Confirmacoes } from "@/components/confirmar";
 import { Estrutura } from "@/layout/Estrutura";
 import { AssistenteContabilidade } from "@/features/empresas/AssistenteContabilidade";
 import { DetalheEmpresa } from "@/features/empresas/DetalheEmpresa";
@@ -115,6 +116,7 @@ createRoot(document.getElementById("root")!).render(
         <TooltipProvider delayDuration={300}>
           <RouterProvider router={rotas} />
           <Notificacoes />
+          <Confirmacoes />
         </TooltipProvider>
       </QueryClientProvider>
     </TemaProvider>

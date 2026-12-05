@@ -99,7 +99,7 @@ function GraficoDias({ dias, periodo }: { dias: Resumo["por_dia"]; periodo: stri
       <div className="relative h-44" onMouseLeave={() => setFoco(null)}>
         {[0.5, 1].map((f) => (
           <div key={f} className="pointer-events-none absolute inset-x-0 border-t border-dashed border-borda" style={{ bottom: `${f * 100}%` }}>
-            <span className="absolute -top-2.5 left-0 bg-superficie pr-1 font-num text-[10px] text-texto-2">{n(Math.round(max * f))}</span>
+            <span className="absolute -top-2.5 left-0 bg-superficie pr-1 font-num text-[11px] text-texto-2">{n(Math.round(max * f))}</span>
           </div>
         ))}
         <div className="absolute inset-0 flex items-end gap-[2px] pl-8">
@@ -114,7 +114,7 @@ function GraficoDias({ dias, periodo }: { dias: Resumo["por_dia"]; periodo: stri
           ))}
         </div>
       </div>
-      <div className="mt-1 flex gap-[2px] pl-8 font-num text-[10px] text-texto-2">
+      <div className="mt-1 flex gap-[2px] pl-8 font-num text-[11px] text-texto-2">
         {dias.map((d, i) => <span key={d.dia} className="flex-1 text-center">{i % passo === 0 ? diaCurto(d.dia) : ""}</span>)}
       </div>
       <p className="mt-2 text-xs text-texto-2"><span className="mr-1 inline-block size-1.5 rounded-full bg-texto align-middle" aria-hidden /> dia com lead</p>

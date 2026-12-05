@@ -17,6 +17,7 @@ import { useContaEmpresa } from "@/lib/sessao";
 import { CertificadoUpload, type CertificadoEscolhido } from "./CertificadoUpload";
 import { EscolhaCertificado, type Modo } from "./NovaEmpresa";
 import { LinhaResumo, Painel } from "./Passos";
+import { confirmar } from "@/components/confirmar";
 
 export function DetalheEmpresa() {
   const { id } = useParams();
@@ -173,7 +174,7 @@ function SegundoCertificado({ e, aoSalvar }: { e: Empresa; aoSalvar: () => void 
           <Button onClick={() => setAberto(true)}>{x ? "Trocar o segundo certificado" : "Adicionar segundo certificado"}</Button>
           {x && (
             <Button variante="fantasma" disabled={remover.isPending}
-              onClick={() => { if (window.confirm(`Remover o certificado de ${x.titular_nome}? As empresas que usam ele voltam para o principal.`)) remover.mutate(); }}>
+              onClick={() => { void confirmar({ titulo: `Remover o certificado de ${x.titular_nome}?`, mensagem: "As empresas que usam este certificado voltam para o principal.", acao: "Remover", perigo: true }).then((sim) => sim && remover.mutate()); }}>
               {remover.isPending ? <Loader2 className="animate-spin" /> : <Trash2 />} Remover
             </Button>
           )}

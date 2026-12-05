@@ -2,7 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Aviso, Campo, Input } from "@/components/ui/campos";
+import { Aviso, Campo, Input, estiloTexto } from "@/components/ui/campos";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -12,7 +12,7 @@ const DECEPCAO = [
   { valor: "pouco", rotulo: "Um pouco chateado" },
   { valor: "nada", rotulo: "Não ficaria chateado" },
 ] as const;
-const CLASSE_TEXTO = "w-full rounded-xl border border-borda bg-superficie shadow-1 px-3 py-2 text-sm outline-none focus:border-destaque focus:ring-2 focus:ring-destaque/20";
+const CLASSE_TEXTO = estiloTexto;
 
 /** Pesquisa curta: aparece depois de 7 dias de conta e 3 dias de uso (regra no servidor), uma vez a cada 90 dias. */
 export function PesquisaNoApp() {

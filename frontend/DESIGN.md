@@ -40,7 +40,10 @@ rótulos 13 px; metadados 12 px. Campos com 16 px no celular (evita o zoom do iP
   setas de select iguais em todos os navegadores (`.select-seta`).
 - `AbasNav` / `AbasBotoes` / `Segmentado` (`components/ui/abas.tsx`): faixas que rolam de lado
   no celular, sem barra e sem quebrar linha.
+- Caixas de texto usam `estiloTexto` (mesma borda e foco dos campos). Nada de classe própria.
 - `DialogContent`: centralizada no computador; folha que sobe de baixo no celular.
+- Confirmação: `confirmar({ titulo, mensagem, acao, perigo })` (`components/confirmar.tsx`).
+  Nunca `window.confirm`. Com `perigo`, o botão é vermelho e o foco começa em "Voltar".
 - Estados: `Esqueleto`, `EstadoVazio`, `EstadoErro` (`components/estados.tsx`). Toda tela tem
   carregando, vazio e erro.
 

@@ -11,6 +11,7 @@ import { apenasDigitos, mascararCep, useAtualizarEmissor, type ConsultaTomador, 
 import { formatarDoc, mascararCnpj, UFS } from "@/lib/formato";
 import { AbasEmissor } from "./Abas";
 import { CamposTomadorExterior, ehExterior, problemasExterior } from "./TomadorExterior";
+import { confirmar } from "@/components/confirmar";
 
 const VAZIO: Tomador = { documento: "", nome: "", inscricao_municipal: "", cep: "", cod_municipio: "", municipio: "", uf: "",
   logradouro: "", numero: "", complemento: "", bairro: "", telefone: "", email: "" };
@@ -58,11 +59,11 @@ export function TomadorDialog({ tomador, aberto, aoFechar, aoSalvar }: {
     <Dialog open={aberto} onOpenChange={(v) => !v && aoFechar()}>
       <DialogContent largo titulo={tomador?.id ? "Editar tomador" : "Novo tomador"} descricao="Quem contrata o serviço. Fica salvo para as próximas notas.">
         <form className="grid grid-cols-6 gap-3" onSubmit={(ev) => { ev.preventDefault(); salvar.mutate(); }}>
-          <div className="col-span-6 inline-flex w-fit rounded-lg border border-borda p-0.5" role="radiogroup" aria-label="Onde está o tomador">
+          <div className="col-span-6 inline-flex w-fit gap-0.5 rounded-xl border border-borda bg-superficie-2/70 p-0.5" role="radiogroup" aria-label="Onde está o tomador">
             {([[false, "No Brasil"], [true, "No exterior"]] as const).map(([v, rot]) => (
               <button key={rot} type="button" role="radio" aria-checked={exterior === v} disabled={!!tomador?.id && exterior !== v}
                 onClick={() => { setExterior(v); setF((a) => ({ ...a, pais: v ? (ehExterior(a) ? a.pais : "") : null })); }}
-                className={exterior === v ? "rounded-md bg-destaque px-3 py-1.5 text-sm text-white" : "rounded-md px-3 py-1.5 text-sm text-texto-2 hover:text-texto disabled:opacity-50"}>
+                className={exterior === v ? "botao h-8 rounded-[9px] px-3 text-[13px] bg-superficie font-medium text-texto shadow-1 ring-1 ring-borda" : "botao h-8 rounded-[9px] px-3 text-[13px] text-texto-2 hover:text-texto disabled:opacity-50"}>
                 {rot}
               </button>
             ))}
@@ -70,15 +71,15 @@ export function TomadorDialog({ tomador, aberto, aoFechar, aoSalvar }: {
           {exterior ? (
             <>
               <CamposTomadorExterior t={f} mudar={(c) => setF((a) => ({ ...a, ...c }))} />
-              <Campo rotulo="Telefone" className="col-span-2">
+              <Campo rotulo="Telefone" className="col-span-6 sm:col-span-2">
                 {(p) => <Input {...p} value={f.telefone ?? ""} inputMode="tel" onChange={(ev) => setF({ ...f, telefone: apenasDigitos(ev.target.value) })} />}
               </Campo>
-              <Campo rotulo="E-mail" className="col-span-4">
+              <Campo rotulo="E-mail" className="col-span-6 sm:col-span-4">
                 {(p) => <Input {...p} type="email" value={f.email ?? ""} maxLength={80} onChange={set("email")} />}
               </Campo>
             </>
           ) : (<>
-          <Campo rotulo="CNPJ ou CPF" obrigatorio className="col-span-3" ajuda={!tomador?.id ? "Com CNPJ, os dados vêm da Receita (BrasilAPI)." : undefined}>
+          <Campo rotulo="CNPJ ou CPF" obrigatorio className="col-span-6 sm:col-span-3" ajuda={!tomador?.id ? "Com CNPJ, os dados vêm da Receita (BrasilAPI)." : undefined}>
             {(p) => (
               <div className="flex gap-2">
                 <Input {...p} value={mascararDocumento(f.documento)} inputMode="numeric"
@@ -92,7 +93,7 @@ export function TomadorDialog({ tomador, aberto, aoFechar, aoSalvar }: {
               </div>
             )}
           </Campo>
-          <Campo rotulo="Inscrição municipal" className="col-span-3">
+          <Campo rotulo="Inscrição municipal" className="col-span-6 sm:col-span-3">
             {(p) => <Input {...p} value={f.inscricao_municipal ?? ""} maxLength={15} onChange={set("inscricao_municipal")} placeholder="Opcional" />}
           </Campo>
           {(aviso || consultar.isError) && (
@@ -101,34 +102,34 @@ export function TomadorDialog({ tomador, aberto, aoFechar, aoSalvar }: {
           <Campo rotulo="Nome ou razão social" obrigatorio className="col-span-6">
             {(p) => <Input {...p} value={f.nome} maxLength={300} onChange={set("nome")} />}
           </Campo>
-          <Campo rotulo="CEP" className="col-span-2">
+          <Campo rotulo="CEP" className="col-span-3 sm:col-span-2">
             {(p) => <Input {...p} value={mascararCep(f.cep)} inputMode="numeric" onChange={(ev) => setF({ ...f, cep: apenasDigitos(ev.target.value) })} />}
           </Campo>
-          <Campo rotulo="Município" className="col-span-2">
+          <Campo rotulo="Município" className="col-span-3 sm:col-span-2">
             {(p) => <Input {...p} value={f.municipio ?? ""} onChange={set("municipio")} />}
           </Campo>
-          <Campo rotulo="UF" className="col-span-1">
+          <Campo rotulo="UF" className="col-span-3 sm:col-span-1">
             {(p) => <Select {...p} value={f.uf ?? ""} onChange={set("uf")}><option value="">—</option>{UFS.map((u) => <option key={u}>{u}</option>)}</Select>}
           </Campo>
-          <Campo rotulo="Cód. IBGE" className="col-span-1">
+          <Campo rotulo="Cód. IBGE" className="col-span-3 sm:col-span-1">
             {(p) => <Input {...p} value={f.cod_municipio ?? ""} inputMode="numeric" maxLength={7} onChange={(ev) => setF({ ...f, cod_municipio: apenasDigitos(ev.target.value) })} />}
           </Campo>
-          <Campo rotulo="Logradouro" className="col-span-4">
+          <Campo rotulo="Logradouro" className="col-span-6 sm:col-span-4">
             {(p) => <Input {...p} value={f.logradouro ?? ""} maxLength={255} onChange={set("logradouro")} />}
           </Campo>
-          <Campo rotulo="Número" className="col-span-2">
+          <Campo rotulo="Número" className="col-span-6 sm:col-span-2">
             {(p) => <Input {...p} value={f.numero ?? ""} maxLength={60} onChange={set("numero")} />}
           </Campo>
-          <Campo rotulo="Complemento" className="col-span-3">
+          <Campo rotulo="Complemento" className="col-span-6 sm:col-span-3">
             {(p) => <Input {...p} value={f.complemento ?? ""} maxLength={156} onChange={set("complemento")} />}
           </Campo>
-          <Campo rotulo="Bairro" className="col-span-3">
+          <Campo rotulo="Bairro" className="col-span-6 sm:col-span-3">
             {(p) => <Input {...p} value={f.bairro ?? ""} maxLength={60} onChange={set("bairro")} />}
           </Campo>
-          <Campo rotulo="Telefone" className="col-span-2">
+          <Campo rotulo="Telefone" className="col-span-6 sm:col-span-2">
             {(p) => <Input {...p} value={f.telefone ?? ""} inputMode="tel" onChange={(ev) => setF({ ...f, telefone: apenasDigitos(ev.target.value) })} placeholder="DDD + número" />}
           </Campo>
-          <Campo rotulo="E-mail" className="col-span-4" ajuda="Para onde a nota vai ser enviada, quando o envio por e-mail existir.">
+          <Campo rotulo="E-mail" className="col-span-6 sm:col-span-4" ajuda="Para onde a nota vai ser enviada, quando o envio por e-mail existir.">
             {(p) => <Input {...p} type="email" value={f.email ?? ""} maxLength={80} onChange={set("email")} />}
           </Campo>
           </>)}
@@ -203,7 +204,7 @@ export function Tomadores() {
                     <div className="flex justify-end gap-1">
                       <Button tamanho="icone" variante="fantasma" aria-label={`Editar ${t.nome}`} onClick={() => setDialogo({ aberto: true, tomador: t })}><Pencil /></Button>
                       <Button tamanho="icone" variante="fantasma" aria-label={`Excluir ${t.nome}`} disabled={excluir.isPending}
-                        onClick={() => { if (window.confirm(`Excluir o tomador ${t.nome}?`)) excluir.mutate(t); }}><Trash2 /></Button>
+                        onClick={() => { void confirmar({ titulo: "Excluir este tomador?", mensagem: t.nome, acao: "Excluir", perigo: true }).then((sim) => sim && excluir.mutate(t)); }}><Trash2 /></Button>
                     </div>
                   </td>
                 </tr>

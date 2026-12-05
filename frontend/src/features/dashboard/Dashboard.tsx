@@ -226,7 +226,7 @@ function CardPapel({ titulo, icone: Icone, b, mes, href }: { titulo: string; ico
       </div>
       <div className="h-4 text-xs text-texto-2">{extras && `Fora do valor: ${extras}`}</div>
       <div className="mt-3"><MiniBarras serie={b.serie} mes={mes} rotulo={titulo} /></div>
-      <Link to={href} className="mt-3 inline-flex items-center gap-1 self-start text-sm font-medium text-destaque hover:underline">
+      <Link to={href} className="-mb-1.5 mt-1.5 inline-flex items-center gap-1 self-start py-1.5 text-sm font-medium text-destaque hover:underline">
         Ver notas <ArrowRight className="size-4" aria-hidden />
       </Link>
     </div>
@@ -248,9 +248,9 @@ function CardEspecial({ titulo, icone: Icone, tom, e, hrefP, hrefT, dica }: {
         <span className="text-sm text-texto-2">nota{e.quantidade === 1 ? "" : "s"} ·</span>
         <span className="font-num text-lg tabular-nums">{moeda(e.valor)}</span>
       </div>
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-        <Link to={hrefP} className="inline-flex items-center gap-1 font-medium text-destaque hover:underline">{num(e.prestadas)} prestada(s) <ArrowRight className="size-3.5" aria-hidden /></Link>
-        <Link to={hrefT} className="inline-flex items-center gap-1 font-medium text-destaque hover:underline">{num(e.tomadas)} tomada(s) <ArrowRight className="size-3.5" aria-hidden /></Link>
+      <div className="-mb-1 mt-2 flex flex-wrap gap-x-4 text-sm">
+        <Link to={hrefP} className="inline-flex items-center gap-1 py-1 font-medium text-destaque hover:underline">{num(e.prestadas)} prestada(s) <ArrowRight className="size-3.5" aria-hidden /></Link>
+        <Link to={hrefT} className="inline-flex items-center gap-1 py-1 font-medium text-destaque hover:underline">{num(e.tomadas)} tomada(s) <ArrowRight className="size-3.5" aria-hidden /></Link>
       </div>
     </div>
   );

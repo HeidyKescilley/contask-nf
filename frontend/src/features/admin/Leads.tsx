@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
 import { Selo } from "@/components/selos";
 import { Button } from "@/components/ui/button";
-import { Aviso, Input, Select } from "@/components/ui/campos";
+import { Aviso, Input, Select, estiloTexto } from "@/components/ui/campos";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Dica } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
@@ -242,7 +242,7 @@ function FormNotas({ lead, aoFechar }: { lead: Lead; aoFechar: () => void }) {
     <DialogContent titulo="Anotações" descricao={lead.nome}>
       <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={6} maxLength={4000} aria-label="Anotações"
         placeholder="Ex.: liguei em 24/11, pediu retorno depois do fechamento."
-        className="w-full rounded-xl border border-borda bg-superficie shadow-1 px-3 py-2 text-sm outline-none focus:border-destaque focus:ring-2 focus:ring-destaque/20" />
+        className={estiloTexto} />
       {salvar.isError && <div className="mt-3"><Aviso tom="erro">{(salvar.error as Error).message}</Aviso></div>}
       <div className="mt-4 flex justify-end gap-2">
         <Button variante="fantasma" onClick={aoFechar}>Cancelar</Button>

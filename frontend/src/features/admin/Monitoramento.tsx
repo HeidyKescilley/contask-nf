@@ -157,7 +157,7 @@ function Colunas({ valores, rotulos, dica, altura = 120 }: { valores: number[]; 
           </Dica>
         ))}
       </div>
-      <div className="mt-1 flex gap-0.5 text-[10px] text-texto-2">
+      <div className="mt-1 flex gap-0.5 text-[11px] text-texto-2">
         {rotulos.map((r, i) => <span key={i} className="flex-1 text-center tabular-nums">{r}</span>)}
       </div>
     </div>

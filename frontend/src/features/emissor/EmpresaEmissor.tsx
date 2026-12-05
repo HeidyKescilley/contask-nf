@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Copiar } from "@/components/Copiar";
 import { EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
 import { Button } from "@/components/ui/button";
-import { Aviso, Campo, Input, Select } from "@/components/ui/campos";
+import { Aviso, Campo, Input, Select, estiloTexto } from "@/components/ui/campos";
 import { api } from "@/lib/api";
 import {
   REGIMES, REG_AP_TRIB_SN, REG_ESP_TRIB, apenasDigitos, useAmbienteEmissor, useAtualizarEmissor, useEmpresaEmissora, useRps, useServicos,
@@ -21,6 +21,7 @@ import { AbasEmissor } from "./Abas";
 import { cn } from "@/lib/utils";
 import { SeloCertEmissor, SeloSituacaoEmissor } from "./EmpresasEmissoras";
 import { ServicoDialog } from "./ServicoDialog";
+import { confirmar } from "@/components/confirmar";
 
 export function EmpresaEmissor() {
   const id = Number(useParams().id);
@@ -325,7 +326,7 @@ function FormPrestador({ e, cfg, ultima }: { e: EmpresaEmissora; cfg: ConfigPres
           ajuda={`Entra em toda nota desta empresa, inclusive nas duplicadas e recorrentes (dá para desmarcar na nota). Ex.: dados bancários, PIX, observações. ${d.texto_fixo.length}/1000`}>
           {(p) => <textarea {...p} rows={3} maxLength={1000} value={d.texto_fixo} placeholder="Ex.: Dados para pagamento: Banco 001, Ag. 1234, C/C 56789-0. PIX: CNPJ."
             onChange={(ev) => setD({ ...d, texto_fixo: ev.target.value })}
-            className="w-full rounded-xl border border-borda bg-superficie shadow-1 px-3 py-2 text-sm outline-none focus:border-destaque focus:ring-2 focus:ring-destaque/20" />}
+            className={estiloTexto} />}
         </Campo>
         {salvar.isError && <div className="sm:col-span-2"><Aviso tom="erro">{(salvar.error as Error).message}</Aviso></div>}
         <div className="flex justify-end gap-2 sm:col-span-2">
@@ -401,7 +402,7 @@ function ListaServicos({ empresaId, canal, exigeIbsCbs, ultima }: {
               <div className="flex shrink-0 gap-1">
                 <Button tamanho="icone" variante="fantasma" aria-label="Editar serviço" onClick={() => setDialogo({ aberto: true, servico: s })}><Pencil /></Button>
                 <Button tamanho="icone" variante="fantasma" aria-label="Excluir serviço" disabled={excluir.isPending}
-                  onClick={() => { if (window.confirm(`Excluir o serviço "${s.descricao.slice(0, 60)}"?`)) excluir.mutate(s); }}><Trash2 /></Button>
+                  onClick={() => { void confirmar({ titulo: "Excluir este serviço?", mensagem: s.descricao.slice(0, 120), acao: "Excluir", perigo: true }).then((sim) => sim && excluir.mutate(s)); }}><Trash2 /></Button>
               </div>
             </li>
           ))}

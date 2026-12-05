@@ -90,7 +90,7 @@ export function ImportarXml() {
             {r.empresas.length > 0 && (
               <div className="overflow-hidden rounded-xl border border-borda">
                 <table className="w-full text-sm">
-                  <thead className="bg-fundo text-left text-xs text-texto-2"><tr><th className="px-3 py-2 font-medium">Empresa</th><th className="px-3 py-2 text-right font-medium">Prestadas</th><th className="px-3 py-2 text-right font-medium">Tomadas</th></tr></thead>
+                  <thead className="bg-superficie-2/50 text-left text-xs text-texto-2"><tr><th className="px-3 py-2 font-medium">Empresa</th><th className="px-3 py-2 text-right font-medium">Prestadas</th><th className="px-3 py-2 text-right font-medium">Tomadas</th></tr></thead>
                   <tbody>
                     {r.empresas.map((e) => (
                       <tr key={e.id} className="border-t border-borda"><td className="px-3 py-2">{e.nome}</td>

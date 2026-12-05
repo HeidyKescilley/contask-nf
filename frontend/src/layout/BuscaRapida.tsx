@@ -58,7 +58,7 @@ export function BuscaRapida() {
         ref={dialogo}
         aria-label="Busca rápida"
         onClick={(e) => e.target === dialogo.current && fechar()}
-        className="m-auto mt-[12vh] w-[min(560px,90vw)] rounded-xl border border-borda bg-superficie p-0 text-texto shadow-[0_24px_48px_-16px_rgb(0_0_0/0.35)] backdrop:bg-black/40"
+        className="m-auto mt-[12vh] w-[min(560px,90vw)] rounded-2xl border border-borda bg-superficie p-0 text-texto shadow-3 backdrop:bg-[rgb(8_12_18/0.48)] backdrop:backdrop-blur-[2px]"
       >
         <div className="flex items-center gap-2 border-b border-borda px-4">
           <Search className="size-4 text-texto-2" aria-hidden />

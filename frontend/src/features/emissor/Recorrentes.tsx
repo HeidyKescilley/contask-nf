@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { AbasEmissor } from "./Abas";
 import { Formulario, daNota, doCorpo, vazio, type DadosRecorrencia } from "./EmitirNota";
 import { SeloEmitida } from "./NotasEmitidas";
+import { confirmar } from "@/components/confirmar";
 
 const dataBR = (iso: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
 
@@ -146,7 +147,7 @@ function Item({ r, empresa }: { r: Recorrente; empresa: EmpresaEmissora }) {
             {r.ativa ? <Pause /> : <Play />}
           </Button>
           <Button tamanho="icone" variante="fantasma" aria-label="Excluir recorrência" disabled={excluir.isPending}
-            onClick={() => { if (window.confirm(`Excluir a recorrência "${r.nome}"? As notas já emitidas não são afetadas.`)) excluir.mutate(); }}><Trash2 /></Button>
+            onClick={() => { void confirmar({ titulo: `Excluir a recorrência "${r.nome}"?`, mensagem: "As notas já emitidas não são afetadas.", acao: "Excluir", perigo: true }).then((sim) => sim && excluir.mutate()); }}><Trash2 /></Button>
         </div>
       </div>
     </li>

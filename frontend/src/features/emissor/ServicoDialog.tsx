@@ -3,7 +3,7 @@ import { Check, Loader2, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Aviso, Campo, Input } from "@/components/ui/campos";
+import { Aviso, Campo, Input, estiloTexto } from "@/components/ui/campos";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import {
@@ -125,7 +125,7 @@ export function ServicoDialog({ empresaId, servico, aberto, aoFechar, aoSalvar, 
             {(p) => (
               <textarea {...p} value={f.descricao} maxLength={2000} rows={3}
                 onChange={(e) => setF({ ...f, descricao: e.target.value })}
-                className="w-full rounded-xl border border-borda bg-superficie shadow-1 px-3 py-2 text-sm outline-none hover:border-borda-forte focus-visible:border-destaque focus-visible:ring-2 focus-visible:ring-destaque/25"
+                className={estiloTexto}
                 placeholder="Ex.: Honorários de serviços contábeis referentes ao mês." />
             )}
           </Campo>

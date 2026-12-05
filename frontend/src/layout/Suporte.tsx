@@ -3,13 +3,13 @@ import { CheckCircle2, LifeBuoy, Loader2, MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Aviso, Campo, Select } from "@/components/ui/campos";
+import { Aviso, Campo, Select, estiloTexto } from "@/components/ui/campos";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Dica } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
 
 const WHATSAPP = "5561996543664";
-const CLASSE_TEXTO = "w-full rounded-xl border border-borda bg-superficie px-3 py-2 text-sm outline-none transition-[border-color,box-shadow] duration-150 hover:border-borda-forte focus:border-destaque focus:ring-[3px] focus:ring-destaque/20";
+const CLASSE_TEXTO = estiloTexto;
 
 /** Botão "Ajuda" do topo: o pedido fica no painel de Monitoramento do suporte. */
 export function BotaoSuporte({ naGaveta }: { naGaveta?: boolean }) {

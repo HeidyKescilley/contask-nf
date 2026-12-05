@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Cabecalho, EstadoErro, Esqueleto } from "@/components/estados";
 import { Selo } from "@/components/selos";
 import { Button } from "@/components/ui/button";
-import { Aviso, Input } from "@/components/ui/campos";
+import { Aviso, Input, estiloCampo, estiloSelect } from "@/components/ui/campos";
 import { api } from "@/lib/api";
 import { nomeExibicao, useEmpresaSelecionada } from "@/lib/empresas";
 import { CONTRATE, useTesteGratis } from "@/lib/sessao";
@@ -141,7 +141,7 @@ export function Exportacoes() {
             : !f.inicio && !f.fim ? "Sem período: exporta todas as notas." : undefined}>
             <div className="flex flex-wrap items-center gap-2">
               <select value={f.campo_data} onChange={(e) => set("campo_data", e.target.value as Filtros["campo_data"])} aria-label="Data usada no período"
-                className="h-9 rounded-xl border border-borda bg-superficie shadow-1 px-2 text-sm">
+                className={cn(estiloCampo, estiloSelect, "w-auto")}>
                 <option value="competencia">Competência</option><option value="emissao">Emissão</option>
               </select>
               <Input type="date" value={f.inicio} onChange={(e) => set("inicio", e.target.value)} className="w-[150px]" aria-label="Início" />

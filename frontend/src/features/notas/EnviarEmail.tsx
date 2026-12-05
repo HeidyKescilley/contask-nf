@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Esqueleto, EstadoErro } from "@/components/estados";
 import { Button } from "@/components/ui/button";
-import { Aviso, Campo, Input } from "@/components/ui/campos";
+import { Aviso, Campo, Input, estiloTexto } from "@/components/ui/campos";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { formatarDataHora } from "@/lib/formato";
@@ -17,7 +17,7 @@ interface Envio { id: number; para: string; situacao: "enviado" | "erro"; erro: 
 interface InfoEnvio { sugestao: string | null; configurado: boolean; limite_destinatarios: number; envios: Envio[] }
 
 const caminho = (a: NonNullable<AlvoEmail>) => (a.origem === "adn" ? `/api/notas/${a.id}/email` : `/api/emissor/notas/${a.id}/email`);
-const CLASSE_TEXTO = "w-full rounded-xl border border-borda bg-superficie shadow-1 px-3 py-2 text-sm outline-none hover:border-borda-forte focus-visible:border-destaque focus-visible:ring-2 focus-visible:ring-destaque/25";
+const CLASSE_TEXTO = estiloTexto;
 
 /** Envia a NFS-e (DANFSe em PDF + XML) por e-mail pela caixa do sistema e mostra os envios anteriores. */
 export function EnviarEmailDialog({ alvo, aoFechar }: { alvo: AlvoEmail; aoFechar: () => void }) {

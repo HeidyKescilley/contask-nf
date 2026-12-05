@@ -12,6 +12,7 @@ import { formatarDataHora } from "@/lib/formato";
 import { useSessaoAdmin } from "@/lib/sessaoAdmin";
 import { cn } from "@/lib/utils";
 import { type ComSenha, SenhaInicial, type UsuarioAdm } from "./Administracao";
+import { confirmar } from "@/components/confirmar";
 
 interface Administrador extends UsuarioAdm {
   /** sem escritório: só entra na administração */
@@ -94,18 +95,18 @@ function Linha({ u, eu, aoSenha }: { u: Administrador; eu: boolean; aoSenha: (s:
         <div className="flex flex-wrap gap-1">
           {u.so_administracao && (
             <Button tamanho="pequeno" variante="fantasma" disabled={ocupado}
-              onClick={() => { if (window.confirm(`Gerar nova senha inicial para ${u.email}? A atual deixa de valer.`)) senha.mutate(); }}>
+              onClick={() => { void confirmar({ titulo: "Gerar nova senha inicial?", mensagem: `A senha atual de ${u.email} deixa de valer.`, acao: "Gerar senha" }).then((sim) => sim && senha.mutate()); }}>
               {senha.isPending ? <Loader2 className="animate-spin" /> : <KeyRound />} Nova senha
             </Button>
           )}
           {u.so_administracao ? (
             <Button tamanho="pequeno" variante="fantasma" disabled={ocupado}
-              onClick={() => { if (u.ativo ? window.confirm(`Desativar o acesso de ${u.email} à administração?`) : true) ativo.mutate(); }}>
+              onClick={() => { if (!u.ativo) { ativo.mutate(); return; } void confirmar({ titulo: "Desativar o acesso à administração?", mensagem: `${u.email} deixa de entrar na administração.`, acao: "Desativar", perigo: true }).then((sim) => sim && ativo.mutate()); }}>
               {ativo.isPending ? <Loader2 className="animate-spin" /> : u.ativo ? <UserRoundX /> : <UserRoundCheck />} {u.ativo ? "Desativar" : "Reativar"}
             </Button>
           ) : (
             <Button tamanho="pequeno" variante="fantasma" disabled={ocupado}
-              onClick={() => { if (window.confirm(`Tirar o acesso de ${u.email} à administração? O acesso ao sistema continua.`)) remover.mutate(); }}>
+              onClick={() => { void confirmar({ titulo: "Tirar o acesso à administração?", mensagem: `${u.email} continua com acesso ao sistema.`, acao: "Tirar acesso", perigo: true }).then((sim) => sim && remover.mutate()); }}>
               {remover.isPending ? <Loader2 className="animate-spin" /> : <ShieldOff />} Tirar da administração
             </Button>
           )}

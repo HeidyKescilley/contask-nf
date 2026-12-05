@@ -1,5 +1,6 @@
 import { AlertTriangle, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export function Esqueleto({ className }: { className?: string }) {
@@ -33,9 +34,7 @@ export function EstadoErro({ mensagem, tentarDeNovo }: { mensagem: string; tenta
         <p className="text-texto-2">{mensagem}</p>
       </div>
       {tentarDeNovo && (
-        <button onClick={tentarDeNovo} className="botao botao-passo h-8 rounded-lg border border-borda bg-superficie px-3 font-medium text-texto shadow-1 hover:border-borda-forte">
-          Tentar de novo
-        </button>
+        <Button tamanho="pequeno" onClick={tentarDeNovo}>Tentar de novo</Button>
       )}
     </div>
   );

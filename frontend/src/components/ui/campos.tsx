@@ -4,6 +4,9 @@ import { cn } from "@/lib/utils";
 export const estiloCampo =
   "campo h-9 w-full rounded-xl border border-borda bg-superficie px-3 text-sm text-texto shadow-[inset_0_1px_1px_rgb(14_22_33/0.03)] outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-texto-2/75 hover:border-borda-forte focus-visible:border-destaque focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-destaque/20 disabled:cursor-not-allowed disabled:bg-superficie-2/60 disabled:opacity-70 aria-[invalid=true]:border-cancelada aria-[invalid=true]:focus-visible:ring-cancelada/20";
 
+/** Caixa de texto de várias linhas: mesma borda, foco e altura mínima no toque que os campos. */
+export const estiloTexto = cn(estiloCampo, "h-auto min-h-[4.5rem] py-2 leading-relaxed");
+
 /** Seta dos selects: a mesma em todos os navegadores e nos dois temas. */
 export const estiloSelect = "select-seta";
 

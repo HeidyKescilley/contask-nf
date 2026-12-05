@@ -16,6 +16,7 @@ import { formatarDataHora } from "@/lib/formato";
 import { moeda } from "@/lib/notas";
 import { useSessaoAdmin } from "@/lib/sessaoAdmin";
 import { cn } from "@/lib/utils";
+import { confirmar } from "@/components/confirmar";
 
 export interface UsuarioAdm {
   id: number;
@@ -190,7 +191,7 @@ function CartaoEscritorio({ e, euId, aoSenha, aoNovoUsuario, aoPlano, aoPagament
             <Button tamanho="pequeno" variante="fantasma" disabled={mudar.isPending} onClick={() => mudar.mutate("ativo")}><Play /> Reativar</Button>
           ) : (
             <Button tamanho="pequeno" variante="fantasma" disabled={mudar.isPending} className="text-cancelada"
-              onClick={() => { if (window.confirm(`Suspender ${e.nome}? Ninguém do escritório entra e as buscas e notas recorrentes param até reativar. Nada é apagado.`)) mudar.mutate("suspenso"); }}>
+              onClick={() => { void confirmar({ titulo: `Suspender ${e.nome}?`, mensagem: "Ninguém do escritório entra e as buscas e notas recorrentes param até reativar. Nada é apagado.", acao: "Suspender", perigo: true }).then((sim) => sim && mudar.mutate("suspenso")); }}>
               <Ban /> Suspender
             </Button>
           ))}
@@ -233,11 +234,11 @@ function LinhaUsuario({ u, eu, aoSenha }: { u: UsuarioAdm; eu: boolean; aoSenha:
       {!eu && (
         <div className="flex gap-1">
           <Button tamanho="pequeno" variante="fantasma" disabled={senha.isPending}
-            onClick={() => { if (window.confirm(`Gerar nova senha inicial para ${u.email}? A atual deixa de valer.`)) senha.mutate(); }}>
+            onClick={() => { void confirmar({ titulo: "Gerar nova senha inicial?", mensagem: `A senha atual de ${u.email} deixa de valer.`, acao: "Gerar senha" }).then((sim) => sim && senha.mutate()); }}>
             {senha.isPending ? <Loader2 className="animate-spin" /> : <KeyRound />} Nova senha
           </Button>
           <Button tamanho="pequeno" variante="fantasma" disabled={ativo.isPending}
-            onClick={() => { if (u.ativo ? window.confirm(`Desativar o acesso de ${u.email}?`) : true) ativo.mutate(); }}>
+            onClick={() => { if (!u.ativo) { ativo.mutate(); return; } void confirmar({ titulo: "Desativar o acesso?", mensagem: `${u.email} deixa de entrar no sistema.`, acao: "Desativar", perigo: true }).then((sim) => sim && ativo.mutate()); }}>
             {u.ativo ? <><UserRoundX /> Desativar</> : <><UserRoundCheck /> Reativar</>}
           </Button>
         </div>

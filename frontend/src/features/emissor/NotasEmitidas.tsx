@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
 import { Selo } from "@/components/selos";
 import { Button } from "@/components/ui/button";
-import { Aviso, Campo, Input, Select } from "@/components/ui/campos";
+import { Aviso, Campo, Input, Select, estiloTexto } from "@/components/ui/campos";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dica } from "@/components/ui/tooltip";
@@ -28,6 +28,7 @@ import { moeda } from "@/lib/notas";
 import { cn } from "@/lib/utils";
 import { AbasEmissor } from "./Abas";
 import { SeloValidacao, ValidacaoDialog, validarNota } from "./ValidacaoNota";
+import { confirmar } from "@/components/confirmar";
 
 const SITUACOES = [
   { id: "", rotulo: "Todas as situações" },
@@ -436,7 +437,7 @@ function Rascunhos({ itens, empresaId }: { itens: Rascunho[]; empresaId: number 
                 </Button>
                 <Button tamanho="pequeno" asChild><Link to={`/emissor/emitir?rascunho=${r.id}&empresa=${empresaId}`}>Continuar</Link></Button>
                 <Button tamanho="icone" variante="fantasma" aria-label="Excluir rascunho" disabled={excluir.isPending}
-                  onClick={() => { if (window.confirm("Excluir este rascunho?")) excluir.mutate(r); }}><Trash2 /></Button>
+                  onClick={() => { void confirmar({ titulo: "Excluir este rascunho?", acao: "Excluir", perigo: true }).then((sim) => sim && excluir.mutate(r)); }}><Trash2 /></Button>
               </div>
             </li>
           );
@@ -497,7 +498,7 @@ function CancelarDialog({ nota, aoFechar }: { nota: NotaEmitida | null; aoFechar
             {(p) => (
               <textarea {...p} rows={3} maxLength={JUST_MAX} value={just} onChange={(ev) => setJust(ev.target.value)}
                 placeholder="Ex.: Nota emitida com o valor errado."
-                className="w-full rounded-xl border border-borda bg-superficie px-3 py-2 text-sm outline-none transition-[border-color,box-shadow] duration-150 hover:border-borda-forte focus-visible:border-destaque focus-visible:ring-[3px] focus-visible:ring-destaque/20" />
+                className={estiloTexto} />
             )}
           </Campo>
           {cancelar.isError && <Aviso tom="erro">{(cancelar.error as Error).message}</Aviso>}
