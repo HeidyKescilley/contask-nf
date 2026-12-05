@@ -5,35 +5,7 @@ import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Confirmacoes } from "@/components/confirmar";
 import { Estrutura } from "@/layout/Estrutura";
-import { AssistenteContabilidade } from "@/features/empresas/AssistenteContabilidade";
-import { DetalheEmpresa } from "@/features/empresas/DetalheEmpresa";
-import { ListaEmpresas } from "@/features/empresas/ListaEmpresas";
-import { NovaEmpresa } from "@/features/empresas/NovaEmpresa";
-import { ImportarEmpresas } from "@/features/empresas/ImportarEmpresas";
-import { PaginaNotas } from "@/features/notas/PaginaNotas";
-import { Dashboard } from "@/features/dashboard/Dashboard";
-import { Exportacoes } from "@/features/exportacoes/Exportacoes";
-import { EmpresaEmissor } from "@/features/emissor/EmpresaEmissor";
-import { EmpresasEmissoras } from "@/features/emissor/EmpresasEmissoras";
-import { Tomadores } from "@/features/emissor/Tomadores";
-import { EmitirNota } from "@/features/emissor/EmitirNota";
-import { NotasEmitidas } from "@/features/emissor/NotasEmitidas";
-import { EditarRecorrente, Recorrentes } from "@/features/emissor/Recorrentes";
-import { Administracao } from "@/features/admin/Administracao";
-import { Acessos } from "@/features/admin/Acessos";
-import { Leads } from "@/features/admin/Leads";
-import { Monitoramento } from "@/features/admin/Monitoramento";
-import { Volume } from "@/features/admin/Volume";
-import { Administradores } from "@/features/admin/Administradores";
-import { AssistenteIA } from "@/features/admin/AssistenteIA";
-import { ErrosEmissao } from "@/features/admin/ErrosEmissao";
-import { Assistente } from "@/features/assistente/Assistente";
-import { Perfil } from "@/features/assistente/Perfil";
 import { Notificacoes } from "@/layout/Notificacoes";
-import {
-  CertificadoApi, ChavesApi, DocumentacaoDesenvolvedor, EnvioMensalXmls, InicioDesenvolvedor, PadroesApi, RegistroChamadas,
-} from "@/features/desenvolvedor/Desenvolvedor";
-import { PortalDesenvolvedor } from "@/features/desenvolvedor/Documentacao";
 import { Cadastrar, Entrar, TrocarSenha } from "@/features/acesso/Acesso";
 import { Protegido } from "@/lib/sessao";
 import { ProtegidoAdmin } from "@/lib/sessaoAdmin";
@@ -42,9 +14,45 @@ import { TemaProvider } from "@/lib/tema";
 import {
   Configuracoes, NaoEncontrada,
 } from "@/pages/paginas";
+import { tela } from "@/lib/tela";
 import "./index.css";
 
 import { Inicio, MinhaEmpresa, SoContador } from "@/features/empresas/ContaEmpresa";
+// Cada tela vem num arquivo próprio, baixado só quando a pessoa abre a rota
+const AssistenteContabilidade = tela(() => import("@/features/empresas/AssistenteContabilidade"), "AssistenteContabilidade");
+const DetalheEmpresa = tela(() => import("@/features/empresas/DetalheEmpresa"), "DetalheEmpresa");
+const ListaEmpresas = tela(() => import("@/features/empresas/ListaEmpresas"), "ListaEmpresas");
+const NovaEmpresa = tela(() => import("@/features/empresas/NovaEmpresa"), "NovaEmpresa");
+const ImportarEmpresas = tela(() => import("@/features/empresas/ImportarEmpresas"), "ImportarEmpresas");
+const PaginaNotas = tela(() => import("@/features/notas/PaginaNotas"), "PaginaNotas");
+const Dashboard = tela(() => import("@/features/dashboard/Dashboard"), "Dashboard");
+const Exportacoes = tela(() => import("@/features/exportacoes/Exportacoes"), "Exportacoes");
+const EmpresaEmissor = tela(() => import("@/features/emissor/EmpresaEmissor"), "EmpresaEmissor");
+const EmpresasEmissoras = tela(() => import("@/features/emissor/EmpresasEmissoras"), "EmpresasEmissoras");
+const Tomadores = tela(() => import("@/features/emissor/Tomadores"), "Tomadores");
+const EmitirNota = tela(() => import("@/features/emissor/EmitirNota"), "EmitirNota");
+const NotasEmitidas = tela(() => import("@/features/emissor/NotasEmitidas"), "NotasEmitidas");
+const EditarRecorrente = tela(() => import("@/features/emissor/Recorrentes"), "EditarRecorrente");
+const Recorrentes = tela(() => import("@/features/emissor/Recorrentes"), "Recorrentes");
+const Administracao = tela(() => import("@/features/admin/Administracao"), "Administracao");
+const Acessos = tela(() => import("@/features/admin/Acessos"), "Acessos");
+const Leads = tela(() => import("@/features/admin/Leads"), "Leads");
+const Monitoramento = tela(() => import("@/features/admin/Monitoramento"), "Monitoramento");
+const Volume = tela(() => import("@/features/admin/Volume"), "Volume");
+const Administradores = tela(() => import("@/features/admin/Administradores"), "Administradores");
+const AssistenteIA = tela(() => import("@/features/admin/AssistenteIA"), "AssistenteIA");
+const ErrosEmissao = tela(() => import("@/features/admin/ErrosEmissao"), "ErrosEmissao");
+const Assistente = tela(() => import("@/features/assistente/Assistente"), "Assistente");
+const Perfil = tela(() => import("@/features/assistente/Perfil"), "Perfil");
+const CertificadoApi = tela(() => import("@/features/desenvolvedor/Desenvolvedor"), "CertificadoApi");
+const ChavesApi = tela(() => import("@/features/desenvolvedor/Desenvolvedor"), "ChavesApi");
+const DocumentacaoDesenvolvedor = tela(() => import("@/features/desenvolvedor/Desenvolvedor"), "DocumentacaoDesenvolvedor");
+const EnvioMensalXmls = tela(() => import("@/features/desenvolvedor/Desenvolvedor"), "EnvioMensalXmls");
+const InicioDesenvolvedor = tela(() => import("@/features/desenvolvedor/Desenvolvedor"), "InicioDesenvolvedor");
+const PadroesApi = tela(() => import("@/features/desenvolvedor/Desenvolvedor"), "PadroesApi");
+const RegistroChamadas = tela(() => import("@/features/desenvolvedor/Desenvolvedor"), "RegistroChamadas");
+const PortalDesenvolvedor = tela(() => import("@/features/desenvolvedor/Documentacao"), "PortalDesenvolvedor");
+
 const consultas = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false } },
 });
