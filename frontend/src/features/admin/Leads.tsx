@@ -6,7 +6,7 @@ import {
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
-import { Selo } from "@/components/selos";
+import { Selo, SeloTipoConta } from "@/components/selos";
 import { Button } from "@/components/ui/button";
 import { Aviso, Input, Select, estiloTexto } from "@/components/ui/campos";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -201,6 +201,7 @@ function CartaoLead({ l, aoNotas, aoReenviar, podeEnviar }: { l: Lead; aoNotas: 
             <span>Pedido em {formatarDataHora(l.criado_em)}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2 pt-1">
+            {l.escritorio && <SeloTipoConta tipo={l.escritorio.tipo} />}
             <SituacaoConta l={l} />
             <SeloEmail l={l} />
             {l.primeiro_acesso_feito === true && <Selo tom="ok" icone={UserRoundCheck}>Já entrou{l.ultimo_acesso_em && ` · ${formatarDataHora(l.ultimo_acesso_em)}`}</Selo>}

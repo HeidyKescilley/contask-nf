@@ -7,7 +7,8 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Copiar } from "@/components/Copiar";
 import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
-import { Selo } from "@/components/selos";
+import { Selo, SeloTipoConta } from "@/components/selos";
+import { Segmentado } from "@/components/ui/abas";
 import { Button } from "@/components/ui/button";
 import { Aviso, Campo, Input, Select } from "@/components/ui/campos";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -84,6 +85,7 @@ export function Administracao() {
   const [pagamento, setPagamento] = useState<EscritorioAdm | null>(null);
   const [historico, setHistorico] = useState<EscritorioAdm | null>(null);
   const [senha, setSenha] = useState<ComSenha | null>(null);
+  const [tipo, setTipo] = useState<"todos" | Tipo>("todos");
 
   if (sessao.isLoading) return <Esqueleto className="h-64 w-full" />;
   if (!admin) {
@@ -116,8 +118,13 @@ export function Administracao() {
             <Indicador rotulo="Suspensos" valor={conta((e) => e.situacao === "suspenso")} />
             <Indicador rotulo="Mensalidades (ativos)" valor={moeda(receita)} />
           </div>
+          <Segmentado rotulo="Tipo de conta" className="mb-3" valor={tipo} aoTrocar={setTipo} itens={[
+            { id: "todos", rotulo: "Todos", contagem: d.length },
+            { id: "contador", rotulo: "Contadores", contagem: conta((e) => e.tipo !== "empresa") },
+            { id: "empresa", rotulo: "Empresas", contagem: conta((e) => e.tipo === "empresa") },
+          ]} />
           <ul className="space-y-3">
-            {ordenada.map((e) => (
+            {ordenada.filter((e) => tipo === "todos" || (tipo === "empresa" ? e.tipo === "empresa" : e.tipo !== "empresa")).map((e) => (
               <CartaoEscritorio key={e.id} e={e} euId={sessao.data?.usuario?.id} aoSenha={setSenha} aoNovoUsuario={() => setNovoUsu(e)}
                 aoPlano={() => setPlano(e)} aoPagamento={() => setPagamento(e)} aoHistorico={() => setHistorico(e)} />
             ))}
@@ -173,7 +180,7 @@ function CartaoEscritorio({ e, euId, aoSenha, aoNovoUsuario, aoPlano, aoPagament
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-medium">{e.nome}</h2>
             <SeloSituacao e={e} />
-            <span className="rounded bg-superficie-2 px-1.5 py-0.5 text-xs text-texto-2">{e.tipo === "empresa" ? "Empresa" : "Contador"}</span>
+            <SeloTipoConta tipo={e.tipo} />
           </div>
           <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-texto-2">
             <span>{e.tipo === "empresa" ? (e.empresas ? "CNPJ cadastrado" : "CNPJ ainda não cadastrado") : `${e.empresas} empresa(s)`}</span>

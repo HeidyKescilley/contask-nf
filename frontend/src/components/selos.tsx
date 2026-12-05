@@ -1,5 +1,5 @@
 import {
-  AlertTriangle, BadgeCheck, CircleDashed, Clock, KeyRound, Loader2, ShieldAlert, ShieldCheck, ShieldX, Users, type LucideIcon,
+  AlertTriangle, BadgeCheck, Calculator, CircleDashed, Store, Clock, KeyRound, Loader2, ShieldAlert, ShieldCheck, ShieldX, Users, type LucideIcon,
   Gauge,
 } from "lucide-react";
 import type { Certificado, Empresa, SituacaoBusca } from "@/lib/api";
@@ -65,4 +65,11 @@ export function SeloBusca({ situacao, pendente }: { situacao: SituacaoBusca; pen
   };
   const [tom, icone, texto] = m[situacao];
   return <Selo tom={tom} icone={icone}>{texto}</Selo>;
+}
+
+/** Tipo da conta do cliente: contador (várias empresas) ou empresa (um CNPJ, foco no emissor). */
+export function SeloTipoConta({ tipo }: { tipo: "contador" | "empresa" | string }) {
+  return tipo === "empresa"
+    ? <Selo tom="neutro" icone={Store} className="bg-conta-empresa-suave text-conta-empresa">Empresa</Selo>
+    : <Selo tom="neutro" icone={Calculator} className="bg-conta-contador-suave text-conta-contador">Contador</Selo>;
 }

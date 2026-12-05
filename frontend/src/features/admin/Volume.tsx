@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/campos";
 import { api } from "@/lib/api";
 import { useSessaoAdmin } from "@/lib/sessaoAdmin";
 import { cn } from "@/lib/utils";
+import { SeloTipoConta } from "@/components/selos";
 
 interface Contagem { xmls: number; xmls_mes: number; emitidas: number; emitidas_mes: number; homologacao: number }
 /** Só números do escritório: as empresas (clientes dos nossos clientes) não aparecem na administração. */
@@ -90,7 +91,7 @@ export function Volume() {
                   <tbody>
                     {filtrados.map((e) => (
                       <tr key={e.id} className="border-b border-borda last:border-0">
-                        <td className="whitespace-nowrap px-4 py-2 font-medium">{e.nome}</td>
+                        <td className="whitespace-nowrap px-4 py-2 font-medium"><span className="inline-flex items-center gap-2">{e.nome} <SeloTipoConta tipo={e.tipo} /></span></td>
                         <td className="px-3 py-2 text-right"><Num v={e.empresas} fraco /></td>
                         <td className="px-3 py-2 text-right"><Num v={e.xmls} /></td>
                         <td className="px-3 py-2 text-right"><Num v={e.xmls_mes} /></td>

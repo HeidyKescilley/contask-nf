@@ -21,6 +21,11 @@
   --destaque-forte: #173fb0;
   --destaque-texto: #ffffff;
   --destaque-suave: #e8eefd;
+  /* tipo de conta (selos da administração): azul = contador, roxo = empresa */
+  --conta-contador: #1d4ed8;
+  --conta-contador-suave: #e8eefd;
+  --conta-empresa: #6d28d9;
+  --conta-empresa-suave: #f1ebfd;
   --autorizada: #157a3c;
   --autorizada-suave: #e4f3e9;
   --cancelada: #b42318;
@@ -53,6 +58,10 @@
   --destaque-forte: #8cb7ff;
   --destaque-texto: #0b0e12;
   --destaque-suave: #142443;
+  --conta-contador: #6aa2ff;
+  --conta-contador-suave: #142443;
+  --conta-empresa: #b394ff;
+  --conta-empresa-suave: #261c45;
   --autorizada: #4cd080;
   --autorizada-suave: #10291b;
   --cancelada: #ff7b72;
@@ -103,6 +112,10 @@ html.dark[data-conta="empresa"] {
   --color-destaque-forte: var(--destaque-forte);
   --color-destaque-texto: var(--destaque-texto);
   --color-destaque-suave: var(--destaque-suave);
+  --color-conta-contador: var(--conta-contador);
+  --color-conta-contador-suave: var(--conta-contador-suave);
+  --color-conta-empresa: var(--conta-empresa);
+  --color-conta-empresa-suave: var(--conta-empresa-suave);
   --color-autorizada: var(--autorizada);
   --color-autorizada-suave: var(--autorizada-suave);
   --color-cancelada: var(--cancelada);
