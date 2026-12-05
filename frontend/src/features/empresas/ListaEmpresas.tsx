@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
 import { SeloAcesso, SeloBusca, SeloCertificado } from "@/components/selos";
 import { Button } from "@/components/ui/button";
+import { Segmentado } from "@/components/ui/abas";
 import { Aviso, Input } from "@/components/ui/campos";
 import { api, type Empresa } from "@/lib/api";
 import { nomeExibicao, useContabilidade } from "@/lib/empresas";
@@ -60,7 +61,7 @@ export function ListaEmpresas() {
       <Cabecalho
         titulo="Empresas"
         descricao="Cadastro, certificados, procurações e situação das buscas."
-        acoes={<div className="flex gap-2"><Button asChild><Link to="/empresas/importar"><FileSpreadsheet /> Importar planilha</Link></Button><Button variante="primario" asChild><Link to="/empresas/nova"><Plus /> Nova empresa</Link></Button></div>}
+        acoes={<><Button asChild><Link to="/empresas/importar"><FileSpreadsheet /> Importar planilha</Link></Button><Button variante="primario" asChild><Link to="/empresas/nova"><Plus /> Nova empresa</Link></Button></>}
       />
 
       {contabCert && contabCert.situacao !== "ok" && (
@@ -74,19 +75,12 @@ export function ListaEmpresas() {
         </div>
       )}
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="relative w-80">
-          <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-texto-2" aria-hidden />
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+        <div className="relative w-full sm:w-80">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-texto-2" aria-hidden />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nome, apelido ou CNPJ" className="pl-9" aria-label="Filtrar empresas" />
         </div>
-        <div className="flex max-w-full gap-1 overflow-x-auto rounded-xl border border-borda bg-superficie p-1" role="group" aria-label="Filtro rápido">
-          {FILTROS.map((f) => (
-            <button key={f.id} onClick={() => definirFiltro(f.id)} aria-pressed={filtro === f.id}
-              className={cn("h-7 rounded-lg px-2.5 text-[13px]", filtro === f.id ? "bg-destaque-suave font-medium text-destaque" : "text-texto-2 hover:text-texto")}>
-              {f.rotulo}
-            </button>
-          ))}
-        </div>
+        <Segmentado rotulo="Filtro rápido" valor={filtro} aoTrocar={definirFiltro} itens={FILTROS} className="self-start" />
       </div>
 
       {lista.isLoading && <Esqueleto className="h-64 w-full" />}
@@ -99,9 +93,36 @@ export function ListaEmpresas() {
       )}
 
       {lista.data && lista.data.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-borda bg-superficie">
+        <>
+        <ul className="space-y-2 md:hidden">
+          {lista.data.map((e) => (
+            <li key={e.id} className={cn(!e.ativa && "opacity-60")}>
+              <Link to={`/empresas/${e.id}?empresa=${e.id}`} className="block rounded-2xl border border-borda bg-superficie p-4 shadow-1 active:bg-superficie-2">
+                <div className="flex items-start gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-medium leading-snug">{nomeExibicao(e)}</div>
+                    <div className="font-num text-xs text-texto-2">{formatarDoc(e.cnpj)}{!e.ativa && " · inativa"}</div>
+                  </div>
+                  {e.is_contabilidade && <span className="shrink-0 rounded-md bg-destaque-suave px-1.5 py-0.5 text-[11px] font-medium text-destaque">Contabilidade</span>}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  <SeloAcesso acesso={e.acesso} />
+                  <SeloCertificado cert={e.certificado} />
+                  <SeloBusca situacao={e.busca.situacao} pendente={e.busca.job_pendente} />
+                </div>
+                <div className="mt-3 flex items-center justify-between border-t border-borda pt-2.5 text-xs text-texto-2">
+                  <span><span className="font-num font-medium text-texto">{e.total_notas.toLocaleString("pt-BR")}</span> nota{e.total_notas === 1 ? "" : "s"}</span>
+                  <span className={e.pendencias > 0 ? "font-medium text-rejeitada" : undefined}>
+                    {e.pendencias > 0 ? `${e.pendencias} pendência${e.pendencias === 1 ? "" : "s"}` : "Sem pendências"}
+                  </span>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <div className="relative hidden overflow-x-auto rounded-2xl border border-borda bg-superficie shadow-1 md:block">
           <table className="w-full text-sm">
-            <thead className="border-b border-borda bg-fundo text-left text-xs text-texto-2">
+            <thead className="border-b border-borda bg-superficie-2/50 text-left text-xs text-texto-2">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Empresa</th>
                 <th className="px-3 py-2.5 font-medium">Acesso</th>
@@ -122,14 +143,14 @@ export function ListaEmpresas() {
                     </Link>
                     {e.is_contabilidade && <span className="ml-2 rounded bg-destaque-suave px-1.5 py-0.5 text-[11px] font-medium text-destaque">Contabilidade</span>}
                     {!e.ativa && <span className="ml-2 text-xs text-texto-2">(inativa)</span>}
-                    <div className="font-mono text-xs text-texto-2">{formatarDoc(e.cnpj)}</div>
+                    <div className="font-num text-xs text-texto-2">{formatarDoc(e.cnpj)}</div>
                   </td>
                   <td className="px-3 py-2.5"><SeloAcesso acesso={e.acesso} /></td>
                   <td className="px-3 py-2.5"><SeloCertificado cert={e.certificado} /></td>
                   <td className="px-3 py-2.5"><SeloBusca situacao={e.busca.situacao} pendente={e.busca.job_pendente} /></td>
                   <td className="px-3 py-2.5 text-texto-2">{formatarDataHora(e.busca.ultima_busca_em)}</td>
-                  <td className="px-3 py-2.5 text-right font-mono tabular-nums">{e.total_notas.toLocaleString("pt-BR")}</td>
-                  <td className={cn("px-4 py-2.5 text-right font-mono tabular-nums", e.pendencias > 0 ? "text-rejeitada" : "text-texto-2")}>
+                  <td className="px-3 py-2.5 text-right font-num tabular-nums">{e.total_notas.toLocaleString("pt-BR")}</td>
+                  <td className={cn("px-4 py-2.5 text-right font-num tabular-nums", e.pendencias > 0 ? "text-rejeitada" : "text-texto-2")}>
                     {e.pendencias}
                   </td>
                 </tr>
@@ -137,6 +158,7 @@ export function ListaEmpresas() {
             </tbody>
           </table>
         </div>
+        </>
       )}
     </>
   );

@@ -181,13 +181,13 @@ export function CamposComercioExterior({ c, mudar, issnet }: { c: ComexForm; mud
               </Select>
               {c.moeda === "outra" && (
                 <Input aria-label="Código da moeda no Banco Central" value={c.outraMoeda} inputMode="numeric" maxLength={3}
-                  className="w-24 font-mono" placeholder="000" onChange={(ev) => mudar({ outraMoeda: ev.target.value.replace(/\D/g, "") })} />
+                  className="w-24 font-num" placeholder="000" onChange={(ev) => mudar({ outraMoeda: ev.target.value.replace(/\D/g, "") })} />
               )}
             </div>
           )}
         </Campo>
         <Campo rotulo="Valor do serviço na moeda" obrigatorio className="col-span-6 sm:col-span-3" ajuda="O valor em reais vai no campo de valor da nota.">
-          {(p) => <Input {...p} value={c.valorMoeda} inputMode="decimal" placeholder="0,00" className="text-right font-mono"
+          {(p) => <Input {...p} value={c.valorMoeda} inputMode="decimal" placeholder="0,00" className="text-right font-num"
             onChange={(ev) => mudar({ valorMoeda: ev.target.value })}
             onBlur={() => { const v = lerValor(c.valorMoeda); if (!isNaN(v) && v) mudar({ valorMoeda: escreverValor(v) }); }} />}
         </Campo>

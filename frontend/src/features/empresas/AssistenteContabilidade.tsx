@@ -105,7 +105,7 @@ function Assistente({ atual }: { atual: import("@/lib/api").Empresa | null }) {
         <Painel titulo="Confirmar">
           <dl>
             <LinhaResumo rotulo={propria ? "Empresa" : "Contabilidade"}>{dados.razao_social}</LinhaResumo>
-            <LinhaResumo rotulo="CNPJ"><span className="font-mono">{formatarDoc(dados.cnpj)}</span></LinhaResumo>
+            <LinhaResumo rotulo="CNPJ"><span className="font-num">{formatarDoc(dados.cnpj)}</span></LinhaResumo>
             <LinhaResumo rotulo="Certificado">
               <div className="flex items-center gap-2">
                 {cert.info.tipo} de {cert.info.titular_nome} <SeloCertificado cert={cert.info} />

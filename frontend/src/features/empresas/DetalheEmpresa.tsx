@@ -60,8 +60,8 @@ function Detalhe({ e }: { e: Empresa }) {
         <dl>
           <LinhaResumo rotulo="Situação"><SeloBusca situacao={e.busca.situacao} pendente={e.busca.job_pendente} /></LinhaResumo>
           <LinhaResumo rotulo="Última busca">{formatarDataHora(e.busca.ultima_busca_em)}</LinhaResumo>
-          <LinhaResumo rotulo="Último NSU"><span className="font-mono">{e.busca.ultimo_nsu}</span></LinhaResumo>
-          <LinhaResumo rotulo="Notas no sistema"><span className="font-mono">{e.total_notas.toLocaleString("pt-BR")}</span></LinhaResumo>
+          <LinhaResumo rotulo="Último NSU"><span className="font-num">{e.busca.ultimo_nsu}</span></LinhaResumo>
+          <LinhaResumo rotulo="Notas no sistema"><span className="font-num">{e.total_notas.toLocaleString("pt-BR")}</span></LinhaResumo>
           {e.busca.ultimo_erro && <LinhaResumo rotulo="Último erro"><span className="text-cancelada">{e.busca.ultimo_erro}</span></LinhaResumo>}
         </dl>
         <div className="mt-4"><AcoesBuscaEmpresa empresaId={e.id} ativa={e.ativa} /></div>
@@ -123,7 +123,7 @@ function CertContabilidade({ e, aoSalvar }: { e: Empresa; aoSalvar: () => void }
       {c && (
         <dl>
           {!contaEmpresa && <LinhaResumo rotulo="Principal">{c.tipo}</LinhaResumo>}
-          <LinhaResumo rotulo="Titular">{c.titular_nome} <span className="font-mono text-texto-2">· {formatarDoc(c.titular_doc)}</span></LinhaResumo>
+          <LinhaResumo rotulo="Titular">{c.titular_nome} <span className="font-num text-texto-2">· {formatarDoc(c.titular_doc)}</span></LinhaResumo>
           {contaEmpresa && <LinhaResumo rotulo="Tipo">{c.tipo}</LinhaResumo>}
           <LinhaResumo rotulo="Validade"><span className="inline-flex flex-wrap items-center gap-2">{formatarData(c.validade)} <SeloCertificado cert={c} /></span></LinhaResumo>
         </dl>
@@ -163,7 +163,7 @@ function SegundoCertificado({ e, aoSalvar }: { e: Empresa; aoSalvar: () => void 
       </p>
       {x && !aberto && (
         <dl className="mt-3">
-          <LinhaResumo rotulo="Titular">{x.titular_nome} <span className="font-mono text-texto-2">· {formatarDoc(x.titular_doc)}</span></LinhaResumo>
+          <LinhaResumo rotulo="Titular">{x.titular_nome} <span className="font-num text-texto-2">· {formatarDoc(x.titular_doc)}</span></LinhaResumo>
           <LinhaResumo rotulo="Tipo">{x.tipo}</LinhaResumo>
           <LinhaResumo rotulo="Validade"><span className="inline-flex flex-wrap items-center gap-2">{formatarData(x.validade)} <SeloCertificado cert={x} /></span></LinhaResumo>
         </dl>
@@ -219,7 +219,7 @@ function TrocaCertificado({ e, aoSalvar }: { e: Empresa; aoSalvar: () => void })
         {e.certificado && (
           <LinhaResumo rotulo="Titular">
             <span className="inline-flex flex-wrap items-center gap-2">
-              {e.certificado.titular_nome} <span className="font-mono text-texto-2">{formatarDoc(e.certificado.titular_doc)}</span>
+              {e.certificado.titular_nome} <span className="font-num text-texto-2">{formatarDoc(e.certificado.titular_doc)}</span>
               <SeloCertificado cert={e.certificado} />
             </span>
           </LinhaResumo>
@@ -308,9 +308,9 @@ function ZonaPerigo({ e, aoSalvar }: { e: Empresa; aoSalvar: () => void }) {
           <DialogTrigger asChild>
             <Button className="border-cancelada/40 text-cancelada hover:bg-cancelada-suave"><Trash2 /> Excluir</Button>
           </DialogTrigger>
-          <DialogContent titulo="Excluir empresa" descricao={<>Para confirmar, digite o CNPJ de <strong>{e.razao_social}</strong>: <span className="font-mono">{formatarDoc(e.cnpj)}</span></>}>
+          <DialogContent titulo="Excluir empresa" descricao={<>Para confirmar, digite o CNPJ de <strong>{e.razao_social}</strong>: <span className="font-num">{formatarDoc(e.cnpj)}</span></>}>
             <form onSubmit={(ev) => { ev.preventDefault(); if (confere) excluir.mutate(); }} className="space-y-4">
-              <Campo rotulo="CNPJ">{(p) => <Input {...p} value={confirmacao} onChange={(ev) => setConfirmacao(ev.target.value)} className="font-mono" autoFocus autoComplete="off" />}</Campo>
+              <Campo rotulo="CNPJ">{(p) => <Input {...p} value={confirmacao} onChange={(ev) => setConfirmacao(ev.target.value)} className="font-num" autoFocus autoComplete="off" />}</Campo>
               {excluir.isError && <Aviso tom="erro">{(excluir.error as Error).message}</Aviso>}
               <div className="flex justify-end gap-2">
                 <DialogClose asChild><Button type="button" variante="fantasma">Cancelar</Button></DialogClose>

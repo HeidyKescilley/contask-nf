@@ -325,7 +325,7 @@ function FormPrestador({ e, cfg, ultima }: { e: EmpresaEmissora; cfg: ConfigPres
           ajuda={`Entra em toda nota desta empresa, inclusive nas duplicadas e recorrentes (dá para desmarcar na nota). Ex.: dados bancários, PIX, observações. ${d.texto_fixo.length}/1000`}>
           {(p) => <textarea {...p} rows={3} maxLength={1000} value={d.texto_fixo} placeholder="Ex.: Dados para pagamento: Banco 001, Ag. 1234, C/C 56789-0. PIX: CNPJ."
             onChange={(ev) => setD({ ...d, texto_fixo: ev.target.value })}
-            className="w-full rounded-xl border border-borda bg-superficie px-3 py-2 text-sm outline-none focus:border-destaque focus:ring-2 focus:ring-destaque/20" />}
+            className="w-full rounded-xl border border-borda bg-superficie shadow-1 px-3 py-2 text-sm outline-none focus:border-destaque focus:ring-2 focus:ring-destaque/20" />}
         </Campo>
         {salvar.isError && <div className="sm:col-span-2"><Aviso tom="erro">{(salvar.error as Error).message}</Aviso></div>}
         <div className="flex justify-end gap-2 sm:col-span-2">
@@ -361,7 +361,7 @@ function ListaServicos({ empresaId, canal, exigeIbsCbs, ultima }: {
           <h2 className="text-[15px] font-semibold">Serviços</h2>
           <p className="mt-1 text-sm text-texto-2">Descrição e códigos de cada serviço que a empresa presta.</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <label className="flex items-center gap-2 text-sm text-texto-2">
             <input type="checkbox" className="size-4 accent-destaque" checked={inativos} onChange={(ev) => setInativos(ev.target.checked)} />
             Mostrar inativos
@@ -382,7 +382,7 @@ function ListaServicos({ empresaId, canal, exigeIbsCbs, ultima }: {
             </div>
           ) : <Button variante="primario" onClick={() => setDialogo({ aberto: true, servico: null })}><Plus /> Cadastrar o primeiro serviço</Button>}>
           {servicoUltima
-            ? <>A última nota da empresa usou o item <span className="font-mono">{servicoUltima.ctribnac_formatado ?? servicoUltima.ctribnac}</span>. Dá para cadastrá-lo já preenchido. Também dá para emitir sem cadastrar, duplicando uma nota.</>
+            ? <>A última nota da empresa usou o item <span className="font-num">{servicoUltima.ctribnac_formatado ?? servicoUltima.ctribnac}</span>. Dá para cadastrá-lo já preenchido. Também dá para emitir sem cadastrar, duplicando uma nota.</>
             : "Cadastre a descrição e os códigos uma vez. Nas próximas notas, é só escolher o serviço."}
         </EstadoVazio>
       )}
@@ -393,9 +393,9 @@ function ListaServicos({ empresaId, canal, exigeIbsCbs, ultima }: {
               <div className="min-w-0 flex-1">
                 <p className="line-clamp-2 text-sm font-medium">{s.descricao}{!s.ativo && <span className="ml-2 text-xs font-normal text-texto-2">(inativo)</span>}</p>
                 <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-texto-2">
-                  <span title={s.ctribnac_descricao ?? undefined}>Item <span className="font-mono">{s.ctribnac_formatado}</span> · {s.ctribnac_descricao}</span>
-                  <span title={s.cnbs_descricao ?? undefined}>NBS <span className="font-mono">{s.cnbs_formatado}</span></span>
-                  {s.ctribmun && <span>Municipal <span className="font-mono">{s.ctribmun}</span></span>}
+                  <span title={s.ctribnac_descricao ?? undefined}>Item <span className="font-num">{s.ctribnac_formatado}</span> · {s.ctribnac_descricao}</span>
+                  <span title={s.cnbs_descricao ?? undefined}>NBS <span className="font-num">{s.cnbs_formatado}</span></span>
+                  {s.ctribmun && <span>Municipal <span className="font-num">{s.ctribmun}</span></span>}
                 </div>
               </div>
               <div className="flex shrink-0 gap-1">
@@ -450,7 +450,7 @@ function PainelRps({ e }: { e: EmpresaEmissora }) {
             {([["Disponíveis", r.disponiveis], ["Em uso agora", r.reservados], ["Usados fora do Contask", r.usados_fora], ["Usados em 30 dias", r.consumo_30_dias]] as const).map(([rot, v]) => (
               <div key={rot} className="rounded-xl border border-borda px-3 py-2">
                 <dt className="text-xs text-texto-2">{rot}</dt>
-                <dd className={cn("mt-0.5 font-mono text-lg tabular-nums", rot === "Disponíveis" && r.nivel === "zerado" && "text-cancelada")}>{v}</dd>
+                <dd className={cn("mt-0.5 font-num text-lg tabular-nums", rot === "Disponíveis" && r.nivel === "zerado" && "text-cancelada")}>{v}</dd>
               </div>
             ))}
           </dl>

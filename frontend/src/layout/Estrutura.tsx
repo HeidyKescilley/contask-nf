@@ -8,7 +8,10 @@ import { CentralProvider, useEventosTempoReal } from "@/lib/buscas";
 import { Aviso } from "@/components/ui/campos";
 import { CONTRATE, useContaEmpresa, useUso } from "@/lib/sessao";
 import { gravarLocal, lerLocal } from "@/lib/utils";
+import { BarraInferior } from "./BarraInferior";
 import { BarraLateral } from "./BarraLateral";
+import { TemaNaGaveta } from "./MenuTema";
+import { BotaoSuporte } from "./Suporte";
 import { Topo } from "./Topo";
 
 const CHAVE = "contask-menu-recolhido";
@@ -97,16 +100,18 @@ function EstruturaInterna() {
 
   return (
     <div className="flex min-h-screen">
-      <BarraLateral recolhida={recolhida} alternar={alternar} aberta={menuAberto} fechar={() => setMenuAberto(false)} />
+      <BarraLateral recolhida={recolhida} alternar={alternar} aberta={menuAberto} fechar={() => setMenuAberto(false)}
+        rodape={<><BotaoSuporte naGaveta /><TemaNaGaveta /></>} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topo abrirMenu={() => setMenuAberto(true)} />
-        {/* Telas grandes: mais largura útil; celular: margens menores */}
-        <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-4 sm:px-6 sm:py-6 min-[1800px]:max-w-[1600px] min-[2400px]:max-w-[1920px]">
+        <Topo />
+        {/* Telas grandes: mais largura útil; celular: margens menores e espaço para a barra de baixo */}
+        <main className="respiro-barra-inferior mx-auto w-full min-w-0 max-w-[1280px] flex-1 px-4 pt-4 sm:px-6 sm:pt-6 min-[1800px]:max-w-[1600px] min-[2400px]:max-w-[1920px]">
           <AvisoUso />
           <Outlet />
         </main>
         {medido && <PesquisaNoApp />}
       </div>
+      <BarraInferior abrirMenu={() => setMenuAberto(true)} />
     </div>
   );
 }

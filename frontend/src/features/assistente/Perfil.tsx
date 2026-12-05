@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Copiar } from "@/components/Copiar";
+import { AbasBotoes } from "@/components/ui/abas";
 import { Cabecalho, EstadoErro, Esqueleto } from "@/components/estados";
 import { Button } from "@/components/ui/button";
 import { Aviso, Campo, Input } from "@/components/ui/campos";
@@ -11,7 +12,6 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { formatarDataHora } from "@/lib/formato";
 import { useSessao } from "@/lib/sessao";
-import { cn } from "@/lib/utils";
 
 interface Token { id: number; nome: string; prefixo: string; emitir: boolean; limite_dia: number; valor_maximo: number; criado_em: string; ultimo_uso_em: string | null }
 interface PerfilAssistente {
@@ -32,14 +32,9 @@ export function Perfil() {
   return (
     <>
       <Cabecalho titulo="Meu perfil" />
-      <div role="tablist" className="mb-5 flex gap-1 border-b border-borda">
-        {abas.map((a) => (
-          <button key={a.id} role="tab" aria-selected={aba === a.id} onClick={() => setParams(a.id === "conta" ? {} : { aba: a.id }, { replace: true })}
-            className={cn("-mb-px flex items-center gap-2 border-b-2 px-3 py-2 text-sm", aba === a.id ? "border-destaque font-medium text-texto" : "border-transparent text-texto-2 hover:text-texto")}>
-            <a.icone className="size-4" aria-hidden />{a.rotulo}
-          </button>
-        ))}
-      </div>
+      <AbasBotoes rotulo="Seções do perfil" className="mb-5" valor={aba}
+        aoTrocar={(id) => setParams(id === "conta" ? {} : { aba: id }, { replace: true })}
+        itens={abas.map((a) => ({ id: a.id, rotulo: <span className="flex items-center gap-2"><a.icone className="size-4" aria-hidden />{a.rotulo}</span> }))} />
       {aba === "conta" ? <Conta /> : <AbaAssistente />}
     </>
   );
@@ -50,7 +45,7 @@ function Conta() {
   const u = data?.usuario;
   if (!u) return <Esqueleto className="h-24 max-w-xl" />;
   return (
-    <section className="max-w-xl space-y-3 rounded-xl border border-borda bg-superficie p-5 text-sm">
+    <section className="max-w-xl space-y-3 rounded-xl border border-borda bg-superficie shadow-1 p-5 text-sm">
       <p><span className="text-texto-2">Nome:</span> {u.nome}</p>
       <p><span className="text-texto-2">E-mail:</span> {u.email}</p>
       <Button asChild><Link to="/trocar-senha"><KeyRound /> Trocar senha</Link></Button>
@@ -79,7 +74,7 @@ function AbaAssistente() {
   const d = q.data!;
   return (
     <div className="max-w-3xl space-y-5">
-      <section className="rounded-xl border border-borda bg-superficie p-5">
+      <section className="rounded-xl border border-borda bg-superficie shadow-1 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-medium">Chat do assistente</h2>
@@ -96,7 +91,7 @@ function AbaAssistente() {
         </div>
       </section>
 
-      <section className="rounded-xl border border-borda bg-superficie p-5">
+      <section className="rounded-xl border border-borda bg-superficie shadow-1 p-5">
         <h2 className="text-sm font-medium">Conexão MCP</h2>
         <p className="mt-0.5 text-sm text-texto-2">
           Ligue o Contask NF ao seu próprio assistente (Claude, ChatGPT e outros que aceitam MCP). Ele passa a ver as empresas da sua

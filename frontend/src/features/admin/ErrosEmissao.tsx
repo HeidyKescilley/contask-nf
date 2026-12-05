@@ -68,7 +68,7 @@ export function ErrosEmissao() {
         : !q.data?.grupos.length ? (
           <EstadoVazio icone={AlertOctagon} titulo="Nenhum erro de emissão no período">As rejeições aparecem aqui assim que acontecem.</EstadoVazio>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-borda bg-superficie">
+          <div className="overflow-x-auto rounded-xl border border-borda bg-superficie shadow-1">
             <table className="w-full min-w-[52rem] text-sm">
               <thead>
                 <tr className="whitespace-nowrap border-b border-borda text-left text-xs text-texto-2">
@@ -85,7 +85,7 @@ export function ErrosEmissao() {
               <tbody>
                 {q.data.grupos.map((g) => (
                   <tr key={g.codigo} className="cursor-pointer border-b border-borda last:border-0 hover:bg-superficie-2" onClick={() => setAberto(g.codigo)}>
-                    <td className="px-4 py-2 font-mono font-medium">
+                    <td className="px-4 py-2 font-num font-medium">
                       <button className="hover:underline" onClick={() => setAberto(g.codigo)}>{g.codigo}</button>
                     </td>
                     <td className="max-w-[22rem] px-3 py-2">
@@ -93,9 +93,9 @@ export function ErrosEmissao() {
                         : <span className="font-medium text-cancelada">Sem catálogo</span>}
                       {g.ultima_mensagem && <p className="truncate text-xs text-texto-2">{g.ultima_mensagem}</p>}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">{n(g.total)}</td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">{n(g.escritorios)}</td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums text-texto-2">{n(g.resolvidas)}</td>
+                    <td className="px-3 py-2 text-right font-num tabular-nums">{n(g.total)}</td>
+                    <td className="px-3 py-2 text-right font-num tabular-nums">{n(g.escritorios)}</td>
+                    <td className="px-3 py-2 text-right font-num tabular-nums text-texto-2">{n(g.resolvidas)}</td>
                     <td className="px-3 py-2"><Tendencia valores={g.tendencia} /></td>
                     <td className="whitespace-nowrap px-3 py-2 text-texto-2">{formatarDataHora(g.ultimo)}</td>
                     <td className="px-4 py-2"><SeloSituacao s={g.situacao} /></td>

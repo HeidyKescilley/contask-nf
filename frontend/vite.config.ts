@@ -14,7 +14,7 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       // changeOrigin mantém o Host do backend; o Origin do Vite (5173) está na lista do backend
-      "/api": { target: "http://127.0.0.1:8765", changeOrigin: true },
+      "/api": { target: process.env.CONTASK_API ?? "http://127.0.0.1:8765", changeOrigin: true },
     },
   },
   build: { outDir: "dist", emptyOutDir: true, sourcemap: false, chunkSizeWarningLimit: 1500 },

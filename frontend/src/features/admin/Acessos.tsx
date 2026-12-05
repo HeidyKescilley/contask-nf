@@ -75,9 +75,9 @@ export function Acessos() {
 
 function Indicador({ rotulo, valor, detalhe }: { rotulo: string; valor: string; detalhe: string }) {
   return (
-    <div className="rounded-xl border border-borda bg-superficie px-4 py-3">
+    <div className="rounded-xl border border-borda bg-superficie shadow-1 px-4 py-3">
       <div className="text-xs text-texto-2">{rotulo}</div>
-      <div className="font-mono text-2xl font-semibold tabular-nums">{valor}</div>
+      <div className="font-num text-2xl font-semibold tabular-nums">{valor}</div>
       <div className="text-xs text-texto-2">{detalhe}</div>
     </div>
   );
@@ -89,7 +89,7 @@ function GraficoDias({ dias, periodo }: { dias: Resumo["por_dia"]; periodo: stri
   const passo = Math.ceil(dias.length / 8);
   const atual = foco !== null ? dias[foco] : null;
   return (
-    <section className="rounded-xl border border-borda bg-superficie p-4">
+    <section className="rounded-xl border border-borda bg-superficie shadow-1 p-4">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold">Pessoas por dia</h2>
         <span className="text-xs text-texto-2" aria-live="polite">
@@ -99,7 +99,7 @@ function GraficoDias({ dias, periodo }: { dias: Resumo["por_dia"]; periodo: stri
       <div className="relative h-44" onMouseLeave={() => setFoco(null)}>
         {[0.5, 1].map((f) => (
           <div key={f} className="pointer-events-none absolute inset-x-0 border-t border-dashed border-borda" style={{ bottom: `${f * 100}%` }}>
-            <span className="absolute -top-2.5 left-0 bg-superficie pr-1 font-mono text-[10px] text-texto-2">{n(Math.round(max * f))}</span>
+            <span className="absolute -top-2.5 left-0 bg-superficie pr-1 font-num text-[10px] text-texto-2">{n(Math.round(max * f))}</span>
           </div>
         ))}
         <div className="absolute inset-0 flex items-end gap-[2px] pl-8">
@@ -114,7 +114,7 @@ function GraficoDias({ dias, periodo }: { dias: Resumo["por_dia"]; periodo: stri
           ))}
         </div>
       </div>
-      <div className="mt-1 flex gap-[2px] pl-8 font-mono text-[10px] text-texto-2">
+      <div className="mt-1 flex gap-[2px] pl-8 font-num text-[10px] text-texto-2">
         {dias.map((d, i) => <span key={d.dia} className="flex-1 text-center">{i % passo === 0 ? diaCurto(d.dia) : ""}</span>)}
       </div>
       <p className="mt-2 text-xs text-texto-2"><span className="mr-1 inline-block size-1.5 rounded-full bg-texto align-middle" aria-hidden /> dia com lead</p>
@@ -127,7 +127,7 @@ function Tabela({ titulo, colunaNome, linhas, rodape }: {
   linhas: (Linha & { chave: string; nome: string })[];
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-borda bg-superficie">
+    <section className="overflow-hidden rounded-xl border border-borda bg-superficie shadow-1">
       <h2 className="border-b border-borda px-4 py-3 text-sm font-semibold">{titulo}</h2>
       {linhas.length === 0 ? <p className="px-4 py-6 text-sm text-texto-2">Nada no período.</p> : (
         <div className="overflow-x-auto">
@@ -141,10 +141,10 @@ function Tabela({ titulo, colunaNome, linhas, rodape }: {
               {linhas.map((l) => (
                 <tr key={l.chave} className="border-t border-borda">
                   <td className="max-w-56 truncate px-4 py-2" title={l.chave}>{l.nome}</td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums">{n(l.pessoas)}</td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums text-texto-2">{n(l.visitas)}</td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums">{n(l.leads)}</td>
-                  <td className="px-4 py-2 text-right font-mono tabular-nums">{pct(l.taxa)}</td>
+                  <td className="px-3 py-2 text-right font-num tabular-nums">{n(l.pessoas)}</td>
+                  <td className="px-3 py-2 text-right font-num tabular-nums text-texto-2">{n(l.visitas)}</td>
+                  <td className="px-3 py-2 text-right font-num tabular-nums">{n(l.leads)}</td>
+                  <td className="px-4 py-2 text-right font-num tabular-nums">{pct(l.taxa)}</td>
                 </tr>
               ))}
             </tbody>

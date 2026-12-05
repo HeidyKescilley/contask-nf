@@ -132,7 +132,7 @@ export function NovaEmpresa() {
             <LinhaResumo rotulo="Empresa">
               <div className="flex items-center gap-2"><Building className="size-4 text-texto-2" aria-hidden />{dados.razao_social}</div>
             </LinhaResumo>
-            <LinhaResumo rotulo="CNPJ"><span className="font-mono">{formatarDoc(dados.cnpj)}</span></LinhaResumo>
+            <LinhaResumo rotulo="CNPJ"><span className="font-num">{formatarDoc(dados.cnpj)}</span></LinhaResumo>
             {dados.apelido && <LinhaResumo rotulo="Apelido">{dados.apelido}</LinhaResumo>}
             <LinhaResumo rotulo="Local">{[dados.municipio, dados.uf].filter(Boolean).join(" / ") || "—"}</LinhaResumo>
             <LinhaResumo rotulo="Situação cadastral">{dados.situacao_cadastral || "Não informada"}</LinhaResumo>

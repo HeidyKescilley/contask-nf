@@ -46,7 +46,7 @@ function Metrica({ rotulo, valor, tom }: { rotulo: string; valor: number | strin
   return (
     <div className="rounded-lg bg-fundo px-2.5 py-2">
       <div className="text-[11px] leading-tight text-texto-2">{rotulo}</div>
-      <div className={cn("mt-0.5 font-mono text-sm tabular-nums", tom === "erro" && "text-cancelada", tom === "alerta" && "text-rejeitada")}>
+      <div className={cn("mt-0.5 font-num text-sm tabular-nums", tom === "erro" && "text-cancelada", tom === "alerta" && "text-rejeitada")}>
         {typeof valor === "number" ? valor.toLocaleString("pt-BR") : valor}
       </div>
     </div>
@@ -63,7 +63,7 @@ function Log({ j }: { j: Job }) {
         <ChevronDown className={cn("size-3.5 transition-transform", aberto && "rotate-180")} aria-hidden /> Log detalhado
       </button>
       {aberto && (
-        <div className="mt-2 max-h-48 overflow-auto rounded-lg border border-borda bg-fundo p-2 font-mono text-[11px] leading-relaxed">
+        <div className="mt-2 max-h-48 overflow-auto rounded-lg border border-borda bg-fundo p-2 font-num text-[11px] leading-relaxed">
           {log.isLoading && <div className="text-texto-2">Carregando…</div>}
           {log.data?.length === 0 && <div className="text-texto-2">Sem registros.</div>}
           {log.data?.map((l, i) => (
@@ -87,7 +87,7 @@ function CartaoJob({ j, destaque }: { j: Job; destaque?: boolean }) {
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <Link to={`/empresas/${j.empresa_id}?empresa=${j.empresa_id}`} className="block truncate text-sm font-medium hover:text-destaque">{nome}</Link>
-          <div className="mt-0.5 font-mono text-xs text-texto-2">{j.empresa && formatarDoc(j.empresa.cnpj)}</div>
+          <div className="mt-0.5 font-num text-xs text-texto-2">{j.empresa && formatarDoc(j.empresa.cnpj)}</div>
           <div className="mt-1 text-xs text-texto-2">
             {rotuloAcesso(j.tipo_consulta, j.modo_certificado)}
             {j.certificado && <> · {j.certificado.titular_nome}</>}
@@ -151,8 +151,8 @@ export function CentralBuscas() {
   return (
     <D.Root open={aberta} onOpenChange={(a) => !a && fechar()}>
       <D.Portal>
-        <D.Overlay className="fixed inset-0 z-40 bg-black/25" />
-        <D.Content className="fixed inset-y-0 right-0 z-50 flex w-[min(520px,100vw)] flex-col border-l border-borda bg-fundo text-texto shadow-[-12px_0_32px_-16px_rgb(0_0_0/0.3)]"
+        <D.Overlay className="anima-fundo fixed inset-0 z-40 bg-[rgb(8_12_18/0.4)]" />
+        <D.Content className="fixed inset-y-0 right-0 z-50 flex w-[min(520px,100vw)] flex-col border-l border-borda bg-fundo pb-[env(safe-area-inset-bottom)] text-texto shadow-3 outline-none"
           aria-describedby={undefined}>
           <div className="flex items-center justify-between border-b border-borda bg-superficie px-5 py-3.5">
             <div>

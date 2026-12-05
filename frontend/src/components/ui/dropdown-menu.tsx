@@ -12,7 +12,7 @@ export function DropdownMenuContent({ className, sideOffset = 6, ...props }: Com
       <DM.Content
         sideOffset={sideOffset}
         className={cn(
-          "z-50 min-w-44 rounded-xl border border-borda bg-superficie p-1 text-sm text-texto shadow-[0_8px_24px_-12px_rgb(0_0_0/0.25)]",
+          "anima-painel z-50 min-w-48 rounded-xl border border-borda bg-superficie p-1 text-sm text-texto shadow-2",
           className,
         )}
         {...props}
@@ -29,7 +29,7 @@ export function DropdownMenuItem({ className, ...props }: ComponentProps<typeof 
   return (
     <DM.Item
       className={cn(
-        "relative flex cursor-default select-none items-center gap-2 rounded-lg px-2 py-1.5 outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-superficie-2 [&_svg]:size-4 [&_svg]:text-texto-2",
+        "relative flex min-h-9 cursor-default select-none items-center gap-2.5 rounded-lg px-2.5 py-1.5 outline-none transition-colors duration-100 data-[disabled]:opacity-50 data-[highlighted]:bg-superficie-2 [&_svg]:size-4 [&_svg]:text-texto-2",
         className,
       )}
       {...props}
@@ -45,7 +45,7 @@ export function DropdownMenuRadioItem({ className, children, ...props }: Compone
   return (
     <DM.RadioItem
       className={cn(
-        "relative flex cursor-default select-none items-center gap-2 rounded-lg py-1.5 pl-2 pr-8 outline-none data-[highlighted]:bg-superficie-2 [&_svg]:size-4 [&_svg]:text-texto-2",
+        "relative flex min-h-9 cursor-default select-none items-center gap-2.5 rounded-lg py-1.5 pl-2.5 pr-8 outline-none transition-colors duration-100 data-[highlighted]:bg-superficie-2 [&_svg]:size-4 [&_svg]:text-texto-2",
         className,
       )}
       {...props}

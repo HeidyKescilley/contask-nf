@@ -105,7 +105,7 @@ function Item({ r, empresa }: { r: Recorrente; empresa: EmpresaEmissora }) {
   const valor = r.valor ? lerValor(r.valor) : NaN;
 
   return (
-    <li className={cn("rounded-xl border border-borda bg-superficie p-4", !r.ativa && "opacity-70")}>
+    <li className={cn("rounded-xl border border-borda bg-superficie shadow-1 p-4", !r.ativa && "opacity-70")}>
       <div className="flex flex-wrap items-start gap-4">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-destaque-suave text-destaque"><Repeat className="size-4" aria-hidden /></span>
         <div className="min-w-0 flex-1">
@@ -114,8 +114,8 @@ function Item({ r, empresa }: { r: Recorrente; empresa: EmpresaEmissora }) {
             {r.ativa ? <Selo tom="ok" icone={BadgeCheck}>Ativa</Selo> : <Selo tom="neutro" icone={Pause}>Pausada</Selo>}
           </div>
           <p className="mt-0.5 text-sm text-texto-2">
-            {r.tomador_nome ?? "Sem tomador"}{r.tomador_documento && <> · <span className="font-mono">{formatarDoc(r.tomador_documento)}</span></>}
-            {!isNaN(valor) && <> · <span className="font-mono text-texto">{moeda(valor)}</span></>}
+            {r.tomador_nome ?? "Sem tomador"}{r.tomador_documento && <> · <span className="font-num">{formatarDoc(r.tomador_documento)}</span></>}
+            {!isNaN(valor) && <> · <span className="font-num text-texto">{moeda(valor)}</span></>}
           </p>
           <p className="mt-1 text-sm text-texto-2">
             Todo dia <strong className="text-texto">{r.dia}</strong>{r.dia > 28 && " (ou o último dia do mês)"} · competência {r.competencia === "anterior" ? "no último dia do mês anterior" : "no dia da emissão"}
@@ -131,7 +131,7 @@ function Item({ r, empresa }: { r: Recorrente; empresa: EmpresaEmissora }) {
           )}
           {r.ultima_nota && (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-texto-2">
-              Última: {r.ultima_nota.numero_nfse ? <span className="font-mono">NFS-e nº {r.ultima_nota.numero_nfse}</span> : "nota sem número"}
+              Última: {r.ultima_nota.numero_nfse ? <span className="font-num">NFS-e nº {r.ultima_nota.numero_nfse}</span> : "nota sem número"}
               {r.ultima_em && <> em {new Date(r.ultima_em).toLocaleDateString("pt-BR")}</>}
               <SeloEmitida n={r.ultima_nota} />
             </div>

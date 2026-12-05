@@ -31,7 +31,7 @@ export function Passos({ passos, atual }: { passos: string[]; atual: number }) {
 
 export function Painel({ titulo, descricao, children }: { titulo?: string; descricao?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-xl border border-borda bg-superficie p-5">
+    <section className="rounded-xl border border-borda bg-superficie shadow-1 p-5">
       {titulo && <h2 className="text-[15px] font-semibold">{titulo}</h2>}
       {descricao && <p className="mt-1 text-sm text-texto-2">{descricao}</p>}
       <div className={titulo || descricao ? "mt-4" : undefined}>{children}</div>

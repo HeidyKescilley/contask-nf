@@ -53,7 +53,7 @@ export function Assistente() {
       <Cabecalho titulo="Assistente" descricao="Emita, consulte e cancele notas conversando. A nota só sai depois que você confirmar o resumo com “sim”."
         acoes={<Button variante="primario" onClick={() => nova.mutate()} disabled={nova.isPending}>{nova.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Nova conversa</Button>} />
       <div className="grid gap-4 lg:grid-cols-[16rem_1fr]">
-        <aside className="rounded-xl border border-borda bg-superficie p-2 lg:h-[calc(100dvh-13rem)] lg:overflow-y-auto" aria-label="Conversas">
+        <aside className="rounded-xl border border-borda bg-superficie shadow-1 p-2 lg:h-[calc(100dvh-13rem)] lg:overflow-y-auto" aria-label="Conversas">
           {lista.isLoading ? <Esqueleto className="h-24" />
             : lista.isError ? <p className="p-2 text-sm text-cancelada">Não foi possível carregar as conversas.</p>
             : !lista.data?.length ? <p className="p-2 text-sm text-texto-2">Nenhuma conversa ainda.</p>
@@ -103,7 +103,7 @@ function Chat({ id }: { id: number }) {
   const tecla = (ev: KeyboardEvent<HTMLTextAreaElement>) => { if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); mandar(texto); } };
   const msgs = q.data?.mensagens ?? [];
   return (
-    <section className="flex min-h-[28rem] flex-col rounded-xl border border-borda bg-superficie lg:h-[calc(100dvh-13rem)]" aria-label="Conversa">
+    <section className="flex min-h-[28rem] flex-col rounded-xl border border-borda bg-superficie shadow-1 lg:h-[calc(100dvh-13rem)]" aria-label="Conversa">
       <div className="flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
         {q.isLoading ? <Esqueleto className="h-40" />
           : q.isError ? <EstadoErro mensagem={(q.error as Error).message} tentarDeNovo={() => q.refetch()} />

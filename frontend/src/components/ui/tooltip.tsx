@@ -17,7 +17,7 @@ export function Dica({ texto, lado = "right", children, ativo = true }: {
         <TT.Content
           side={lado}
           sideOffset={8}
-          className="z-50 max-w-72 rounded-lg bg-texto px-2.5 py-1.5 text-xs text-fundo"
+          className="anima-painel z-50 max-w-72 rounded-lg bg-[#0e1621] px-2.5 py-1.5 text-xs leading-relaxed text-white shadow-2 dark:bg-[#e7ecf2] dark:text-[#0e1621]"
         >
           {texto}
         </TT.Content>

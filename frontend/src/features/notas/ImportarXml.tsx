@@ -82,7 +82,7 @@ export function ImportarXml() {
               ].map(([rot, v]) => (
                 <div key={rot as string} className="rounded-lg border border-borda bg-superficie-2 px-3 py-2">
                   <dt className="text-xs text-texto-2">{rot}</dt>
-                  <dd className="font-mono text-base tabular-nums">{(v as number).toLocaleString("pt-BR")}</dd>
+                  <dd className="font-num text-base tabular-nums">{(v as number).toLocaleString("pt-BR")}</dd>
                 </div>
               ))}
             </dl>
@@ -94,7 +94,7 @@ export function ImportarXml() {
                   <tbody>
                     {r.empresas.map((e) => (
                       <tr key={e.id} className="border-t border-borda"><td className="px-3 py-2">{e.nome}</td>
-                        <td className="px-3 py-2 text-right font-mono tabular-nums">{e.prestadas}</td><td className="px-3 py-2 text-right font-mono tabular-nums">{e.tomadas}</td></tr>
+                        <td className="px-3 py-2 text-right font-num tabular-nums">{e.prestadas}</td><td className="px-3 py-2 text-right font-num tabular-nums">{e.tomadas}</td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -128,7 +128,7 @@ export function ImportarXml() {
                   <li key={f.name + f.size} className="flex items-center gap-2 rounded-lg bg-superficie-2 px-3 py-1.5 text-sm">
                     {f.name.toLowerCase().endsWith(".xml") ? <FileCode2 className="size-4 shrink-0 text-texto-2" aria-hidden /> : <FileArchive className="size-4 shrink-0 text-texto-2" aria-hidden />}
                     <span className="min-w-0 flex-1 truncate">{f.name}</span>
-                    <span className="shrink-0 font-mono text-xs text-texto-2">{f.size < 1024 * 1024 ? `${Math.max(1, Math.round(f.size / 1024))} KB` : `${(f.size / 1024 / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB`}</span>
+                    <span className="shrink-0 font-num text-xs text-texto-2">{f.size < 1024 * 1024 ? `${Math.max(1, Math.round(f.size / 1024))} KB` : `${(f.size / 1024 / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB`}</span>
                     <button type="button" onClick={() => setArquivos((a) => a.filter((x) => x !== f))} disabled={enviar.isPending}
                       className="rounded p-0.5 text-texto-2 hover:text-cancelada" aria-label={`Tirar ${f.name}`}><X className="size-4" /></button>
                   </li>

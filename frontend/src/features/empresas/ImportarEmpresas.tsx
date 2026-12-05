@@ -149,9 +149,9 @@ function TabelaLinhas({ linhas, mostrarLinha }: {
   mostrarLinha?: boolean;
 }) {
   return (
-    <div className="max-h-[55vh] overflow-auto rounded-xl border border-borda bg-superficie">
+    <div className="max-h-[55vh] overflow-auto rounded-xl border border-borda bg-superficie shadow-1">
       <table className="w-full text-sm">
-        <thead className="sticky top-0 border-b border-borda bg-fundo text-left text-xs text-texto-2">
+        <thead className="sticky top-0 border-b border-borda bg-superficie-2/50 text-left text-xs text-texto-2">
           <tr>
             {mostrarLinha && <th className="w-14 px-3 py-2 font-medium">Linha</th>}
             <th className="px-3 py-2 font-medium">CNPJ</th>
@@ -164,8 +164,8 @@ function TabelaLinhas({ linhas, mostrarLinha }: {
           {linhas.length === 0 && <tr><td colSpan={5} className="px-3 py-6 text-center text-texto-2">Nenhuma linha neste filtro.</td></tr>}
           {linhas.map((l) => (
             <tr key={l.chave} className="border-b border-borda last:border-0">
-              {mostrarLinha && <td className="px-3 py-2 font-mono text-xs text-texto-2">{l.linha}</td>}
-              <td className="whitespace-nowrap px-3 py-2 font-mono text-[13px]">{l.cnpj_formatado || "—"}</td>
+              {mostrarLinha && <td className="px-3 py-2 font-num text-xs text-texto-2">{l.linha}</td>}
+              <td className="whitespace-nowrap px-3 py-2 font-num text-[13px]">{l.cnpj_formatado || "—"}</td>
               <td className="px-3 py-2">{l.razao_social ?? <span className="text-texto-2">—</span>}</td>
               {mostrarLinha && <td className="px-3 py-2 text-texto-2">{l.apelido ?? "—"}</td>}
               <td className="px-3 py-2">

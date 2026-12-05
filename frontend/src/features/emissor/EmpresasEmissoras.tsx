@@ -116,11 +116,11 @@ export function EmpresasEmissoras() {
       {lista.data && total > 0 && (
         <>
           <div className="mb-4 flex flex-wrap items-center gap-3">
-            <div className="relative w-80">
-              <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-texto-2" aria-hidden />
+            <div className="relative w-full sm:w-80">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-texto-2" aria-hidden />
               <Input value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="Nome, apelido ou CNPJ" className="pl-9" aria-label="Filtrar empresas" />
             </div>
-            <div className="flex max-w-full gap-1 overflow-x-auto rounded-xl border border-borda bg-superficie p-1" role="group" aria-label="Filtro rápido">
+            <div className="flex max-w-full gap-1 overflow-x-auto rounded-xl border border-borda bg-superficie shadow-1 p-1" role="group" aria-label="Filtro rápido">
               {FILTROS.map((f) => (
                 <button key={f.id} onClick={() => setFiltro(f.id)} aria-pressed={filtro === f.id}
                   className={cn("h-7 rounded-lg px-2.5 text-[13px]", filtro === f.id ? "bg-destaque-suave font-medium text-destaque" : "text-texto-2 hover:text-texto")}>
@@ -134,9 +134,9 @@ export function EmpresasEmissoras() {
           {visiveis.length === 0 ? (
             <EstadoVazio icone={Search} titulo="Nenhuma empresa neste filtro">Tente outro filtro ou termo.</EstadoVazio>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-borda bg-superficie">
+            <div className="overflow-hidden rounded-xl border border-borda bg-superficie shadow-1">
               <table className="w-full text-sm">
-                <thead className="border-b border-borda bg-fundo text-left text-xs text-texto-2">
+                <thead className="border-b border-borda bg-superficie-2/50 text-left text-xs text-texto-2">
                   <tr>
                     <th className="w-24 px-4 py-2.5 font-medium">
                       <label className="flex cursor-pointer items-center gap-2">
@@ -168,10 +168,10 @@ export function EmpresasEmissoras() {
                         <Link to={`/emissor/empresas/${e.id}`} className="font-medium hover:text-destaque">{nomeExibicao(e)}</Link>
                         {e.is_contabilidade && <span className="ml-2 rounded bg-destaque-suave px-1.5 py-0.5 text-[11px] font-medium text-destaque">Contabilidade</span>}
                         {!e.ativa && <span className="ml-2 text-xs text-texto-2">(inativa)</span>}
-                        <div className="font-mono text-xs text-texto-2">{formatarDoc(e.cnpj)}</div>
+                        <div className="font-num text-xs text-texto-2">{formatarDoc(e.cnpj)}</div>
                       </td>
                       <td className="px-3 py-2.5"><SeloCertEmissor e={e} /></td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">{e.servicos}</td>
+                      <td className="px-3 py-2.5 text-right font-num tabular-nums">{e.servicos}</td>
                       <td className="px-3 py-2.5"><SeloSituacaoEmissor e={e} /></td>
                       <td className="px-2 py-2.5">
                         <Link to={`/emissor/empresas/${e.id}`} aria-label={`Configurar ${nomeExibicao(e)}`}

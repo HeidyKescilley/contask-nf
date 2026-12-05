@@ -127,7 +127,7 @@ export function Exportacoes() {
         </div>
       )}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]">
-        <form onSubmit={(e) => { e.preventDefault(); gerar.mutate(); }} className="rounded-xl border border-borda bg-superficie p-5">
+        <form onSubmit={(e) => { e.preventDefault(); gerar.mutate(); }} className="rounded-xl border border-borda bg-superficie shadow-1 p-5">
           <Grupo rotulo="Empresas" ajuda={f.escopo === "todas" ? "Um único ZIP com uma pasta por empresa (CNPJ seguido do nome), cada uma com os XMLs e o relatório dela, e um resumo geral na raiz." : undefined}>
             <Opcoes nome="Empresas" valor={f.escopo} aoMudar={(v) => set("escopo", v)}
               opcoes={[{ id: "empresa", rotulo: `Só ${nomeExibicao(empresa)}` }, { id: "todas", rotulo: `Todas as empresas (${ativas} ativas)` }]} />
@@ -141,7 +141,7 @@ export function Exportacoes() {
             : !f.inicio && !f.fim ? "Sem período: exporta todas as notas." : undefined}>
             <div className="flex flex-wrap items-center gap-2">
               <select value={f.campo_data} onChange={(e) => set("campo_data", e.target.value as Filtros["campo_data"])} aria-label="Data usada no período"
-                className="h-9 rounded-xl border border-borda bg-superficie px-2 text-sm">
+                className="h-9 rounded-xl border border-borda bg-superficie shadow-1 px-2 text-sm">
                 <option value="competencia">Competência</option><option value="emissao">Emissão</option>
               </select>
               <Input type="date" value={f.inicio} onChange={(e) => set("inicio", e.target.value)} className="w-[150px]" aria-label="Início" />
@@ -181,7 +181,7 @@ export function Exportacoes() {
             ) : (
               <div className={cn("transition-opacity duration-150", desatualizada && "opacity-60")}>
                 <div className="text-sm">
-                  <span className="font-mono text-lg font-semibold tabular-nums">{p.total.toLocaleString("pt-BR")}</span> nota{p.total === 1 ? "" : "s"}
+                  <span className="font-num text-lg font-semibold tabular-nums">{p.total.toLocaleString("pt-BR")}</span> nota{p.total === 1 ? "" : "s"}
                   {f.tipo === "ambos" && <span className="text-texto-2">: {p.prestadas} prestada{p.prestadas === 1 ? "" : "s"} e {p.tomadas} tomada{p.tomadas === 1 ? "" : "s"}</span>}
                 </div>
                 <div className="mt-1 text-xs text-texto-2">
@@ -199,8 +199,8 @@ export function Exportacoes() {
                       <ul className="mt-2 max-h-56 space-y-1 overflow-auto rounded-lg border border-borda bg-superficie p-2">
                         {p.empresas.map((e) => (
                           <li key={e.id} className={cn("flex items-center justify-between gap-3", e.total === 0 && "text-texto-2")}>
-                            <span className="truncate font-mono text-[11px]" title={e.pasta}>{e.total ? `${e.pasta}/` : `${e.cnpj} ${e.nome} (sem notas: sem pasta)`}</span>
-                            <span className="shrink-0 font-mono tabular-nums">{e.total.toLocaleString("pt-BR")}</span>
+                            <span className="truncate font-num text-[11px]" title={e.pasta}>{e.total ? `${e.pasta}/` : `${e.cnpj} ${e.nome} (sem notas: sem pasta)`}</span>
+                            <span className="shrink-0 font-num tabular-nums">{e.total.toLocaleString("pt-BR")}</span>
                           </li>
                         ))}
                       </ul>
@@ -225,10 +225,10 @@ export function Exportacoes() {
           )}
           <ul className="space-y-2">
             {historico.data?.map((x) => (
-              <li key={x.id} className="rounded-xl border border-borda bg-superficie p-3.5">
+              <li key={x.id} className="rounded-xl border border-borda bg-superficie shadow-1 p-3.5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="truncate font-mono text-[13px]" title={x.arquivo ?? ""}>{x.arquivo}</div>
+                    <div className="truncate font-num text-[13px]" title={x.arquivo ?? ""}>{x.arquivo}</div>
                     <div className="mt-0.5 text-xs text-texto-2">
                       {formatarDataHora(x.criado_em)}{x.total_notas !== null && <> · {x.total_notas.toLocaleString("pt-BR")} nota(s)</>}
                     </div>

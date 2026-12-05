@@ -181,7 +181,7 @@ export function DocumentacaoApi() {
           <Tabela colunas={["Método", "Rota", "Para que serve"]}
             linhas={ENDPOINTS.map((e) => {
               const [m, c] = e.rota.split(" ");
-              return [<Metodo key="m" metodo={m} />, <a key="c" href={`#${e.id}`} className="font-mono text-[12.5px] text-destaque hover:underline">{c.replace("/api/v1", "")}</a>, e.titulo];
+              return [<Metodo key="m" metodo={m} />, <a key="c" href={`#${e.id}`} className="font-num text-[12.5px] text-destaque hover:underline">{c.replace("/api/v1", "")}</a>, e.titulo];
             })} />
           {ENDPOINTS.map((e) => <Endpoint key={e.id} ep={e} />)}
         </section>

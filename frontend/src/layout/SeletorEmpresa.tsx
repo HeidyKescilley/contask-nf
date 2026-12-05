@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 const normalizar = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 /** Ponto de situação: certificado e busca (sempre com texto alternativo). */
-function Situacao({ e }: { e: Empresa }) {
+function Situacao({ e, soProblema }: { e: Empresa; soProblema?: boolean }) {
   const c = e.certificado?.situacao;
   const problema = !e.certificado || c === "vencido" || e.busca.situacao === "sem_procuracao" ||
     e.busca.situacao === "erro_certificado" || e.busca.situacao === "erro";
@@ -23,6 +23,7 @@ function Situacao({ e }: { e: Empresa }) {
     : e.busca.situacao.startsWith("erro") ? "Erro na busca"
     : alerta ? `Certificado vence em ${e.certificado.dias_restantes} dia(s)`
     : e.busca.situacao === "em_dia" ? "Em dia" : e.busca.job_pendente ? "Busca agendada" : "Nunca buscada";
+  if (soProblema && !problema && !alerta) return null;
   return (
     <span className={cn("inline-flex items-center gap-1 text-xs", problema ? "text-cancelada" : alerta ? "text-rejeitada" : "text-texto-2")}>
       {(problema || alerta) && <AlertTriangle className="size-3" aria-hidden />}
@@ -71,19 +72,20 @@ export function SeletorEmpresa() {
   return (
     <DM.Root open={aberto} onOpenChange={(a) => { setAberto(a); if (!a) setTermo(""); }}>
       <DM.Trigger
-        className="flex h-10 w-full min-w-0 shrink items-center gap-2 rounded-xl md:w-48 md:gap-3 lg:w-64 xl:w-80 border border-borda bg-superficie px-3 text-left transition-colors duration-150 hover:border-borda-forte data-[state=open]:border-destaque"
+        className="flex h-10 w-full min-w-0 shrink items-center gap-2 rounded-xl border border-borda bg-superficie px-2.5 text-left shadow-1 transition-[border-color,box-shadow] duration-150 hover:border-borda-forte data-[state=open]:border-destaque data-[state=open]:ring-[3px] data-[state=open]:ring-destaque/15 md:w-56 md:gap-2.5 lg:w-64 xl:w-80"
         aria-label={`Empresa selecionada: ${empresa ? nomeExibicao(empresa) : "nenhuma"}. Trocar empresa`}
         data-testid="seletor-empresa"
       >
-        <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-destaque-suave text-destaque">
+        <div className="hidden size-7 shrink-0 items-center justify-center rounded-lg bg-destaque-suave text-destaque min-[400px]:flex">
           <Building2 className="size-3.5" aria-hidden />
         </div>
         <div className="min-w-0 flex-1 leading-tight">
           <div className="truncate text-sm font-medium">{empresa ? nomeExibicao(empresa) : "Selecione uma empresa"}</div>
           {empresa && (
             <div className="flex items-center gap-2 truncate">
-              <span className="font-mono text-xs text-texto-2">{formatarDoc(empresa.cnpj)}</span>
-              <Situacao e={empresa} />
+              <span className="font-num text-xs text-texto-2">{formatarDoc(empresa.cnpj)}</span>
+              <span className="truncate lg:hidden"><Situacao e={empresa} soProblema /></span>
+              <span className="hidden lg:inline"><Situacao e={empresa} /></span>
             </div>
           )}
         </div>
@@ -92,9 +94,9 @@ export function SeletorEmpresa() {
 
       <DM.Portal>
         <DM.Content align="start" sideOffset={6}
-          className="z-50 w-[min(400px,calc(100vw-1rem))] rounded-xl border border-borda bg-superficie p-1.5 text-texto shadow-[0_12px_32px_-12px_rgb(0_0_0/0.3)]">
+          className="anima-painel z-50 w-[min(420px,calc(100vw-1rem))] rounded-xl border border-borda bg-superficie p-1.5 text-texto shadow-3">
           <div className="relative mb-1">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-texto-2" aria-hidden />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-texto-2" aria-hidden />
             <input
               ref={busca}
               value={termo}
@@ -107,14 +109,14 @@ export function SeletorEmpresa() {
               }}
               placeholder="Buscar por nome ou CNPJ"
               aria-label="Buscar empresa"
-              className="h-9 w-full rounded-lg bg-fundo pl-8 pr-2 text-sm outline-none placeholder:text-texto-2"
+              className="h-10 w-full rounded-lg border border-transparent bg-superficie-2/70 pl-8 pr-2 text-sm outline-none placeholder:text-texto-2 focus:border-destaque/40"
             />
           </div>
-          <div data-privado className="max-h-80 overflow-auto">
+          <div data-privado className="max-h-[min(20rem,55dvh)] overflow-auto">
             {filtradas.length === 0 && <div className="px-3 py-5 text-center text-sm text-texto-2">Nenhuma empresa encontrada.</div>}
             {filtradas.map((e) => (
               <DM.Item key={e.id} onSelect={() => selecionar(e.id)}
-                className="flex cursor-default items-center gap-3 rounded-lg px-2.5 py-2 outline-none data-[highlighted]:bg-superficie-2">
+                className="flex min-h-11 cursor-default items-center gap-3 rounded-lg px-2.5 py-2 outline-none data-[highlighted]:bg-superficie-2">
                 <div className="min-w-0 flex-1">
                   <div className={cn("truncate text-sm", e.id === empresa?.id && "font-medium")}>
                     {nomeExibicao(e)}
@@ -122,7 +124,7 @@ export function SeletorEmpresa() {
                     {!e.ativa && <span className="ml-1.5 text-[11px] text-texto-2">inativa</span>}
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs text-texto-2">{formatarDoc(e.cnpj)}</span>
+                    <span className="font-num text-xs text-texto-2">{formatarDoc(e.cnpj)}</span>
                     <Situacao e={e} />
                   </div>
                 </div>

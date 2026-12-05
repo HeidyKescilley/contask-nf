@@ -9,19 +9,26 @@ import { Dica } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
 
 const WHATSAPP = "5561996543664";
-const CLASSE_TEXTO = "w-full rounded-xl border border-borda bg-superficie px-3 py-2 text-sm outline-none focus:border-destaque focus:ring-2 focus:ring-destaque/20";
+const CLASSE_TEXTO = "w-full rounded-xl border border-borda bg-superficie px-3 py-2 text-sm outline-none transition-[border-color,box-shadow] duration-150 hover:border-borda-forte focus:border-destaque focus:ring-[3px] focus:ring-destaque/20";
 
 /** Botão "Ajuda" do topo: o pedido fica no painel de Monitoramento do suporte. */
-export function BotaoSuporte() {
+export function BotaoSuporte({ naGaveta }: { naGaveta?: boolean }) {
   const [aberto, setAberto] = useState(false);
   return (
     <>
-      <Dica texto="Ajuda e suporte" lado="bottom">
-        <button onClick={() => setAberto(true)} aria-label="Ajuda e suporte"
-          className="flex h-9 shrink-0 items-center gap-2 rounded-xl px-2 text-sm text-texto-2 hover:bg-superficie-2 hover:text-texto xl:px-3">
-          <LifeBuoy className="size-4" aria-hidden /><span className="hidden xl:inline">Ajuda</span>
+      {naGaveta ? (
+        <button onClick={() => setAberto(true)}
+          className="flex h-11 w-full items-center gap-3 rounded-lg px-3 text-sm text-trilho-texto hover:bg-white/[0.05] hover:text-trilho-texto-forte">
+          <LifeBuoy className="size-[18px]" aria-hidden />Ajuda e suporte
         </button>
-      </Dica>
+      ) : (
+        <Dica texto="Ajuda e suporte" lado="bottom">
+          <button onClick={() => setAberto(true)} aria-label="Ajuda e suporte"
+            className="flex h-9 shrink-0 items-center gap-2 rounded-xl px-2 text-sm text-texto-2 transition-colors duration-150 hover:bg-superficie-2 hover:text-texto xl:px-3">
+            <LifeBuoy className="size-4" aria-hidden /><span className="hidden xl:inline">Ajuda</span>
+          </button>
+        </Dica>
+      )}
       <Dialog open={aberto} onOpenChange={setAberto}>
         {aberto && <Formulario fechar={() => setAberto(false)} />}
       </Dialog>

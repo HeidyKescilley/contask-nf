@@ -78,7 +78,7 @@ export function PassoDados({ inicial, aoContinuar, cnpjBloqueado, rotuloContinua
               autoFocus={!cnpjBloqueado}
               disabled={cnpjBloqueado}
               placeholder="00.000.000/0000-00"
-              className="font-mono"
+              className="font-num"
               inputMode="text"
               autoComplete="off"
             />

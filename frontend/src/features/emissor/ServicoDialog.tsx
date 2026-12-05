@@ -33,7 +33,7 @@ function BuscaCodigo<T extends { codigo: string; codigo_formatado: string; descr
   return (
     <div>
       <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-texto-2" aria-hidden />
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-texto-2" aria-hidden />
         <Input id={id} value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} className="pl-9" aria-label={rotulo} autoComplete="off" />
       </div>
       {termo.length >= 2 && (
@@ -45,7 +45,7 @@ function BuscaCodigo<T extends { codigo: string; codigo_formatado: string; descr
             <button key={item.codigo} type="button" role="option" aria-selected={false}
               onClick={() => { aoEscolher(item); setQ(""); }}
               className="flex w-full gap-3 border-b border-borda px-3 py-2 text-left text-sm last:border-0 hover:bg-superficie-2">
-              <span className="shrink-0 font-mono text-texto-2">{item.codigo_formatado}</span>
+              <span className="shrink-0 font-num text-texto-2">{item.codigo_formatado}</span>
               <span>{item.descricao}</span>
             </button>
           ))}
@@ -59,7 +59,7 @@ function Escolhido({ codigo, descricao, limpar }: { codigo: string; descricao: s
   return (
     <div className="flex items-start gap-3 rounded-xl border border-destaque/40 bg-destaque-suave/50 px-3 py-2 text-sm">
       <Check className="mt-0.5 size-4 shrink-0 text-destaque" aria-hidden />
-      <span className="flex-1"><span className="font-mono">{codigo}</span> · {descricao ?? "—"}</span>
+      <span className="flex-1"><span className="font-num">{codigo}</span> · {descricao ?? "—"}</span>
       <button type="button" onClick={limpar} className="rounded p-0.5 text-texto-2 hover:text-texto" aria-label="Trocar código"><X className="size-4" /></button>
     </div>
   );
@@ -125,7 +125,7 @@ export function ServicoDialog({ empresaId, servico, aberto, aoFechar, aoSalvar, 
             {(p) => (
               <textarea {...p} value={f.descricao} maxLength={2000} rows={3}
                 onChange={(e) => setF({ ...f, descricao: e.target.value })}
-                className="w-full rounded-xl border border-borda bg-superficie px-3 py-2 text-sm outline-none hover:border-borda-forte focus-visible:border-destaque focus-visible:ring-2 focus-visible:ring-destaque/25"
+                className="w-full rounded-xl border border-borda bg-superficie shadow-1 px-3 py-2 text-sm outline-none hover:border-borda-forte focus-visible:border-destaque focus-visible:ring-2 focus-visible:ring-destaque/25"
                 placeholder="Ex.: Honorários de serviços contábeis referentes ao mês." />
             )}
           </Campo>
@@ -152,7 +152,7 @@ export function ServicoDialog({ empresaId, servico, aberto, aoFechar, aoSalvar, 
                         {sugestoes.data.map((s) => (
                           <button key={s.nbs} type="button" onClick={() => escolherNbs(s)}
                             className="flex gap-3 rounded-xl border border-borda px-3 py-2 text-left text-sm hover:border-destaque hover:bg-destaque-suave/40">
-                            <span className="shrink-0 font-mono text-texto-2">{s.nbs_formatado}</span>
+                            <span className="shrink-0 font-num text-texto-2">{s.nbs_formatado}</span>
                             <span>{s.nbs_descricao}</span>
                           </button>
                         ))}
@@ -222,7 +222,7 @@ function CodigoMunicipalDf({ ctribnac, valor, aoMudar }: { ctribnac: string; val
                   <button key={c.codigo} type="button" role="radio" aria-checked={marcado} onClick={() => aoMudar(c.codigo)}
                     className={cn("flex gap-3 rounded-xl border px-3 py-2 text-left text-sm",
                       marcado ? "border-destaque bg-destaque-suave" : "border-borda hover:border-destaque hover:bg-destaque-suave/40")}>
-                    <span className="shrink-0 font-mono text-texto-2">{c.codigo}</span>
+                    <span className="shrink-0 font-num text-texto-2">{c.codigo}</span>
                     <span className="flex-1">{c.descricao}</span>
                     {c.aliquota && <span className="shrink-0 text-texto-2">{c.aliquota.replace(".", ",")}%</span>}
                   </button>

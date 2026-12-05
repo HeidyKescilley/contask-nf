@@ -137,7 +137,7 @@ function Indicador({ rotulo, valor, alerta }: { rotulo: string; valor: ReactNode
   return (
     <div className={cn("rounded-xl border bg-superficie px-4 py-3", alerta ? "border-rejeitada/40" : "border-borda")}>
       <p className="text-xs text-texto-2">{rotulo}</p>
-      <p className={cn("mt-0.5 font-mono text-lg font-semibold tabular-nums", alerta && "text-rejeitada")}>{valor}</p>
+      <p className={cn("mt-0.5 font-num text-lg font-semibold tabular-nums", alerta && "text-rejeitada")}>{valor}</p>
     </div>
   );
 }
@@ -176,7 +176,7 @@ function CartaoEscritorio({ e, euId, aoSenha, aoNovoUsuario, aoPlano, aoPagament
           </div>
           <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-texto-2">
             <span>{e.tipo === "empresa" ? (e.empresas ? "CNPJ cadastrado" : "CNPJ ainda não cadastrado") : `${e.empresas} empresa(s)`}</span>
-            <span>XMLs no mês: <span className="font-mono">{e.xmls_no_mes}{e.limite_efetivo > 0 ? ` / ${e.limite_efetivo}` : ""}</span>{pct !== null && ` (${pct}%)`}</span>
+            <span>XMLs no mês: <span className="font-num">{e.xmls_no_mes}{e.limite_efetivo > 0 ? ` / ${e.limite_efetivo}` : ""}</span>{pct !== null && ` (${pct}%)`}</span>
             <span>Mensalidade: {e.mensalidade !== null ? moeda(e.mensalidade) : "—"}</span>
             <span>Próximo vencimento: {dataBR(e.proximo_vencimento)}</span>
           </p>
@@ -303,7 +303,7 @@ function CamposPlano({ p, setP, comSuspenso }: { p: FormPlano; setP: (p: FormPla
         </Campo>
       )}
       <Campo rotulo="Mensalidade (R$)">
-        {(a) => <Input {...a} value={p.mensalidade} inputMode="decimal" placeholder="79,90" className="font-mono" onChange={(ev) => setP({ ...p, mensalidade: ev.target.value })} />}
+        {(a) => <Input {...a} value={p.mensalidade} inputMode="decimal" placeholder="79,90" className="font-num" onChange={(ev) => setP({ ...p, mensalidade: ev.target.value })} />}
       </Campo>
       <Campo rotulo="Dia do vencimento">
         {(a) => <Input {...a} value={p.dia} inputMode="numeric" maxLength={2} onChange={(ev) => setP({ ...p, dia: ev.target.value.replace(/\D/g, "") })} />}
@@ -437,7 +437,7 @@ function PagamentoDialog({ escritorio, aoFechar }: { escritorio: EscritorioAdm |
         <form className="space-y-4" onSubmit={(ev) => { ev.preventDefault(); registrar.mutate(); }}>
           <div className="grid grid-cols-2 gap-3">
             <Campo rotulo="Valor (R$)" ajuda={e?.mensalidade !== null && e?.mensalidade !== undefined ? `Vazio = mensalidade (${moeda(e.mensalidade)})` : undefined}>
-              {(a) => <Input {...a} value={valor} inputMode="decimal" className="font-mono" onChange={(ev) => setValor(ev.target.value)} />}
+              {(a) => <Input {...a} value={valor} inputMode="decimal" className="font-num" onChange={(ev) => setValor(ev.target.value)} />}
             </Campo>
             <Campo rotulo="Data do pagamento">{(a) => <Input {...a} type="date" value={data} onChange={(ev) => setData(ev.target.value)} />}</Campo>
           </div>
@@ -473,7 +473,7 @@ function HistoricoDialog({ escritorio, aoFechar }: { escritorio: EscritorioAdm |
               <li key={ev.id} className="px-3 py-2 text-sm">
                 <div className="flex justify-between gap-3">
                   <span>{ev.descricao}</span>
-                  {ev.valor !== null && <span className="shrink-0 font-mono">{moeda(ev.valor)}</span>}
+                  {ev.valor !== null && <span className="shrink-0 font-num">{moeda(ev.valor)}</span>}
                 </div>
                 <p className="text-xs text-texto-2">{formatarDataHora(ev.momento)}{ev.por && ` · ${ev.por}`}</p>
               </li>
@@ -522,7 +522,7 @@ export function SenhaInicial({ dados, aoFechar, caminho = "" }: { dados: ComSenh
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between gap-3"><dt className="text-texto-2">Endereço</dt><dd><Copiar texto={endereco} exibir={endereco} /></dd></div>
             <div className="flex justify-between gap-3"><dt className="text-texto-2">E-mail</dt><dd><Copiar texto={dados.usuario.email} exibir={dados.usuario.email} /></dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-texto-2">Senha inicial</dt><dd><Copiar texto={dados.senha_inicial} exibir={dados.senha_inicial} className="font-mono" /></dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-texto-2">Senha inicial</dt><dd><Copiar texto={dados.senha_inicial} exibir={dados.senha_inicial} className="font-num" /></dd></div>
           </dl>
         )}
         <div className="mt-5 flex justify-end"><Button variante="primario" onClick={aoFechar}>Pronto, já enviei</Button></div>

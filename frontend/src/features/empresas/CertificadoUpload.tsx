@@ -111,7 +111,7 @@ export function CertificadoUpload({ cnpjEmpresa, valor, onChange }: {
           <div className="flex items-start justify-between gap-3">
             <div>
               <div className="text-sm font-medium">{info.titular_nome}</div>
-              <div className="mt-0.5 font-mono text-[13px] text-texto-2">
+              <div className="mt-0.5 font-num text-[13px] text-texto-2">
                 {info.tipo} · {formatarDoc(info.titular_doc)}
               </div>
               <div className="mt-1 text-xs text-texto-2">

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Eye, EyeOff, Loader2, LogIn, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, FileArchive, FileSearch, Loader2, LogIn, ReceiptText, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Esqueleto } from "@/components/estados";
@@ -7,28 +7,56 @@ import { Button } from "@/components/ui/button";
 import { Aviso, Campo, Input } from "@/components/ui/campos";
 import { api } from "@/lib/api";
 import { type TipoConta, type Usuario, useSessao } from "@/lib/sessao";
+import { Marca } from "@/layout/BarraLateral";
 import { MenuTema } from "@/layout/MenuTema";
 import { useCorDaConta } from "@/lib/tema";
 
+const PONTOS = [
+  { icone: FileSearch, texto: "Notas prestadas e tomadas buscadas no ADN, por competência" },
+  { icone: ReceiptText, texto: "Emissão de NFS-e pelo Sistema Nacional, com DANFSe" },
+  { icone: FileArchive, texto: "Exportação dos XMLs com relatório, mês a mês" },
+];
+
 export function Moldura({ titulo, descricao, children, area }: { titulo: string; descricao: string; children: ReactNode; area?: string }) {
   return (
-    <div className="flex min-h-screen flex-col bg-fundo">
-      <div className="flex justify-end p-4">
-        <MenuTema />
-      </div>
-      <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-4 pb-24">
-        <div className="mb-6 text-center">
-          <div className="text-xl font-semibold tracking-tight">
-            Contask <span className="text-destaque">NF</span>
-          </div>
-          {area && <div className="mt-1 text-xs font-medium uppercase tracking-wide text-texto-2">{area}</div>}
+    <div className="flex min-h-dvh bg-fundo">
+      {/* Computador: painel da marca, no tom do trilho do sistema */}
+      <aside className="relative hidden w-[42%] max-w-xl flex-col justify-between overflow-hidden bg-trilho p-10 text-trilho-texto lg:flex">
+        <Marca area={area} />
+        {!area && <div className="relative">
+          <p className="max-w-sm text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] text-white">
+            Notas fiscais de serviço buscadas, emitidas e organizadas num lugar só.
+          </p>
+          <ul className="mt-8 space-y-4">
+            {PONTOS.map(({ icone: Icone, texto }) => (
+              <li key={texto} className="flex items-start gap-3 text-sm leading-relaxed">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.07] text-trilho-destaque">
+                  <Icone className="size-4" aria-hidden />
+                </span>
+                <span className="pt-1.5">{texto}</span>
+              </li>
+            ))}
+          </ul>
+        </div>}
+        <p className="relative text-xs">Contask NF · NFS-e Nacional</p>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex items-center justify-between p-4">
+          <span className="lg:hidden">
+            <span className="text-lg font-semibold tracking-tight">Contask <span className="text-destaque">NF</span></span>
+            {area && <span className="ml-2 text-xs font-medium uppercase tracking-wide text-texto-2">{area}</span>}
+          </span>
+          <span className="ml-auto"><MenuTema /></span>
         </div>
-        <section className="rounded-2xl border border-borda bg-superficie p-6 shadow-sm">
-          <h1 className="text-lg font-semibold">{titulo}</h1>
-          <p className="mt-1 text-sm text-texto-2">{descricao}</p>
-          <div className="mt-5">{children}</div>
-        </section>
-      </main>
+        <main className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center px-4 pb-16 pt-4 sm:pb-24">
+          <section className="rounded-2xl border border-borda bg-superficie p-6 shadow-2 sm:p-7">
+            <h1 className="text-xl font-semibold tracking-[-0.015em]">{titulo}</h1>
+            <p className="mt-1 text-sm text-texto-2">{descricao}</p>
+            <div className="mt-6">{children}</div>
+          </section>
+        </main>
+      </div>
     </div>
   );
 }
@@ -55,7 +83,7 @@ export function CampoSenha({ rotulo, valor, mudar, autoComplete, ajuda, autoFocu
           <Input {...p} type={ver ? "text" : "password"} value={valor} onChange={(e) => mudar(e.target.value)}
             autoComplete={autoComplete} autoFocus={autoFocus} required className="pr-10" />
           <button type="button" onClick={() => setVer((v) => !v)}
-            className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-texto-2 hover:text-texto"
+            className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-xl text-texto-2 hover:text-texto"
             aria-label={ver ? "Ocultar senha" : "Mostrar senha"}>
             {ver ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
           </button>

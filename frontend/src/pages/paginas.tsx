@@ -55,7 +55,7 @@ function Linha({ rotulo, valor, ok }: { rotulo: string; valor: string; ok?: bool
   return (
     <div className="flex items-center justify-between border-b border-borda py-2.5 text-sm last:border-0">
       <span className="text-texto-2">{rotulo}</span>
-      <span className="flex items-center gap-2 font-mono text-[13px]">
+      <span className="flex items-center gap-2 font-num text-[13px]">
         {ok !== undefined && (
           <span className={ok ? "text-autorizada" : "text-cancelada"} aria-hidden>
             ●
@@ -75,7 +75,7 @@ export function Configuracoes() {
   return (
     <>
       <Cabecalho titulo="Configurações" descricao="Situação do sistema e uso do plano." />
-      <section className="max-w-xl rounded-xl border border-borda bg-superficie px-5 py-2">
+      <section className="max-w-xl rounded-xl border border-borda bg-superficie shadow-1 px-5 py-2">
         {isLoading && <Esqueleto className="my-3 h-28 w-full" />}
         {isError && <div className="py-3"><EstadoErro mensagem={(error as Error).message} tentarDeNovo={() => refetch()} /></div>}
         {data && (

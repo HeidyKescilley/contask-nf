@@ -105,9 +105,9 @@ const duracao = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min $
 function Kpi({ rotulo, valor, detalhe, meta }: { rotulo: string; valor: string; detalhe?: ReactNode; meta?: { alvo: number; atual: number | null; suf?: string } }) {
   const bateu = meta && meta.atual !== null && meta.atual >= meta.alvo;
   return (
-    <div className="rounded-xl border border-borda bg-superficie p-4">
+    <div className="rounded-xl border border-borda bg-superficie shadow-1 p-4">
       <p className="text-xs text-texto-2">{rotulo}</p>
-      <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">{valor}</p>
+      <p className="mt-1 font-num text-2xl font-semibold tabular-nums">{valor}</p>
       {meta && (
         <div className="mt-1.5">
           {meta.atual === null ? <span className="text-xs text-texto-2">Meta: {meta.alvo}{meta.suf ?? "%"} (sem dados ainda)</span>
@@ -136,7 +136,7 @@ function Barras({ itens, formato = (v) => num(v), vazio = "Sem dados no período
               <span className="block h-3 rounded-r bg-destaque" style={{ width: `${Math.max(i.valor ? 1.5 : 0, (i.valor / max) * 100)}%` }} />
             </span>
           </Dica>
-          <span className="min-w-10 text-right font-mono tabular-nums">{formato(i.valor)}</span>
+          <span className="min-w-10 text-right font-num tabular-nums">{formato(i.valor)}</span>
         </li>
       ))}
     </ul>
@@ -280,7 +280,7 @@ function AbaAtivacao({ r }: { r: Resumo }) {
           <Tabela cabecalho={["Escritório", "Criado em", "Usuários", "Empresas conectadas", "Até a 1ª busca", "Até a 1ª emissão", "Até a 1ª exportação", "Parou em"]}
             linhas={a.escritorios.map((e) => [
               <span className="font-medium">{e.nome}</span>, formatarData(e.criado_em), num(e.usuarios),
-              <span className="font-mono tabular-nums">{e.conectadas}/{e.empresas}{e.pct_conectadas !== null && ` (${num(e.pct_conectadas, "%")})`}</span>,
+              <span className="font-num tabular-nums">{e.conectadas}/{e.empresas}{e.pct_conectadas !== null && ` (${num(e.pct_conectadas, "%")})`}</span>,
               tempo(e.horas_ate_busca), tempo(e.horas_ate_emissao), tempo(e.horas_ate_exportacao),
               e.parou_em ? <Selo tom="alerta" icone={AlertTriangle}>{e.parou_em}</Selo> : <Selo tom="ok" icone={CheckCircle2}>Completo</Selo>,
             ])} />
@@ -304,7 +304,7 @@ function AbaUso({ r }: { r: Resumo }) {
           <Tabela cabecalho={["Usuário", ...u.funcoes.map((f) => f.rotulo), "Não usa"]}
             linhas={u.por_usuario.map((l) => [
               <div><p className="font-medium">{l.nome}</p><p className="text-xs text-texto-2">{l.escritorio}</p></div>,
-              ...u.funcoes.map((f) => <span className={cn("font-mono tabular-nums", !l.funcoes[f.id] && "text-texto-2")}>{l.funcoes[f.id] || "—"}</span>),
+              ...u.funcoes.map((f) => <span className={cn("font-num tabular-nums", !l.funcoes[f.id] && "text-texto-2")}>{l.funcoes[f.id] || "—"}</span>),
               <span className="text-xs text-texto-2">{l.nao_usa.join(", ") || "—"}</span>,
             ])} vazio="Ainda não há uso registrado no período." />
         </div>
@@ -312,7 +312,7 @@ function AbaUso({ r }: { r: Resumo }) {
       <Painel titulo="Notas baixadas por mês" descricao="Documentos recebidos do ADN em todas as buscas (inclui a carga inicial).">
         <div className="mt-3">
           <Tabela cabecalho={["Escritório", ...mesesBR.map((m) => m.slice(0, 5).split("/").reverse().join("/"))]}
-            linhas={u.notas_por_mes.escritorios.map((e) => [e.escritorio, ...e.meses.map((v) => <span className="font-mono tabular-nums">{num(v)}</span>)])} />
+            linhas={u.notas_por_mes.escritorios.map((e) => [e.escritorio, ...e.meses.map((v) => <span className="font-num tabular-nums">{num(v)}</span>)])} />
         </div>
       </Painel>
     </div>
@@ -343,11 +343,11 @@ function AbaFrequencia({ r }: { r: Resumo }) {
       <div className="grid gap-4 lg:grid-cols-2">
         <Painel titulo="Pessoas por escritório" descricao="Quantas pessoas do mesmo escritório usaram no período.">
           <div className="mt-3"><Tabela cabecalho={["Escritório", "Usaram", "Logins cadastrados"]}
-            linhas={f.pessoas_por_escritorio.map((e) => [e.escritorio, <span className="font-mono">{e.pessoas}</span>, <span className="font-mono">{e.cadastradas}</span>])} /></div>
+            linhas={f.pessoas_por_escritorio.map((e) => [e.escritorio, <span className="font-num">{e.pessoas}</span>, <span className="font-num">{e.cadastradas}</span>])} /></div>
         </Painel>
         <Painel titulo="Dias de acesso por pessoa">
           <div className="mt-3"><Tabela cabecalho={["Usuário", "Escritório", "Dias"]}
-            linhas={f.usuarios.map((u) => [u.nome, u.escritorio, <span className="font-mono">{u.dias}</span>])} /></div>
+            linhas={f.usuarios.map((u) => [u.nome, u.escritorio, <span className="font-num">{u.dias}</span>])} /></div>
         </Painel>
       </div>
     </div>
@@ -463,7 +463,7 @@ function AbaExperiencia({ dias }: { dias: number }) {
     <div className="space-y-5">
       <Painel titulo="Mapa de calor e de rolagem" descricao="Escolha a tela. Os cliques são desenhados sobre a tela como um cliente a viu, tirada de uma gravação (dados do cliente mascarados).">
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <Select aria-label="Tela" value={rota ?? ""} onChange={(e) => setRota(e.target.value)} className="w-80">
+          <Select aria-label="Tela" value={rota ?? ""} onChange={(e) => setRota(e.target.value)} className="w-full sm:w-80">
             {x.paginas.map((p) => <option key={p.rota} value={p.rota}>{p.rota} ({p.acessos} acesso{p.acessos === 1 ? "" : "s"})</option>)}
           </Select>
           {q.isFetching && <Loader2 className="size-4 animate-spin text-texto-2" aria-label="Carregando" />}
@@ -481,7 +481,7 @@ function AbaExperiencia({ dias }: { dias: number }) {
               </div>
               <div>
                 <h3 className="mb-2 text-sm font-medium">Onde mais clicam</h3>
-                <Tabela cabecalho={["Elemento", "Cliques"]} linhas={pr.alvos.map((a) => [a.alvo, <span className="font-mono">{a.vezes}</span>])} vazio="Sem cliques nesta tela." />
+                <Tabela cabecalho={["Elemento", "Cliques"]} linhas={pr.alvos.map((a) => [a.alvo, <span className="font-num">{a.vezes}</span>])} vazio="Sem cliques nesta tela." />
               </div>
             </div>
           </div>
@@ -729,7 +729,7 @@ function Player({ g, fechar }: { g: GravacaoItem; fechar: () => void }) {
         <Button tamanho="pequeno" variante="primario" onClick={alternar} disabled={!rep.current}>{tocando ? <><Pause /> Pausar</> : <><Play /> Tocar</>}</Button>
         <input type="range" min={0} max={total || 1} value={Math.min(atual, total)} onChange={(e) => ir(Number(e.target.value))}
           aria-label="Posição da gravação" className="min-w-40 flex-1 accent-[var(--destaque)]" />
-        <span className="font-mono text-xs tabular-nums text-texto-2">{mm(atual)} / {mm(total)}</span>
+        <span className="font-num text-xs tabular-nums text-texto-2">{mm(atual)} / {mm(total)}</span>
         <Select aria-label="Velocidade" value={velocidade} className="w-24"
           onChange={(e) => { const v = Number(e.target.value); setVelocidade(v); rep.current?.setConfig({ speed: v }); }}>
           {[1, 2, 4, 8].map((v) => <option key={v} value={v}>{v}x</option>)}

@@ -158,39 +158,39 @@ export function NotasEmitidas() {
           {rascunhos.data && rascunhos.data.length > 0 && <Rascunhos itens={rascunhos.data} empresaId={empresa!.id} />}
           {rascunhos.isError && <Aviso tom="erro">Não foi possível carregar os rascunhos: {(rascunhos.error as Error).message}</Aviso>}
 
-          <div className="rounded-xl border border-borda bg-superficie p-3">
-            <div className="flex flex-wrap items-end gap-3">
-              <div>
-                <span className="mb-1.5 block text-xs font-medium text-texto-2">Mês de emissão</span>
-                <div className="flex items-center gap-1">
-                  <Button tamanho="icone" variante="fantasma" aria-label="Mês anterior" onClick={() => andar(-1)}><ChevronLeft /></Button>
-                  <span className="min-w-40 text-center text-sm font-medium first-letter:uppercase" aria-live="polite">
+          <div className="rounded-2xl border border-borda bg-superficie p-3 shadow-1 sm:p-4">
+            <div className="grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
+              <div className="col-span-2 sm:col-span-1">
+                <span className="mb-1.5 block text-[13px] font-medium">Mês de emissão</span>
+                <div className="flex items-center rounded-xl border border-borda bg-superficie-2/50 p-0.5">
+                  <Button tamanho="icone" variante="fantasma" className="size-8 rounded-[9px]" aria-label="Mês anterior" onClick={() => andar(-1)}><ChevronLeft /></Button>
+                  <span className="min-w-40 flex-1 text-center text-sm font-medium first-letter:uppercase" aria-live="polite">
                     {nomeMes ?? "Período personalizado"}
                   </span>
-                  <Button tamanho="icone" variante="fantasma" aria-label="Próximo mês" onClick={() => andar(1)}><ChevronRight /></Button>
+                  <Button tamanho="icone" variante="fantasma" className="size-8 rounded-[9px]" aria-label="Próximo mês" onClick={() => andar(1)}><ChevronRight /></Button>
                 </div>
               </div>
-              <Campo rotulo="De" className="w-40">
+              <Campo rotulo="De" className="sm:w-40">
                 {(p) => <Input {...p} type="date" value={filtros.inicio} max={filtros.fim} onChange={(ev) => ev.target.value && definir({ inicio: ev.target.value })} />}
               </Campo>
-              <Campo rotulo="Até" className="w-40">
+              <Campo rotulo="Até" className="sm:w-40">
                 {(p) => <Input {...p} type="date" value={filtros.fim} min={filtros.inicio} onChange={(ev) => ev.target.value && definir({ fim: ev.target.value })} />}
               </Campo>
               {!ehMesAtual && <Button variante="fantasma" onClick={() => definir(padrao)}>Mês atual</Button>}
             </div>
-            <div className="mt-3 flex flex-wrap items-end gap-3 border-t border-borda pt-3">
-              <Campo rotulo="Tomador ou descrição" className="min-w-56 flex-1">
+            <div className="mt-3 grid grid-cols-2 items-end gap-3 border-t border-borda pt-3 sm:flex sm:flex-wrap">
+              <Campo rotulo="Tomador ou descrição" className="col-span-2 sm:min-w-56 sm:flex-1">
                 {(p) => (
                   <div className="relative">
-                    <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-texto-2" aria-hidden />
+                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-texto-2" aria-hidden />
                     <Input {...p} value={busca} onChange={(ev) => setBusca(ev.target.value)} placeholder="Nome, CNPJ/CPF ou parte da descrição" className="pl-9" />
                   </div>
                 )}
               </Campo>
-              <Campo rotulo="Número" className="w-36">
+              <Campo rotulo="Número" className="sm:w-36">
                 {(p) => <Input {...p} value={numero} inputMode="numeric" onChange={(ev) => setNumero(ev.target.value.replace(/\D/g, ""))} placeholder="NFS-e ou DPS" />}
               </Campo>
-              <Campo rotulo="Situação" className="w-48">
+              <Campo rotulo="Situação" className="sm:w-48">
                 {(p) => (
                   <Select {...p} value={filtros.situacao} onChange={(ev) => definir({ situacao: ev.target.value })}>
                     {SITUACOES.map((s) => <option key={s.id} value={s.id}>{s.rotulo}</option>)}
@@ -210,7 +210,7 @@ export function NotasEmitidas() {
               {notas.isFetching && <Loader2 className="size-4 animate-spin" aria-hidden />}
               <span><strong className="text-texto">{notas.data.totais.quantidade}</strong> {notas.data.totais.quantidade === 1 ? "nota" : "notas"} no período</span>
               <span aria-hidden>·</span>
-              <span>{notas.data.totais.autorizadas} autorizada{notas.data.totais.autorizadas === 1 ? "" : "s"}: <strong className="font-mono text-texto">{moeda(notas.data.totais.valor_autorizado)}</strong></span>
+              <span>{notas.data.totais.autorizadas} autorizada{notas.data.totais.autorizadas === 1 ? "" : "s"}: <strong className="font-num text-texto">{moeda(notas.data.totais.valor_autorizado)}</strong></span>
             </p>
           )}
           {notas.data?.notas.length === 0 && (
@@ -220,9 +220,15 @@ export function NotasEmitidas() {
             </EstadoVazio>
           )}
           {notas.data && notas.data.notas.length > 0 && (
-            <div className="overflow-x-auto rounded-xl border border-borda bg-superficie">
+            <>
+            <ul className="space-y-2 md:hidden">
+              {notas.data.notas.map((n) => (
+                <CartaoNota key={`${n.origem}-${n.id}`} n={n} comEmpresa={comEmpresa} navegar={navegar} aoCancelar={setCancelando} aoEnviar={setEnviando} />
+              ))}
+            </ul>
+            <div className="relative hidden overflow-x-auto rounded-2xl border border-borda bg-superficie shadow-1 md:block">
               <table className="w-full min-w-[760px] text-sm">
-                <thead className="border-b border-borda bg-fundo text-left text-xs text-texto-2">
+                <thead className="border-b border-borda bg-superficie-2/50 text-left text-xs text-texto-2">
                   <tr>
                     <th className="px-4 py-2.5 font-medium">NFS-e</th>
                     <th className="px-3 py-2.5 font-medium">Emissão</th>
@@ -240,6 +246,7 @@ export function NotasEmitidas() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </div>
       )}
@@ -249,7 +256,7 @@ export function NotasEmitidas() {
   );
 }
 
-function Linha({ n, comEmpresa, navegar, aoCancelar, aoEnviar }: {
+function AcoesNota({ n, comEmpresa, navegar, aoCancelar, aoEnviar }: {
   n: ItemNota; comEmpresa: (r: string) => string; navegar: (r: string) => void; aoCancelar: (n: NotaEmitida) => void;
   aoEnviar: (a: AlvoEmail) => void;
 }) {
@@ -274,9 +281,70 @@ function Linha({ n, comEmpresa, navegar, aoCancelar, aoEnviar }: {
     onError: (err) => toast.error((err as Error).message, { id: `verificar-${n.id}` }),
   });
   return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button tamanho="icone" variante="fantasma" aria-label={`Ações da nota ${n.numero_nfse ?? n.numero ?? ""}`}><MoreHorizontal /></Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {temXml && (
+          <>
+            <DropdownMenuItem asChild><a href={danfse} target="_blank" rel="noreferrer"><FileText /> Abrir DANFSe</a></DropdownMenuItem>
+            {emTeste
+              ? <DropdownMenuItem disabled title={CONTRATE}><Lock /> E-mail: contrate um plano</DropdownMenuItem>
+              : <DropdownMenuItem onSelect={() => aoEnviar({ origem: adn ? "adn" : "emitida", id: n.id,
+                  rotulo: `NFS-e ${n.numero_nfse ? `nº ${n.numero_nfse}` : ""}${n.tomador?.nome ? ` para ${n.tomador.nome}` : ""}` })}><Mail /> Enviar por e-mail</DropdownMenuItem>}
+            {emTeste
+              ? <DropdownMenuItem disabled title={CONTRATE}><Lock /> XML: contrate um plano</DropdownMenuItem>
+              : <DropdownMenuItem asChild><a href={xml}><Download /> Baixar XML da NFS-e</a></DropdownMenuItem>}
+          </>
+        )}
+        {!adn && !emTeste && n.situacao === "cancelada" && (
+          <DropdownMenuItem asChild><a href={`/api/emissor/notas/${n.id}/xml?tipo=cancelamento`}><Download /> XML do cancelamento</a></DropdownMenuItem>
+        )}
+        {!adn && (n.situacao === "rejeitada" || n.situacao === "pendente") && (
+          <DropdownMenuItem onSelect={() => navegar(comEmpresa(`/emissor/emitir?nota=${n.id}`))}><RotateCcw /> Corrigir e reenviar</DropdownMenuItem>
+        )}
+        {(!adn || n.tem_xml) && (
+          <>
+            <DropdownMenuItem onSelect={() => navegar(comEmpresa(`/emissor/emitir?${duplicar}`))}><Copy /> Duplicar</DropdownMenuItem>
+            {!emTeste && <DropdownMenuItem onSelect={() => navegar(comEmpresa(`/emissor/recorrentes/nova?${duplicar}`))}><Repeat /> Criar recorrência</DropdownMenuItem>}
+          </>
+        )}
+        {podeSubstituir && (
+          <DropdownMenuItem onSelect={() => navegar(comEmpresa(`/emissor/emitir?${substituir}`))}><Replace /> Substituir nota</DropdownMenuItem>
+        )}
+        {!adn && n.situacao === "autorizada" && n.chave && (
+          <DropdownMenuItem disabled={verificar.isPending} onSelect={() => verificar.mutate()}>
+            <RefreshCw /> Verificar situação
+          </DropdownMenuItem>
+        )}
+        {!adn && n.situacao === "autorizada" && (
+          <>
+            <DropdownMenuSeparator />
+            {n.cancela_pela_api ? (
+              <DropdownMenuItem onSelect={() => aoCancelar(n)} className="text-cancelada"><Ban /> Cancelar nota</DropdownMenuItem>
+            ) : (
+              // Por procuração a Sefin recusa o cancelamento (E0812/E0813): só pelo Emissor Nacional Web
+              <DropdownMenuItem asChild title="Emitida por procuração: a Sefin só aceita o cancelamento pelo Emissor Nacional Web (Procuração/Representação) ou com o certificado da empresa.">
+                <a href="https://www.nfse.gov.br/EmissorNacional/" target="_blank" rel="noreferrer" className="text-cancelada"><Ban /> Cancelar no Emissor Nacional</a>
+              </DropdownMenuItem>
+            )}
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function Linha({ n, comEmpresa, navegar, aoCancelar, aoEnviar }: {
+  n: ItemNota; comEmpresa: (r: string) => string; navegar: (r: string) => void; aoCancelar: (n: NotaEmitida) => void;
+  aoEnviar: (a: AlvoEmail) => void;
+}) {
+  const adn = n.origem === "adn";
+  return (
     <tr className="border-b border-borda last:border-0 hover:bg-superficie-2/60">
       <td className="px-4 py-2.5">
-        <div className="font-mono font-medium">{n.numero_nfse ? `nº ${n.numero_nfse}` : "—"}</div>
+        <div className="font-num font-medium">{n.numero_nfse ? `nº ${n.numero_nfse}` : "—"}</div>
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-texto-2">
           {n.numero !== null && <span>DPS {n.serie}/{n.numero}</span>}
           {adn && <Dica texto="Emitida fora do Contask e baixada do ADN."><span className="rounded bg-superficie-2 px-1.5 py-0.5">Fora do Contask</span></Dica>}
@@ -286,66 +354,42 @@ function Linha({ n, comEmpresa, navegar, aoCancelar, aoEnviar }: {
       <td className="px-3 py-2.5 whitespace-nowrap text-texto-2">{formatarData(n.data)}</td>
       <td className="px-3 py-2.5">
         <div className="max-w-56 truncate">{n.tomador?.nome ?? "Sem tomador"}</div>
-        {n.tomador?.documento && <div className="font-mono text-xs text-texto-2">{formatarDoc(n.tomador.documento)}</div>}
+        {n.tomador?.documento && <div className="font-num text-xs text-texto-2">{formatarDoc(n.tomador.documento)}</div>}
       </td>
       <td className="px-3 py-2.5 text-texto-2">{n.competencia ? n.competencia.split("-").reverse().join("/") : "—"}</td>
-      <td className="px-3 py-2.5 text-right font-mono tabular-nums">{n.valor_servico !== null ? moeda(n.valor_servico) : "—"}</td>
+      <td className="px-3 py-2.5 text-right font-num tabular-nums">{n.valor_servico !== null ? moeda(n.valor_servico) : "—"}</td>
       <td className="px-3 py-2.5"><SeloEmitida n={n} /></td>
       <td className="px-2 py-2.5">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button tamanho="icone" variante="fantasma" aria-label={`Ações da nota ${n.numero_nfse ?? n.numero ?? ""}`}><MoreHorizontal /></Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {temXml && (
-              <>
-                <DropdownMenuItem asChild><a href={danfse} target="_blank" rel="noreferrer"><FileText /> Abrir DANFSe</a></DropdownMenuItem>
-                {emTeste
-                  ? <DropdownMenuItem disabled title={CONTRATE}><Lock /> E-mail: contrate um plano</DropdownMenuItem>
-                  : <DropdownMenuItem onSelect={() => aoEnviar({ origem: adn ? "adn" : "emitida", id: n.id,
-                      rotulo: `NFS-e ${n.numero_nfse ? `nº ${n.numero_nfse}` : ""}${n.tomador?.nome ? ` para ${n.tomador.nome}` : ""}` })}><Mail /> Enviar por e-mail</DropdownMenuItem>}
-                {emTeste
-                  ? <DropdownMenuItem disabled title={CONTRATE}><Lock /> XML: contrate um plano</DropdownMenuItem>
-                  : <DropdownMenuItem asChild><a href={xml}><Download /> Baixar XML da NFS-e</a></DropdownMenuItem>}
-              </>
-            )}
-            {!adn && !emTeste && n.situacao === "cancelada" && (
-              <DropdownMenuItem asChild><a href={`/api/emissor/notas/${n.id}/xml?tipo=cancelamento`}><Download /> XML do cancelamento</a></DropdownMenuItem>
-            )}
-            {!adn && (n.situacao === "rejeitada" || n.situacao === "pendente") && (
-              <DropdownMenuItem onSelect={() => navegar(comEmpresa(`/emissor/emitir?nota=${n.id}`))}><RotateCcw /> Corrigir e reenviar</DropdownMenuItem>
-            )}
-            {(!adn || n.tem_xml) && (
-              <>
-                <DropdownMenuItem onSelect={() => navegar(comEmpresa(`/emissor/emitir?${duplicar}`))}><Copy /> Duplicar</DropdownMenuItem>
-                {!emTeste && <DropdownMenuItem onSelect={() => navegar(comEmpresa(`/emissor/recorrentes/nova?${duplicar}`))}><Repeat /> Criar recorrência</DropdownMenuItem>}
-              </>
-            )}
-            {podeSubstituir && (
-              <DropdownMenuItem onSelect={() => navegar(comEmpresa(`/emissor/emitir?${substituir}`))}><Replace /> Substituir nota</DropdownMenuItem>
-            )}
-            {!adn && n.situacao === "autorizada" && n.chave && (
-              <DropdownMenuItem disabled={verificar.isPending} onSelect={() => verificar.mutate()}>
-                <RefreshCw /> Verificar situação
-              </DropdownMenuItem>
-            )}
-            {!adn && n.situacao === "autorizada" && (
-              <>
-                <DropdownMenuSeparator />
-                {n.cancela_pela_api ? (
-                  <DropdownMenuItem onSelect={() => aoCancelar(n)} className="text-cancelada"><Ban /> Cancelar nota</DropdownMenuItem>
-                ) : (
-                  // Por procuração a Sefin recusa o cancelamento (E0812/E0813): só pelo Emissor Nacional Web
-                  <DropdownMenuItem asChild title="Emitida por procuração: a Sefin só aceita o cancelamento pelo Emissor Nacional Web (Procuração/Representação) ou com o certificado da empresa.">
-                    <a href="https://www.nfse.gov.br/EmissorNacional/" target="_blank" rel="noreferrer" className="text-cancelada"><Ban /> Cancelar no Emissor Nacional</a>
-                  </DropdownMenuItem>
-                )}
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <AcoesNota n={n} comEmpresa={comEmpresa} navegar={navegar} aoCancelar={aoCancelar} aoEnviar={aoEnviar} />
       </td>
     </tr>
+  );
+}
+
+/** Celular: a nota em um cartão, com o menu de ações no canto. */
+function CartaoNota({ n, comEmpresa, navegar, aoCancelar, aoEnviar }: {
+  n: ItemNota; comEmpresa: (r: string) => string; navegar: (r: string) => void; aoCancelar: (n: NotaEmitida) => void;
+  aoEnviar: (a: AlvoEmail) => void;
+}) {
+  const adn = n.origem === "adn";
+  return (
+    <li className="rounded-2xl border border-borda bg-superficie p-4 shadow-1">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-medium">{n.tomador?.nome ?? "Sem tomador"}</div>
+          {n.tomador?.documento && <div className="font-num text-xs text-texto-2">{formatarDoc(n.tomador.documento)}</div>}
+        </div>
+        <div className="font-num shrink-0 text-right text-[15px] font-semibold">{n.valor_servico !== null ? moeda(n.valor_servico) : "—"}</div>
+        <div className="-mr-2 -mt-1.5"><AcoesNota n={n} comEmpresa={comEmpresa} navegar={navegar} aoCancelar={aoCancelar} aoEnviar={aoEnviar} /></div>
+      </div>
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+        <span className="font-num text-xs text-texto-2">
+          {n.numero_nfse ? `NFS-e nº ${n.numero_nfse}` : n.numero !== null ? `DPS ${n.serie}/${n.numero}` : "—"} · {formatarData(n.data)}
+          {adn && " · fora do Contask"}
+        </span>
+        <SeloEmitida n={n} />
+      </div>
+    </li>
   );
 }
 
@@ -375,7 +419,7 @@ function Rascunhos({ itens, empresaId }: { itens: Rascunho[]; empresaId: number 
             <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
               <FilePen className="size-4 shrink-0 text-texto-2" aria-hidden />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{r.tomador_nome ?? "Sem tomador"}{!isNaN(valor) && <span className="ml-2 font-mono font-normal text-texto-2">{moeda(valor)}</span>}</p>
+                <p className="truncate text-sm font-medium">{r.tomador_nome ?? "Sem tomador"}{!isNaN(valor) && <span className="ml-2 font-num font-normal text-texto-2">{moeda(valor)}</span>}</p>
                 <p className="truncate text-xs text-texto-2">{r.descricao || "Sem descrição"} · salvo em {formatarDataHora(r.atualizado_em)}</p>
               </div>
               <SeloValidacao v={r.validacao} />
@@ -453,13 +497,13 @@ function CancelarDialog({ nota, aoFechar }: { nota: NotaEmitida | null; aoFechar
             {(p) => (
               <textarea {...p} rows={3} maxLength={JUST_MAX} value={just} onChange={(ev) => setJust(ev.target.value)}
                 placeholder="Ex.: Nota emitida com o valor errado."
-                className="w-full rounded-xl border border-borda bg-superficie px-3 py-2 text-sm outline-none hover:border-borda-forte focus-visible:border-destaque focus-visible:ring-2 focus-visible:ring-destaque/25" />
+                className="w-full rounded-xl border border-borda bg-superficie px-3 py-2 text-sm outline-none transition-[border-color,box-shadow] duration-150 hover:border-borda-forte focus-visible:border-destaque focus-visible:ring-[3px] focus-visible:ring-destaque/20" />
             )}
           </Campo>
           {cancelar.isError && <Aviso tom="erro">{(cancelar.error as Error).message}</Aviso>}
           <div className="flex justify-end gap-2">
             <Button type="button" variante="fantasma" onClick={fechar} disabled={cancelar.isPending}>Voltar</Button>
-            <Button type="submit" disabled={tam < JUST_MIN || cancelar.isPending} className={cn("border-transparent bg-cancelada text-destaque-texto hover:bg-cancelada/90")}>
+            <Button type="submit" variante="perigo" disabled={tam < JUST_MIN || cancelar.isPending}>
               {cancelar.isPending && <Loader2 className="animate-spin" />} Cancelar a nota
             </Button>
           </div>

@@ -4,9 +4,10 @@ import {
   Plus, RefreshCw, Rocket, Save, Send, Settings2, ShieldAlert, ShieldCheck, ShieldOff, ShieldX, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { Copiar } from "@/components/Copiar";
+import { AbasNav } from "@/components/ui/abas";
 import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
 import { Selo } from "@/components/selos";
 import { Button } from "@/components/ui/button";
@@ -35,20 +36,7 @@ const ABAS = [
 
 function Abas() {
   const { pathname } = useLocation();
-  return (
-    <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-borda" aria-label="Seções do desenvolvedor">
-      {ABAS.map((a) => {
-        const ativa = pathname === a.rota;
-        return (
-          <NavLink key={a.rota} to={a.rota} end aria-current={ativa ? "page" : undefined}
-            className={cn("-mb-px whitespace-nowrap border-b-2 px-3 pb-2.5 text-sm transition-colors duration-150",
-              ativa ? "border-destaque font-medium text-destaque" : "border-transparent text-texto-2 hover:text-texto")}>
-            {a.rotulo}
-          </NavLink>
-        );
-      })}
-    </nav>
-  );
+  return <AbasNav rotulo="Seções do desenvolvedor" itens={ABAS.map((a) => ({ chave: a.rota, para: a.rota, rotulo: a.rotulo, ativa: pathname === a.rota }))} />;
 }
 
 function Pagina({ titulo, descricao, acoes, children }: { titulo: string; descricao: string; acoes?: ReactNode; children: ReactNode }) {
@@ -116,7 +104,7 @@ export function InicioDesenvolvedor() {
       {carregando && <Esqueleto className="h-72 w-full" />}
       {erro && <EstadoErro mensagem={(erro as Error).message} tentarDeNovo={() => { chaves.refetch(); empresas.refetch(); reqs.refetch(); }} />}
       {!carregando && !erro && (
-        <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
           <Cartao>
             <h2 className="text-[15px] font-semibold">Primeiros passos</h2>
             <ol className="mt-4 space-y-4">

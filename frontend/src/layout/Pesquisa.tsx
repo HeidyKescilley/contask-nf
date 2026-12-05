@@ -12,7 +12,7 @@ const DECEPCAO = [
   { valor: "pouco", rotulo: "Um pouco chateado" },
   { valor: "nada", rotulo: "Não ficaria chateado" },
 ] as const;
-const CLASSE_TEXTO = "w-full rounded-xl border border-borda bg-superficie px-3 py-2 text-sm outline-none focus:border-destaque focus:ring-2 focus:ring-destaque/20";
+const CLASSE_TEXTO = "w-full rounded-xl border border-borda bg-superficie shadow-1 px-3 py-2 text-sm outline-none focus:border-destaque focus:ring-2 focus:ring-destaque/20";
 
 /** Pesquisa curta: aparece depois de 7 dias de conta e 3 dias de uso (regra no servidor), uma vez a cada 90 dias. */
 export function PesquisaNoApp() {
@@ -55,7 +55,7 @@ export function PesquisaNoApp() {
               <div className="grid grid-cols-11 gap-1">
                 {Array.from({ length: 11 }, (_, i) => (
                   <button key={i} type="button" onClick={() => setNps(i)} aria-pressed={nps === i} aria-label={`Nota ${i}`}
-                    className={cn("h-9 rounded-lg border font-mono text-sm tabular-nums transition-colors", nps === i
+                    className={cn("h-9 rounded-lg border font-num text-sm tabular-nums transition-colors", nps === i
                       ? "border-destaque bg-destaque text-destaque-texto" : "border-borda hover:bg-superficie-2")}>{i}</button>
                 ))}
               </div>

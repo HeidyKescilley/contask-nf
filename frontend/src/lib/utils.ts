@@ -4,17 +4,22 @@ import { twMerge } from "tailwind-merge";
 
 const CELULAR = "(max-width: 767px)";
 
-/** true abaixo de 768 px (o menu lateral vira gaveta). */
-export function useCelular(): boolean {
+/** true enquanto a media query vale. */
+export function useMidia(consulta: string): boolean {
   return useSyncExternalStore(
     (avisar) => {
-      const m = window.matchMedia(CELULAR);
+      const m = window.matchMedia(consulta);
       m.addEventListener("change", avisar);
       return () => m.removeEventListener("change", avisar);
     },
-    () => window.matchMedia(CELULAR).matches,
+    () => window.matchMedia(consulta).matches,
     () => false,
   );
+}
+
+/** true abaixo de 768 px (o menu lateral vira gaveta). */
+export function useCelular(): boolean {
+  return useMidia(CELULAR);
 }
 
 export function cn(...inputs: ClassValue[]) {

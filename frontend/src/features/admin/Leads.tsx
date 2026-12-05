@@ -163,9 +163,9 @@ export function Leads() {
 
 function Indicador({ rotulo, valor }: { rotulo: string; valor: number }) {
   return (
-    <div className="rounded-xl border border-borda bg-superficie px-4 py-3">
+    <div className="rounded-xl border border-borda bg-superficie shadow-1 px-4 py-3">
       <div className="text-xs text-texto-2">{rotulo}</div>
-      <div className="font-mono text-xl font-semibold tabular-nums">{valor.toLocaleString("pt-BR")}</div>
+      <div className="font-num text-xl font-semibold tabular-nums">{valor.toLocaleString("pt-BR")}</div>
     </div>
   );
 }
@@ -182,7 +182,7 @@ function CartaoLead({ l, aoNotas, aoReenviar, podeEnviar }: { l: Lead; aoNotas: 
     ? `${saudacao} Aqui é do Contask NF. Recebemos seu pedido da oferta de Black Friday para ${l.nome}.`
     : `Olá! Aqui é do Contask NF. Vi que você pediu o teste grátis para ${l.nome}.`)}`;
   return (
-    <li className="rounded-xl border border-borda bg-superficie p-4">
+    <li className="rounded-xl border border-borda bg-superficie shadow-1 p-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -242,7 +242,7 @@ function FormNotas({ lead, aoFechar }: { lead: Lead; aoFechar: () => void }) {
     <DialogContent titulo="Anotações" descricao={lead.nome}>
       <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={6} maxLength={4000} aria-label="Anotações"
         placeholder="Ex.: liguei em 24/11, pediu retorno depois do fechamento."
-        className="w-full rounded-xl border border-borda bg-superficie px-3 py-2 text-sm outline-none focus:border-destaque focus:ring-2 focus:ring-destaque/20" />
+        className="w-full rounded-xl border border-borda bg-superficie shadow-1 px-3 py-2 text-sm outline-none focus:border-destaque focus:ring-2 focus:ring-destaque/20" />
       {salvar.isError && <div className="mt-3"><Aviso tom="erro">{(salvar.error as Error).message}</Aviso></div>}
       <div className="mt-4 flex justify-end gap-2">
         <Button variante="fantasma" onClick={aoFechar}>Cancelar</Button>

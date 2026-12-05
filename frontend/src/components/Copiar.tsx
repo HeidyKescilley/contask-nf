@@ -14,7 +14,7 @@ export function Copiar({ texto, exibir, className }: { texto: string; exibir?: s
           setTimeout(() => setOk(false), 1200);
         });
       }}
-      className={cn("group inline-flex items-center gap-1.5 rounded-md font-mono text-[13px] text-texto-2 hover:text-texto", className)}
+      className={cn("group inline-flex items-center gap-1.5 rounded-md font-num text-[13px] text-texto-2 hover:text-texto", className)}
       aria-label={`Copiar ${exibir ?? texto}`}
     >
       {exibir ?? texto}

@@ -243,7 +243,7 @@ function SemEmpresa({ id }: { id: number | null }) {
 
 function Secao({ n, titulo, children, acao }: { n: number; titulo: string; children: ReactNode; acao?: ReactNode }) {
   return (
-    <section className="rounded-xl border border-borda bg-superficie p-5">
+    <section className="rounded-xl border border-borda bg-superficie shadow-1 p-5">
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2.5 text-[15px] font-semibold">
           <span className="flex size-6 items-center justify-center rounded-full bg-destaque-suave text-xs font-semibold text-destaque">{n}</span>
@@ -256,7 +256,7 @@ function Secao({ n, titulo, children, acao }: { n: number; titulo: string; child
   );
 }
 
-const CLASSE_TEXTO = "w-full rounded-xl border border-borda bg-superficie px-3 py-2 text-sm outline-none hover:border-borda-forte focus-visible:border-destaque focus-visible:ring-2 focus-visible:ring-destaque/25";
+const CLASSE_TEXTO = "w-full rounded-xl border border-borda bg-superficie shadow-1 px-3 py-2 text-sm outline-none hover:border-borda-forte focus-visible:border-destaque focus-visible:ring-2 focus-visible:ring-destaque/25";
 const dataBR = (d: Date) => d.toLocaleDateString("pt-BR");
 
 export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = null, recorrencia, substituir = null }: {
@@ -492,7 +492,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
             </p>
           )}
           <p className="mt-1 text-sm text-texto-2">{resultado.empresa_nome} · {resultado.tomador?.nome ?? "sem tomador"} · {moeda(resultado.valor_servico)}</p>
-          {resultado.chave && <div className="mt-3 text-sm"><Copiar texto={resultado.chave} exibir={resultado.chave} className="font-mono text-xs" /></div>}
+          {resultado.chave && <div className="mt-3 text-sm"><Copiar texto={resultado.chave} exibir={resultado.chave} className="font-num text-xs" /></div>}
           <div className="mt-6 flex flex-wrap justify-center gap-2">
             <Button asChild variante="primario"><a href={`/api/emissor/notas/${resultado.id}/danfse`} target="_blank" rel="noreferrer"><FileText /> Abrir DANFSe</a></Button>
             {!teste.emTeste && <Button asChild><a href={`/api/emissor/notas/${resultado.id}/xml`}><Download /> Baixar XML</a></Button>}
@@ -506,7 +506,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
 
   let n = 0;
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_300px]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="space-y-5">
         {nota && (
           <Aviso tom={nota.situacao === "pendente" ? "alerta" : "erro"}>
@@ -515,7 +515,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
             </p>
             {nota.erros.length > 0 ? (
               <ul className="mt-1 list-disc space-y-0.5 pl-5">
-                {nota.erros.map((e, i) => <li key={i}><span className="font-mono">{e.codigo}</span>: {e.descricao}{e.complemento && ` (${e.complemento})`}</li>)}
+                {nota.erros.map((e, i) => <li key={i}><span className="font-num">{e.codigo}</span>: {e.descricao}{e.complemento && ` (${e.complemento})`}</li>)}
               </ul>
             ) : <p className="mt-1">{nota.mensagem}</p>}
             {nota.ajuda?.map((a) => (
@@ -538,7 +538,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
               Os dados abaixo vieram da nota original: corrija só o que precisar.
             </p>
             {chaveOriginal && (
-              <p className="mt-2 text-xs text-texto-2">Chave da original: <Copiar texto={chaveOriginal} exibir={chaveOriginal} className="font-mono" /></p>
+              <p className="mt-2 text-xs text-texto-2">Chave da original: <Copiar texto={chaveOriginal} exibir={chaveOriginal} className="font-num" /></p>
             )}
             {substituir && !nota ? (
               <div className="mt-4 grid gap-4">
@@ -577,7 +577,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
             <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-superficie-2 text-texto-2"><Building2 className="size-4" aria-hidden /></span>
             <div className="min-w-0">
               <p className="font-medium">{empresa.razao_social}</p>
-              <p className="text-sm text-texto-2"><span className="font-mono">{formatarDoc(empresa.cnpj)}</span>
+              <p className="text-sm text-texto-2"><span className="font-num">{formatarDoc(empresa.cnpj)}</span>
                 {nomeExibicao(empresa) !== empresa.razao_social && <> · {nomeExibicao(empresa)}</>}</p>
               <p className="mt-1 text-xs text-texto-2">Para emitir por outra empresa, troque a empresa no topo da página.</p>
             </div>
@@ -774,11 +774,11 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
                 {codigosAtuais && (
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs text-texto-2">
-                      Item <span className="font-mono">{codigosAtuais.ctribnac_formatado ?? codigosAtuais.ctribnac}</span>
+                      Item <span className="font-num">{codigosAtuais.ctribnac_formatado ?? codigosAtuais.ctribnac}</span>
                       {codigosAtuais.ctribnac_descricao && <> · {codigosAtuais.ctribnac_descricao}</>}
-                      {" "}· NBS <span className="font-mono">{codigosAtuais.cnbs_formatado ?? codigosAtuais.cnbs}</span>
-                      {codigosAtuais.ctribmun && <> · Municipal <span className="font-mono">{codigosAtuais.ctribmun}</span></>}
-                      {codigosAtuais.cclasstrib && <> · cClassTrib <span className="font-mono">{codigosAtuais.cclasstrib}</span></>}
+                      {" "}· NBS <span className="font-num">{codigosAtuais.cnbs_formatado ?? codigosAtuais.cnbs}</span>
+                      {codigosAtuais.ctribmun && <> · Municipal <span className="font-num">{codigosAtuais.ctribmun}</span></>}
+                      {codigosAtuais.cclasstrib && <> · cClassTrib <span className="font-num">{codigosAtuais.cclasstrib}</span></>}
                     </p>
                     {usaNota && !modoRec && (
                       <Button type="button" tamanho="pequeno" variante="fantasma" onClick={() => setNovoServico(true)}>
@@ -825,7 +825,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
                     <div className="flex flex-wrap gap-1.5">
                       {VARIAVEIS.map((v) => (
                         <button key={v.nome} type="button" onClick={() => inserirVariavel(v.nome)} title={v.descricao}
-                          className="rounded-md border border-borda bg-superficie-2 px-2 py-1 font-mono text-xs text-texto hover:border-destaque hover:text-destaque">
+                          className="rounded-md border border-borda bg-superficie-2 px-2 py-1 font-num text-xs text-texto hover:border-destaque hover:text-destaque">
                           {`{${v.nome}}`}
                         </button>
                       ))}
@@ -849,11 +849,11 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
               </Campo>
             )}
             <Campo rotulo="Valor do serviço (R$)" obrigatorio>
-              {(p) => <Input {...p} value={f.valor} inputMode="decimal" placeholder="0,00" className="text-right font-mono"
+              {(p) => <Input {...p} value={f.valor} inputMode="decimal" placeholder="0,00" className="text-right font-num"
                 onChange={(ev) => setF({ ...f, valor: ev.target.value })} onBlur={() => !isNaN(lerValor(f.valor)) && setF({ ...f, valor: escreverValor(lerValor(f.valor)) })} />}
             </Campo>
             <Campo rotulo="Desconto incondicionado (R$)">
-              {(p) => <Input {...p} value={f.desconto} inputMode="decimal" placeholder="0,00" className="text-right font-mono"
+              {(p) => <Input {...p} value={f.desconto} inputMode="decimal" placeholder="0,00" className="text-right font-num"
                 onChange={(ev) => setF({ ...f, desconto: ev.target.value })} onBlur={() => !isNaN(lerValor(f.desconto)) && setF({ ...f, desconto: escreverValor(lerValor(f.desconto)) })} />}
             </Campo>
           </div>
@@ -869,7 +869,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
             {precisaAliquota && (
               <div className="mt-3 max-w-xs">
                 <Campo rotulo="Alíquota efetiva do ISS no Simples (%)" obrigatorio ajuda="Empresa do Simples com ISS retido informa a alíquota efetiva da faixa.">
-                  {(p) => <Input {...p} value={f.aliquota} inputMode="decimal" placeholder="2,00" className="text-right font-mono" onChange={(ev) => setF({ ...f, aliquota: ev.target.value })} />}
+                  {(p) => <Input {...p} value={f.aliquota} inputMode="decimal" placeholder="2,00" className="text-right font-num" onChange={(ev) => setF({ ...f, aliquota: ev.target.value })} />}
                 </Campo>
               </div>
             )}
@@ -884,7 +884,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
                   <Campo key={r.id} rotulo={`${r.rotulo} (R$)`}>
                     {(p) => (
                       <div>
-                        <Input {...p} value={f.ret[r.id]} inputMode="decimal" placeholder="0,00" className="text-right font-mono"
+                        <Input {...p} value={f.ret[r.id]} inputMode="decimal" placeholder="0,00" className="text-right font-num"
                           onChange={(ev) => setF({ ...f, ret: { ...f.ret, [r.id]: ev.target.value } })} />
                         <button type="button" disabled={!(valor > 0)} onClick={() => setF({ ...f, ret: { ...f.ret, [r.id]: escreverValor(arredondar(valor * r.padrao / 100)) } })}
                           className="mt-1 text-xs text-destaque hover:underline disabled:text-texto-2 disabled:no-underline">
@@ -912,11 +912,11 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
                   )}
                 </Campo>
                 <Campo rotulo="Alíquota PIS (%)">
-                  {(p) => <Input {...p} value={f.pcAliqPis} inputMode="decimal" placeholder="0,65" disabled={!f.pcCst} className="text-right font-mono"
+                  {(p) => <Input {...p} value={f.pcAliqPis} inputMode="decimal" placeholder="0,65" disabled={!f.pcCst} className="text-right font-num"
                     onChange={(ev) => setF({ ...f, pcAliqPis: ev.target.value })} />}
                 </Campo>
                 <Campo rotulo="Alíquota COFINS (%)">
-                  {(p) => <Input {...p} value={f.pcAliqCofins} inputMode="decimal" placeholder="3,00" disabled={!f.pcCst} className="text-right font-mono"
+                  {(p) => <Input {...p} value={f.pcAliqCofins} inputMode="decimal" placeholder="3,00" disabled={!f.pcCst} className="text-right font-num"
                     onChange={(ev) => setF({ ...f, pcAliqCofins: ev.target.value })} />}
                 </Campo>
               </div>
@@ -1074,7 +1074,7 @@ function Linha({ rotulo, valor, forte }: { rotulo: string; valor: ReactNode; for
   return (
     <div className="flex justify-between gap-3">
       <dt className="text-texto-2">{rotulo}</dt>
-      <dd className={cn("text-right font-mono tabular-nums", forte && "font-semibold text-texto")}>{valor}</dd>
+      <dd className={cn("text-right font-num tabular-nums", forte && "font-semibold text-texto")}>{valor}</dd>
     </div>
   );
 }

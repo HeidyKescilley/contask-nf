@@ -44,7 +44,7 @@ function Linha({ rotulo, children, mono }: { rotulo: string; children: React.Rea
   return (
     <div className="grid grid-cols-[150px_1fr] gap-3 border-b border-borda py-2 text-sm last:border-0">
       <dt className="text-texto-2">{rotulo}</dt>
-      <dd className={cn("min-w-0 break-words", mono && "font-mono text-[13px] tabular-nums")}>{children}</dd>
+      <dd className={cn("min-w-0 break-words", mono && "font-num text-[13px] tabular-nums")}>{children}</dd>
     </div>
   );
 }
@@ -62,26 +62,27 @@ export function PainelNota({ modo, aoFechar, aoTrocar }: { modo: ModoPainel; aoF
   return (
     <D.Root open={!!modo} onOpenChange={(a) => !a && aoFechar()}>
       <D.Portal>
-        <D.Overlay className="fixed inset-0 z-40 bg-black/25" />
+        <D.Overlay className="anima-fundo fixed inset-0 z-40 bg-[rgb(8_12_18/0.4)]" />
         <D.Content aria-describedby={undefined}
-          className={cn("fixed inset-y-0 right-0 z-50 flex flex-col border-l border-borda bg-fundo text-texto shadow-[-12px_0_32px_-16px_rgb(0_0_0/0.3)]",
+          className={cn("fixed inset-y-0 right-0 z-50 flex flex-col border-l border-borda bg-fundo pb-[env(safe-area-inset-bottom)] text-texto shadow-3 outline-none",
             modo?.tipo === "pdf" ? "w-[min(820px,100vw)]" : "w-[min(560px,100vw)]")}>
-          <div className="flex items-center gap-3 border-b border-borda bg-superficie px-5 py-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-borda bg-superficie px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5">
             <div className="min-w-0 flex-1">
-              <D.Title className="truncate text-base font-semibold">
+              <D.Title className="truncate text-base font-semibold tracking-tight">
                 {n ? `NFS-e nº ${n.numero ?? "—"}` : "Nota"}{n?.serie ? <span className="font-normal text-texto-2"> · série {n.serie}</span> : null}
               </D.Title>
-              {n && <Copiar texto={n.chave} className="text-xs" />}
+              {n && <div className="min-w-0 truncate"><Copiar texto={n.chave} className="max-w-full truncate text-xs" /></div>}
             </div>
-            <div className="flex gap-1" role="tablist" aria-label="Visualização">
+            <D.Close className="flex size-9 shrink-0 items-center justify-center rounded-lg text-texto-2 hover:bg-superficie-2 hover:text-texto sm:order-last" aria-label="Fechar"><X className="size-4" /></D.Close>
+            <div className="flex w-full gap-0.5 rounded-xl border border-borda bg-superficie-2/70 p-0.5 sm:w-auto" role="tablist" aria-label="Visualização">
               {(["detalhe", "pdf"] as const).map((t) => (
                 <button key={t} role="tab" aria-selected={modo?.tipo === t} onClick={() => id && aoTrocar({ tipo: t, id })}
-                  className={cn("h-8 rounded-lg px-2.5 text-[13px]", modo?.tipo === t ? "bg-destaque-suave font-medium text-destaque" : "text-texto-2 hover:bg-superficie-2")}>
+                  className={cn("h-8 flex-1 rounded-[9px] px-3 text-[13px] transition-colors duration-150 sm:flex-none",
+                    modo?.tipo === t ? "bg-superficie font-medium text-texto shadow-1 ring-1 ring-borda" : "text-texto-2 hover:text-texto")}>
                   {t === "pdf" ? "DANFSe" : "Detalhes"}
                 </button>
               ))}
             </div>
-            <D.Close className="rounded-lg p-1.5 text-texto-2 hover:bg-superficie-2" aria-label="Fechar"><X className="size-4" /></D.Close>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 border-b border-borda bg-superficie px-5 py-2">
@@ -134,16 +135,16 @@ export function PainelNota({ modo, aoFechar, aoTrocar }: { modo: ModoPainel; aoF
               {det.isError && <p className="text-sm text-cancelada">{(det.error as Error).message}</p>}
               {n && (
                 <div className="space-y-5">
-                  <div className="flex items-center justify-between rounded-xl border border-borda bg-superficie p-4">
+                  <div className="flex items-center justify-between rounded-xl border border-borda bg-superficie shadow-1 p-4">
                     <div>
                       <div className="text-xs text-texto-2">Valor do serviço</div>
-                      <div className={cn("font-mono text-xl tabular-nums", n.status === "cancelada" && "text-texto-2 line-through")}>{moeda(n.valor_servico)}</div>
+                      <div className={cn("font-num text-xl tabular-nums", n.status === "cancelada" && "text-texto-2 line-through")}>{moeda(n.valor_servico)}</div>
                     </div>
                     <SeloNota n={n} />
                   </div>
-                  <dl className="rounded-xl border border-borda bg-superficie px-4">
-                    <Linha rotulo="Emitente">{n.emitente_nome ?? "—"} <span className="font-mono text-xs text-texto-2">{n.emitente_doc && formatarDoc(n.emitente_doc)}</span></Linha>
-                    <Linha rotulo="Tomador">{n.tomador_nome ?? (n.tomador_doc ? "—" : "Não informado")} <span className="font-mono text-xs text-texto-2">{n.tomador_doc && formatarDoc(n.tomador_doc)}</span></Linha>
+                  <dl className="rounded-xl border border-borda bg-superficie shadow-1 px-4">
+                    <Linha rotulo="Emitente">{n.emitente_nome ?? "—"} <span className="font-num text-xs text-texto-2">{n.emitente_doc && formatarDoc(n.emitente_doc)}</span></Linha>
+                    <Linha rotulo="Tomador">{n.tomador_nome ?? (n.tomador_doc ? "—" : "Não informado")} <span className="font-num text-xs text-texto-2">{n.tomador_doc && formatarDoc(n.tomador_doc)}</span></Linha>
                     <Linha rotulo="Emissão" mono>{dataHoraXml(n.data_emissao)}</Linha>
                     <Linha rotulo="Competência" mono>{dataXml(n.competencia)}</Linha>
                     <Linha rotulo="Local da prestação">{n.municipio ?? "—"}</Linha>
@@ -162,7 +163,7 @@ export function PainelNota({ modo, aoFechar, aoTrocar }: { modo: ModoPainel; aoF
                           <li key={i} className="relative">
                             <span className="absolute -left-[21px] top-1.5 size-2.5 rounded-full border-2 border-fundo bg-destaque" aria-hidden />
                             <div className="text-sm font-medium">{e.descricao}{!e.conhecido && <span className="ml-1 text-xs text-rejeitada">(não classificado)</span>}</div>
-                            <div className="font-mono text-xs text-texto-2">{e.codigo ?? "—"} · {dataHoraXml(e.data_evento)} · NSU {e.nsu}</div>
+                            <div className="font-num text-xs text-texto-2">{e.codigo ?? "—"} · {dataHoraXml(e.data_evento)} · NSU {e.nsu}</div>
                           </li>
                         ))}
                       </ol>

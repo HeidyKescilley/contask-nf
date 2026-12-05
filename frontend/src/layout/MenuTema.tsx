@@ -29,3 +29,22 @@ export function MenuTema() {
     </DropdownMenu>
   );
 }
+
+/** Gaveta do celular: os três temas lado a lado. */
+export function TemaNaGaveta() {
+  const { preferencia, definir } = useTema();
+  const opcoes = [["claro", Sun], ["escuro", Moon], ["sistema", Monitor]] as const;
+  return (
+    <div className="flex items-center gap-3 px-3 py-1.5">
+      <span className="flex-1 text-sm text-trilho-texto">Tema</span>
+      <div role="group" aria-label="Tema" className="flex rounded-lg bg-white/[0.06] p-0.5">
+        {opcoes.map(([v, Icone]) => (
+          <button key={v} type="button" onClick={() => definir(v)} aria-pressed={preferencia === v} aria-label={ROTULO[v]}
+            className={preferencia === v ? "flex size-9 items-center justify-center rounded-md bg-white/15 text-white" : "flex size-9 items-center justify-center rounded-md text-trilho-texto hover:text-white"}>
+            <Icone className="size-4" aria-hidden />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

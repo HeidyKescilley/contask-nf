@@ -17,7 +17,7 @@ interface Envio { id: number; para: string; situacao: "enviado" | "erro"; erro: 
 interface InfoEnvio { sugestao: string | null; configurado: boolean; limite_destinatarios: number; envios: Envio[] }
 
 const caminho = (a: NonNullable<AlvoEmail>) => (a.origem === "adn" ? `/api/notas/${a.id}/email` : `/api/emissor/notas/${a.id}/email`);
-const CLASSE_TEXTO = "w-full rounded-xl border border-borda bg-superficie px-3 py-2 text-sm outline-none hover:border-borda-forte focus-visible:border-destaque focus-visible:ring-2 focus-visible:ring-destaque/25";
+const CLASSE_TEXTO = "w-full rounded-xl border border-borda bg-superficie shadow-1 px-3 py-2 text-sm outline-none hover:border-borda-forte focus-visible:border-destaque focus-visible:ring-2 focus-visible:ring-destaque/25";
 
 /** Envia a NFS-e (DANFSe em PDF + XML) por e-mail pela caixa do sistema e mostra os envios anteriores. */
 export function EnviarEmailDialog({ alvo, aoFechar }: { alvo: AlvoEmail; aoFechar: () => void }) {

@@ -167,8 +167,8 @@ export function Tomadores() {
       <Cabecalho titulo="Emissor de NFS-e" descricao="Tomadores salvos do escritório, reaproveitados na emissão."
         acoes={<Button variante="primario" onClick={() => setDialogo({ aberto: true, tomador: null })}><Plus /> Novo tomador</Button>} />
       <AbasEmissor />
-      <div className="relative mb-4 w-80">
-        <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-texto-2" aria-hidden />
+      <div className="relative mb-4 w-full sm:w-80">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-texto-2" aria-hidden />
         <Input value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="Nome, CNPJ ou CPF" className="pl-9" aria-label="Filtrar tomadores" />
       </div>
       {lista.isLoading && <Esqueleto className="h-48 w-full" />}
@@ -180,9 +180,9 @@ export function Tomadores() {
         </EstadoVazio>
       )}
       {lista.data && lista.data.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-borda bg-superficie">
+        <div className="overflow-hidden rounded-xl border border-borda bg-superficie shadow-1">
           <table className="w-full text-sm">
-            <thead className="border-b border-borda bg-fundo text-left text-xs text-texto-2">
+            <thead className="border-b border-borda bg-superficie-2/50 text-left text-xs text-texto-2">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Tomador</th>
                 <th className="px-3 py-2.5 font-medium">Município</th>
@@ -195,7 +195,7 @@ export function Tomadores() {
                 <tr key={t.id} className="border-b border-borda last:border-0 hover:bg-superficie-2/60">
                   <td className="px-4 py-2.5">
                     <div className="font-medium">{t.nome}</div>
-                    <div className="font-mono text-xs text-texto-2">{ehExterior(t) ? `Exterior · ${t.nif ? `NIF ${t.nif}` : "sem NIF"}` : formatarDoc(t.documento)}</div>
+                    <div className="font-num text-xs text-texto-2">{ehExterior(t) ? `Exterior · ${t.nif ? `NIF ${t.nif}` : "sem NIF"}` : formatarDoc(t.documento)}</div>
                   </td>
                   <td className="px-3 py-2.5 text-texto-2">{ehExterior(t) ? `${t.cidade ?? ""} / ${t.pais}` : [t.municipio, t.uf].filter(Boolean).join(" / ") || "—"}</td>
                   <td className="px-3 py-2.5 text-texto-2">{t.email || "—"}</td>
