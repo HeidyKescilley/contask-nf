@@ -53,7 +53,8 @@ descartado.
 5. **Manifestação conclusiva.** Confirmar, desconhecer ou "operação não realizada", com
    `confirmar()`, e alerta das notas perto dos 90 dias.
 6. **Complementos.**
-   - O envio de XML passa a aceitar NF-e.
+   - Importação de XML de NF-e no próprio módulo: feita em 06/12/2026 (botão Importar XML; XML, ZIP ou RAR, só as
+     destinadas à empresa, sem ciência). É o caminho das notas anteriores à captura.
    - Regra no limite do plano.
    - Termos publicados no site e aceite no cadastro.
    - API pública, se entrar, com o `conteudoApi.ts` atualizado.

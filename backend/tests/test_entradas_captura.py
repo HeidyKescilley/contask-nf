@@ -317,3 +317,51 @@ def test_busca_pela_chave_respeita_o_limite_e_o_bloqueio(base):
         assert db.get(NfeSync, base[C3]).situacao == "bloqueada"
         r = entradas.buscar_por_chave(db, db.get(Empresa, base[C3]), s2.fabrica, [chave(701)], momento=relogio)
     assert len(s2.chamadas) == 1  # bloqueado: nem tenta de novo antes de 1 hora
+
+
+def proc_cancelamento(ch: str) -> bytes:
+    return (f'<procEventoNFe xmlns="{NS_NFE}" versao="1.00"><evento versao="1.00"><infEvento Id="ID110111{ch}01">'
+            f"<cOrgao>53</cOrgao><tpAmb>1</tpAmb><CNPJ>{FORNECEDOR}</CNPJ><chNFe>{ch}</chNFe>"
+            f"<dhEvento>2026-12-02T09:00:00-03:00</dhEvento><tpEvento>110111</tpEvento><nSeqEvento>1</nSeqEvento>"
+            f"<verEvento>1.00</verEvento><detEvento versao=\"1.00\"><descEvento>Cancelamento</descEvento></detEvento>"
+            f"</infEvento></evento><retEvento versao=\"1.00\"><infEvento><cStat>135</cStat><nProt>9</nProt>"
+            f"<chNFe>{ch}</chNFe><tpEvento>110111</tpEvento></infEvento></retEvento></procEventoNFe>").encode()
+
+
+def test_importa_xmls_de_nfe_soltos_e_em_zip(base, cliente):
+    """Notas anteriores à captura entram pelo XML: só as destinadas à empresa, sem ciência, e completam resumos."""
+    import io
+    import zipfile
+    s, rel = SefazSimulada(), Relogio()
+    _ligar(base[C3])
+    s.publicar(C3, "resNFe_v1.01.xsd", res_nfe(chave(80)))
+    s.resposta_ciencia = "596"  # a ciência falha: a nota fica só com o resumo
+    _rodar(s, base[C3], rel)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("a.xml", proc_nfe(chave(81), C3))
+        z.writestr("pasta/b.xml", proc_nfe(chave(82), C3))
+        z.writestr("outro.xml", proc_nfe(chave(83), OUTRO))
+        z.writestr("canc.xml", proc_cancelamento(chave(82)))
+        z.writestr("leia.txt", b"ignorar")
+    arquivos = [("arquivos", ("notas.zip", buf.getvalue(), "application/zip")),
+                ("arquivos", ("completa.xml", proc_nfe(chave(80), C3), "application/xml")),
+                ("arquivos", ("repetida.xml", proc_nfe(chave(81), C3), "application/xml")),
+                ("arquivos", ("nfse.xml", b"<CompNfse/>", "application/xml"))]
+    r = cliente.post(f"/api/empresas/{base[C3]}/entradas/importar", files=arquivos)
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert (d["notas_novas"], d["completadas"], d["duplicadas"], d["outro_destinatario"], d["nao_nfe"]) == (2, 1, 1, 1, 1)
+    assert d["eventos_novos"] == 1
+    notas = _notas(base[C3])
+    assert set(notas) == {chave(80), chave(81), chave(82)} and all(v[0] for v in notas.values())
+    assert notas[chave(82)][1] == "cancelada"
+    assert not notas[chave(81)][3]  # importada: sem ciência
+    # extensão não aceita, e outro escritório não importa na empresa
+    assert cliente.post(f"/api/empresas/{base[C3]}/entradas/importar",
+                        files=[("arquivos", ("x.pdf", b"%PDF", "application/pdf"))]).status_code == 422
+    cliente.post("/api/auth/sair")
+    assert cliente.post("/api/auth/cadastrar", json={"nome": "Outro", "email": "o2@contask.local",
+                                                     "senha": "Senha-Forte-123"}).status_code == 201
+    assert cliente.post(f"/api/empresas/{base[C3]}/entradas/importar",
+                        files=[("arquivos", ("a.xml", proc_nfe(chave(90), C3), "application/xml"))]).status_code == 404

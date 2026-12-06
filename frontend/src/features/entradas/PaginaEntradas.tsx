@@ -18,6 +18,7 @@ import { dataHoraXml, moeda, periodo } from "@/lib/notas";
 import { CONTRATE, useTesteGratis } from "@/lib/sessao";
 import { cn } from "@/lib/utils";
 import { EstadoSemEmpresa } from "@/pages/paginas";
+import { ImportarNfe } from "./ImportarNfe";
 
 const SITUACOES = [
   { id: "", rotulo: "Todas" }, { id: "autorizada", rotulo: "Autorizadas" },
@@ -69,7 +70,7 @@ export function PaginaEntradas() {
 
   return (
     <>
-      <Cabecalho titulo={TITULO} descricao={DESCRICAO} />
+      <Cabecalho titulo={TITULO} descricao={DESCRICAO} acoes={<ImportarNfe empresaId={empresa.id} />} />
       <PainelCaptura empresaId={empresa.id} captura={captura.data} carregando={captura.isLoading}
         erro={captura.isError ? (captura.error as Error).message : null} tentarDeNovo={() => captura.refetch()} />
 
@@ -117,8 +118,8 @@ export function PaginaEntradas() {
         <EstadoVazio icone={PackageOpen} titulo={temFiltro ? "Nenhuma nota com esses filtros" : "Nenhuma NF-e de entrada ainda"}>
           {temFiltro ? "Tente outro período, situação ou termo de busca."
             : captura.data?.ligada
-              ? "A captura está ligada. As notas dos últimos 90 dias aparecem aqui conforme a SEFAZ entrega."
-              : "Ligue a captura acima para receber as NF-e destinadas a esta empresa."}
+              ? "A captura está ligada. As NF-e novas aparecem aqui conforme a SEFAZ entrega. As anteriores, importe pelo botão Importar XML."
+              : "Ligue a captura acima para receber as NF-e novas destinadas a esta empresa, ou importe os XMLs das anteriores."}
         </EstadoVazio>
       )}
       {d && d.total > 0 && (

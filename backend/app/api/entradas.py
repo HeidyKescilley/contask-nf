@@ -5,7 +5,7 @@ import re
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select
@@ -15,7 +15,7 @@ from app.api.escopo import escritorio_atual, obter_empresa
 from app.api.notas import interpretar_valor
 from app.core.config import config
 from app.core.db import sessao
-from app.jobs.entradas import certificado_para
+from app.jobs.entradas import certificado_para, importar_xmls
 from app.models import Empresa, NfeEntrada, NfeEvento, NfeSync
 from app.sefaz.nfe import DESCRICOES
 
@@ -180,3 +180,41 @@ def baixar_xml(nota_id: int, db: Session = Depends(sessao), esc: int = Depends(e
         raise HTTPException(404, "XML ainda não disponível.")
     nome = f"{n.chave}.xml" if n.xml_path else f"{n.chave}-resumo.xml"
     return FileResponse(caminho, media_type="application/xml", filename=nome)
+
+
+@router.post("/empresas/{empresa_id}/entradas/importar")
+async def importar(empresa_id: int, arquivos: list[UploadFile] = File(...), esc: int = Depends(escritorio_atual)):
+    """XMLs de NF-e (soltos, ZIP ou RAR) em que a empresa é a destinatária. Serve para as notas anteriores à
+    captura: a SEFAZ não entrega pela fila o que veio antes do primeiro uso da distribuição."""
+    from starlette.concurrency import run_in_threadpool
+
+    from app.api.importacao_xml import MAX_ARQUIVOS_ENVIO, _ler
+    from app.core.db import nova_sessao
+    from app.fiscal.importacao import ErroArquivo
+
+    if not arquivos:
+        raise HTTPException(422, "Envie ao menos um arquivo.")
+    if len(arquivos) > MAX_ARQUIVOS_ENVIO:
+        raise HTTPException(422, f"Envie até {MAX_ARQUIVOS_ENVIO} arquivos por vez (ou junte em um ZIP).")
+    with nova_sessao() as db:
+        obter_empresa(db, empresa_id, esc)  # 404 se não for do escritório
+    lidos = []
+    for a in arquivos:
+        nome = (a.filename or "arquivo").rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+        if not nome.lower().endswith((".xml", ".zip", ".rar")):
+            raise HTTPException(422, f"{nome}: envie XML, ZIP ou RAR.")
+        lidos.append((nome, await _ler(a)))
+
+    def processar() -> dict:
+        with nova_sessao() as db:
+            e = obter_empresa(db, empresa_id, esc)
+            try:
+                r = importar_xmls(db, e, lidos)
+            except ErroArquivo as ex:
+                db.rollback()
+                raise HTTPException(422, str(ex)) from None
+            db.commit()
+        return {k: getattr(r, k) for k in ("arquivos_xml", "notas_novas", "completadas", "duplicadas", "eventos_novos",
+                                           "outro_destinatario", "sem_autorizacao", "nao_nfe", "avisos")}
+
+    return await run_in_threadpool(processar)
