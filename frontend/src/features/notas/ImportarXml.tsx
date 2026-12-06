@@ -9,8 +9,8 @@ import { cn } from "@/lib/utils";
 
 interface Resultado {
   arquivos_xml: number; notas_novas: number; duplicadas: number; eventos_novos: number;
-  sem_empresa: number; invalidos: number; nao_nfse: number;
-  empresas: { id: number; nome: string; prestadas: number; tomadas: number }[];
+  sem_empresa: number; invalidos: number; nao_nfse: number; nfe_novas: number; nfe_completadas: number;
+  empresas: { id: number; nome: string; prestadas: number; tomadas: number; entradas: number }[];
   avisos: string[];
 }
 
@@ -18,7 +18,8 @@ const ACEITOS = [".xml", ".zip", ".rar"];
 const MAX_MB = 100;
 const plural = (n: number, s: string, p: string) => `${n.toLocaleString("pt-BR")} ${n === 1 ? s : p}`;
 
-/** Envio de XMLs que não vieram do ADN (nota municipal antiga, nota que faltou): XML, ZIP ou RAR. */
+/** Envio único de XMLs (XML, ZIP ou RAR): NFS-e que não vieram do ADN e NF-e de entrada anteriores à captura.
+ * O sistema reconhece cada documento e grava no lugar certo. */
 export function ImportarXml() {
   const [aberto, setAberto] = useState(false);
   const [arquivos, setArquivos] = useState<File[]>([]);
@@ -38,6 +39,7 @@ export function ImportarXml() {
         qc.invalidateQueries({ queryKey: ["notas"] });
         qc.invalidateQueries({ queryKey: ["dashboard"] });
       }
+      if (r.nfe_novas || r.nfe_completadas || r.eventos_novos) qc.invalidateQueries({ queryKey: ["entradas"] });
     },
   });
 
@@ -62,13 +64,17 @@ export function ImportarXml() {
     <Dialog open={aberto} onOpenChange={fechar}>
       <Button onClick={() => setAberto(true)}><Upload /> Enviar XML</Button>
       <DialogContent titulo="Enviar XML de notas" largo
-        descricao="Para notas que não estão no Portal Nacional: notas municipais antigas (padrão ABRASF, como ISSNet e GINFES) ou do padrão nacional que faltaram. Aceita XML, ZIP e RAR; notas repetidas são ignoradas.">
+        descricao="Envie NFS-e e NF-e juntas: o sistema reconhece cada XML. NFS-e que não estão no Portal Nacional (municipais antigas, padrão ABRASF, ou nacionais que faltaram) e NF-e de entrada anteriores à captura. Aceita XML, ZIP e RAR; notas repetidas são ignoradas.">
         {r ? (
           <div className="space-y-4">
             <div className="flex items-start gap-3 rounded-xl border border-autorizada/30 bg-autorizada-suave p-3">
               <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-autorizada" aria-hidden />
               <div className="text-sm">
-                <p className="font-medium">{r.notas_novas ? `${plural(r.notas_novas, "nota adicionada", "notas adicionadas")}` : "Nenhuma nota nova"}
+                <p className="font-medium">{r.notas_novas || r.nfe_novas
+                  ? [r.notas_novas ? plural(r.notas_novas, "NFS-e adicionada", "NFS-e adicionadas") : "",
+                     r.nfe_novas ? plural(r.nfe_novas, "NF-e de entrada adicionada", "NF-e de entrada adicionadas") : ""].filter(Boolean).join(" e ")
+                  : "Nenhuma nota nova"}
+                  {r.nfe_completadas ? `, ${plural(r.nfe_completadas, "NF-e completada", "NF-e completadas")} com o XML` : ""}
                   {r.eventos_novos ? `, ${plural(r.eventos_novos, "evento", "eventos")} (cancelamentos etc.)` : ""}.</p>
                 <p className="text-texto-2">{plural(r.arquivos_xml, "XML lido", "XMLs lidos")}.</p>
               </div>
@@ -77,7 +83,7 @@ export function ImportarXml() {
               {[
                 ["Já existiam (ignoradas)", r.duplicadas],
                 ["De outras empresas", r.sem_empresa],
-                ["Não são NFS-e", r.nao_nfse],
+                ["Não reconhecidos", r.nao_nfse],
                 ["Com erro", r.invalidos],
               ].map(([rot, v]) => (
                 <div key={rot as string} className="rounded-lg border border-borda bg-superficie-2 px-3 py-2">
@@ -86,15 +92,16 @@ export function ImportarXml() {
                 </div>
               ))}
             </dl>
-            {r.sem_empresa > 0 && <p className="text-xs text-texto-2">"De outras empresas": nem o prestador nem o tomador estão cadastrados na sua conta. Cadastre a empresa e envie de novo.</p>}
+            {r.sem_empresa > 0 && <p className="text-xs text-texto-2">"De outras empresas": na NFS-e, nem o prestador nem o tomador estão cadastrados na sua conta; na NF-e, a destinatária não está. Cadastre a empresa e envie de novo.</p>}
             {r.empresas.length > 0 && (
               <div className="overflow-hidden rounded-xl border border-borda">
                 <table className="w-full text-sm">
-                  <thead className="bg-superficie-2/50 text-left text-xs text-texto-2"><tr><th className="px-3 py-2 font-medium">Empresa</th><th className="px-3 py-2 text-right font-medium">Prestadas</th><th className="px-3 py-2 text-right font-medium">Tomadas</th></tr></thead>
+                  <thead className="bg-superficie-2/50 text-left text-xs text-texto-2"><tr><th className="px-3 py-2 font-medium">Empresa</th><th className="px-3 py-2 text-right font-medium">Prestadas</th><th className="px-3 py-2 text-right font-medium">Tomadas</th><th className="px-3 py-2 text-right font-medium">NF-e entrada</th></tr></thead>
                   <tbody>
                     {r.empresas.map((e) => (
                       <tr key={e.id} className="border-t border-borda"><td className="px-3 py-2">{e.nome}</td>
-                        <td className="px-3 py-2 text-right font-num tabular-nums">{e.prestadas}</td><td className="px-3 py-2 text-right font-num tabular-nums">{e.tomadas}</td></tr>
+                        <td className="px-3 py-2 text-right font-num tabular-nums">{e.prestadas}</td><td className="px-3 py-2 text-right font-num tabular-nums">{e.tomadas}</td>
+                        <td className="px-3 py-2 text-right font-num tabular-nums">{e.entradas}</td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -136,7 +143,7 @@ export function ImportarXml() {
               </ul>
             )}
             {enviar.isError && <Aviso tom="erro">{(enviar.error as Error).message}</Aviso>}
-            <p className="text-xs text-texto-2">Cada nota entra na empresa da sua conta que é prestadora (Serviços Prestados) ou tomadora (Serviços Tomados) dela. Notas do padrão municipal não têm DANFSe nacional: ficam com o XML.</p>
+            <p className="text-xs text-texto-2">Cada NFS-e entra na empresa da sua conta que é prestadora ou tomadora dela; cada NF-e autorizada, na empresa destinatária (NF-e de entrada, sem registrar ciência). Notas do padrão municipal não têm DANFSe nacional: ficam com o XML.</p>
             <div className="flex justify-end gap-2">
               <Button onClick={() => fechar(false)} disabled={enviar.isPending}>Cancelar</Button>
               <Button variante="primario" onClick={() => enviar.mutate()} disabled={!arquivos.length || enviar.isPending}>

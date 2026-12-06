@@ -1,4 +1,5 @@
-"""Envio de XMLs de NFS-e que não estão no ADN (XML solto, ZIP ou RAR)."""
+"""Envio único de XMLs (solto, ZIP ou RAR): NFS-e que não estão no ADN e NF-e de entrada anteriores à captura.
+O sistema reconhece cada documento e grava no lugar certo."""
 from __future__ import annotations
 
 import logging
@@ -36,6 +37,7 @@ def _processar(esc: int, arquivos: list[tuple[str, bytes]], empresa_id: int | No
     return {
         "arquivos_xml": r.arquivos_xml, "notas_novas": r.notas_novas, "duplicadas": r.duplicadas,
         "eventos_novos": r.eventos_novos, "sem_empresa": r.sem_empresa, "invalidos": r.invalidos, "nao_nfse": r.nao_nfse,
+        "nfe_novas": r.nfe_novas, "nfe_completadas": r.nfe_completadas,
         "empresas": [{"id": k, **v} for k, v in r.empresas.items()], "avisos": r.avisos,
     }
 

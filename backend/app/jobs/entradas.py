@@ -180,32 +180,25 @@ def _gravar_evento(db: Session, empresa: Empresa, ev: nfe.EventoEntrada, doc: Do
 
 @dataclass
 class ResultadoImportacao:
-    arquivos_xml: int = 0
     notas_novas: int = 0
     completadas: int = 0  # já havia o resumo; o XML importado completou a nota
     duplicadas: int = 0
     eventos_novos: int = 0
-    outro_destinatario: int = 0
+    sem_empresa: int = 0  # destinatária não é empresa do escritório
     sem_autorizacao: int = 0
     nao_nfe: int = 0
+    por_empresa: dict[int, int] = field(default_factory=dict)  # empresa_id -> notas novas
     avisos: list[str] = field(default_factory=list)
 
-    def aviso(self, texto: str) -> None:
-        if len(self.avisos) < 20:
-            self.avisos.append(texto)
 
-
-def importar_xmls(db: Session, empresa: Empresa, arquivos: list[tuple[str, bytes]]) -> ResultadoImportacao:
-    """Importa XMLs de NF-e (soltos, ZIP ou RAR) em que a empresa é a destinatária: as notas anteriores à captura,
-    que a SEFAZ não entrega pela fila. Não registra ciência nem manifestação: quem tem o XML já tem a nota.
-    Não faz commit."""
-    from app.fiscal.importacao import extrair
-
+def importar_nfe(db: Session, por_cnpj: dict[str, list[Empresa]], xmls: list[tuple[str, bytes]]) -> ResultadoImportacao:
+    """Parte NF-e do envio único de XML (app.fiscal.importacao): cada NF-e autorizada vai para a empresa do escritório
+    que é a destinatária. São as notas anteriores à captura, que a SEFAZ não entrega pela fila. Não registra ciência
+    nem manifestação: quem tem o XML já tem a nota. Não faz commit."""
     r = ResultadoImportacao()
-    tocadas: set[str] = set()
+    tocadas: dict[int, set[str]] = {}
     eventos: list[tuple[nfe.EventoEntrada, bytes]] = []
-    for nome, dados in ((n, b) for nome_arq, conteudo in arquivos for n, b in extrair(nome_arq, conteudo)):
-        r.arquivos_xml += 1
+    for nome, dados in xmls:
         nome = Path(nome).name
         try:
             lido = nfe.ler(dados)
@@ -218,41 +211,48 @@ def importar_xmls(db: Session, empresa: Empresa, arquivos: list[tuple[str, bytes
         if not lido.completa:
             r.nao_nfe += 1  # resumo solto não serve: a captura traz e completa sozinha
             continue
-        if lido.destinatario_doc != empresa.cnpj:
-            r.outro_destinatario += 1
-            r.aviso(f"{nome}: a destinatária não é esta empresa.")
-            continue
         if not lido.protocolo:
             r.sem_autorizacao += 1
-            r.aviso(f"{nome}: XML sem o protocolo de autorização (envie o nfeProc).")
+            r.avisos.append(f"{nome}: NF-e sem o protocolo de autorização (envie o XML autorizado, nfeProc).")
             continue
-        n = db.scalar(select(NfeEntrada).where(NfeEntrada.empresa_id == empresa.id, NfeEntrada.chave == lido.chave))
-        if n is not None and n.completa:
-            r.duplicadas += 1
+        donos = por_cnpj.get(lido.destinatario_doc or "", [])
+        if not donos:
+            r.sem_empresa += 1
             continue
-        if n is None:
-            n = NfeEntrada(empresa_id=empresa.id, chave=lido.chave, completa=False, situacao="autorizada",
-                           ciencia_tentativas=0)
-            db.add(n)
-            r.notas_novas += 1
-        else:
-            r.completadas += 1
-        _aplicar_nota(n, lido)
-        n.xml_path = _gravar(_pasta(empresa) / f"{lido.chave}.xml", dados)
-        n.completa = True
-        db.flush()
-        tocadas.add(lido.chave)
-    # Eventos (cancelamento, manifestação...) só das notas desta empresa
-    conhecidas = set(db.scalars(select(NfeEntrada.chave).where(
-        NfeEntrada.empresa_id == empresa.id, NfeEntrada.chave.in_({ev.chave for ev, _ in eventos})))) if eventos else set()
+        for empresa in donos:
+            n = db.scalar(select(NfeEntrada).where(NfeEntrada.empresa_id == empresa.id, NfeEntrada.chave == lido.chave))
+            if n is not None and n.completa:
+                r.duplicadas += 1
+                continue
+            if n is None:
+                n = NfeEntrada(empresa_id=empresa.id, chave=lido.chave, completa=False, situacao="autorizada",
+                               ciencia_tentativas=0)
+                db.add(n)
+                r.notas_novas += 1
+                r.por_empresa[empresa.id] = r.por_empresa.get(empresa.id, 0) + 1
+            else:
+                r.completadas += 1
+            _aplicar_nota(n, lido)
+            n.xml_path = _gravar(_pasta(empresa) / f"{lido.chave}.xml", dados)
+            n.completa = True
+            db.flush()
+            tocadas.setdefault(empresa.id, set()).add(lido.chave)
+    # Eventos (cancelamento, manifestação...) só valem para notas que a empresa já tem
     r_ev = Resultado(situacao="")
+    empresas = {e.id: e for es in por_cnpj.values() for e in es}
     for ev, dados in eventos:
-        if ev.chave in conhecidas:
-            _gravar_evento(db, empresa, ev, DocZip(nsu=None, schema="", xml=dados), {}, r_ev, origem="importacao")
-            tocadas.add(ev.chave)
+        alvos = db.scalars(select(NfeEntrada.empresa_id).where(NfeEntrada.chave == ev.chave,
+                                                                NfeEntrada.empresa_id.in_(list(empresas)))).all()
+        if not alvos:
+            r.sem_empresa += 1
+            continue
+        for empresa_id in alvos:
+            _gravar_evento(db, empresas[empresa_id], ev, DocZip(nsu=None, schema="", xml=dados), {}, r_ev,
+                           origem="importacao")
+            tocadas.setdefault(empresa_id, set()).add(ev.chave)
     r.eventos_novos = r_ev.eventos
-    if tocadas:
-        recalcular(db, empresa.id, tocadas)
+    for empresa_id, chaves in tocadas.items():
+        recalcular(db, empresa_id, chaves)
     return r
 
 

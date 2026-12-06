@@ -347,8 +347,10 @@ class Resumo:
     eventos_novos: int = 0
     sem_empresa: int = 0
     invalidos: int = 0
-    nao_nfse: int = 0
-    empresas: dict = field(default_factory=dict)  # empresa_id -> {"nome", "prestadas", "tomadas"}
+    nao_nfse: int = 0  # nem NFS-e nem NF-e
+    nfe_novas: int = 0  # NF-e de entrada (destinadas a empresas do escritório)
+    nfe_completadas: int = 0  # resumo capturado que o XML completou
+    empresas: dict = field(default_factory=dict)  # empresa_id -> {"nome", "prestadas", "tomadas", "entradas"}
     avisos: list = field(default_factory=list)
 
     def aviso(self, texto: str) -> None:
@@ -375,6 +377,7 @@ def importar(db, escritorio_id: int, arquivos: list[tuple[str, bytes]], somente_
     r = Resumo()
     chaves_nacionais: dict[int, set[str]] = {}
     eventos: list[EventoLido] = []
+    outros: list[tuple[str, bytes]] = []  # não são NFS-e: podem ser NF-e de entrada
 
     for nome, dados in ((n, b) for nome_arq, conteudo in arquivos for n, b in extrair(nome_arq, conteudo)):
         r.arquivos_xml += 1
@@ -385,7 +388,7 @@ def importar(db, escritorio_id: int, arquivos: list[tuple[str, bytes]], somente_
             r.aviso(f"{Path(nome).name}: {e}")
             continue
         if not itens:
-            r.nao_nfse += 1
+            outros.append((nome, dados))
             continue
         for it in itens:
             if isinstance(it, EventoLido):
@@ -416,7 +419,7 @@ def importar(db, escritorio_id: int, arquivos: list[tuple[str, bytes]], somente_
                 db.add(n)
                 db.flush()
                 r.notas_novas += 1
-                info = r.empresas.setdefault(emp.id, {"nome": emp.apelido or emp.razao_social, "prestadas": 0, "tomadas": 0})
+                info = r.empresas.setdefault(emp.id, {"nome": emp.apelido or emp.razao_social, "prestadas": 0, "tomadas": 0, "entradas": 0})
                 info["prestadas" if papel == "prestada" else "tomadas"] += 1
                 if it.layout == "nacional":
                     chaves_nacionais.setdefault(emp.id, set()).add(it.chave)
@@ -444,4 +447,22 @@ def importar(db, escritorio_id: int, arquivos: list[tuple[str, bytes]], somente_
     db.flush()
     for emp_id, chaves in chaves_nacionais.items():
         recalcular_status(db, emp_id, chaves)
+
+    # O que não é NFS-e pode ser NF-e de entrada: o mesmo envio serve para os dois
+    if outros:
+        from app.jobs.entradas import importar_nfe
+        rn = importar_nfe(db, por_cnpj, outros)
+        r.nao_nfse += rn.nao_nfe
+        r.nfe_novas, r.nfe_completadas = rn.notas_novas, rn.completadas
+        r.duplicadas += rn.duplicadas
+        r.eventos_novos += rn.eventos_novos
+        r.sem_empresa += rn.sem_empresa
+        r.invalidos += rn.sem_autorizacao
+        for aviso in rn.avisos:
+            r.aviso(aviso)
+        empresas = {e.id: e for es in por_cnpj.values() for e in es}
+        for emp_id, qtd in rn.por_empresa.items():
+            emp = empresas[emp_id]
+            info = r.empresas.setdefault(emp_id, {"nome": emp.apelido or emp.razao_social, "prestadas": 0, "tomadas": 0, "entradas": 0})
+            info["entradas"] += qtd
     return r
