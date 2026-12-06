@@ -38,6 +38,7 @@ log = logging.getLogger("contask.entradas")
 FabricaSefaz = Callable[[bytes, str], ClienteSefaz]
 MAX_PAGINAS = 40  # 50 documentos por página: até 2.000 por rodada
 MAX_TENTATIVAS_CIENCIA = 3
+ESPERA_RECUO = timedelta(hours=6)
 # Rejeições da ciência que não adianta repetir (prazo, nota inexistente, cancelada, denegada...)
 CIENCIA_DEFINITIVA = {"217", "218", "236", "573", "580", "596", "650", "651"}
 
@@ -225,6 +226,7 @@ def capturar(db: Session, empresa: Empresa, fabrica: FabricaSefaz, *, ambiente: 
         db.commit()
         return Resultado(situacao=sync.situacao, mensagem=sync.ultimo_erro)
     pfx, senha = carregar_pfx(cert)
+    ja_bloqueada = sync.situacao == "bloqueada"
     r = Resultado(situacao="buscando")
     sync.situacao, sync.ultima_consulta_em, sync.ultimo_erro = "buscando", momento(), None
     db.commit()
@@ -246,9 +248,17 @@ def capturar(db: Session, empresa: Empresa, fabrica: FabricaSefaz, *, ambiente: 
         sync.situacao = "em_dia"
     except ConsumoIndevido as e:
         db.rollback()
-        sync.situacao, sync.proxima_consulta_em = "bloqueada", momento() + ESPERA_SEM_DOCUMENTOS
-        sync.ultimo_erro = ("A SEFAZ pediu 1 hora de intervalo para este CNPJ (consumo indevido). Se a empresa usa "
-                            "outro sistema de captura, os dois dividem esse limite.")
+        # Cada consulta durante o bloqueio zera a hora de espera do CNPJ, também para outro sistema de captura
+        # do cliente. Depois do segundo 656 seguido, recua para não travar os dois.
+        espera = ESPERA_RECUO if ja_bloqueada else ESPERA_SEM_DOCUMENTOS
+        sync.situacao, sync.proxima_consulta_em = "bloqueada", momento() + espera
+        sync.ultimo_erro = (
+            "A SEFAZ bloqueou as consultas deste CNPJ de novo: outro sistema de captura parece consultar a mesma "
+            "empresa a cada hora, e os dois dividem o mesmo limite. Nova tentativa em 6 horas. Para a captura "
+            "funcionar, desligue a captura de NF-e no outro sistema."
+            if ja_bloqueada else
+            "A SEFAZ pediu 1 hora de intervalo para este CNPJ (consumo indevido). Se a empresa usa outro sistema "
+            "de captura, os dois dividem esse limite.")
         log.info("empresa %s: 656 (último NSU informado pela SEFAZ: %s)", empresa.id, e.ult_nsu)
     except ErroCertificadoSefaz as e:
         db.rollback()

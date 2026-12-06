@@ -61,4 +61,14 @@ descartado.
 
 06/12/2026: a primeira consulta de leitura com o certificado da CONTELB Serviços voltou 656. O
 CNPJ já é consultado por outro sistema de captura, o que confirma o ponto de convivência entre
-sistemas.
+sistemas. A nova tentativa, 1h04 depois, também voltou 656, e a rejeição informou o NSU 956 como o
+último consultado. O outro sistema consulta a CONTELB Serviços pelo menos de hora em hora, e cada
+consulta reabre a espera para todos.
+
+Consequências:
+- Com outro sistema de captura ativo na mesma empresa, a captura do Contask não consegue rodar.
+  Também não deve insistir, porque cada tentativa zera a hora de espera do outro sistema.
+- Depois do segundo 656 seguido, o Contask recua 6 horas e pede, na tela, para desligar a captura
+  no outro sistema.
+- A ciência e o XML completo ainda não foram testados de ponta a ponta em produção. Isso precisa
+  de uma empresa sem outro sistema de captura.

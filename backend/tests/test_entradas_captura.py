@@ -248,3 +248,19 @@ def test_api_lista_detalhe_xml_e_isolamento(base, cliente):
     assert cliente.get(f"/api/entradas/{item['id']}/xml").status_code == 404
     assert cliente.get(f"/api/empresas/{base[C3]}/entradas").status_code == 404
     assert cliente.put(f"/api/empresas/{base[C3]}/entradas/captura", json={"ligar": False}).status_code == 404
+
+
+def test_segundo_656_seguido_recua_6_horas(base):
+    """Outro sistema consultando o mesmo CNPJ toda hora: não ficar zerando o relógio da SEFAZ dele."""
+    s, rel = SefazSimulada(), Relogio()
+    _ligar(base[C3])
+    s.bloquear = True
+    _rodar(s, base[C3], rel)
+    rel.t += timedelta(hours=1, minutes=1)
+    r = _rodar(s, base[C3], rel)
+    assert r.situacao == "bloqueada" and "6 horas" in r.mensagem
+    with nova_sessao() as db:
+        assert entradas._utc(db.get(NfeSync, base[C3]).proxima_consulta_em) == rel.t + timedelta(hours=6)
+    s.bloquear = False
+    rel.t += timedelta(hours=6, minutes=1)
+    assert _rodar(s, base[C3], rel).situacao == "em_dia"
