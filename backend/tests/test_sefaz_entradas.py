@@ -134,9 +134,10 @@ def test_ciencia_assinada_no_padrao_nfe():
     assert inf.findtext(f"{{{NS_NFE}}}cOrgao") == "91"
     assert inf.findtext(f"{{{NS_NFE}}}tpEvento") == "210210"
     assert inf.findtext(f"{{{NS_NFE}}}detEvento/{{{NS_NFE}}}descEvento") == "Ciencia da Operacao"
-    # A SEFAZ confere a assinatura no envEvento tirado do envelope (sem o namespace do SOAP)
+    # A assinatura confere tanto dentro do envelope quanto no envEvento tirado dele, sem limpar namespaces
+    # (com prefixo soap12 no envelope, a C14N inclusiva mudava o infEvento e a SEFAZ devolvia 297)
+    assert assinatura.conferir(evento, assinatura.ISSNET)
     env_evento = etree.fromstring(etree.tostring(evento.getparent()))
-    etree.cleanup_namespaces(env_evento)
     assert assinatura.conferir(env_evento.find(f"{{{NS_NFE}}}evento"), assinatura.ISSNET)
 
 
@@ -179,3 +180,13 @@ def test_xml_desconhecido_ou_quebrado():
         nfe.ler(b"<outra/>")
     with pytest.raises(nfe.XmlNfeInvalido):
         nfe.ler(b"<quebrado")
+
+
+def test_consulta_pela_chave_devolve_documento_sem_nsu():
+    """Na consChNFe a SEFAZ devolve o docZip sem o atributo NSU (visto em produção em 06/12/2026)."""
+    from app.sefaz.distribuicao import ler_distribuicao
+    corpo = ret_dist("138", 0, 0, [(1, "resNFe_v1.01.xsd", "<resNFe/>")]).replace(
+        b'NSU="000000000000001" ', b"")
+    corpo = corpo.replace(b"<ultNSU>000000000000000</ultNSU><maxNSU>000000000000000</maxNSU>", b"")
+    r = ler_distribuicao(corpo)
+    assert r.c_stat == "138" and len(r.documentos) == 1 and r.documentos[0].nsu is None

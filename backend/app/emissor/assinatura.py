@@ -37,6 +37,11 @@ class Perfil:
     hash: type
 
     def canon(self, el) -> bytes:
+        if not self.exclusiva and el.getparent() is not None:
+            # lxml 6.1 / libxml2 2.11 erram a C14N inclusiva de um subelemento: põem xmlns="" em filhos de
+            # elementos com atributo (ex.: <detEvento versao><descEvento xmlns="">), e a SEFAZ devolve 297.
+            # Uma cópia isolada leva os namespaces herdados e sai canonizada certo.
+            el = etree.fromstring(etree.tostring(el, with_tail=False))
         return etree.tostring(el, method="c14n", exclusive=self.exclusiva)
 
     def resumo(self, dados: bytes) -> str:

@@ -97,7 +97,8 @@ export function useAlternarCaptura(empresaId: number | undefined) {
       mensagem: "A SEFAZ só libera o XML completo depois da Ciência da Operação. O Contask registra essa ciência sozinho, " +
         "em nome da empresa, em cada NF-e nova. A ciência não confirma nem recusa a compra. A confirmação, o desconhecimento " +
         "ou a operação não realizada continuam com a empresa, em até 90 dias da autorização (sem isso, a operação é " +
-        "considerada confirmada). Se outro sistema já captura as NF-e desta empresa, desligue a captura nele: a SEFAZ " +
+        "considerada confirmada). A SEFAZ só entrega pela fila as notas a partir da primeira consulta: se o CNPJ ficou " +
+        "mais de 60 dias sem usar esse serviço, as notas anteriores não vêm sozinhas. Se outro sistema já captura as NF-e desta empresa, desligue a captura nele: a SEFAZ " +
         "limita as consultas por CNPJ e os dois se atrapalham. Você declara ter poderes para autorizar isso em nome da " +
         "empresa (Termos de Uso, seção 5).",
       acao: "Ligar e registrar a ciência",

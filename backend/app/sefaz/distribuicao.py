@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import gzip
 import logging
+from pathlib import Path
 import secrets
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -25,6 +26,7 @@ from app.adn.cliente import ssl_context
 from app.emissor import assinatura
 
 log = logging.getLogger("contask.sefaz")
+CADEIA_EXTRA = Path(__file__).with_name("cadeia_letsencrypt.pem")
 
 NS_NFE = "http://www.portalfiscal.inf.br/nfe"
 NS_SOAP12 = "http://www.w3.org/2003/05/soap-envelope"
@@ -85,7 +87,7 @@ class ErroTemporarioSefaz(ErroSefaz):
 
 @dataclass
 class DocZip:
-    nsu: int
+    nsu: int | None  # a consulta pela chave (consChNFe) devolve o documento sem NSU
     schema: str  # resNFe_v1.01.xsd, procNFe_v4.00.xsd, resEvento_v1.01.xsd, procEventoNFe_v1.00.xsd...
     xml: bytes
 
@@ -129,9 +131,12 @@ def _texto(el, nome: str) -> str | None:
 
 
 def _envelope(corpo: bytes) -> bytes:
+    # Envelope sem prefixo (namespace padrão): a assinatura do evento usa C14N inclusiva, que leva junto os
+    # namespaces dos ancestrais. Com um prefixo soap12 no envelope, o infEvento canonizado dentro do envelope
+    # ficaria diferente do assinado e a SEFAZ devolve 297 (assinatura difere do calculado).
     return (b'<?xml version="1.0" encoding="utf-8"?>'
-            b'<soap12:Envelope xmlns:soap12="' + NS_SOAP12.encode() + b'"><soap12:Body>'
-            + corpo + b"</soap12:Body></soap12:Envelope>")
+            b'<Envelope xmlns="' + NS_SOAP12.encode() + b'"><Body>'
+            + corpo + b"</Body></Envelope>")
 
 
 def _doc_interessado(doc: str) -> str:
@@ -166,7 +171,8 @@ def ler_distribuicao(conteudo: bytes) -> RetornoDist:
     docs = []
     for dz in (e for e in ret.iter() if isinstance(e.tag, str) and local(e) == "docZip"):
         bruto = base64.b64decode(dz.text or "")
-        docs.append(DocZip(nsu=int(dz.get("NSU")), schema=dz.get("schema") or "", xml=gzip.decompress(bruto)))
+        nsu = dz.get("NSU")
+        docs.append(DocZip(nsu=int(nsu) if nsu else None, schema=dz.get("schema") or "", xml=gzip.decompress(bruto)))
     return RetornoDist(c_stat=c_stat, motivo=motivo, ult_nsu=ult, max_nsu=int(_texto(ret, "maxNSU") or 0),
                        documentos=docs)
 
@@ -214,7 +220,11 @@ class ClienteSefaz:
         if transport is not None:
             kwargs["transport"] = transport
         else:
-            kwargs["verify"] = ssl_context(pfx, senha)
+            ctx = ssl_context(pfx, senha)
+            # O servidor de eventos usa Let's Encrypt e não envia os intermediários: eles vão junto, só para montar a
+            # cadeia até a ISRG Root X1 (a verificação continua ligada).
+            ctx.load_verify_locations(cafile=str(CADEIA_EXTRA))
+            kwargs["verify"] = ctx
         self._http = httpx.Client(**kwargs)
         self._pfx, self._senha = pfx, senha
 

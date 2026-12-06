@@ -18,6 +18,8 @@ de Uso e no contrato (`docs/juridico/`).
 | Certificado da mesma raiz de CNPJ (procuração não vale) | Usa o A1 da empresa ou outro certificado do escritório com a mesma raiz |
 | Resumo (`resNFe`) até haver a ciência | Ciência automática, seguida de consulta pela chave para baixar o `procNFe` |
 | Manifestação conclusiva em até 90 dias (Ajuste SINIEF 14/2026) | Fica com a pessoa: botão na tela, com confirmação e alerta de prazo |
+| NSU só é gerado para quem usou a distribuição nos últimos 60 dias, sem retroativo (NT 2014.002, 3.4) | A captura consulta de hora em hora e mantém a geração viva; notas anteriores ao 1º uso vêm pela chave (`buscar_por_chave`) ou pelo envio de XML |
+| Consulta pela chave: até 20 por hora por CNPJ; a 21ª dá 656 e bloqueia o CNPJ | `buscar_por_chave` usa no máximo 20 e respeita o bloqueio |
 | Outro sistema de captura no mesmo CNPJ divide o limite | Mensagem clara na tela; a captura só atrasa, nada se perde |
 
 Segurança (regra do projeto): só são gravadas notas cujo destinatário é uma empresa do
@@ -80,3 +82,15 @@ Consequências:
   numa nota emitida pela própria NAX. Nenhuma NF-e de entrada nos últimos 90 dias.
 - Conclusão: a consulta, a paginação e o NSU funcionam em produção. A ciência e o XML completo continuam sem teste
   real, porque falta uma empresa que tenha recebido NF-e nos últimos 90 dias.
+
+06/12/2026, NAX, de ponta a ponta em produção (instância isolada):
+- A fila da NAX parava no NSU 1939 (07/11) porque nenhum sistema usava a distribuição havia mais de 60 dias. As
+  71 notas de novembro existiam, mas não tinham NSU. Pela chave, elas vieram.
+- Três correções para a ciência funcionar de verdade:
+  1. A consulta pela chave devolve o documento sem NSU (o leitor quebrava).
+  2. O servidor de eventos (www.nfe.fazenda.gov.br) usa Let's Encrypt e não manda os intermediários:
+     `app/sefaz/cadeia_letsencrypt.pem` completa a cadeia até a ISRG Root X1, com a verificação ligada.
+  3. O lxml 6.1 errava a C14N inclusiva de subelementos (`xmlns=""` em `descEvento`) e a SEFAZ devolvia 297. A
+     assinatura agora canoniza uma cópia isolada; o verificador do .NET confere.
+- Resultado: duas notas de novembro com ciência registrada (protocolos 591268934080476 e 591268934080662) e o XML
+  completo baixado, idêntico ao do ZIP do cliente (número, valor, destinatário, protocolo e itens).

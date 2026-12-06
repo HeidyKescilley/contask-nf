@@ -49,6 +49,8 @@ class SefazSimulada:
         self.ciencias: list[tuple[str, str]] = []
         self.bloquear = False
         self.resposta_ciencia = "135"
+        self.antigas: dict[str, str] = {}  # chave -> destinatário: notas sem NSU (antes do 1º uso da distribuição)
+        self.manifestadas: set[str] = set()
 
     def publicar(self, cnpj: str, schema: str, xml: bytes) -> None:
         fila = self.filas.setdefault(cnpj, [])
@@ -69,9 +71,15 @@ class _Cliente:
         pass
 
     def distribuicao(self, *, uf, doc, ult_nsu=None, chave=None):
-        self.s.chamadas.append((doc, ult_nsu))
+        self.s.chamadas.append((doc, chave or ult_nsu))
         if self.s.bloquear:
             raise ConsumoIndevido("Consumo indevido", 3)
+        if chave:
+            if self.s.antigas.get(chave) != doc:
+                return RetornoDist("137", "Nenhum documento", 0, 0)
+            xml, schema = ((proc_nfe(chave, doc), "procNFe_v4.00.xsd") if chave in self.s.manifestadas
+                           else (res_nfe(chave), "resNFe_v1.01.xsd"))
+            return RetornoDist("138", "Documento localizado", 0, 0, [DocZip(nsu=None, schema=schema, xml=xml)])
         fila = self.s.filas.get(doc, [])
         docs = [d for d in fila if d.nsu > (ult_nsu or 0)][:2]  # páginas pequenas para testar a paginação
         maximo = len(fila)
@@ -81,6 +89,7 @@ class _Cliente:
 
     def ciencia(self, *, doc, chave):
         self.s.ciencias.append((doc, chave))
+        self.s.manifestadas.add(chave)
         if self.s.resposta_ciencia == "135":
             # Depois da ciência, a SEFAZ coloca o XML completo na fila do destinatário
             self.s.publicar(doc, "procNFe_v4.00.xsd", proc_nfe(chave, doc))
@@ -274,3 +283,37 @@ def test_segundo_656_seguido_recua_6_horas(base):
     s.bloquear = False
     rel.t += timedelta(hours=6, minutes=1)
     assert _rodar(s, base[C3], rel).situacao == "em_dia"
+
+
+def test_busca_pela_chave_traz_notas_antigas_com_ciencia_e_xml(base):
+    """Notas anteriores ao 1º uso da distribuição não têm NSU: vêm pela chave, com ciência e XML completo."""
+    s, relogio = SefazSimulada(), Relogio()
+    _ligar(base[C3])
+    a, b, de_outro = chave(501), chave(502), chave(503)
+    s.antigas = {a: C3, b: C3, de_outro: OUTRO}
+    with nova_sessao() as db:
+        e = db.get(Empresa, base[C3])
+        r = entradas.buscar_por_chave(db, e, s.fabrica, [a, b, de_outro, "123"], momento=relogio)
+    assert r.ciencias == 2 and r.xmls_completos == 2
+    assert {ch for _, ch in s.ciencias} == {a, b}
+    notas = _notas(base[C3])
+    assert set(notas) == {a, b} and all(v[0] and v[3] for v in notas.values())
+    assert len(s.chamadas) == 5  # 3 chaves + 2 depois da ciência
+
+
+def test_busca_pela_chave_respeita_o_limite_e_o_bloqueio(base):
+    s, relogio = SefazSimulada(), Relogio()
+    _ligar(base[C3])
+    chaves = [chave(600 + i) for i in range(30)]
+    s.antigas = {c: C3 for c in chaves}
+    with nova_sessao() as db:
+        entradas.buscar_por_chave(db, db.get(Empresa, base[C3]), s.fabrica, chaves, momento=relogio, limite=20)
+    assert len(s.chamadas) == 20
+    s2 = SefazSimulada()
+    s2.bloquear = True
+    with nova_sessao() as db:
+        r = entradas.buscar_por_chave(db, db.get(Empresa, base[C3]), s2.fabrica, [chave(700)], momento=relogio)
+        assert "bloqueou" in r.mensagem
+        assert db.get(NfeSync, base[C3]).situacao == "bloqueada"
+        r = entradas.buscar_por_chave(db, db.get(Empresa, base[C3]), s2.fabrica, [chave(701)], momento=relogio)
+    assert len(s2.chamadas) == 1  # bloqueado: nem tenta de novo antes de 1 hora

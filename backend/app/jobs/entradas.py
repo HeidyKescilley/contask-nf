@@ -38,6 +38,9 @@ log = logging.getLogger("contask.entradas")
 FabricaSefaz = Callable[[bytes, str], ClienteSefaz]
 MAX_PAGINAS = 40  # 50 documentos por página: até 2.000 por rodada
 MAX_TENTATIVAS_CIENCIA = 3
+# Consulta pela chave (consChNFe): no máximo 20 por hora por CNPJ; a 21ª dá 656 e bloqueia o CNPJ por 1 hora,
+# inclusive a distribuição por NSU (NT 2014.002, 3.11.4.2)
+LIMITE_CHAVES_HORA = 20
 ESPERA_RECUO = timedelta(hours=6)
 # Rejeições da ciência que não adianta repetir (prazo, nota inexistente, cancelada, denegada...)
 CIENCIA_DEFINITIVA = {"217", "218", "236", "573", "580", "596", "650", "651"}
@@ -144,7 +147,7 @@ def processar_documento(db: Session, empresa: Empresa, doc: DocZip, chaves: dict
         db.add(n)
         r.notas_novas += 1
     _aplicar_nota(n, lido)
-    n.nsu = doc.nsu
+    n.nsu = doc.nsu or n.nsu
     if lido.completa:
         n.xml_path = _gravar(_pasta(dono) / f"{lido.chave}.xml", doc.xml)
         if not n.completa:
@@ -169,7 +172,7 @@ def _gravar_evento(db: Session, empresa: Empresa, ev: nfe.EventoEntrada, doc: Do
     existe.data_evento, existe.autor_doc = ev.data_evento, ev.autor_doc
     existe.protocolo = ev.protocolo or existe.protocolo
     if doc is not None:
-        existe.nsu = doc.nsu
+        existe.nsu = doc.nsu or existe.nsu
         existe.xml_path = _gravar(_pasta(empresa) / "eventos" / f"{ev.chave}-{ev.codigo}-{ev.sequencia}.xml", doc.xml)
     db.flush()
     chaves.setdefault(empresa.id, set()).add(ev.chave)
@@ -209,6 +212,72 @@ def registrar_ciencias(db: Session, empresa: Empresa, cli: ClienteSefaz, r: Resu
         db.commit()
 
 
+def buscar_por_chave(db: Session, empresa: Empresa, fabrica: FabricaSefaz, chaves: list[str], *,
+                     momento: Callable[[], datetime] = agora, limite: int = LIMITE_CHAVES_HORA) -> Resultado:
+    """Busca notas pontuais pela chave: as anteriores ao primeiro uso da distribuição (a SEFAZ não gera NSU
+    retroativo para quem ficou mais de 60 dias sem consultar, NT 2014.002 item 3.4). Registra a ciência e busca de
+    novo para trazer o XML completo. Usa no máximo `limite` consultas, abaixo do limite de 20 por hora."""
+    sync = _sync(db, empresa.id)
+    r = Resultado(situacao=sync.situacao)
+    proxima = _utc(sync.proxima_consulta_em)
+    if sync.situacao == "bloqueada" and proxima and proxima > momento():
+        r.mensagem = "A SEFAZ bloqueou este CNPJ por 1 hora. Tente depois."
+        return r
+    cert = certificado_para(db, empresa)
+    if cert is None:
+        r.mensagem = "Sem certificado e-CNPJ da própria empresa."
+        return r
+    chaves = list(dict.fromkeys(c for c in chaves if len(c) == 44 and c.isdigit()))
+    pfx, senha = carregar_pfx(cert)
+    usadas = 0
+
+    def consultar(chave: str) -> None:
+        nonlocal usadas
+        usadas += 1
+        ret = cli.distribuicao(uf=empresa.uf or "DF", doc=empresa.cnpj, chave=chave)
+        mapa: dict[int, set[str]] = {}
+        for doc in ret.documentos:
+            processar_documento(db, empresa, doc, mapa, r)
+        for empresa_id, ch in mapa.items():
+            recalcular(db, empresa_id, ch)
+        db.commit()
+
+    try:
+        with fabrica(pfx, senha) as cli:
+            for chave in chaves:
+                if usadas >= limite:
+                    break
+                try:
+                    consultar(chave)
+                except ConsumoIndevido:
+                    raise
+                except ErroSefaz as e:
+                    r.erros.append(f"{chave}: {e}")
+            registrar_ciencias(db, empresa, cli, r, momento)
+            # Depois da ciência, a mesma consulta pela chave já devolve o XML completo
+            for chave in chaves:
+                if usadas >= limite:
+                    break
+                n = db.scalar(select(NfeEntrada).where(NfeEntrada.empresa_id == empresa.id, NfeEntrada.chave == chave))
+                if n is not None and not n.completa and n.ciencia_em is not None:
+                    try:
+                        consultar(chave)
+                    except ConsumoIndevido:
+                        raise
+                    except ErroSefaz as e:
+                        r.erros.append(f"{chave}: {e}")
+    except ConsumoIndevido:
+        db.rollback()
+        sync.situacao, sync.proxima_consulta_em = "bloqueada", momento() + ESPERA_SEM_DOCUMENTOS
+        sync.ultimo_erro = "A SEFAZ bloqueou as consultas deste CNPJ por 1 hora (limite de consultas por chave)."
+        db.commit()
+        r.mensagem = sync.ultimo_erro
+    finally:
+        pfx = senha = None  # noqa: F841
+    r.situacao = sync.situacao
+    return r
+
+
 def capturar(db: Session, empresa: Empresa, fabrica: FabricaSefaz, *, ambiente: int = 1,
              momento: Callable[[], datetime] = agora) -> Resultado:
     """Uma rodada de captura da empresa. Nunca consulta a SEFAZ antes da hora permitida."""
@@ -235,7 +304,7 @@ def capturar(db: Session, empresa: Empresa, fabrica: FabricaSefaz, *, ambiente: 
             for _ in range(MAX_PAGINAS):
                 ret = cli.distribuicao(uf=empresa.uf or "DF", doc=empresa.cnpj, ult_nsu=sync.ultimo_nsu)
                 chaves: dict[int, set[str]] = {}
-                for doc in sorted(ret.documentos, key=lambda d: d.nsu):
+                for doc in sorted(ret.documentos, key=lambda d: d.nsu or 0):
                     processar_documento(db, empresa, doc, chaves, r)
                 for empresa_id, ch in chaves.items():
                     recalcular(db, empresa_id, ch)
