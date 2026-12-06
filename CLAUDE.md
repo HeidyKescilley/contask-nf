@@ -6,12 +6,14 @@
 - DANFSe é gerado localmente a partir do XML (NT 008/2026); a API /danfse do ADN foi suspensa.
 - Nunca grave senha ou chave privada em texto puro, log ou resposta de API.
 - Nunca faça commit de dados/, backups/, *.pfx, .env ou XMLs de clientes.
-- Em produção, somente chamadas de leitura ao ADN e à Sefin Nacional. Não emitir, cancelar ou manifestar notas em produção.
+- Em produção, somente chamadas de leitura ao ADN e à Sefin Nacional. Não emitir, cancelar ou manifestar notas em produção (exceções liberadas: emissor, abaixo, e a ciência automática das notas de entrada). Consultas de leitura à Distribuição DF-e da SEFAZ são permitidas.
 - Emissor de NFS-e: emitir e cancelar só na produção restrita (`tpAmb=2`, sefin.producaorestrita.nfse.gov.br), até a liberação expressa da produção por quem é dono do projeto.
   - Liberação em 09/11/2026: piloto em produção (`CONTASK_EMISSOR_PRODUCAO=true`) só com a CONTELB e o certificado dela. Cada nota real é emitida com os dados confirmados pela pessoa antes do envio. Outras empresas continuam sem liberação.
   - Liberação em 09/11/2026: um teste de emissão por procuração em produção, com a CONTELB Serviços Contábeis como prestadora e o certificado da CONTELB Contabilidade, cancelado em seguida se for autorizado.
   - Liberação em 11/11/2026: produção ligada no servidor online (`EMISSOR_PRODUCAO=true` em `/opt/contask/contask.conf`). Cada escritório escolhe Produção empresa por empresa, no Ambiente de emissão. Claude não emite nem cancela nota real por conta própria: só com os dados confirmados pela pessoa.
   - Decisão em 12/11/2026: toda empresa emissora começa em produção (inclusive no teste grátis, cuja única emissão é nota real); a homologação é escolhida empresa por empresa.
+- Notas de entrada (NF-e) — liberação em 06/12/2026: o módulo registra sozinho, em produção, a Ciência da Operação (evento 210210, não conclusiva) para baixar o XML completo pela Distribuição DF-e da SEFAZ, como fazem os sistemas do mercado. Só nas empresas com a captura ligada, e isso está nos Termos de Uso e no contrato (docs/juridico/). Eventos conclusivos (confirmação, desconhecimento, operação não realizada) só com a pessoa confirmando na tela; Claude nunca registra um por conta própria.
+- SEFAZ (Distribuição DF-e): esperar 1 hora depois de cStat 137 e respeitar o ultNSU devolvido; consultar antes disso dá 656 e bloqueia o CNPJ por mais 1 hora. Outros sistemas de captura do cliente dividem esse mesmo limite.
 - Interface em pt-BR; datas dd/mm/aaaa; valores em R$.
 - Toda tela deve funcionar nos dois temas e ter estados de carregamento, vazio e erro.
 - Dois tipos de conta (`escritorio.tipo`): `contador` (várias empresas) e `empresa` (um CNPJ só, foco no emissor). Toda rota que cadastra empresa chama `exigir_conta_contador`.

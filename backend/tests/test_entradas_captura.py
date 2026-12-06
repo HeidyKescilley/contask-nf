@@ -1,0 +1,215 @@
+"""Captura de NF-e de entrada contra uma SEFAZ simulada: NSU, intervalo de 1 hora, ciência automática,
+XML completo, eventos, autXML e isolamento entre escritórios. Dados fictícios."""
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import select
+
+from app.core.db import nova_sessao
+from app.jobs import entradas
+from app.models import Empresa, NfeEntrada, NfeEvento, NfeSync
+from app.sefaz.distribuicao import (
+    ConsumoIndevido, DocZip, ErroSefaz, RetornoDist, RetornoEvento,
+)
+from tests.certs import dv_cnpj
+from tests.test_busca import C1, C3, CONTAB, base  # noqa: F401 (fixture)
+from tests.test_sefaz_entradas import NS_NFE
+
+FORNECEDOR = dv_cnpj("998887770001")
+OUTRO = dv_cnpj("776665550001")  # empresa de outro escritório
+
+
+def chave(n: int) -> str:
+    return f"5326121122233300018155001{n:09d}1{n:08d}"[:44].ljust(44, "0")
+
+
+def res_nfe(ch: str, situacao: str = "1") -> bytes:
+    return (f'<resNFe xmlns="{NS_NFE}" versao="1.01"><chNFe>{ch}</chNFe><CNPJ>{FORNECEDOR}</CNPJ>'
+            f"<xNome>Fornecedor</xNome><dhEmi>2026-12-01T10:00:00-03:00</dhEmi><tpNF>1</tpNF><vNF>100.00</vNF>"
+            f"<nProt>1</nProt><cSitNFe>{situacao}</cSitNFe></resNFe>").encode()
+
+
+def proc_nfe(ch: str, dest: str) -> bytes:
+    return (f'<nfeProc xmlns="{NS_NFE}" versao="4.00"><NFe><infNFe Id="NFe{ch}" versao="4.00"><ide><mod>55</mod>'
+            f"<serie>1</serie><nNF>7</nNF><dhEmi>2026-12-01T10:00:00-03:00</dhEmi><tpNF>1</tpNF></ide>"
+            f"<emit><CNPJ>{FORNECEDOR}</CNPJ><xNome>Fornecedor</xNome></emit><dest><CNPJ>{dest}</CNPJ></dest>"
+            f"<total><ICMSTot><vProd>100.00</vProd><vNF>100.00</vNF></ICMSTot></total></infNFe></NFe>"
+            f"<protNFe><infProt><chNFe>{ch}</chNFe><nProt>1</nProt></infProt></protNFe></nfeProc>").encode()
+
+
+def cancelamento(ch: str) -> bytes:
+    return (f'<resEvento xmlns="{NS_NFE}" versao="1.01"><CNPJ>{FORNECEDOR}</CNPJ><chNFe>{ch}</chNFe>'
+            f"<dhEvento>2026-12-02T09:00:00-03:00</dhEvento><tpEvento>110111</tpEvento><nSeqEvento>1</nSeqEvento>"
+            f"<xEvento>Cancelamento</xEvento><nProt>2</nProt></resEvento>").encode()
+
+
+class SefazSimulada:
+    def __init__(self):
+        self.filas: dict[str, list[DocZip]] = {}
+        self.chamadas: list[tuple] = []
+        self.ciencias: list[tuple[str, str]] = []
+        self.bloquear = False
+        self.resposta_ciencia = "135"
+
+    def publicar(self, cnpj: str, schema: str, xml: bytes) -> None:
+        fila = self.filas.setdefault(cnpj, [])
+        fila.append(DocZip(nsu=len(fila) + 1, schema=schema, xml=xml))
+
+    def fabrica(self, pfx, senha):
+        return _Cliente(self)
+
+
+class _Cliente:
+    def __init__(self, s: SefazSimulada):
+        self.s = s
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        pass
+
+    def distribuicao(self, *, uf, doc, ult_nsu=None, chave=None):
+        self.s.chamadas.append((doc, ult_nsu))
+        if self.s.bloquear:
+            raise ConsumoIndevido("Consumo indevido", 3)
+        fila = self.s.filas.get(doc, [])
+        docs = [d for d in fila if d.nsu > (ult_nsu or 0)][:2]  # páginas pequenas para testar a paginação
+        maximo = len(fila)
+        if not docs:
+            return RetornoDist("137", "Nenhum documento", ult_nsu or 0, maximo)
+        return RetornoDist("138", "Documentos localizados", docs[-1].nsu, maximo, docs)
+
+    def ciencia(self, *, doc, chave):
+        self.s.ciencias.append((doc, chave))
+        if self.s.resposta_ciencia == "135":
+            # Depois da ciência, a SEFAZ coloca o XML completo na fila do destinatário
+            self.s.publicar(doc, "procNFe_v4.00.xsd", proc_nfe(chave, doc))
+        if self.s.resposta_ciencia == "erro":
+            raise ErroSefaz("999 - falha", "999")
+        return RetornoEvento(self.s.resposta_ciencia, "x", "891" if self.s.resposta_ciencia == "135" else None, b"")
+
+
+class Relogio:
+    def __init__(self):
+        self.t = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+
+    def __call__(self):
+        return self.t
+
+
+def _ligar(empresa_id: int, ligar: bool = True) -> None:
+    with nova_sessao() as db:
+        db.get(Empresa, empresa_id).captura_nfe = ligar
+        db.commit()
+
+
+def _rodar(sefaz, empresa_id, relogio):
+    with nova_sessao() as db:
+        return entradas.capturar(db, db.get(Empresa, empresa_id), sefaz.fabrica, momento=relogio)
+
+
+def _notas(empresa_id):
+    with nova_sessao() as db:
+        return {n.chave: (n.completa, n.situacao, n.manifestacao, n.ciencia_em is not None)
+                for n in db.scalars(select(NfeEntrada).where(NfeEntrada.empresa_id == empresa_id))}
+
+
+def test_desligada_nao_consulta(base):
+    s = SefazSimulada()
+    r = _rodar(s, base[C3], Relogio())
+    assert s.chamadas == [] and r.mensagem == "Captura desligada."
+
+
+def test_procuracao_nao_vale_sem_certificado_da_mesma_raiz(base):
+    # C1 usa o certificado da contabilidade (outra raiz): a SEFAZ não aceitaria
+    s = SefazSimulada()
+    _ligar(base[C1])
+    r = _rodar(s, base[C1], Relogio())
+    assert s.chamadas == [] and r.situacao == "sem_certificado"
+
+
+def test_fluxo_completo_resumo_ciencia_xml_e_intervalo(base):
+    s, rel = SefazSimulada(), Relogio()
+    _ligar(base[C3])
+    for n in (1, 2, 3):
+        s.publicar(C3, "resNFe_v1.01.xsd", res_nfe(chave(n)))
+    r = _rodar(s, base[C3], rel)
+    assert r.situacao == "em_dia" and r.notas_novas == 3 and r.ciencias == 3
+    assert {c for _, c in s.ciencias} == {chave(1), chave(2), chave(3)}
+    assert all(v == (False, "autorizada", "210210", True) for v in _notas(base[C3]).values())
+    with nova_sessao() as db:
+        sync = db.get(NfeSync, base[C3])
+        assert sync.ultimo_nsu == 3
+        ev = db.scalars(select(NfeEvento).where(NfeEvento.empresa_id == base[C3])).all()
+        assert {(e.codigo, e.origem) for e in ev} == {("210210", "contask")}
+
+    # Antes de 1 hora: não consulta de novo (regra da SEFAZ)
+    antes = len(s.chamadas)
+    rel.t += timedelta(minutes=59)
+    assert _rodar(s, base[C3], rel).mensagem == "Aguardando o intervalo da SEFAZ."
+    assert len(s.chamadas) == antes
+
+    # Depois de 1 hora: chegam os XMLs completos, partindo do NSU salvo (exclusivo)
+    rel.t += timedelta(minutes=2)
+    r = _rodar(s, base[C3], rel)
+    assert s.chamadas[antes] == (C3, 3)
+    assert r.xmls_completos == 3 and r.ciencias == 0
+    assert all(v[0] for v in _notas(base[C3]).values())
+
+
+def test_cancelamento_vem_do_evento_e_cancelada_nao_recebe_ciencia(base):
+    s, rel = SefazSimulada(), Relogio()
+    _ligar(base[C3])
+    s.publicar(C3, "resNFe_v1.01.xsd", res_nfe(chave(9)))
+    s.publicar(C3, "resEvento_v1.01.xsd", cancelamento(chave(9)))
+    r = _rodar(s, base[C3], rel)
+    assert _notas(base[C3])[chave(9)][1] == "cancelada"
+    assert r.ciencias == 0 and s.ciencias == []
+
+
+def test_656_bloqueia_por_uma_hora_sem_perder_o_nsu(base):
+    s, rel = SefazSimulada(), Relogio()
+    _ligar(base[C3])
+    s.bloquear = True
+    r = _rodar(s, base[C3], rel)
+    assert r.situacao == "bloqueada" and "outro sistema" in r.mensagem
+    with nova_sessao() as db:
+        sync = db.get(NfeSync, base[C3])
+        assert sync.ultimo_nsu == 0
+        assert entradas._utc(sync.proxima_consulta_em) == rel.t + timedelta(hours=1)
+
+
+def test_autxml_so_fica_se_o_destinatario_for_do_escritorio(base):
+    """A contabilidade recebe pelo autXML notas de clientes: ficam na empresa certa ou são descartadas."""
+    s, rel = SefazSimulada(), Relogio()
+    _ligar(base["contab"])
+    s.publicar(CONTAB, "procNFe_v4.00.xsd", proc_nfe(chave(21), C1))  # cliente do escritório
+    s.publicar(CONTAB, "procNFe_v4.00.xsd", proc_nfe(chave(22), OUTRO))  # fora do cadastro
+    r = _rodar(s, base["contab"], rel)
+    assert r.descartados == 1
+    assert chave(21) in _notas(base[C1])
+    with nova_sessao() as db:
+        todas = db.scalars(select(NfeEntrada.chave)).all()
+    assert chave(22) not in todas
+
+
+def test_rejeicao_definitiva_da_ciencia_nao_repete(base):
+    s, rel = SefazSimulada(), Relogio()
+    _ligar(base[C3])
+    s.resposta_ciencia = "596"
+    s.publicar(C3, "resNFe_v1.01.xsd", res_nfe(chave(30)))
+    _rodar(s, base[C3], rel)
+    rel.t += timedelta(hours=2)
+    _rodar(s, base[C3], rel)
+    assert len(s.ciencias) == 1
+    with nova_sessao() as db:
+        n = db.scalar(select(NfeEntrada).where(NfeEntrada.chave == chave(30)))
+        assert n.ciencia_em is None and n.ciencia_erro.startswith("596")
+
+
+def test_agendador_roda_so_as_empresas_ligadas(base):
+    s = SefazSimulada()
+    _ligar(base[C3])
+    ag = entradas.Agendador(nova_sessao, s.fabrica)
+    assert ag.rodada() == 1
+    assert {doc for doc, _ in s.chamadas} == {C3}

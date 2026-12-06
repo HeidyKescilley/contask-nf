@@ -71,6 +71,14 @@ async def lifespan(_app: FastAPI):
         from app.fiscal import retencoes_antigas
 
         retencoes_antigas.iniciar(nova_sessao)
+    ent = None
+    if cfg.fila_ativa:
+        from app.core.db import nova_sessao
+        from app.jobs import entradas
+
+        ent = entradas.Agendador(nova_sessao, entradas.fabrica_padrao(cfg.entradas_ambiente),
+                                 intervalo_min=cfg.entradas_intervalo_min)
+        ent.iniciar()
     mon = None
     if cfg.fila_ativa and cfg.status_nfse:
         from app.core.status_nfse import Monitor
@@ -80,6 +88,8 @@ async def lifespan(_app: FastAPI):
     try:
         yield
     finally:
+        if ent is not None:
+            ent.parar()
         if mon is not None:
             mon.parar()
         if rec is not None:

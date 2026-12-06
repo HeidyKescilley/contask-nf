@@ -63,6 +63,9 @@ class Config(BaseSettings):
     # Motor de busca
     adn_url: str = "https://adn.nfse.gov.br"
     fila_ativa: bool = True
+    # Notas de entrada (NF-e) pela SEFAZ: 1 produção, 2 homologação. Só roda nas empresas com captura_nfe.
+    entradas_ambiente: int = 1
+    entradas_intervalo_min: int = 10
     max_buscas: int = 2
     pausa_paginas: float = 1.5
     intervalo_busca_h: float = 6.0

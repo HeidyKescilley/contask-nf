@@ -158,6 +158,8 @@ class Empresa(Base):
     ativa: Mapped[bool] = mapped_column(Boolean, default=True)
     # Emite NFS-e pelo emissor do Contask (exige certificado próprio: procuração não assina DPS, E0718)
     emite_nfse: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    # Captura de NF-e de entrada pela SEFAZ, com Ciência da Operação automática (Termos de Uso, seção 5)
+    captura_nfe: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
 
 
@@ -850,4 +852,89 @@ class IaAuditoria(Base):
     entrada: Mapped[dict | None] = mapped_column(JSON)
     resultado: Mapped[str] = mapped_column(String(300))
     nota_id: Mapped[int | None] = mapped_column(ForeignKey("nota_emitida.id", ondelete="SET NULL"))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+# ---------------------------------------------------------------------------
+# Notas de entrada (NF-e) pela Distribuição DF-e da SEFAZ (docs/entradas/PLANO.md)
+# ---------------------------------------------------------------------------
+
+class NfeSync(Base):
+    """Posição na fila da SEFAZ por empresa (CNPJ de 14 dígitos; cada filial tem a sua)."""
+    __tablename__ = "nfe_sync"
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"), primary_key=True)
+    ultimo_nsu: Mapped[int] = mapped_column(Integer, default=0)
+    # nunca|buscando|em_dia|bloqueada|sem_certificado|erro
+    situacao: Mapped[str] = mapped_column(String(20), default="nunca")
+    # A SEFAZ pede 1 hora depois de cStat 137 ou 656: nenhuma consulta do CNPJ antes disso
+    proxima_consulta_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ultima_consulta_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ultimo_erro: Mapped[str | None] = mapped_column(Text)
+
+
+class NfeEntrada(Base):
+    __tablename__ = "nfe_entrada"
+    __table_args__ = (
+        UniqueConstraint("empresa_id", "chave", name="uq_nfe_entrada_empresa_chave"),
+        Index("ix_nfe_entrada_empresa_emissao", "empresa_id", "data_emissao"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"))
+    chave: Mapped[str] = mapped_column(String(44))
+    completa: Mapped[bool] = mapped_column(Boolean, default=False)  # False: só o resumo (resNFe)
+    emitente_doc: Mapped[str | None] = mapped_column(String(14), index=True)
+    emitente_nome: Mapped[str | None] = mapped_column(String(200))
+    emitente_ie: Mapped[str | None] = mapped_column(String(20))
+    emitente_uf: Mapped[str | None] = mapped_column(String(2))
+    destinatario_doc: Mapped[str | None] = mapped_column(String(14))
+    numero: Mapped[str | None] = mapped_column(String(9))
+    serie: Mapped[str | None] = mapped_column(String(3))
+    modelo: Mapped[str | None] = mapped_column(String(2))
+    natureza: Mapped[str | None] = mapped_column(String(60))
+    tipo_operacao: Mapped[str | None] = mapped_column(String(1))
+    data_emissao: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    valor_total: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    valor_produtos: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    valor_icms: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    valor_icms_st: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    valor_ipi: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    valor_frete: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    valor_desconto: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    valor_ibs: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    valor_cbs: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    protocolo: Mapped[str | None] = mapped_column(String(20))
+    autorizada_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    situacao_resumo: Mapped[str | None] = mapped_column(String(1))
+    situacao: Mapped[str] = mapped_column(String(12), default="autorizada")  # autorizada|cancelada|denegada
+    manifestacao: Mapped[str | None] = mapped_column(String(6))  # último evento do destinatário (210xxx)
+    ciencia_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ciencia_protocolo: Mapped[str | None] = mapped_column(String(20))
+    ciencia_erro: Mapped[str | None] = mapped_column(Text)
+    ciencia_tentativas: Mapped[int] = mapped_column(Integer, default=0)
+    resumo_path: Mapped[str | None] = mapped_column(String(500))
+    xml_path: Mapped[str | None] = mapped_column(String(500))
+    nsu: Mapped[int | None] = mapped_column(Integer)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class NfeEvento(Base):
+    """Sem FK para a nota: o evento pode chegar antes dela."""
+    __tablename__ = "nfe_evento"
+    __table_args__ = (
+        UniqueConstraint("empresa_id", "chave", "codigo", "sequencia", name="uq_nfe_evento"),
+        Index("ix_nfe_evento_empresa_chave", "empresa_id", "chave"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"))
+    chave: Mapped[str] = mapped_column(String(44))
+    codigo: Mapped[str] = mapped_column(String(6))
+    descricao: Mapped[str | None] = mapped_column(String(100))
+    sequencia: Mapped[int] = mapped_column(Integer, default=1)
+    data_evento: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    autor_doc: Mapped[str | None] = mapped_column(String(14))
+    protocolo: Mapped[str | None] = mapped_column(String(20))
+    # contask: ciência registrada pelo próprio sistema; sefaz: chegou pela distribuição
+    origem: Mapped[str] = mapped_column(String(10), default="sefaz")
+    nsu: Mapped[int | None] = mapped_column(Integer)
+    xml_path: Mapped[str | None] = mapped_column(String(500))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)

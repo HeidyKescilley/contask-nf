@@ -1,0 +1,313 @@
+"""Captura de NF-e de entrada pela Distribuição DF-e da SEFAZ, com Ciência da Operação automática.
+
+Fluxo por empresa (só com `empresa.captura_nfe` ligada):
+1. Respeita o relógio da SEFAZ: nada antes de `nfe_sync.proxima_consulta_em` (1 hora depois de 137/656).
+2. Percorre a fila a partir do ultNSU salvo. Em cada página: grava os arquivos, depois banco + NSU numa
+   transação (se algo falhar, o NSU não avança e a página é refeita).
+3. Resumo novo de nota autorizada: registra a Ciência da Operação (210210, não conclusiva). O XML completo
+   chega sozinho como documento novo na fila, numa consulta seguinte.
+4. Situação recalculada pela chave a partir dos eventos.
+
+Segurança: só ficam notas cujo destinatário é a própria empresa ou outra empresa do mesmo escritório
+(notas que chegam pelo autXML do escritório). O resto é descartado.
+"""
+from __future__ import annotations
+
+import logging
+import os
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.certificados import carregar_pfx, situacao_validade
+from app.core.config import config
+from app.models import Certificado, Empresa, NfeEntrada, NfeEvento, NfeSync
+from app.sefaz import nfe
+from app.sefaz.distribuicao import (
+    CIENCIA, ClienteSefaz, ConsumoIndevido, DocZip, ErroCertificadoSefaz, ErroSefaz, ErroTemporarioSefaz,
+    ESPERA_SEM_DOCUMENTOS,
+)
+
+log = logging.getLogger("contask.entradas")
+
+FabricaSefaz = Callable[[bytes, str], ClienteSefaz]
+MAX_PAGINAS = 40  # 50 documentos por página: até 2.000 por rodada
+MAX_TENTATIVAS_CIENCIA = 3
+# Rejeições da ciência que não adianta repetir (prazo, nota inexistente, cancelada, denegada...)
+CIENCIA_DEFINITIVA = {"217", "218", "236", "573", "580", "596", "650", "651"}
+
+
+def agora() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _utc(d: datetime | None) -> datetime | None:
+    return d.replace(tzinfo=timezone.utc) if d is not None and d.tzinfo is None else d
+
+
+@dataclass
+class Resultado:
+    situacao: str
+    notas_novas: int = 0
+    xmls_completos: int = 0
+    eventos: int = 0
+    ciencias: int = 0
+    descartados: int = 0
+    mensagem: str | None = None
+    erros: list[str] = field(default_factory=list)
+
+
+def certificado_para(db: Session, e: Empresa) -> Certificado | None:
+    """Certificado com a mesma raiz de CNPJ da empresa (a SEFAZ não aceita procuração)."""
+    raiz = e.cnpj[:8]
+    if e.certificado_id:
+        proprio = db.get(Certificado, e.certificado_id)
+        if proprio and proprio.titular_doc[:8] == raiz and situacao_validade(proprio.validade) != "vencido":
+            return proprio
+    candidatos = db.scalars(select(Certificado).where(Certificado.escritorio_id == e.escritorio_id,
+                                                      Certificado.tipo == "e-CNPJ")).all()
+    validos = [c for c in candidatos if c.titular_doc[:8] == raiz and situacao_validade(c.validade) != "vencido"]
+    return max(validos, key=lambda c: _utc(c.validade), default=None)
+
+
+def _gravar(caminho: Path, dados: bytes) -> str:
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    tmp = caminho.with_suffix(caminho.suffix + ".tmp")
+    tmp.write_bytes(dados)
+    os.replace(tmp, caminho)
+    return caminho.relative_to(config().dados_dir).as_posix()
+
+
+def _pasta(empresa: Empresa) -> Path:
+    return config().dados_dir / "empresas" / empresa.cnpj / "nfe"
+
+
+def _sync(db: Session, empresa_id: int) -> NfeSync:
+    s = db.get(NfeSync, empresa_id)
+    if s is None:
+        s = NfeSync(empresa_id=empresa_id, ultimo_nsu=0, situacao="nunca")
+        db.add(s)
+        db.flush()
+    return s
+
+
+def recalcular(db: Session, empresa_id: int, chaves: set[str]) -> None:
+    for chave in chaves:
+        n = db.scalar(select(NfeEntrada).where(NfeEntrada.empresa_id == empresa_id, NfeEntrada.chave == chave))
+        if n is None:
+            continue
+        codigos = list(db.scalars(select(NfeEvento.codigo).where(NfeEvento.empresa_id == empresa_id,
+                                                                 NfeEvento.chave == chave).order_by(NfeEvento.id)))
+        n.situacao = nfe.situacao(n.situacao_resumo, codigos)
+        n.manifestacao = nfe.manifestacao(codigos)
+
+
+def _aplicar_nota(n: NfeEntrada, d: nfe.NotaEntrada) -> None:
+    for campo in ("emitente_doc", "emitente_nome", "emitente_ie", "emitente_uf", "destinatario_doc", "numero", "serie",
+                  "modelo", "natureza", "tipo_operacao", "data_emissao", "valor_total", "valor_produtos", "valor_icms",
+                  "valor_icms_st", "valor_ipi", "valor_frete", "valor_desconto", "valor_ibs", "valor_cbs", "protocolo",
+                  "autorizada_em"):
+        valor = getattr(d, campo)
+        if valor is not None:
+            setattr(n, campo, valor)
+    if d.situacao_resumo:
+        n.situacao_resumo = d.situacao_resumo
+
+
+def processar_documento(db: Session, empresa: Empresa, doc: DocZip, chaves: dict[int, set[str]], r: Resultado) -> None:
+    try:
+        lido = nfe.ler(doc.xml)
+    except nfe.XmlNfeInvalido as e:
+        r.erros.append(f"NSU {doc.nsu}: {e}")
+        return
+    if isinstance(lido, nfe.EventoEntrada):
+        _gravar_evento(db, empresa, lido, doc, chaves, r)
+        return
+    dono = empresa
+    if lido.completa and lido.destinatario_doc and lido.destinatario_doc != empresa.cnpj:
+        # Chegou pelo autXML: só fica se o destinatário for empresa deste escritório
+        dono = db.scalar(select(Empresa).where(Empresa.escritorio_id == empresa.escritorio_id,
+                                               Empresa.cnpj == lido.destinatario_doc))
+        if dono is None:
+            r.descartados += 1
+            return
+    n = db.scalar(select(NfeEntrada).where(NfeEntrada.empresa_id == dono.id, NfeEntrada.chave == lido.chave))
+    if n is None:
+        n = NfeEntrada(empresa_id=dono.id, chave=lido.chave, completa=False, situacao="autorizada",
+                       ciencia_tentativas=0)
+        db.add(n)
+        r.notas_novas += 1
+    _aplicar_nota(n, lido)
+    n.nsu = doc.nsu
+    if lido.completa:
+        n.xml_path = _gravar(_pasta(dono) / f"{lido.chave}.xml", doc.xml)
+        if not n.completa:
+            r.xmls_completos += 1
+        n.completa = True
+    else:
+        n.resumo_path = _gravar(_pasta(dono) / "resumos" / f"{lido.chave}.xml", doc.xml)
+    db.flush()
+    chaves.setdefault(dono.id, set()).add(lido.chave)
+
+
+def _gravar_evento(db: Session, empresa: Empresa, ev: nfe.EventoEntrada, doc: DocZip | None,
+                   chaves: dict[int, set[str]], r: Resultado, origem: str = "sefaz") -> None:
+    existe = db.scalar(select(NfeEvento).where(NfeEvento.empresa_id == empresa.id, NfeEvento.chave == ev.chave,
+                                               NfeEvento.codigo == ev.codigo, NfeEvento.sequencia == ev.sequencia))
+    if existe is None:
+        existe = NfeEvento(empresa_id=empresa.id, chave=ev.chave, codigo=ev.codigo, sequencia=ev.sequencia,
+                           origem=origem)
+        db.add(existe)
+        r.eventos += 1
+    existe.descricao = (ev.descricao or "")[:100]
+    existe.data_evento, existe.autor_doc = ev.data_evento, ev.autor_doc
+    existe.protocolo = ev.protocolo or existe.protocolo
+    if doc is not None:
+        existe.nsu = doc.nsu
+        existe.xml_path = _gravar(_pasta(empresa) / "eventos" / f"{ev.chave}-{ev.codigo}-{ev.sequencia}.xml", doc.xml)
+    db.flush()
+    chaves.setdefault(empresa.id, set()).add(ev.chave)
+
+
+def registrar_ciencias(db: Session, empresa: Empresa, cli: ClienteSefaz, r: Resultado,
+                       momento: Callable[[], datetime] = agora) -> None:
+    """Ciência da Operação nas notas novas que ainda estão só com o resumo."""
+    pendentes = db.scalars(select(NfeEntrada).where(
+        NfeEntrada.empresa_id == empresa.id, NfeEntrada.completa.is_(False), NfeEntrada.ciencia_em.is_(None),
+        NfeEntrada.situacao == "autorizada", NfeEntrada.ciencia_tentativas < MAX_TENTATIVAS_CIENCIA,
+        NfeEntrada.manifestacao.is_(None),
+    ).order_by(NfeEntrada.id)).all()
+    for n in pendentes:
+        n.ciencia_tentativas += 1
+        try:
+            ret = cli.ciencia(doc=empresa.cnpj, chave=n.chave)
+        except ErroTemporarioSefaz as e:
+            n.ciencia_erro = str(e)
+            db.commit()
+            break  # SEFAZ fora: tenta de novo na próxima rodada
+        except ErroSefaz as e:
+            n.ciencia_erro = str(e)
+            db.commit()
+            continue
+        if ret.ok:
+            n.ciencia_em, n.ciencia_protocolo, n.ciencia_erro = momento(), ret.protocolo, None
+            ev = nfe.EventoEntrada(chave=n.chave, codigo=CIENCIA, descricao="Ciência da Operação", sequencia=1,
+                                   data_evento=momento(), autor_doc=empresa.cnpj, protocolo=ret.protocolo)
+            _gravar_evento(db, empresa, ev, None, {}, r, origem="contask")
+            recalcular(db, empresa.id, {n.chave})
+            r.ciencias += 1
+        else:
+            n.ciencia_erro = f"{ret.c_stat} - {ret.motivo}"
+            if ret.c_stat in CIENCIA_DEFINITIVA:
+                n.ciencia_tentativas = MAX_TENTATIVAS_CIENCIA
+        db.commit()
+
+
+def capturar(db: Session, empresa: Empresa, fabrica: FabricaSefaz, *, ambiente: int = 1,
+             momento: Callable[[], datetime] = agora) -> Resultado:
+    """Uma rodada de captura da empresa. Nunca consulta a SEFAZ antes da hora permitida."""
+    sync = _sync(db, empresa.id)
+    if not empresa.captura_nfe or not empresa.ativa:
+        return Resultado(situacao=sync.situacao, mensagem="Captura desligada.")
+    proxima = _utc(sync.proxima_consulta_em)
+    if proxima and proxima > momento():
+        return Resultado(situacao=sync.situacao, mensagem="Aguardando o intervalo da SEFAZ.")
+    cert = certificado_para(db, empresa)
+    if cert is None:
+        sync.situacao = "sem_certificado"
+        sync.ultimo_erro = ("A SEFAZ só entrega as notas com um certificado e-CNPJ da própria empresa (mesma raiz "
+                            "de CNPJ). Procuração não vale para esse serviço.")
+        db.commit()
+        return Resultado(situacao=sync.situacao, mensagem=sync.ultimo_erro)
+    pfx, senha = carregar_pfx(cert)
+    r = Resultado(situacao="buscando")
+    sync.situacao, sync.ultima_consulta_em, sync.ultimo_erro = "buscando", momento(), None
+    db.commit()
+    try:
+        with fabrica(pfx, senha) as cli:
+            for _ in range(MAX_PAGINAS):
+                ret = cli.distribuicao(uf=empresa.uf or "DF", doc=empresa.cnpj, ult_nsu=sync.ultimo_nsu)
+                chaves: dict[int, set[str]] = {}
+                for doc in sorted(ret.documentos, key=lambda d: d.nsu):
+                    processar_documento(db, empresa, doc, chaves, r)
+                for empresa_id, ch in chaves.items():
+                    recalcular(db, empresa_id, ch)
+                sync.ultimo_nsu = max(sync.ultimo_nsu, ret.ult_nsu)
+                db.commit()
+                if ret.fim:
+                    sync.proxima_consulta_em = momento() + ESPERA_SEM_DOCUMENTOS
+                    break
+            registrar_ciencias(db, empresa, cli, r, momento)
+        sync.situacao = "em_dia"
+    except ConsumoIndevido as e:
+        db.rollback()
+        sync.situacao, sync.proxima_consulta_em = "bloqueada", momento() + ESPERA_SEM_DOCUMENTOS
+        sync.ultimo_erro = ("A SEFAZ pediu 1 hora de intervalo para este CNPJ (consumo indevido). Se a empresa usa "
+                            "outro sistema de captura, os dois dividem esse limite.")
+        log.info("empresa %s: 656 (último NSU informado pela SEFAZ: %s)", empresa.id, e.ult_nsu)
+    except ErroCertificadoSefaz as e:
+        db.rollback()
+        sync.situacao, sync.ultimo_erro = "sem_certificado", str(e)
+    except ErroSefaz as e:
+        db.rollback()
+        sync.situacao, sync.ultimo_erro = "erro", str(e)
+    finally:
+        pfx = senha = None  # noqa: F841
+    r.situacao = sync.situacao
+    r.mensagem = sync.ultimo_erro
+    db.commit()
+    return r
+
+
+def fabrica_padrao(ambiente: int) -> FabricaSefaz:
+    return lambda pfx, senha: ClienteSefaz(ambiente=ambiente, pfx=pfx, senha=senha)
+
+
+class Agendador:
+    """Thread que roda a captura das empresas com `captura_nfe`, uma por vez, a cada `intervalo_min` minutos.
+    Cada empresa só consulta a SEFAZ quando o relógio dela permite (`nfe_sync.proxima_consulta_em`)."""
+
+    def __init__(self, fabrica_sessao: Callable[[], Session], fabrica: FabricaSefaz, *, intervalo_min: int = 10):
+        self._sf = fabrica_sessao
+        self._fabrica = fabrica
+        self._intervalo = intervalo_min * 60
+        self._parar = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def iniciar(self) -> None:
+        self._thread = threading.Thread(target=self._laco, name="entradas", daemon=True)
+        self._thread.start()
+
+    def parar(self) -> None:
+        self._parar.set()
+        if self._thread is not None:
+            self._thread.join(timeout=5)
+
+    def rodada(self) -> int:
+        with self._sf() as db:
+            ids = list(db.scalars(select(Empresa.id).where(Empresa.captura_nfe.is_(True), Empresa.ativa.is_(True))))
+        feitas = 0
+        for empresa_id in ids:
+            if self._parar.is_set():
+                break
+            try:
+                with self._sf() as db:
+                    e = db.get(Empresa, empresa_id)
+                    if e is not None:
+                        capturar(db, e, self._fabrica)
+                        feitas += 1
+            except Exception:  # noqa: BLE001
+                log.exception("Falha na captura de notas de entrada da empresa %s", empresa_id)
+        return feitas
+
+    def _laco(self) -> None:
+        if self._parar.wait(60):
+            return
+        while not self._parar.is_set():
+            self.rodada()
+            self._parar.wait(self._intervalo)

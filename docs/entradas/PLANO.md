@@ -1,0 +1,63 @@
+# Módulo Notas de Entrada (NF-e)
+
+Captura das NF-e de mercadorias destinadas às empresas do escritório, pela Distribuição de DF-e da
+SEFAZ (Ambiente Nacional, NT 2014.002). As NFS-e tomadas continuam vindo do ADN, como hoje.
+
+Decisão de 06/12/2026: o módulo registra sozinho a **Ciência da Operação** (210210), que não é
+conclusiva, para liberar o XML completo, como os sistemas do mercado. Essa prática está nos Termos
+de Uso e no contrato (`docs/juridico/`).
+
+## Regras da SEFAZ que o código respeita
+
+| Regra | Como o código trata |
+|---|---|
+| O NSU é exclusivo: a próxima consulta usa o `ultNSU` devolvido | O NSU fica salvo por CNPJ (cada filial tem o seu) |
+| cStat 137 (nada novo) | A próxima consulta daquele CNPJ só sai 1 hora depois |
+| cStat 656 (consumo indevido) | Aguarda 1 hora e retoma do `ultNSU` que vem na rejeição |
+| Disponibilidade só dos últimos 90 dias | A primeira busca traz até 3 meses; notas mais antigas entram pelo envio de XML |
+| Certificado da mesma raiz de CNPJ (procuração não vale) | Usa o A1 da empresa ou outro certificado do escritório com a mesma raiz |
+| Resumo (`resNFe`) até haver a ciência | Ciência automática, seguida de consulta pela chave para baixar o `procNFe` |
+| Manifestação conclusiva em até 90 dias (Ajuste SINIEF 14/2026) | Fica com a pessoa: botão na tela, com confirmação e alerta de prazo |
+| Outro sistema de captura no mesmo CNPJ divide o limite | Mensagem clara na tela; a captura só atrasa, nada se perde |
+
+Segurança (regra do projeto): só são gravadas notas cujo destinatário é uma empresa do
+escritório. Tudo o que chegar para outros CNPJs (por exemplo, pelo autXML do escritório) é
+descartado.
+
+## Fases
+
+1. **Cliente SEFAZ e leitura do XML.** Feita em 06/12/2026.
+   - `app/sefaz/distribuicao.py`: distribuição por NSU e por chave, e evento de ciência assinado
+     no padrão da NF-e.
+   - `app/sefaz/nfe.py`: leitura de `resNFe`, `procNFe`, `resEvento` e `procEventoNFe`.
+   - Testes com respostas simuladas.
+2. **Banco.** Feita em 06/12/2026 (migração `d1e3f5a7b9c2`).
+   - Tabelas `nfe_entrada`, `nfe_evento` e `nfe_sync` (NSU, próxima consulta permitida, situação),
+     criadas por migração.
+   - Liga e desliga por empresa (`empresa.captura_nfe`).
+   - XMLs em `dados/empresas/<cnpj>/nfe/`.
+3. **Captura automática.** Feita em 06/12/2026 (`app/jobs/entradas.py`, agendador ligado no servidor; só roda
+   nas empresas com `captura_nfe`, que ainda não tem tela para ligar).
+   - Job próprio (`jobs/entradas.py`) na fila, com 1 consulta por CNPJ por vez e o relógio da SEFAZ
+     respeitado.
+   - Resumo novo: grava e registra a ciência; o XML completo chega como documento novo na consulta seguinte.
+   - Eventos de cancelamento recalculam a situação da nota pela chave.
+4. **Telas.**
+   - "Notas de entrada" com filtros por período, fornecedor, valor e situação.
+   - DANFE gerado do XML, exportação ZIP e Excel, selo "Ciência registrada pelo Contask".
+   - Na empresa: ligar ou desligar a captura, com aviso quando faltar certificado próprio.
+   - Estados de carregando, vazio e erro; os dois temas.
+5. **Manifestação conclusiva.** Confirmar, desconhecer ou "operação não realizada", com
+   `confirmar()`, e alerta das notas perto dos 90 dias.
+6. **Complementos.**
+   - O envio de XML passa a aceitar NF-e.
+   - Regra no limite do plano.
+   - Termos publicados no site e aceite no cadastro.
+   - API pública, se entrar, com o `conteudoApi.ts` atualizado.
+7. **CT-e** (`CTeDistribuicaoDFe`), pelo mesmo modelo e sem ciência.
+
+## Validação real (fase 0)
+
+06/12/2026: a primeira consulta de leitura com o certificado da CONTELB Serviços voltou 656. O
+CNPJ já é consultado por outro sistema de captura, o que confirma o ponto de convivência entre
+sistemas.
