@@ -72,3 +72,11 @@ Consequências:
   no outro sistema.
 - A ciência e o XML completo ainda não foram testados de ponta a ponta em produção. Isso precisa
   de uma empresa sem outro sistema de captura.
+
+06/12/2026, segunda e terceira empresas (consultas reais, sem 656):
+- Violeta (no servidor, captura ligada): a SEFAZ respondeu 137 a partir do NSU 0. Não há NF-e destinada ao CNPJ nos
+  últimos 90 dias.
+- NAX (instância isolada, fora do servidor): leu até o NSU 1939 e só trouxe 1 evento, uma Confirmação da Operação
+  numa nota emitida pela própria NAX. Nenhuma NF-e de entrada nos últimos 90 dias.
+- Conclusão: a consulta, a paginação e o NSU funcionam em produção. A ciência e o XML completo continuam sem teste
+  real, porque falta uma empresa que tenha recebido NF-e nos últimos 90 dias.
