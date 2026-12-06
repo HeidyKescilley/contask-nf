@@ -20,6 +20,7 @@ from app.core.uso import LimiteTeste, exigir_vaga_empresa
 from app.core.db import sessao
 from app.fiscal.documentos import cnpj_valido, formatar_cnpj, limpar_cnpj, raiz_cnpj
 from app.jobs import acordar_fila
+from app.jobs.entradas import certificado_para
 from app.jobs.fila import enfileirar
 from app.models import (
     BuscaJob, Certificado, DocumentoDfe, Empresa, EventoNota, Nota, SyncEstado,
@@ -82,6 +83,7 @@ def _serializar(db: Session, e: Empresa) -> EmpresaOut:
         acesso=_acesso(e, cert), certificado=_cert_out(cert),
         certificado_extra=_cert_out(db.get(Certificado, e.certificado_extra_id)) if e.is_contabilidade and e.certificado_extra_id else None,
         procuracao_confirmada=procuracao.por_procuracao(e) and cert is not None and e.certificado_procurador_id == cert.id,
+        captura_nfe=bool(e.captura_nfe), captura_nfe_disponivel=certificado_para(db, e) is not None,
         busca=BuscaResumo(situacao=sync.situacao, ultima_busca_em=sync.ultima_busca_em, ultimo_erro=sync.ultimo_erro,
                           tipo_consulta=sync.tipo_consulta, ultimo_nsu=sync.ultimo_nsu or 0, job_pendente=pendente > 0),
         total_notas=total, pendencias=outras + com_erro + sem_nota, criado_em=e.criado_em,

@@ -7,6 +7,7 @@ import { SeloAcesso, SeloBusca, SeloCertificado } from "@/components/selos";
 import { Button } from "@/components/ui/button";
 import { Segmentado } from "@/components/ui/abas";
 import { Aviso, Input } from "@/components/ui/campos";
+import { InterruptorCaptura } from "@/features/entradas/InterruptorCaptura";
 import { api, type Empresa } from "@/lib/api";
 import { nomeExibicao, useContabilidade } from "@/lib/empresas";
 import { formatarDataHora, formatarDoc } from "@/lib/formato";
@@ -96,8 +97,8 @@ export function ListaEmpresas() {
         <>
         <ul className="space-y-2 md:hidden">
           {lista.data.map((e) => (
-            <li key={e.id} className={cn(!e.ativa && "opacity-60")}>
-              <Link to={`/empresas/${e.id}?empresa=${e.id}`} className="block rounded-2xl border border-borda bg-superficie p-4 shadow-1 active:bg-superficie-2">
+            <li key={e.id} className={cn("overflow-hidden rounded-2xl border border-borda bg-superficie shadow-1", !e.ativa && "opacity-60")}>
+              <Link to={`/empresas/${e.id}?empresa=${e.id}`} className="block p-4 active:bg-superficie-2">
                 <div className="flex items-start gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="font-medium leading-snug">{nomeExibicao(e)}</div>
@@ -117,6 +118,10 @@ export function ListaEmpresas() {
                   </span>
                 </div>
               </Link>
+              <div className="flex items-center justify-between border-t border-borda px-4 py-2 text-xs text-texto-2">
+                <span>Captura de NF-e de entrada</span>
+                <InterruptorCaptura e={e} comRotulo />
+              </div>
             </li>
           ))}
         </ul>
@@ -129,6 +134,7 @@ export function ListaEmpresas() {
                 <th className="px-3 py-2.5 font-medium">Certificado</th>
                 <th className="px-3 py-2.5 font-medium">Busca</th>
                 <th className="px-3 py-2.5 font-medium">Última busca</th>
+                <th className="whitespace-nowrap px-3 py-2.5 font-medium">NF-e entrada</th>
                 <th className="px-3 py-2.5 text-right font-medium">Notas</th>
                 <th className="px-4 py-2.5 text-right font-medium">Pendências</th>
               </tr>
@@ -149,6 +155,7 @@ export function ListaEmpresas() {
                   <td className="px-3 py-2.5"><SeloCertificado cert={e.certificado} /></td>
                   <td className="px-3 py-2.5"><SeloBusca situacao={e.busca.situacao} pendente={e.busca.job_pendente} /></td>
                   <td className="px-3 py-2.5 text-texto-2">{formatarDataHora(e.busca.ultima_busca_em)}</td>
+                  <td className="px-3 py-2.5" onClick={(ev) => ev.stopPropagation()}><InterruptorCaptura e={e} /></td>
                   <td className="px-3 py-2.5 text-right font-num tabular-nums">{e.total_notas.toLocaleString("pt-BR")}</td>
                   <td className={cn("px-4 py-2.5 text-right font-num tabular-nums", e.pendencias > 0 ? "text-rejeitada" : "text-texto-2")}>
                     {e.pendencias}

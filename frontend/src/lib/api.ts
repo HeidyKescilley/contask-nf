@@ -102,6 +102,10 @@ export interface Empresa {
   certificado_extra?: Certificado | null;
   /** empresa por procuração: a busca já confirmou qual certificado da contabilidade tem a procuração */
   procuracao_confirmada?: boolean;
+  /** NF-e de entrada: captura ligada nesta empresa */
+  captura_nfe: boolean;
+  /** há certificado e-CNPJ da mesma raiz (a SEFAZ não aceita procuração) */
+  captura_nfe_disponivel: boolean;
   busca: {
     situacao: SituacaoBusca;
     ultima_busca_em: string | null;

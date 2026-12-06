@@ -36,14 +36,14 @@ descartado.
      criadas por migração.
    - Liga e desliga por empresa (`empresa.captura_nfe`).
    - XMLs em `dados/empresas/<cnpj>/nfe/`.
-3. **Captura automática.** Feita em 06/12/2026 (`app/jobs/entradas.py`, agendador ligado no servidor; só roda
-   nas empresas com `captura_nfe`, que ainda não tem tela para ligar).
+3. **Captura automática.** Feita em 06/12/2026 (`app/jobs/entradas.py`, agendador ligado no servidor). Só roda
+   nas empresas escolhidas (`captura_nfe`, desligada por padrão), por causa do limite de consultas da SEFAZ.
    - Job próprio (`jobs/entradas.py`) na fila, com 1 consulta por CNPJ por vez e o relógio da SEFAZ
      respeitado.
    - Resumo novo: grava e registra a ciência; o XML completo chega como documento novo na consulta seguinte.
    - Eventos de cancelamento recalculam a situação da nota pela chave.
 4. **Telas.** Parte feita em 06/12/2026: tela `/entradas` (lista, filtros, situação, XML, prazo da manifestação e
-   o botão de ligar com o aviso da ciência). Falta: DANFE, exportação e o aviso na página da empresa.
+   o botão de ligar com o aviso da ciência). Liga/desliga da captura também na listagem de empresas (direto na linha) e no cadastro da empresa. Falta: DANFE e exportação.
    - "Notas de entrada" com filtros por período, fornecedor, valor e situação.
    - DANFE gerado do XML, exportação ZIP e Excel, selo "Ciência registrada pelo Contask".
    - Na empresa: ligar ou desligar a captura, com aviso quando faltar certificado próprio.

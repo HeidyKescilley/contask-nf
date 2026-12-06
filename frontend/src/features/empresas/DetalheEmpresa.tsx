@@ -10,6 +10,7 @@ import { SeloAcesso, SeloBusca, SeloCertificado } from "@/components/selos";
 import { Button } from "@/components/ui/button";
 import { Aviso, Campo, Input, Select } from "@/components/ui/campos";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { InterruptorCaptura } from "@/features/entradas/InterruptorCaptura";
 import { api, apiForm, type Empresa, type EmpresaCriada } from "@/lib/api";
 import { nomeExibicao, useAtualizarEmpresas, useContabilidade } from "@/lib/empresas";
 import { formatarData, formatarDataHora, formatarDoc, limparCnpj, UFS } from "@/lib/formato";
@@ -69,6 +70,7 @@ function Detalhe({ e }: { e: Empresa }) {
       </Painel>
 
       <FormDados e={e} aoSalvar={atualizar} />
+      <PainelCapturaNfe e={e} />
       <PainelEmissor e={e} aoSalvar={atualizar} />
       {e.is_contabilidade ? <CertContabilidade e={e} aoSalvar={atualizar} /> : <TrocaCertificado e={e} aoSalvar={atualizar} />}
       {!e.is_contabilidade && <ZonaPerigo e={e} aoSalvar={atualizar} />}
@@ -246,6 +248,29 @@ function TrocaCertificado({ e, aoSalvar }: { e: Empresa; aoSalvar: () => void })
           </div>
         </div>
       )}
+    </Painel>
+  );
+}
+
+function PainelCapturaNfe({ e }: { e: Empresa }) {
+  return (
+    <Painel titulo="NF-e de entrada">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="text-sm font-medium">Capturar as NF-e de entrada pela SEFAZ</p>
+          <p className="text-sm text-texto-2">
+            Só as empresas com a captura ligada são consultadas. Ao ligar, o Contask registra a Ciência da Operação em cada
+            NF-e nova para baixar o XML completo. Se outro sistema já captura as NF-e desta empresa, deixe ligado em um só.
+          </p>
+          {!e.captura_nfe_disponivel && (
+            <p className="text-sm text-cancelada">Precisa do certificado e-CNPJ da própria empresa (a SEFAZ não aceita procuração).</p>
+          )}
+          {e.captura_nfe && (
+            <Link to={`/entradas?empresa=${e.id}`} className="inline-block text-sm font-medium text-destaque hover:underline">Ver as NF-e de entrada</Link>
+          )}
+        </div>
+        <InterruptorCaptura e={e} comRotulo />
+      </div>
     </Painel>
   );
 }

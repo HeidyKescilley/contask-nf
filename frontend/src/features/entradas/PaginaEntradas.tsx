@@ -4,9 +4,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { toast } from "sonner";
 import { Copiar } from "@/components/Copiar";
-import { confirmar } from "@/components/confirmar";
 import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
 import { Selo } from "@/components/selos";
 import { Button } from "@/components/ui/button";
@@ -14,7 +12,7 @@ import { Segmentado } from "@/components/ui/abas";
 import { Input } from "@/components/ui/campos";
 import { Dica } from "@/components/ui/tooltip";
 import { useEmpresaSelecionada } from "@/lib/empresas";
-import { useCaptura, useEntradas, useMudarCaptura, type Captura, type NotaEntrada } from "@/lib/entradas";
+import { useAlternarCaptura, useCaptura, useEntradas, type Captura, type NotaEntrada } from "@/lib/entradas";
 import { formatarDataHora, formatarDoc } from "@/lib/formato";
 import { dataHoraXml, moeda, periodo } from "@/lib/notas";
 import { CONTRATE, useTesteGratis } from "@/lib/sessao";
@@ -147,27 +145,10 @@ const SITUACAO_CAPTURA: Record<Captura["situacao"], [("ok" | "alerta" | "erro" |
 function PainelCaptura({ empresaId, captura, carregando, erro, tentarDeNovo }: {
   empresaId: number; captura?: Captura; carregando: boolean; erro: string | null; tentarDeNovo: () => void;
 }) {
-  const mudar = useMudarCaptura(empresaId);
+  const { alternar, pendente } = useAlternarCaptura(empresaId);
   if (carregando) return <Esqueleto className="mb-4 h-24 w-full rounded-2xl" />;
   if (erro) return <div className="mb-4"><EstadoErro mensagem={erro} tentarDeNovo={tentarDeNovo} /></div>;
   if (!captura) return null;
-
-  const ligar = () => void confirmar({
-    titulo: "Ligar a captura de NF-e de entrada?",
-    mensagem: "A SEFAZ só libera o XML completo depois da Ciência da Operação. O Contask registra essa ciência sozinho, " +
-      "em nome da empresa, em cada NF-e nova. A ciência não confirma nem recusa a compra. A confirmação, o desconhecimento " +
-      "ou a operação não realizada continuam com a empresa, em até 90 dias da autorização (sem isso, a operação é " +
-      "considerada confirmada). Você declara ter poderes para autorizar isso em nome da empresa (Termos de Uso, seção 5).",
-    acao: "Ligar e registrar a ciência",
-  }).then((sim) => sim && mudar.mutate(true, {
-    onSuccess: () => toast.success("Captura ligada. A primeira consulta sai em alguns minutos."),
-    onError: (e) => toast.error((e as Error).message),
-  }));
-  const desligar = () => void confirmar({
-    titulo: "Desligar a captura?",
-    mensagem: "Nenhuma consulta nem ciência nova será feita para esta empresa. As notas já capturadas continuam aqui.",
-    acao: "Desligar", perigo: true,
-  }).then((sim) => sim && mudar.mutate(false, { onError: (e) => toast.error((e as Error).message) }));
 
   const [tom, icone, texto] = captura.ligada ? SITUACAO_CAPTURA[captura.situacao] : ["neutro", CircleDashed, "Desligada"] as const;
   return (
@@ -199,9 +180,9 @@ function PainelCaptura({ empresaId, captura, carregando, erro, tentarDeNovo }: {
             </p>
           )}
         </div>
-        <Button variante={captura.ligada ? "secundario" : "primario"} disabled={mudar.isPending || (!captura.ligada && !captura.certificado.ok)}
-          onClick={captura.ligada ? desligar : ligar} className="shrink-0">
-          {mudar.isPending ? <Loader2 className="animate-spin" /> : <Power />}
+        <Button variante={captura.ligada ? "secundario" : "primario"} disabled={pendente || (!captura.ligada && !captura.certificado.ok)}
+          onClick={() => void alternar(!captura.ligada)} className="shrink-0">
+          {pendente ? <Loader2 className="animate-spin" /> : <Power />}
           {captura.ligada ? "Desligar" : "Ligar captura"}
         </Button>
       </div>

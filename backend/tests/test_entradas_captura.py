@@ -223,6 +223,16 @@ def test_api_liga_captura_so_com_certificado_da_empresa(base, cliente):
     assert cliente.get(f"/api/empresas/{base[C3]}/entradas/captura").json()["situacao"] == "nunca"
 
 
+def test_listagem_de_empresas_mostra_a_captura(base, cliente):
+    """A listagem traz se a captura está ligada e se dá para ligar (certificado da mesma raiz)."""
+    _ligar(base[C3])
+    por_id = {e["id"]: e for e in cliente.get("/api/empresas").json()}
+    assert por_id[base[C3]]["captura_nfe"] and por_id[base[C3]]["captura_nfe_disponivel"]
+    assert not por_id[base[C1]]["captura_nfe"] and not por_id[base[C1]]["captura_nfe_disponivel"]
+    cliente.put(f"/api/empresas/{base[C3]}/entradas/captura", json={"ligar": False})
+    assert not cliente.get(f"/api/empresas/{base[C3]}").json()["captura_nfe"]
+
+
 def test_api_lista_detalhe_xml_e_isolamento(base, cliente):
     s, rel = SefazSimulada(), Relogio()
     _ligar(base[C3])

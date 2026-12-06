@@ -1,4 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { confirmar } from "@/components/confirmar";
 import { api } from "./api";
 
 export type SituacaoEntrada = "autorizada" | "cancelada" | "denegada";
@@ -78,6 +80,37 @@ export function useMudarCaptura(empresaId: number | undefined) {
   return useMutation({
     mutationFn: (ligar: boolean) =>
       api<Captura>(`/api/empresas/${empresaId}/entradas/captura`, { method: "PUT", body: JSON.stringify({ ligar }) }),
-    onSuccess: (c) => qc.setQueryData(["entradas-captura", empresaId], c),
+    onSuccess: (c) => {
+      qc.setQueryData(["entradas-captura", empresaId], c);
+      qc.invalidateQueries({ queryKey: ["empresas"] });
+      qc.invalidateQueries({ queryKey: ["empresa", empresaId] });
+    },
   });
+}
+
+/** Liga ou desliga a captura pedindo confirmação. Ao ligar, a pessoa aceita a Ciência da Operação automática. */
+export function useAlternarCaptura(empresaId: number | undefined) {
+  const mudar = useMudarCaptura(empresaId);
+  const alternar = async (ligar: boolean, nome?: string) => {
+    const sim = await confirmar(ligar ? {
+      titulo: nome ? `Ligar a captura de NF-e de ${nome}?` : "Ligar a captura de NF-e de entrada?",
+      mensagem: "A SEFAZ só libera o XML completo depois da Ciência da Operação. O Contask registra essa ciência sozinho, " +
+        "em nome da empresa, em cada NF-e nova. A ciência não confirma nem recusa a compra. A confirmação, o desconhecimento " +
+        "ou a operação não realizada continuam com a empresa, em até 90 dias da autorização (sem isso, a operação é " +
+        "considerada confirmada). Se outro sistema já captura as NF-e desta empresa, desligue a captura nele: a SEFAZ " +
+        "limita as consultas por CNPJ e os dois se atrapalham. Você declara ter poderes para autorizar isso em nome da " +
+        "empresa (Termos de Uso, seção 5).",
+      acao: "Ligar e registrar a ciência",
+    } : {
+      titulo: nome ? `Desligar a captura de ${nome}?` : "Desligar a captura?",
+      mensagem: "Nenhuma consulta nem ciência nova será feita para esta empresa. As notas já capturadas continuam no Contask.",
+      acao: "Desligar", perigo: true,
+    });
+    if (!sim) return;
+    mudar.mutate(ligar, {
+      onSuccess: () => toast.success(ligar ? "Captura ligada. A primeira consulta sai em alguns minutos." : "Captura desligada."),
+      onError: (e) => toast.error((e as Error).message),
+    });
+  };
+  return { alternar, pendente: mudar.isPending };
 }

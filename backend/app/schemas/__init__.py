@@ -43,6 +43,9 @@ class EmpresaOut(BaseModel):
     certificado_extra: CertificadoOut | None = None
     # Empresa por procuração: a busca já confirmou qual certificado da contabilidade tem a procuração
     procuracao_confirmada: bool = False
+    # NF-e de entrada: captura ligada e se há certificado da mesma raiz (a SEFAZ não aceita procuração)
+    captura_nfe: bool = False
+    captura_nfe_disponivel: bool = False
     busca: BuscaResumo
     total_notas: int
     pendencias: int
