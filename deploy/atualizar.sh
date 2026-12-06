@@ -25,6 +25,6 @@ subir_app
 esperar_saude
 docker image prune -f >/dev/null
 
-# O site de vendas é lido direto da pasta site/; só o Caddyfile precisa ser recopiado
-cp "$CODIGO/deploy/Caddyfile" "$BASE/caddy/Caddyfile" && recarregar_caddy
+# O site de vendas é lido direto da pasta site/; só os sites do Contask na borda são republicados
+publicar_na_borda
 echo "Atualização concluída: $(git -C "$CODIGO" log --oneline -1)"

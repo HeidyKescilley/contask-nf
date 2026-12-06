@@ -3,9 +3,13 @@
 Uma instância só atende todos os escritórios. Cada escritório vê só os próprios dados, e o escritório vem do login.
 
 ```
-Internet ──443──> Caddy (HTTPS automático) ─┬─> site de vendas   https://<dominio>  (o www redireciona)
-                                            └─> contask-app      https://app.<dominio>
+Internet ──443──> borda-caddy (HTTPS automático) ─┬─> site de vendas   https://<dominio>  (o www redireciona)
+                                                  └─> contask-app      https://app.<dominio>
 ```
+
+A VPS também recebe outros projetos (Contouch). Por isso o Caddy é uma **borda** compartilhada em `/opt/borda`, que
+não pertence ao Contask: o Contask só publica `deploy/contask.caddy` nela (o `atualizar.sh` faz isso) e fica na própria
+rede Docker (`contask`). Regras de isolamento e como outro projeto entra: `deploy/borda/LEIA-ME.md`.
 
 - **Contas e teste grátis:** o teste vem do formulário do site (`/30-dias-gratis/`). Cada pedido vira um lead (painel **Leads**, só para administradores), a conta de teste é criada na hora com `LEAD_TESTE_DIAS` dias (padrão 30) e tudo liberado (`TESTE_COMPLETO=true`), e o acesso vai por e-mail com senha provisória. No fim do teste o acesso trava até o escritório virar "ativo" no **painel de Administração**. O Caddy repassa só `/api/publico/*` do domínio do site para o sistema; no máximo 3 pedidos por IP por hora. O cadastro pela tela (`/cadastrar`) fica fechado (`CADASTRO=fechado`); com `CADASTRO=aberto` ele também cria contas de teste (`CADASTRO_TESTE_DIAS`). A administração é um ambiente separado do sistema, em `https://app.<dominio>/admin`, com login próprio (sessão de 12 horas, cookie `contask_admin`): a sessão do sistema não abre a administração, e vice-versa. Só entra quem é administrador do sistema. Esse papel vem do servidor (`contask.sh usuario admin <email>`, SSH só com chave: Heidy e Vit) ou de **Administração > Administradores**, que cria usuários só da administração: sem escritório, trocam a senha inicial no primeiro acesso e nunca entram no sistema.
 - **E-mail do sistema:** caixa `notas@<domínio>` da Hostinger (`smtp.hostinger.com`, porta 465, SSL; troque em `contask.conf` com `SMTP_HOST`, `SMTP_PORTA` e `EMAIL_REMETENTE`). A senha da caixa fica só em `segredos/email.env` (`CONTASK_SMTP_SENHA=...`, dono root, permissão 600) e entra no sistema na reinicialização. Sem ela, as contas são criadas, mas o acesso não sai: o painel Leads avisa e permite reenviar depois. A mesma caixa envia as NFS-e por e-mail (DANFSe em PDF + XML): pelo botão **Enviar por e-mail** de qualquer nota e, na nota recorrente, assim que ela é autorizada. Limites: 5 destinatários por envio e 200 envios por escritório em 24 horas. A mesma caixa faz o **envio mensal dos XMLs** (Desenvolvedor > Envio mensal): no dia 1º, a partir das 7h, um ZIP com as NFS-e de produção do mês anterior de cada empresa que ligou o envio.
@@ -70,7 +74,7 @@ O script:
 - instala Docker, firewall (só 22, 80 e 443), fail2ban, swap de 2 GB e atualizações automáticas de segurança;
 - desliga o login por senha no SSH, se já houver chave cadastrada;
 - gera a chave-mestra em `/opt/contask/segredos/chave.env` (só root lê);
-- gera a imagem, sobe o sistema e o Caddy e agenda o backup diário.
+- gera a imagem, sobe o sistema, instala a borda (se ainda não existir) com os sites do Contask e agenda o backup diário.
 
 **Guarde a chave-mestra** no gerenciador de senhas: `cat /opt/contask/segredos/chave.env`. Sem ela, os certificados salvos não abrem.
 

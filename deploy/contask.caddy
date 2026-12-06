@@ -1,0 +1,48 @@
+# Sites do Contask NF na borda da VPS (/opt/borda/sites/contask.caddy).
+# O atualizar.sh troca __DOMINIO_BASE__ e __SUBDOMINIO__ pelos valores de contask.conf antes de copiar.
+#   https://__DOMINIO_BASE__               site de vendas (pasta site/); o www redireciona para ele
+#   https://__SUBDOMINIO__.__DOMINIO_BASE__  o sistema (todos os escritórios)
+# Os nomes de snippet são globais na borda: use sempre o prefixo contask_.
+
+(contask_seguranca) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
+
+__DOMINIO_BASE__ {
+	encode zstd gzip
+	import contask_seguranca
+	# Formulário de teste grátis: o site chama o sistema no próprio domínio (sem CORS); só esta rota passa
+	handle /api/publico/* {
+		request_body {
+			max_size 16KB
+		}
+		reverse_proxy contask-app:8765 {
+			header_up Host __SUBDOMINIO__.__DOMINIO_BASE__
+		}
+	}
+	handle {
+		root * /srv/contask/site
+		file_server
+	}
+}
+
+www.__DOMINIO_BASE__ {
+	redir https://__DOMINIO_BASE__{uri} permanent
+}
+
+__SUBDOMINIO__.__DOMINIO_BASE__ {
+	encode zstd gzip
+	import contask_seguranca
+	# O sistema fica fora do Google: só o site de vendas é indexado
+	header X-Robots-Tag "noindex, nofollow"
+	# Uploads de certificado e importações: limite folgado, mas finito
+	request_body {
+		max_size 20MB
+	}
+	reverse_proxy contask-app:8765
+}

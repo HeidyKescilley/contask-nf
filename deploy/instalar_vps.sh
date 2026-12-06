@@ -44,10 +44,9 @@ if ! swapon --show | grep -q /swapfile; then
 fi
 
 echo "==> Pastas"
-mkdir -p "$DADOS" "$BACKUPS" "$SEGREDOS" "$BASE/caddy/data" "$BASE/caddy/config"
+mkdir -p "$DADOS" "$BACKUPS" "$SEGREDOS"
 chown 1000:1000 "$DADOS" "$BACKUPS"
 chmod 700 "$DADOS" "$BACKUPS" "$SEGREDOS"
-cp "$CODIGO/deploy/Caddyfile" "$BASE/caddy/Caddyfile"
 if [ ! -f "$CONF" ]; then
   cat > "$CONF" <<EOF
 # Configuração do servidor do Contask NF (sem segredos)
@@ -87,15 +86,19 @@ subir_danfse
 subir_app
 esperar_saude
 
-echo "==> Caddy (HTTPS)"
-docker rm -f contask-caddy >/dev/null 2>&1 || true
-docker run -d --name contask-caddy --restart unless-stopped --network "$REDE" \
-  -p 80:80 -p 443:443 -p 443:443/udp \
-  -e ACME_EMAIL="$ACME_EMAIL" -e DOMINIO_BASE="$DOMINIO_BASE" -e SUBDOMINIO="$SUBDOMINIO" \
-  -v "$CODIGO/site:/srv/site:ro" -v "$BASE/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \
-  -v "$BASE/caddy/data:/data" -v "$BASE/caddy/config:/config" \
-  --log-opt max-size=10m --log-opt max-file=3 \
-  caddy:2.10 >/dev/null
+echo "==> Borda (Caddy compartilhado da VPS, HTTPS)"
+if [ ! -f "$BORDA/borda.conf" ]; then
+  mkdir -p "$BORDA/sites"
+  cp "$CODIGO/deploy/borda/borda.sh" "$CODIGO/deploy/borda/Caddyfile" "$BORDA/"
+  printf 'ACME_EMAIL=%s
+REDES="%s"
+ESTATICOS="%s"
+' "$ACME_EMAIL" "$REDE" "$CODIGO/site:/srv/contask/site" > "$BORDA/borda.conf"
+  sed -e "s/__DOMINIO_BASE__/$DOMINIO_BASE/g" -e "s/__SUBDOMINIO__/$SUBDOMINIO/g" "$CODIGO/deploy/contask.caddy" > "$BORDA/sites/contask.caddy"
+  bash "$BORDA/borda.sh" subir
+else
+  publicar_na_borda
+fi
 
 echo "==> Backup diário às 03:30"
 cat > /etc/cron.d/contask-backup <<EOF

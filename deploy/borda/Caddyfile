@@ -1,0 +1,8 @@
+# Borda da VPS: o único processo nas portas 80/443 (HTTPS automático pelo Let's Encrypt).
+# Não pertence a nenhum projeto. Cada projeto publica o próprio arquivo em /opt/borda/sites/<projeto>.caddy
+# e só alcança os contêineres da própria rede Docker.
+{
+	email {$ACME_EMAIL}
+}
+
+import /etc/caddy/sites/*.caddy

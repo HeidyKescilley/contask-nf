@@ -81,6 +81,19 @@ contas() {
   docker exec -w /app/backend "$CONTEINER" python -m app.tools.usuarios "$@"
 }
 
-recarregar_caddy() {
-  docker exec contask-caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+# A borda (Caddy compartilhado da VPS, /opt/borda) não pertence ao Contask: aqui só publicamos o nosso arquivo
+# de sites nela. Se a configuração nova não validar, o arquivo anterior volta e nada é recarregado.
+BORDA=/opt/borda
+publicar_na_borda() {
+  carregar_conf
+  [ -f "$BORDA/borda.sh" ] || erro "$BORDA/borda.sh não existe. Instale a borda (deploy/borda/LEIA-ME.md)."
+  local destino="$BORDA/sites/contask.caddy"
+  [ -f "$destino" ] && cp "$destino" "$destino.anterior"
+  sed -e "s/__DOMINIO_BASE__/$DOMINIO_BASE/g" -e "s/__SUBDOMINIO__/$SUBDOMINIO/g" "$CODIGO/deploy/contask.caddy" > "$destino.novo"
+  mv "$destino.novo" "$destino"
+  if ! bash "$BORDA/borda.sh" recarregar; then
+    [ -f "$destino.anterior" ] && mv "$destino.anterior" "$destino"
+    erro "a configuração do Contask na borda não validou; a anterior foi mantida."
+  fi
+  rm -f "$destino.anterior"
 }
