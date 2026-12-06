@@ -213,3 +213,38 @@ def test_agendador_roda_so_as_empresas_ligadas(base):
     ag = entradas.Agendador(nova_sessao, s.fabrica)
     assert ag.rodada() == 1
     assert {doc for doc, _ in s.chamadas} == {C3}
+
+
+def test_api_liga_captura_so_com_certificado_da_empresa(base, cliente):
+    r = cliente.put(f"/api/empresas/{base[C1]}/entradas/captura", json={"ligar": True})
+    assert r.status_code == 422 and "Procuração não vale" in r.json()["detail"]
+    r = cliente.put(f"/api/empresas/{base[C3]}/entradas/captura", json={"ligar": True})
+    assert r.status_code == 200 and r.json()["ligada"] and r.json()["certificado"]["ok"]
+    assert cliente.get(f"/api/empresas/{base[C3]}/entradas/captura").json()["situacao"] == "nunca"
+
+
+def test_api_lista_detalhe_xml_e_isolamento(base, cliente):
+    s, rel = SefazSimulada(), Relogio()
+    _ligar(base[C3])
+    s.publicar(C3, "resNFe_v1.01.xsd", res_nfe(chave(40)))
+    _rodar(s, base[C3], rel)
+    d = cliente.get(f"/api/empresas/{base[C3]}/entradas").json()
+    assert d["total"] == 1 and d["totais"]["sem_xml"] == 1
+    item = d["itens"][0]
+    assert item["manifestacao"] == "210210" and item["ciencia_em"] and item["dias_para_prazo"] is not None
+    assert cliente.get(f"/api/empresas/{base[C3]}/entradas", params={"q": "Fornecedor"}).json()["total"] == 1
+    assert cliente.get(f"/api/empresas/{base[C3]}/entradas", params={"q": "100,00"}).json()["total"] == 1
+    assert cliente.get(f"/api/empresas/{base[C3]}/entradas", params={"situacao": "cancelada"}).json()["total"] == 0
+    det = cliente.get(f"/api/entradas/{item['id']}").json()
+    assert [e["origem"] for e in det["eventos"]] == ["contask"]
+    x = cliente.get(f"/api/entradas/{item['id']}/xml")
+    assert x.status_code == 200 and b"resNFe" in x.content
+
+    # Outro escritório não enxerga a nota nem a empresa
+    cliente.post("/api/auth/sair")
+    r = cliente.post("/api/auth/cadastrar", json={"nome": "Outro", "email": "outro@contask.local", "senha": "Senha-Forte-123"})
+    assert r.status_code == 201, r.text
+    assert cliente.get(f"/api/entradas/{item['id']}").status_code == 404
+    assert cliente.get(f"/api/entradas/{item['id']}/xml").status_code == 404
+    assert cliente.get(f"/api/empresas/{base[C3]}/entradas").status_code == 404
+    assert cliente.put(f"/api/empresas/{base[C3]}/entradas/captura", json={"ligar": False}).status_code == 404

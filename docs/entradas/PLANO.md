@@ -42,7 +42,8 @@ descartado.
      respeitado.
    - Resumo novo: grava e registra a ciência; o XML completo chega como documento novo na consulta seguinte.
    - Eventos de cancelamento recalculam a situação da nota pela chave.
-4. **Telas.**
+4. **Telas.** Parte feita em 06/12/2026: tela `/entradas` (lista, filtros, situação, XML, prazo da manifestação e
+   o botão de ligar com o aviso da ciência). Falta: DANFE, exportação e o aviso na página da empresa.
    - "Notas de entrada" com filtros por período, fornecedor, valor e situação.
    - DANFE gerado do XML, exportação ZIP e Excel, selo "Ciência registrada pelo Contask".
    - Na empresa: ligar ou desligar a captura, com aviso quando faltar certificado próprio.

@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api import (
     acessos, admin, admin_assistente, admin_erros, assistente, auth, buscas, dashboard, desenvolvedor, emissor,
-    emissor_notas, empresas, exportacoes, importacao, importacao_xml, leads, mcp, monitoramento, notas, publica, sistema, uso,
+    emissor_notas, empresas, entradas, exportacoes, importacao, importacao_xml, leads, mcp, monitoramento, notas, publica, sistema, uso,
 )
 from app.core import cripto
 from app.core.config import config
@@ -74,9 +74,9 @@ async def lifespan(_app: FastAPI):
     ent = None
     if cfg.fila_ativa:
         from app.core.db import nova_sessao
-        from app.jobs import entradas
+        from app.jobs import entradas as captura_entradas
 
-        ent = entradas.Agendador(nova_sessao, entradas.fabrica_padrao(cfg.entradas_ambiente),
+        ent = captura_entradas.Agendador(nova_sessao, captura_entradas.fabrica_padrao(cfg.entradas_ambiente),
                                  intervalo_min=cfg.entradas_intervalo_min)
         ent.iniciar()
     mon = None
@@ -118,6 +118,7 @@ def criar_app() -> FastAPI:
     app.include_router(uso.router)
     app.include_router(sistema.router)
     app.include_router(empresas.router)
+    app.include_router(entradas.router)
     app.include_router(buscas.router)
     app.include_router(importacao_xml.router)
     app.include_router(notas.router)
