@@ -10,6 +10,7 @@ export function Notificacoes() {
     <Toaster
       theme={escuro ? "dark" : "light"}
       position={celular ? "top-center" : "bottom-right"}
+      offset={celular ? undefined : { bottom: 88, right: 24 }} // acima do botão do assistente
       richColors
       closeButton
       duration={6000}

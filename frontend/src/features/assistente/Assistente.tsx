@@ -11,10 +11,13 @@ import { formatarDataHora } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 import { useEstadoAssistente } from "./estado";
 
-interface Conversa { id: number; titulo: string; atualizado_em: string }
+export interface Conversa { id: number; titulo: string; atualizado_em: string }
 interface NotaAnexa { nota_id: number; numero_nfse: string | null }
 interface Mensagem { id: number; papel: "usuario" | "assistente" | "resumo" | "aviso"; texto: string; dados: { notas?: NotaAnexa[] } | null; criado_em: string }
 interface ConversaCompleta extends Conversa { mensagens: Mensagem[] }
+
+export const AVISO_ASSISTENTE = "Este assistente foi criado para emitir e cancelar notas fiscais e tirar algumas dúvidas básicas. " +
+  "Ele não substitui a consulta ao seu contador.";
 
 const SUGESTOES = ["Quais empresas posso emitir?", "Emitir uma nota de R$ 1.500,00", "Mostre as últimas notas emitidas"];
 
@@ -83,7 +86,7 @@ export function Assistente() {
   );
 }
 
-function Chat({ id }: { id: number }) {
+export function Chat({ id, compacto }: { id: number; compacto?: boolean }) {
   const qc = useQueryClient();
   const chave = ["assistente", "conversa", id];
   const q = useQuery({ queryKey: chave, queryFn: () => api<ConversaCompleta>(`/api/assistente/conversas/${id}`) });
@@ -103,12 +106,14 @@ function Chat({ id }: { id: number }) {
   const tecla = (ev: KeyboardEvent<HTMLTextAreaElement>) => { if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); mandar(texto); } };
   const msgs = q.data?.mensagens ?? [];
   return (
-    <section className="flex min-h-[28rem] flex-col rounded-xl border border-borda bg-superficie shadow-1 lg:h-[calc(100dvh-13rem)]" aria-label="Conversa">
+    <section aria-label="Conversa" className={compacto ? "flex min-h-0 flex-1 flex-col"
+      : "flex min-h-[28rem] flex-col rounded-xl border border-borda bg-superficie shadow-1 lg:h-[calc(100dvh-13rem)]"}>
       <div className="flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
         {q.isLoading ? <Esqueleto className="h-40" />
           : q.isError ? <EstadoErro mensagem={(q.error as Error).message} tentarDeNovo={() => q.refetch()} />
           : !msgs.length && !pendente ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
+              <p className="max-w-md rounded-xl border border-borda bg-fundo px-4 py-3 text-xs leading-relaxed text-texto-2">{AVISO_ASSISTENTE}</p>
               <p className="text-sm text-texto-2">O que você quer fazer?</p>
               <div className="flex flex-wrap justify-center gap-2">
                 {SUGESTOES.map((s) => <Button key={s} tamanho="pequeno" onClick={() => mandar(s)}>{s}</Button>)}
@@ -125,7 +130,7 @@ function Chat({ id }: { id: number }) {
       </div>
       <form onSubmit={aoEnviar} className="flex items-end gap-2 border-t border-borda p-3">
         <textarea value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={tecla} rows={2} maxLength={2000}
-          placeholder="Escreva sua mensagem (Enter envia, Shift+Enter quebra a linha)" aria-label="Mensagem"
+          placeholder={compacto ? "Escreva sua mensagem" : "Escreva sua mensagem (Enter envia, Shift+Enter quebra a linha)"} aria-label="Mensagem"
           className={cn(estiloCampo, "h-auto min-h-[2.75rem] resize-none py-2")} disabled={enviar.isPending} />
         <Button type="submit" variante="primario" tamanho="icone" aria-label="Enviar" disabled={enviar.isPending || !texto.trim()}>
           {enviar.isPending ? <Loader2 className="animate-spin" /> : <SendHorizontal />}

@@ -12,6 +12,7 @@ import { BarraInferior } from "./BarraInferior";
 import { BarraLateral } from "./BarraLateral";
 import { TemaNaGaveta } from "./MenuTema";
 import { BotaoSuporte } from "./Suporte";
+import { AssistenteFlutuante } from "@/features/assistente/Flutuante";
 import { Topo } from "./Topo";
 
 const CHAVE = "contask-menu-recolhido";
@@ -112,6 +113,7 @@ function EstruturaInterna() {
         {medido && <PesquisaNoApp />}
       </div>
       <BarraInferior abrirMenu={() => setMenuAberto(true)} />
+      <AssistenteFlutuante />
     </div>
   );
 }
