@@ -232,32 +232,65 @@ def test_envio_mensal_tenta_de_novo_e_desiste(cliente, sefin, caixa):
         assert envio_mensal.processar(db, date(2030, 2, 1)) == 1  # mês seguinte: tenta de novo do zero
 
 
-def test_api_so_emite_com_o_certificado_da_propria_empresa(cliente, sefin):
-    from tests.certs import criar_pfx
-    from tests.test_empresas import CONTAB, SENHA, _contabilidade, _empresa
+def _empresa_por_procuracao(cliente):
+    from tests.test_empresas import _contabilidade, _empresa
     assert _contabilidade(cliente).status_code == 200
-    # Empresa por procuração: o certificado é do contador
     e = _empresa(cliente, dados_brasilapi='{"opcao_pelo_simples": true, "codigo_municipio_ibge": 5300108}').json()["empresa"]
     cliente.put("/api/emissor/empresas/emissao", json={"empresa_ids": [e["id"]], "emite": True})
     s = cliente.post(f"/api/emissor/empresas/{e['id']}/servicos",
                      json={"descricao": "Honorários", "ctribnac": "171901", "cnbs": "113022100"}).json()
     _padrao(cliente, e, s)
+    return e
+
+
+def test_procuracao_na_homologacao_e_certificado_proprio(cliente, sefin):
+    from tests.certs import criar_pfx
+    from tests.test_empresas import CONTAB, SENHA
+    e = _empresa_por_procuracao(cliente)
     h = _h(_chave(cliente))
     corpo = {"valor": 10, "tomador": {"documento": CONTAB, "nome": "Tomador"}}
+    # Procuração vale na API, mas a homologação da Sefin não reconhece procuração (E0718)
     conta = cliente.get("/api/v1/conta", headers=h).json()["empresas"][0]
-    assert conta["certificado"] is None and not conta["pronta"] and "procuração" in conta["pendencias"][-1]
+    assert conta["certificado"]["procuracao"] is True and not conta["pronta"]
+    assert any("E0718" in p for p in conta["pendencias"])
     r = cliente.post("/api/v1/nfse", json=corpo, headers=h)
-    assert r.status_code == 409 and "própria empresa" in r.json()["detail"] and not sefin.recebidas
-    assert cliente.get("/api/desenvolvedor/empresas").json()[0]["certificado"] is None
-    # Certificado do contador (outra raiz) não serve
+    assert r.status_code == 422 and "E0718" in r.json()["detail"] and not sefin.recebidas
+    assert cliente.get("/api/desenvolvedor/empresas").json()[0]["certificado"]["procuracao"] is True
+    # Certificado do contador (outra raiz) não entra como certificado próprio
     url = f"/api/desenvolvedor/empresas/{e['id']}/certificado"
     r = cliente.put(url, data={"senha": SENHA}, files={"arquivo": ("c.pfx", criar_pfx("CONTAB", cnpj=CONTAB), "application/x-pkcs12")})
     assert r.status_code == 422 and "própria empresa" in r.json()["detail"]
-    # O e-CNPJ da própria empresa passa a emitir
+    # Com o e-CNPJ da própria empresa, a homologação também emite
     r = cliente.put(url, data={"senha": SENHA}, files={"arquivo": ("e.pfx", criar_pfx("CLIENTE", cnpj=e["cnpj"]), "application/x-pkcs12")})
-    assert r.status_code == 200 and r.json()["titular_doc"] == e["cnpj"]
+    assert r.status_code == 200 and r.json()["titular_doc"] == e["cnpj"] and r.json()["procuracao"] is False
     r = cliente.post("/api/v1/nfse", json=corpo, headers=h)
     assert r.status_code == 201, r.text
+
+
+def test_procuracao_emite_e_cancela_em_producao(cliente, sefin, monkeypatch):
+    from lxml import etree
+    from app.core import config as cfgmod
+    from tests.test_empresas import CONTAB
+    e = _empresa_por_procuracao(cliente)
+    monkeypatch.setenv("CONTASK_EMISSOR_PRODUCAO", "true")
+    cfgmod.config.cache_clear()
+    try:
+        cliente.put(f"/api/emissor/empresas/{e['id']}/producao", json={"liberada": True})
+        h = _h(_chave(cliente))
+        conta = cliente.get("/api/v1/conta", headers=h).json()["empresas"][0]
+        assert conta["pronta"] and conta["pendencias"] == [] and conta["certificado"]["procuracao"] is True
+        r = cliente.post("/api/v1/nfse", json={"valor": 10, "tomador": {"documento": CONTAB, "nome": "Tomador"}}, headers=h)
+        assert r.status_code == 201, r.text
+        n = r.json()
+        assert n["ambiente"] == "producao" and n["situacao"] == "autorizada"
+        r = cliente.post(f"/api/v1/nfse/{n['id']}/cancelamento", headers=h,
+                         json={"motivo": "1", "justificativa": "Valor informado errado na nota"})
+        assert r.status_code == 200 and r.json()["situacao"] == "cancelada", r.text
+        ped = etree.fromstring(sefin.pedidos_evento[-1])  # autor = prestador, assinado pelo procurador
+        assert ped.find("{http://www.sped.fazenda.gov.br/nfse}infPedReg/{http://www.sped.fazenda.gov.br/nfse}CNPJAutor").text == e["cnpj"]
+    finally:
+        monkeypatch.setenv("CONTASK_EMISSOR_PRODUCAO", "false")
+        cfgmod.config.cache_clear()
 
 
 def test_toda_rota_publica_esta_na_documentacao():

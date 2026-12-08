@@ -209,18 +209,23 @@ def _empresa_out(db: Session, e: Empresa, ctx: Contexto) -> dict:
     item = _item_empresa(db, e)
     pad = db.get(ApiEmpresa, e.id)
     serv = db.get(ServicoEmissor, pad.servico_id) if pad and pad.servico_id else None
-    from app.api.emissor import certificado_proprio
+    from app.api.emissor import certificado_emissor, emite_por_procuracao
     from app.core.certificados import situacao_validade
-    amb = RESTRITA if ctx.ambiente == "homologacao" else ambiente_empresa(config_prestador(db, e))
-    cert = certificado_proprio(db, e)
-    pendencias = list(item["pendencias"])
-    if cert is None:  # procuração do contador não vale na API
+    from app.emissor.motor import ISSNET_DF, canal
+    cfg = config_prestador(db, e)
+    amb = RESTRITA if ctx.ambiente == "homologacao" else ambiente_empresa(cfg)
+    cert = certificado_emissor(db, e)
+    procuracao = cert is not None and emite_por_procuracao(db, e)
+    pendencias = [p for p in item["pendencias"] if "E0718" not in p]  # recalculada abaixo pelo ambiente da chave
+    if cert is None:
         pendencias = [p for p in pendencias if "certificado" not in p.lower()] + [MSG_CERTIFICADO]
+    elif procuracao and amb == RESTRITA and canal(cfg) != ISSNET_DF:
+        pendencias.append(MSG_PROCURACAO_HOMOLOGACAO)
     return {
         "cnpj": e.cnpj, "razao_social": e.razao_social, "nome_fantasia": e.nome_fantasia,
         "ambiente": "producao" if amb == PRODUCAO else "homologacao",
-        "pronta": item["pronta"] and cert is not None, "pendencias": pendencias,
-        "certificado": {"titular": cert.titular_nome, "validade": cert.validade,
+        "pronta": not pendencias, "pendencias": pendencias,
+        "certificado": {"titular": cert.titular_nome, "validade": cert.validade, "procuracao": procuracao,
                         "situacao": situacao_validade(cert.validade)} if cert else None,
         "padroes": {
             "servico": _servico_out(serv, True) if serv and serv.ativo else None,
@@ -238,13 +243,16 @@ def _servico_out(s: ServicoEmissor, padrao: bool) -> dict:
 # Resolução: empresa, serviço e tomador (o que falta vem dos padrões e dos cadastros)
 # ---------------------------------------------------------------------------
 
-MSG_CERTIFICADO = ("A API emite só com o certificado A1 da própria empresa (e-CNPJ do mesmo CNPJ), nunca por procuração "
-                   "do contador. Envie o certificado em Desenvolvedor > Certificado digital.")
+MSG_CERTIFICADO = ("A empresa está sem certificado para assinar as notas. Envie o e-CNPJ A1 dela em Desenvolvedor > "
+                   "Certificado digital ou use a procuração para a contabilidade, com o certificado dela cadastrado.")
+MSG_PROCURACAO_HOMOLOGACAO = ("A empresa emite por procuração, e a homologação (produção restrita) da Sefin não reconhece "
+                              "procurações (E0718). Use uma chave de produção ou envie o e-CNPJ A1 da própria empresa.")
 
 
-def _exigir_certificado_proprio(db: Session, e: Empresa) -> None:
-    from app.api.emissor import certificado_proprio
-    if certificado_proprio(db, e) is None:
+def _exigir_certificado(db: Session, e: Empresa) -> None:
+    """Certificado próprio ou, por procuração, o da contabilidade: o mesmo que o emissor da plataforma usa."""
+    from app.api.emissor import certificado_emissor
+    if certificado_emissor(db, e) is None:
         raise HTTPException(409, MSG_CERTIFICADO)
 
 
@@ -414,7 +422,7 @@ def emitir(d: NfseIn, request: Request, ctx: Contexto = Depends(contexto), db: S
         # Rejeitada: corrige e reenvia. Pendente: confere na Sefin e só reenvia se não gerou. O resto: devolve a nota.
         if existente is not None and existente.situacao not in ("rejeitada", "pendente"):
             return _resposta(db, request, existente, repetida=True)
-    _exigir_certificado_proprio(db, e)
+    _exigir_certificado(db, e)
     servico_id, servico = _servico(db, e, d)
     tomador = _tomador(db, ctx.escritorio_id, d.tomador)
     para = _destino_email(db, e, d, tomador)
@@ -537,7 +545,7 @@ def cancelar(nota_id: int, d: CancelamentoApiIn, request: Request, ctx: Contexto
     from app.emissor import motor
     n = _nota(db, ctx, nota_id)
     request.state.api_nota_id = n.id
-    _exigir_certificado_proprio(db, db.get(Empresa, n.empresa_id))
+    _exigir_certificado(db, db.get(Empresa, n.empresa_id))
     try:
         n = motor.cancelar(db, ctx.escritorio_id, n.id, d.motivo, d.justificativa)
     except motor.ErroEmissao as ex:

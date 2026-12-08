@@ -114,7 +114,7 @@ export function InicioDesenvolvedor() {
               </Passo>
               <Passo feito={temCert} titulo="Envie o certificado da empresa"
                 acao={!temCert && <Button tamanho="pequeno" asChild><Link to="/desenvolvedor/certificado">Enviar certificado</Link></Button>}>
-                A API assina as notas com o e-CNPJ A1 da própria empresa. Certificado de contador (procuração) não vale aqui.
+                A API assina as notas com o e-CNPJ A1 da própria empresa ou, se ela deu procuração, com o certificado da contabilidade.
               </Passo>
               <Passo feito={temPadrao} titulo="Escolha o serviço padrão"
                 acao={!temPadrao && <Button tamanho="pequeno" asChild><Link to="/desenvolvedor/padroes">Configurar padrões</Link></Button>}>
@@ -292,7 +292,7 @@ export function ChavesApi() {
 }
 
 // ---------------------------------------------------------------------------
-// Certificado digital (só o da própria empresa)
+// Certificado digital (o da própria empresa ou, por procuração, o da contabilidade)
 // ---------------------------------------------------------------------------
 
 function CertificadoEmpresa({ e }: { e: EmpresaApi }) {
@@ -318,23 +318,25 @@ function CertificadoEmpresa({ e }: { e: EmpresaApi }) {
           <h2 className="text-[15px] font-semibold">{e.nome}</h2>
           <p className="text-xs text-texto-2">{formatarDoc(e.cnpj)}</p>
         </div>
-        {!c ? <Selo tom="erro" icone={ShieldX}>Sem certificado próprio</Selo>
+        {!c ? <Selo tom="erro" icone={ShieldX}>Sem certificado</Selo>
           : c.situacao === "vencido" ? <Selo tom="erro" icone={ShieldX}>Vencido em {formatarData(c.validade)}</Selo>
           : c.situacao === "ok" ? <Selo tom="ok" icone={ShieldCheck}>Válido até {formatarData(c.validade)}</Selo>
           : <Selo tom="alerta" icone={ShieldAlert}>Vence em {formatarData(c.validade)}</Selo>}
       </div>
-      {c ? (
+      {c?.procuracao ? (
+        <p className="text-sm text-texto-2">Por procuração: as notas da API são assinadas com o certificado da contabilidade, <span className="text-texto">{c.titular_nome}</span> ({formatarDoc(c.titular_doc)}). Na homologação a Sefin não aceita procuração; para testar lá, envie o e-CNPJ da própria empresa.</p>
+      ) : c ? (
         <p className="text-sm text-texto-2">e-CNPJ de <span className="text-texto">{c.titular_nome}</span> ({formatarDoc(c.titular_doc)}). As notas da API são assinadas com ele.</p>
       ) : (
-        <Aviso tom="alerta">A API só emite com o certificado A1 da própria empresa. Envie o e-CNPJ dela (arquivo .pfx ou .p12 e a senha).</Aviso>
+        <Aviso tom="alerta">Envie o e-CNPJ A1 da empresa (arquivo .pfx ou .p12 e a senha) ou cadastre o certificado da contabilidade, se a empresa deu procuração a ela.</Aviso>
       )}
-      {(!c || trocar) ? (
+      {(!c || c.procuracao || trocar) ? (
         <div className="mt-4 space-y-3">
           <CertificadoUpload cnpjEmpresa={e.cnpj} valor={cert} onChange={setCert} />
-          {outraRaiz && <Aviso tom="erro">Este certificado não é o e-CNPJ desta empresa. Certificado de contador ou de outra empresa não emite pela API.</Aviso>}
+          {outraRaiz && <Aviso tom="erro">Este certificado não é o e-CNPJ desta empresa. O da contabilidade vale por procuração e fica no cadastro da contabilidade, em Empresas.</Aviso>}
           {salvar.isError && <Aviso tom="erro">{(salvar.error as Error).message}</Aviso>}
           <div className="flex justify-end gap-2">
-            {c && <Button variante="fantasma" onClick={() => { setTrocar(false); setCert(null); salvar.reset(); }} disabled={salvar.isPending}>Cancelar</Button>}
+            {c && !c.procuracao && <Button variante="fantasma" onClick={() => { setTrocar(false); setCert(null); salvar.reset(); }} disabled={salvar.isPending}>Cancelar</Button>}
             <Button variante="primario" onClick={() => salvar.mutate()}
               disabled={!cert || outraRaiz || cert.info.situacao === "vencido" || salvar.isPending}>
               {salvar.isPending ? <Loader2 className="animate-spin" /> : <Save />} Salvar certificado
@@ -353,7 +355,7 @@ function CertificadoEmpresa({ e }: { e: EmpresaApi }) {
 export function CertificadoApi() {
   const empresas = useEmpresasApi();
   return (
-    <Pagina titulo="Desenvolvedor" descricao="A API assina as notas com o certificado A1 da própria empresa, nunca com o do contador.">
+    <Pagina titulo="Desenvolvedor" descricao="A API assina as notas com o certificado A1 da própria empresa ou, por procuração, com o da contabilidade.">
       <div className="mb-4"><Aviso tom="info">O certificado fica cifrado no Contask e só é usado para assinar as notas e consultar as notas da empresa. A senha não aparece em lugar nenhum.</Aviso></div>
       {empresas.isLoading && <Esqueleto className="h-56 w-full" />}
       {empresas.isError && <EstadoErro mensagem={(empresas.error as Error).message} tentarDeNovo={() => empresas.refetch()} />}

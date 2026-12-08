@@ -38,8 +38,8 @@ export interface EmpresaApi {
   razao_social: string;
   cnpj: string;
   ativa: boolean;
-  /** e-CNPJ da própria empresa (o único que a API usa); null = sem certificado próprio */
-  certificado: { titular_nome: string; titular_doc: string; validade: string; situacao: import("./api").SituacaoCert } | null;
+  /** certificado que a API usa: e-CNPJ da própria empresa ou, com procuracao, o da contabilidade; null = nenhum */
+  certificado: { titular_nome: string; titular_doc: string; validade: string; situacao: import("./api").SituacaoCert; procuracao: boolean } | null;
   padroes: { servico_id: number | null; enviar_email: boolean };
   envio_mensal: EnvioMensal;
 }

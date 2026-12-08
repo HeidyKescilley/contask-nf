@@ -7,8 +7,8 @@
  * uma rota pública não estiver documentada (campo `rota`, no formato "MÉTODO /api/v1/caminho").
  */
 
-export const VERSAO = "1.0";
-export const ATUALIZADA_EM = "30/11/2026";
+export const VERSAO = "1.1";
+export const ATUALIZADA_EM = "08/12/2026";
 export const URL_BASE = "https://app.contasknf.com.br/api/v1";
 
 export type Obrigatorio = "sim" | "não" | "condicional";
@@ -59,7 +59,7 @@ export const INTRODUCAO: SecaoDoc[] = [
     paragrafos: [
       "A API do Contask NF permite que o seu sistema emita NFS-e (padrão nacional), consulte a situação das notas, baixe o PDF (DANFSe) e o XML, cancele e envie a nota por e-mail, sem abrir o Contask.",
       "A ideia é que o seu sistema mande o mínimo: os dados do tomador e o valor. O resto (empresa, serviço, códigos de tributação, descrição, texto fixo das informações complementares) vem do que foi configurado na plataforma, na área do desenvolvedor. Se precisar, cada chamada pode mudar qualquer um desses padrões.",
-      "A nota é assinada com o certificado digital A1 da própria empresa (e-CNPJ), enviado na plataforma, e transmitida à Sefin Nacional (ou ao ISSNet, no caso das empresas do DF fora do Simples). A API nunca usa certificado de contador por procuração. O Contask cuida da numeração da DPS, dos leiautes e das regras de validação.",
+      "A nota é assinada com o certificado digital A1 da própria empresa (e-CNPJ), enviado na plataforma, ou, se a empresa deu procuração à contabilidade, com o certificado da contabilidade, o mesmo usado pelo emissor da plataforma. Ela é transmitida à Sefin Nacional (ou ao ISSNet, no caso das empresas do DF fora do Simples). O Contask cuida da numeração da DPS, dos leiautes e das regras de validação.",
     ],
     tabela: {
       colunas: ["Item", "Valor"],
@@ -77,7 +77,7 @@ export const INTRODUCAO: SecaoDoc[] = [
     id: "inicio-rapido",
     titulo: "Início rápido",
     lista: [
-      "1. Na plataforma, abra Desenvolvedor > Certificado digital e envie o e-CNPJ A1 da empresa (arquivo .pfx ou .p12 e a senha).",
+      "1. Na plataforma, abra Desenvolvedor > Certificado digital e envie o e-CNPJ A1 da empresa (arquivo .pfx ou .p12 e a senha). Se a empresa deu procuração à contabilidade e o certificado da contabilidade está cadastrado, este passo não é necessário.",
       "2. Em Desenvolvedor > Chaves de API, crie uma chave. Copie e guarde: ela aparece uma vez só.",
       "3. Em Desenvolvedor > Padrões da API, escolha o serviço padrão da empresa. Assim as chamadas não precisam informar códigos nem descrição.",
       "4. Teste a conexão com GET /conta e emita a primeira nota com POST /nfse, mandando só o tomador e o valor.",
@@ -158,7 +158,8 @@ Content-Type: application/json`,
       "Homologação (produção restrita): a nota não tem valor fiscal. Use a chave de homologação (cnf_test_) para testar sem mexer na empresa.",
       "O campo ambiente de cada nota diz onde ela saiu: producao ou homologacao.",
       "Empresas do DF fora do Simples emitem pelo ISSNet, que não tem homologação: para elas só existe a chave de produção.",
-      "Nos dois ambientes, a nota é assinada com o certificado A1 da própria empresa.",
+      "A nota é assinada com o certificado A1 da própria empresa ou, por procuração, com o da contabilidade.",
+      "Procuração só vale em produção: a homologação da Sefin não reconhece procurações (E0718). Para testar na homologação, envie o e-CNPJ da própria empresa.",
     ],
   },
   {
@@ -319,7 +320,7 @@ export const ENDPOINTS: EndpointDoc[] = [
       "ambiente": "producao",
       "pronta": true,
       "pendencias": [],
-      "certificado": { "titular": "SUA EMPRESA LTDA", "validade": "2027-08-15T23:59:59Z", "situacao": "ok" },
+      "certificado": { "titular": "SUA EMPRESA LTDA", "validade": "2027-08-15T23:59:59Z", "situacao": "ok", "procuracao": false },
       "padroes": {
         "servico": { "id": 7, "descricao": "Honorários contábeis", "ctribnac": "171901", "cnbs": "113022100",
                      "ctribmun": null, "cindop": null, "cclasstrib": null, "padrao": true },
@@ -447,7 +448,8 @@ export const ENDPOINTS: EndpointDoc[] = [
       { status: "200", quando: "Já existia nota com essa referencia (nada foi emitido). Cabeçalho Idempotent-Replayed: true." },
       { status: "422", quando: "Dados inválidos (nada foi transmitido) ou nota rejeitada pela Sefin (corpo com detail e nota)." },
       { status: "402", quando: "Teste grátis: a emissão do teste já foi usada." },
-      { status: "409", quando: "Empresa sem o certificado A1 próprio, ou sem condição de emitir naquele ambiente (ex.: ISSNet com chave de homologação)." },
+      { status: "409", quando: "Empresa sem certificado (nem próprio nem da contabilidade por procuração), ou sem condição de emitir naquele ambiente (ex.: ISSNet com chave de homologação)." },
+      { status: "422", quando: "Empresa por procuração com chave de homologação: a produção restrita da Sefin recusa procuração (E0718). Nada é transmitido." },
     ],
   },
   {
@@ -534,7 +536,7 @@ export const ENDPOINTS: EndpointDoc[] = [
     resumo: "Registra o evento de cancelamento na Sefin. A resposta é o objeto nota, já cancelada.",
     detalhes: [
       "Só nota autorizada. Os prazos e regras de cancelamento do município valem (a Sefin pode recusar).",
-      "O cancelamento também é assinado com o certificado A1 da própria empresa.",
+      "O cancelamento é assinado com o mesmo certificado da emissão: o A1 da própria empresa ou, por procuração, o da contabilidade (a Sefin aceita desde dezembro de 2026).",
     ],
     campos: [
       {
@@ -557,7 +559,7 @@ export const ENDPOINTS: EndpointDoc[] = [
     ],
     respostas: [
       { status: "200", quando: "Cancelada." },
-      { status: "409", quando: "Nota não autorizada, já cancelada ou empresa sem o certificado A1 próprio." },
+      { status: "409", quando: "Nota não autorizada, já cancelada ou empresa sem certificado (próprio ou por procuração)." },
       { status: "422", quando: "Recusado pela Sefin (detail traz o motivo)." },
     ],
   },
@@ -722,6 +724,14 @@ export const BOAS_PRATICAS: string[] = [
 ];
 
 export const HISTORICO: { versao: string; data: string; mudancas: string[] }[] = [
+  {
+    versao: "1.1",
+    data: "08/12/2026",
+    mudancas: [
+      "Emissão e cancelamento também por procuração: sem o e-CNPJ da própria empresa, a API usa o certificado da contabilidade, como o emissor da plataforma.",
+      "GET /conta: certificado.procuracao diz se a empresa assina pela procuração; com chave de homologação, a procuração aparece como pendência (E0718).",
+    ],
+  },
   {
     versao: "1.0",
     data: "30/11/2026",

@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.emissor import _empresa, certificado_proprio
+from app.api.emissor import _empresa, certificado_emissor, emite_por_procuracao
 from app.api.escopo import escritorio_atual
 from app.core import chaves_api
 from app.core.db import sessao
@@ -139,19 +139,19 @@ def empresas(db: Session = Depends(sessao), esc: int = Depends(escritorio_atual)
 
 
 def _certificado_out(db: Session, e: Empresa) -> dict | None:
-    """Certificado que a API usa: só o e-CNPJ da própria empresa (procuração do contador não emite pela API)."""
+    """Certificado que a API usa: o e-CNPJ da própria empresa ou, por procuração, o da contabilidade."""
     from app.core.certificados import situacao_validade
-    c = certificado_proprio(db, e)
+    c = certificado_emissor(db, e)
     if c is None:
         return None
     return {"titular_nome": c.titular_nome, "titular_doc": c.titular_doc, "validade": c.validade,
-            "situacao": situacao_validade(c.validade)}
+            "situacao": situacao_validade(c.validade), "procuracao": emite_por_procuracao(db, e)}
 
 
 @router.put("/empresas/{empresa_id}/certificado")
 async def enviar_certificado(empresa_id: int, arquivo: UploadFile | None = File(None), senha: str | None = Form(None),
                              db: Session = Depends(sessao), esc: int = Depends(escritorio_atual)):
-    """Certificado A1 da própria empresa (e-CNPJ do mesmo CNPJ), o único que a API usa para emitir e cancelar."""
+    """Certificado A1 da própria empresa (e-CNPJ do mesmo CNPJ). Sem ele, a API usa a procuração da contabilidade."""
     from app.api import empresas as rotas_empresas
     from app.core.certificados import salvar_certificado
     from app.core.escritorios import conta_empresa
@@ -160,8 +160,8 @@ async def enviar_certificado(empresa_id: int, arquivo: UploadFile | None = File(
     e = _empresa(db, empresa_id, esc)
     pfx, senha_ok, info = await rotas_empresas._ler_certificado(arquivo, senha)
     if info.tipo != "e-CNPJ" or raiz_cnpj(info.titular_doc) != raiz_cnpj(e.cnpj):
-        raise HTTPException(422, f"Envie o e-CNPJ A1 da própria empresa (CNPJ {e.cnpj}). Certificado de contador, "
-                                 "de pessoa física ou de outra empresa não emite pela API.")
+        raise HTTPException(422, f"Envie o e-CNPJ A1 da própria empresa (CNPJ {e.cnpj}). O certificado da contabilidade "
+                                 "vale por procuração e fica no cadastro da contabilidade, em Empresas.")
     if e.is_contabilidade and not conta_empresa(db, esc):
         raise HTTPException(409, "Este é o certificado da contabilidade: troque pelo cadastro da contabilidade, em Empresas.")
     antigo = e.certificado_id
