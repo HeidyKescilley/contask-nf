@@ -51,6 +51,8 @@ def _regra_teste(db: Session, esc: int, f: Filtros) -> None:
     cfg = config()
     if exportacoes_do_escritorio(db, esc) >= cfg.teste_max_exportacoes:
         raise HTTPException(402, f"O teste grátis permite uma exportação, e ela já foi feita. {CONTRATE}")
+    if f.incluir_pdf:  # como o download do PDF da nota, que no teste só abre para ver
+        raise HTTPException(402, f"No teste grátis, os PDFs das notas só abrem para ver; a exportação leva os XMLs. {CONTRATE}")
     if not f.inicio or not f.fim or (f.fim - f.inicio).days + 1 > cfg.teste_max_dias_exportacao:
         raise HTTPException(422, f"No teste grátis, a exportação vale para um período de até "
                                  f"{cfg.teste_max_dias_exportacao} dias. Informe as datas inicial e final.")

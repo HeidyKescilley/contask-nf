@@ -251,6 +251,8 @@ def test_teste_permite_uma_exportacao_de_ate_30_dias(cliente, modo_teste):
     r = cliente.post(url, json={"status": "todas", "inicio": str(comp - timedelta(days=30)), "fim": str(comp)})
     assert r.status_code == 422  # 31 dias
     corpo = {"status": "todas", "inicio": str(comp - timedelta(days=29)), "fim": str(comp)}
+    r = cliente.post(url, json={**corpo, "incluir_pdf": True})  # PDF, como o download da nota, só no plano
+    assert r.status_code == 402 and "PDFs" in r.json()["detail"]
     r = cliente.post(url, json=corpo)
     assert r.status_code == 201, r.text
     assert cliente.get(f"/api/exportacoes/{r.json()['id']}/arquivo").status_code == 200

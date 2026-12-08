@@ -201,3 +201,31 @@ def test_todas_as_empresas_num_unico_zip(cliente, emp):
     # Resumo em PDF quando o relatório escolhido é PDF
     _, _, _, zf2 = _exportar(cliente, eid, escopo="todas", relatorio="pdf", **OUTUBRO)
     assert "resumo_empresas.pdf" in zf2.namelist() and f"{pasta_b}relatorio.pdf" in zf2.namelist()
+
+
+def test_pdfs_das_notas_no_zip(cliente, emp):
+    eid, chaves = emp
+    previa, x, _, zf = _exportar(cliente, eid, tipo="ambos", status="autorizada", incluir_xml=False, incluir_pdf=True, **OUTUBRO)
+    nomes = zf.namelist()
+    pdfs = [n for n in nomes if n.endswith(".pdf") and "/pdf/" in n]
+    assert previa["arquivos_pdf"] == len(pdfs) == previa["total"] == 38 and x["erro"] is None
+    assert not any("/xml/" in n for n in nomes)
+    assert len([n for n in pdfs if n.startswith("prestados/pdf/")]) == 27
+    assert f"prestados/pdf/{chaves['p0']}.pdf" in pdfs
+    assert zf.read(pdfs[0]).startswith(b"%PDF")
+    resumo = {r[0]: r[1] for r in load_workbook(io.BytesIO(zf.read("relatorio.xlsx")))["Resumo"].iter_rows(values_only=True) if r and r[0]}
+    assert resumo["PDFs (DANFSe) no ZIP"] == 38 and "PDFs das notas (DANFSe)" in resumo["Conteúdo"]
+    # sem marcar, nenhum PDF
+    previa, _, _, zf = _exportar(cliente, eid, tipo="prestados", status="autorizada", **OUTUBRO)
+    assert previa["arquivos_pdf"] == 0 and not any("/pdf/" in n for n in zf.namelist())
+
+
+def test_pdf_que_nao_gera_vai_para_o_relatorio(cliente, emp, tmp_path):
+    eid, chaves = emp
+    next((tmp_path / "dados").rglob(f"{chaves['p0']}.xml")).unlink()
+    _, x, _, zf = _exportar(cliente, eid, tipo="prestados", status="autorizada", incluir_xml=False, incluir_pdf=True,
+                            relatorio="pdf", **OUTUBRO)
+    assert f"prestados/pdf/{chaves['p0']}.pdf" not in zf.namelist()
+    assert "1 PDF(s) não gerado(s)" in x["erro"]
+    texto = " ".join(p.extract_text() for p in PdfReader(io.BytesIO(zf.read("relatorio.pdf"))).pages)
+    assert "PDFs que não puderam ser gerados (1)" in texto and "PDFs (DANFSe) no ZIP" in texto

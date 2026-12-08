@@ -23,10 +23,11 @@ interface Filtros {
   relatorio: "xlsx" | "pdf";
   incluir_xml: boolean;
   incluir_eventos: boolean;
+  incluir_pdf: boolean;
   escopo: "empresa" | "todas";
 }
 interface Previa {
-  total: number; prestadas: number; tomadas: number; eventos: number; arquivos_xml: number;
+  total: number; prestadas: number; tomadas: number; eventos: number; arquivos_xml: number; arquivos_pdf: number;
   por_status: Record<"autorizada" | "cancelada" | "rejeitada", { quantidade: number; valor: number }>;
   empresas?: { id: number; cnpj: string; nome: string; pasta: string; total: number; arquivos_xml: number; valor_autorizado: number }[];
   empresas_com_notas?: number;
@@ -38,7 +39,7 @@ interface ItemHistorico {
 
 const PADRAO = (): Filtros => {
   const [ini, fim] = periodo("mes_passado");
-  return { tipo: "ambos", inicio: ini, fim, campo_data: "competencia", status: "autorizada", relatorio: "xlsx", incluir_xml: true, incluir_eventos: false, escopo: "empresa" };
+  return { tipo: "ambos", inicio: ini, fim, campo_data: "competencia", status: "autorizada", relatorio: "xlsx", incluir_xml: true, incluir_eventos: false, incluir_pdf: false, escopo: "empresa" };
 };
 
 /** Dias do período, contando o primeiro e o último (null sem as duas datas). */
@@ -104,7 +105,7 @@ export function Exportacoes() {
   });
 
   if (carregando || teste.carregando) return <><Cabecalho titulo="Exportações" /><Esqueleto className="h-96 w-full" /></>;
-  if (!empresa) return <><Cabecalho titulo="Exportações" descricao="Gere um ZIP com os XMLs e um relatório em PDF ou XLSX." /><EstadoSemEmpresa icone={FileArchive} /></>;
+  if (!empresa) return <><Cabecalho titulo="Exportações" descricao="Gere um ZIP com os XMLs, os PDFs das notas e um relatório em PDF ou XLSX." /><EstadoSemEmpresa icone={FileArchive} /></>;
 
   const p = previa.data;
   const atalhoAtivo = (["mes", "mes_passado", "trimestre", "ano"] as const).find((a) => { const [i, fi] = periodo(a); return i === f.inicio && fi === f.fim; });
@@ -116,7 +117,7 @@ export function Exportacoes() {
 
   return (
     <>
-      <Cabecalho titulo="Exportações" descricao="Gere um ZIP com os XMLs e um relatório em PDF ou XLSX." />
+      <Cabecalho titulo="Exportações" descricao="Gere um ZIP com os XMLs, os PDFs das notas e um relatório em PDF ou XLSX." />
       {teste.emTeste && (
         <div className="mb-5">
           <Aviso tom={semExportacao ? "alerta" : "info"}>
@@ -170,6 +171,7 @@ export function Exportacoes() {
           </Grupo>
           <Grupo rotulo="Conteúdo do ZIP">
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.incluir_xml} onChange={(e) => set("incluir_xml", e.target.checked)} className="size-4 accent-[var(--destaque)]" /> XMLs das notas</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.incluir_pdf} disabled={teste.emTeste} onChange={(e) => set("incluir_pdf", e.target.checked)} className="size-4 accent-[var(--destaque)] disabled:opacity-50" /> PDFs das notas (DANFSe){teste.emTeste && <span className="text-xs text-texto-2"> · só no plano contratado</span>}</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.incluir_eventos} onChange={(e) => set("incluir_eventos", e.target.checked)} className="size-4 accent-[var(--destaque)]" /> XMLs dos eventos (cancelamentos, manifestações…)</label>
           </Grupo>
 
@@ -185,7 +187,7 @@ export function Exportacoes() {
                   {f.tipo === "ambos" && <span className="text-texto-2">: {p.prestadas} prestada{p.prestadas === 1 ? "" : "s"} e {p.tomadas} tomada{p.tomadas === 1 ? "" : "s"}</span>}
                 </div>
                 <div className="mt-1 text-xs text-texto-2">
-                  {p.arquivos_xml.toLocaleString("pt-BR")} arquivo(s) XML{f.incluir_eventos && ` (${p.eventos} de eventos)`} + relatório {f.relatorio.toUpperCase()}
+                  {p.arquivos_xml.toLocaleString("pt-BR")} arquivo(s) XML{f.incluir_eventos && ` (${p.eventos} de eventos)`}{f.incluir_pdf && ` + ${p.arquivos_pdf.toLocaleString("pt-BR")} PDF(s)`} + relatório {f.relatorio.toUpperCase()}
                   {p.por_status.autorizada.quantidade > 0 && <> · {moeda(p.por_status.autorizada.valor)} autorizado</>}
                   {p.por_status.cancelada.quantidade > 0 && <> · {p.por_status.cancelada.quantidade} cancelada(s)</>}
                   {p.por_status.rejeitada.quantidade > 0 && <> · {p.por_status.rejeitada.quantidade} rejeitada(s)</>}
