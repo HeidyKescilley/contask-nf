@@ -8,6 +8,7 @@ import { MenuUsuario } from "./MenuUsuario";
 import { SeletorEmpresa } from "./SeletorEmpresa";
 import { StatusNfse } from "./StatusNfse";
 import { BotaoSuporte } from "./Suporte";
+import { BotaoNovidades } from "@/features/novidades/Novidades";
 
 /** Indicador da Central de Buscas: abre o painel lateral em qualquer tela. */
 function IndicadorBuscas() {
@@ -42,6 +43,7 @@ export function Topo() {
       <IndicadorBuscas />
       <StatusNfse />
       {/* No celular, Ajuda e Tema ficam na gaveta do menu */}
+      <div className="hidden shrink-0 md:block"><BotaoNovidades /></div>
       <div className="hidden shrink-0 md:block"><BotaoSuporte /></div>
       <div className="hidden shrink-0 md:block"><MenuTema /></div>
       <div data-privado className="shrink-0"><MenuUsuario /></div>

@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { lerLocal, gravarLocal, cn } from "@/lib/utils";
 import { AVISO_ASSISTENTE, Chat, type Conversa } from "./Assistente";
 import { useEstadoAssistente } from "./estado";
+import { EVENTO_ABRIR_ASSISTENTE } from "@/features/novidades/Novidades";
 
 const CHAVE_CONVERSA = "contask-assistente-conversa";
 
@@ -17,6 +18,11 @@ export function AssistenteFlutuante() {
   const estado = useEstadoAssistente();
   const { pathname } = useLocation();
   const [aberto, setAberto] = useState(false);
+  useEffect(() => {
+    const abrir = () => setAberto(true);
+    window.addEventListener(EVENTO_ABRIR_ASSISTENTE, abrir);
+    return () => window.removeEventListener(EVENTO_ABRIR_ASSISTENTE, abrir);
+  }, []);
   useEffect(() => {
     if (!aberto) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setAberto(false); };

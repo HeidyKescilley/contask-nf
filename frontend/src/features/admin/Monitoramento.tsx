@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Activity, AlertTriangle, BadgeCheck, CheckCircle2, CirclePlay, Film, Gauge, LifeBuoy, Loader2, MessageSquareHeart, MousePointerClick,
+  Activity, AlertTriangle, BadgeCheck, CheckCircle2, CirclePlay, Download, Film, Gauge, LifeBuoy, Loader2, MessageSquareHeart, MousePointerClick,
   Pause, Play, Route, ShieldAlert, Target, Users, X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -14,6 +14,8 @@ import { api } from "@/lib/api";
 import { formatarData, formatarDataHora } from "@/lib/formato";
 import { useSessaoAdmin } from "@/lib/sessaoAdmin";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { baixarGravacao } from "./baixarGravacao";
 
 // ---------------------------------------------------------------------------
 // Tipos (espelham app/monitoramento.py)
@@ -642,7 +644,7 @@ function AbaGravacoes({ dias }: { dias: number }) {
   if (q.isError) return <EstadoErro mensagem={(q.error as Error).message} tentarDeNovo={() => q.refetch()} />;
   return (
     <div className="space-y-4">
-      <Aviso tom="info">As gravações mostram o layout, os cliques e a rolagem. Menus, botões e títulos aparecem; nomes de empresa e de pessoa, números, valores, datas, e-mails, células de tabela e campos viram asteriscos no próprio navegador do cliente. Gravações anteriores a 04/12/2026 têm todo texto mascarado. Ficam 30 dias no servidor.</Aviso>
+      <Aviso tom="info">As gravações mostram o layout, os cliques e a rolagem. Menus, botões e títulos aparecem; nomes de empresa e de pessoa, números, valores, datas, e-mails, células de tabela e campos viram asteriscos no próprio navegador do cliente. As gravações até 04/12/2026 têm todo texto mascarado, menus inclusive, e não dá para recuperar: o texto nunca saiu do navegador. Ficam 30 dias no servidor. Em Baixar, a gravação vira um arquivo HTML que toca em qualquer navegador.</Aviso>
       {aberta && <Player g={aberta} fechar={() => setAberta(null)} />}
       {!q.data!.length ? <EstadoVazio icone={Film} titulo="Nenhuma gravação no período">As sessões dos clientes aparecem aqui assim que eles usarem a plataforma.</EstadoVazio> : (
         <Painel>
@@ -722,6 +724,21 @@ function Player({ g, fechar }: { g: GravacaoItem; fechar: () => void }) {
   };
   const ir = (ms: number) => { const r = rep.current; if (!r) return; setAtual(ms); if (tocando) r.play(ms); else r.pause(ms); };
   const mm = (ms: number) => duracao(Math.round(ms / 1000));
+  const [baixando, setBaixando] = useState(false);
+  const baixar = async () => {
+    if (!dados.data) return;
+    setBaixando(true);
+    try {
+      const d = new Date(g.iniciado_em);
+      const p2 = (n: number) => String(n).padStart(2, "0");
+      const nome = `gravacao-${g.id}-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.html`;
+      await baixarGravacao(dados.data.eventos, `Gravação nº ${g.id} · ${formatarDataHora(g.iniciado_em)}`, nome);
+    } catch {
+      toast.error("Não foi possível montar o arquivo da gravação.");
+    } finally {
+      setBaixando(false);
+    }
+  };
 
   return (
     <Painel titulo={`Sessão de ${g.usuario} · ${formatarDataHora(g.iniciado_em)}`} descricao={g.escritorio}>
@@ -734,6 +751,7 @@ function Player({ g, fechar }: { g: GravacaoItem; fechar: () => void }) {
           onChange={(e) => { const v = Number(e.target.value); setVelocidade(v); rep.current?.setConfig({ speed: v }); }}>
           {[1, 2, 4, 8].map((v) => <option key={v} value={v}>{v}x</option>)}
         </Select>
+        <Button tamanho="pequeno" onClick={baixar} disabled={!dados.data || baixando}>{baixando ? <Loader2 className="animate-spin" /> : <Download />} Baixar</Button>
         <Button tamanho="icone" variante="fantasma" aria-label="Fechar gravação" onClick={fechar}><X /></Button>
       </div>
       <div ref={caixa} className="relative mt-3 overflow-hidden rounded-lg border border-borda bg-white" style={{ height: dim.h * escala }}>
