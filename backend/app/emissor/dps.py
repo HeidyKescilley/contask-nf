@@ -3,8 +3,9 @@
 Há dois leiautes da Sefin Nacional (veja leiaute_do_ambiente):
 - NT 004 (XSD v1.01 de 09/02/2026), o da produção até a troca: cServ = cTribNac, cTribMun, xDescServ, cNBS;
   finNFSe dentro do IBSCBS;
-- NT 009 (XSD de 20/10/2026), o da produção restrita e o da produção depois da troca: finNFSe depois de
-  tpEmit; cServ = cTribNac, cTribMun, cNBS, cIntContrib, xDescServ.
+- NT 009 (XSD da produção restrita de 24/11/2026, versao="1.02" desde 07/12/2026), o da produção restrita e o
+  da produção depois da troca: finNFSe depois de tpEmit; indDest (e dest) no infDPS, logo depois de toma;
+  cServ = cTribNac, cTribMun, cNBS, cIntContrib, xDescServ; comExt sem vServMoeda e com os modos renumerados.
 E o leiaute do ISSNet do DF (schema_v101 da Nota Control), em montar_issnet: IM e cTribMun obrigatórios,
 sem pAliq (o ISSNet calcula) e com o grupo IBSCBS.
 Regras de negócio aplicadas aqui estão anotadas com o código de rejeição da Sefin.
@@ -29,6 +30,8 @@ NT004, NT009 = "nt004", "nt009"
 LEIAUTES = (NT004, NT009)
 _PASTA_XSD = {NT004: "producao", NT009: "restrita"}
 ARQUIVO_LEIAUTE = "leiaute_producao.txt"
+# Atributo versao da DPS: a produção restrita recusa "1.01" com E1235 desde 07/12/2026 (SefinNacional 1.8.0).
+VERSAO_LEIAUTE = {NT004: "1.01", NT009: "1.02"}
 
 
 def leiaute_do_ambiente(ambiente: int) -> str:
@@ -115,8 +118,9 @@ class TomadorDps:
 @dataclass
 class ComercioExterior:
     """Grupo comExt da DPS: obrigatório quando o tomador é do exterior (E0330). Os códigos seguem o leiaute:
-    modo 1 transfronteiriço | 2 consumo no Brasil | 3 presença comercial no exterior | 4 movimento temporário
-    de pessoas físicas; moeda pela tabela do BACEN (220 = dólar dos EUA)."""
+    modo (código guardado, o da NT 004) 1 transfronteiriço | 2 consumo no Brasil | 3 presença comercial no
+    exterior | 4 movimento temporário de pessoas físicas; e só na NT 009: 5 consumo no exterior | 6 consumo
+    concomitante no Brasil e no exterior. Veja MODOS_NT009. Moeda pela tabela do BACEN (220 = dólar dos EUA)."""
     valor_moeda: Decimal
     moeda: str = "220"
     modo: str = "1"
@@ -323,7 +327,7 @@ def montar(d: DadosDps, leiaute: str | None = None) -> etree._Element:
     validar(d)
     nt009 = (leiaute or leiaute_do_ambiente(d.ambiente)) == NT009
     emitido = _dh_emissao(d, timedelta(minutes=1))
-    raiz = etree.Element(f"{{{NS}}}DPS", nsmap={None: NS}, versao="1.01")
+    raiz = etree.Element(f"{{{NS}}}DPS", nsmap={None: NS}, versao=VERSAO_LEIAUTE[NT009 if nt009 else NT004])
     inf = etree.SubElement(raiz, f"{{{NS}}}infDPS", Id=d.id_dps)
     _e(inf, "tpAmb", d.ambiente)
     _e(inf, "dhEmi", emitido.isoformat())
@@ -350,6 +354,8 @@ def montar(d: DadosDps, leiaute: str | None = None) -> etree._Element:
 
     if d.tomador:
         _toma(inf, d.tomador, 300)
+    if nt009:
+        _e(inf, "indDest", 0)  # o destinatário é o próprio tomador
 
     s = _e(inf, "serv")
     _e(_e(s, "locPrest"), "cLocPrestacao", d.cod_municipio_prestacao)
@@ -363,7 +369,7 @@ def montar(d: DadosDps, leiaute: str | None = None) -> etree._Element:
     else:
         _e(cs, "xDescServ", d.descricao[:2000])
         _e(cs, "cNBS", d.cnbs)
-    _comex(s, d)
+    _comex(s, d, nt009)
     if d.info_complementar:
         _e(_e(s, "infoCompl"), "xInfComp", d.info_complementar[:2000])
 
@@ -428,14 +434,35 @@ def _toma(inf, t: TomadorDps, max_nome: int) -> None:
         _e(tm, "email", t.email[:80])
 
 
-def _comex(s, d: DadosDps) -> None:
-    """Grupo comExt (logo depois de cServ), mesma ordem nos dois leiautes da Sefin e no ISSNet."""
+# Modo de prestação guardado (códigos da NT 004) -> código da NT 009. A NT 009 não tem mais "presença comercial
+# no exterior" e criou "consumo no exterior" e "consumo concomitante".
+MODOS_NT009 = {"1": "1", "2": "2", "4": "3", "5": "4", "6": "5"}
+MODOS_SO_NT009 = {"5", "6"}
+
+
+def _comex(s, d: DadosDps, nt009: bool = False) -> None:
+    """Grupo comExt (logo depois de cServ). NT 004 e ISSNet: com vServMoeda. NT 009: sem vServMoeda (o valor
+    em moeda estrangeira só vai como vFatura, quando houver fatura) e com os modos renumerados."""
     c = d.comex
     if c is None or d.tomador is None or not d.tomador.estrangeiro:
         return
+    if nt009:
+        if c.modo not in MODOS_NT009:
+            raise DpsInvalida("O modo de prestação \"presença comercial no exterior\" não existe mais no leiaute novo da "
+                              "NFS-e: escolha outro modo no tomador do exterior.")
+        modo = MODOS_NT009[c.modo]
+    else:
+        if c.modo in MODOS_SO_NT009:
+            raise DpsInvalida("Este modo de prestação só existe no leiaute novo da NFS-e, que este ambiente ainda não "
+                              "usa: escolha outro modo no tomador do exterior.")
+        modo = c.modo
     g = _e(s, "comExt")
-    for tag, v in (("mdPrestacao", c.modo), ("vincPrest", c.vinculo), ("tpMoeda", c.moeda), ("vServMoeda", _dec(c.valor_moeda)),
-                   ("mecAFComexP", c.mec_prestador), ("mecAFComexT", c.mec_tomador), ("movTempBens", c.mov_temp_bens),
+    _e(g, "mdPrestacao", modo)
+    _e(g, "vincPrest", c.vinculo)
+    _e(g, "tpMoeda", c.moeda)
+    if not nt009:
+        _e(g, "vServMoeda", _dec(c.valor_moeda))
+    for tag, v in (("mecAFComexP", c.mec_prestador), ("mecAFComexT", c.mec_tomador), ("movTempBens", c.mov_temp_bens),
                    ("mdic", c.mdic)):
         _e(g, tag, v)
 
@@ -488,7 +515,7 @@ def _ibscbs(inf, d: DadosDps, nt009: bool) -> None:
     """Grupo IBSCBS (último do infDPS). Só a classificação vai na DPS: a base e os valores de IBS e CBS
     (alíquotas de teste de 2026: CBS 0,9% e IBS 0,1%) são calculados pela Sefin com a calculadora oficial.
     - NT 004: finNFSe aqui dentro; CST e cClassTrib dentro de trib/gIBSCBS; cIndOp obrigatório;
-    - NT 009: finNFSe no infDPS; CST e cClassTrib direto em trib; cIndOp e gIBSCBS só
+    - NT 009: finNFSe e indDest no infDPS; CST e cClassTrib direto em trib; cIndOp e gIBSCBS só
       quando o CST tem tributação a detalhar."""
     cst = d.cclasstrib[:3]
     ib = _e(inf, "IBSCBS")
@@ -496,7 +523,8 @@ def _ibscbs(inf, d: DadosDps, nt009: bool) -> None:
         _e(ib, "finNFSe", 0)  # NFS-e regular
     if not nt009 or cst not in CST_SEM_TRIBUTACAO:
         _e(ib, "cIndOp", d.cindop)
-    _e(ib, "indDest", 0)  # o destinatário é o próprio tomador
+    if not nt009:
+        _e(ib, "indDest", 0)  # o destinatário é o próprio tomador (na NT 009 vai no infDPS)
     trib = _e(_e(ib, "valores"), "trib")
     if nt009:
         _e(trib, "CST", cst)
@@ -626,7 +654,8 @@ def montar_cancelamento(c: Cancelamento) -> etree._Element:
     if not 15 <= len(just) <= 255:
         raise DpsInvalida("A justificativa do cancelamento deve ter de 15 a 255 caracteres.")
     quando = (c.emitido_em or datetime.now(BRASILIA)).astimezone(BRASILIA).replace(microsecond=0) - timedelta(seconds=30)
-    raiz = etree.Element(f"{{{NS}}}pedRegEvento", nsmap={None: NS}, versao="1.01")
+    # O evento segue a versão do leiaute do ambiente: a produção restrita recusa "1.01" também aqui (E1235).
+    raiz = etree.Element(f"{{{NS}}}pedRegEvento", nsmap={None: NS}, versao=VERSAO_LEIAUTE[leiaute_do_ambiente(c.ambiente)])
     inf = etree.SubElement(raiz, f"{{{NS}}}infPedReg", Id=f"PRE{c.chave}101101")
     for tag, val in (("tpAmb", c.ambiente), ("verAplic", VERSAO_APLICATIVO), ("dhEvento", quando.isoformat()),
                      ("CNPJAutor", c.cnpj_autor), ("chNFSe", c.chave)):

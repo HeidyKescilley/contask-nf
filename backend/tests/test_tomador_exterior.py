@@ -35,7 +35,9 @@ def test_dps_com_tomador_no_exterior_passa_no_xsd(amb):
     ext = toma.find("n:end/n:endExt", NS)
     assert [ext.findtext(f"n:{t}", namespaces=NS) for t in ("cPais", "cEndPost", "xCidade", "xEstProvReg")] == ["US", "10001", "New York", "NY"]
     ce = inf.find("n:serv/n:comExt", NS)
-    assert ce.findtext("n:tpMoeda", namespaces=NS) == "220" and ce.findtext("n:vServMoeda", namespaces=NS) == "190.50"
+    assert ce.findtext("n:tpMoeda", namespaces=NS) == "220"
+    # NT 004 leva o valor na moeda estrangeira; a NT 009 tirou o vServMoeda do comExt
+    assert ce.findtext("n:vServMoeda", namespaces=NS) == ("190.50" if amb == PRODUCAO else None)
     assert [etree.QName(e).localname for e in inf.find("n:serv", NS)][:3] == ["locPrest", "cServ", "comExt"]
     tm = inf.find("n:valores/n:trib/n:tribMun", NS)
     assert tm.findtext("n:tribISSQN", namespaces=NS) == "3" and tm.findtext("n:cPaisResult", namespaces=NS) == "US"
@@ -101,7 +103,9 @@ def test_emissao_com_tomador_no_exterior_pela_api(cliente, sefin):
     assert n["situacao"] == "autorizada" and n["tomador"]["pais"] == "US" and n["comercio_exterior"]["exportacao"] is True
     inf = etree.fromstring(sefin.recebidas[-1])[0]
     assert inf.findtext("n:toma/n:NIF", namespaces=NS) == "98-7654321"
-    assert inf.findtext("n:serv/n:comExt/n:vServMoeda", namespaces=NS) == "190.50"
+    # produção restrita = NT 009: o comExt vai sem o vServMoeda
+    ce = inf.find("n:serv/n:comExt", NS)
+    assert ce.findtext("n:tpMoeda", namespaces=NS) == "220" and ce.find("n:vServMoeda", NS) is None
     assert inf.findtext("n:valores/n:trib/n:tribMun/n:tribISSQN", namespaces=NS) == "3"
     # o tomador fica salvo para as próximas notas
     t = cliente.get("/api/emissor/tomadores", params={"q": "ACME"}).json()
@@ -124,3 +128,23 @@ def test_validacoes_do_tomador_no_exterior_pela_api(cliente, sefin):
     paises = cliente.get("/api/emissor/codigos/exterior").json()
     assert "US" in {p["codigo"] for p in paises["paises"]}
     assert "BR" not in {p["codigo"] for p in paises["paises"]} and paises["moedas"][0]["codigo"] == "220"
+
+
+@pytest.mark.parametrize("modo,esperado", [("1", "1"), ("2", "2"), ("4", "3"), ("5", "4"), ("6", "5")])
+def test_modo_de_prestacao_renumerado_na_nt009(modo, esperado):
+    d = _exterior(RESTRITA)
+    d.comex.modo = modo
+    raiz = _assinada(d)
+    validar_xsd(raiz, RESTRITA)
+    assert raiz[0].findtext("n:serv/n:comExt/n:mdPrestacao", namespaces=NS) == esperado
+
+
+def test_modos_que_so_existem_num_dos_leiautes():
+    d = _exterior(RESTRITA)
+    d.comex.modo = "3"  # presença comercial no exterior: só na NT 004
+    with pytest.raises(DpsInvalida, match="presença comercial"):
+        montar(d)
+    d = _exterior(PRODUCAO)
+    d.comex.modo = "5"  # consumo no exterior: só na NT 009
+    with pytest.raises(DpsInvalida, match="leiaute novo"):
+        montar(d)

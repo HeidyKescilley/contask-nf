@@ -20,12 +20,16 @@ def test_regime_regular_leva_o_grupo_ibscbs_nos_dois_leiautes(amb):
     inf = raiz[0]
     ib = inf.find("n:IBSCBS", N)
     assert inf[-2] is ib or inf[-1] is ib  # último grupo do infDPS (a assinatura fica fora do infDPS)
-    assert ib.findtext("n:cIndOp", namespaces=N) == "100301" and ib.findtext("n:indDest", namespaces=N) == "0"
-    if amb == PRODUCAO:  # NT 004: finNFSe dentro do grupo, CST/cClassTrib em gIBSCBS
-        assert ib.findtext("n:finNFSe", namespaces=N) == "0"
+    assert ib.findtext("n:cIndOp", namespaces=N) == "100301"
+    if amb == PRODUCAO:  # NT 004: versao 1.01, finNFSe e indDest dentro do grupo, CST/cClassTrib em gIBSCBS
+        assert raiz.get("versao") == "1.01"
+        assert ib.findtext("n:finNFSe", namespaces=N) == "0" and ib.findtext("n:indDest", namespaces=N) == "0"
         g = ib.find("n:valores/n:trib/n:gIBSCBS", N)
-    else:  # NT 009: finNFSe no infDPS, CST/cClassTrib direto em trib
+    else:  # NT 009: versao 1.02, finNFSe e indDest no infDPS (indDest antes de serv), CST/cClassTrib direto em trib
+        assert raiz.get("versao") == "1.02"
         assert ib.find("n:finNFSe", N) is None and inf.findtext("n:finNFSe", namespaces=N) == "0"
+        assert ib.find("n:indDest", N) is None and inf.findtext("n:indDest", namespaces=N) == "0"
+        assert inf.find("n:indDest", N).getnext().tag == f"{{{N['n']}}}serv"
         g = ib.find("n:valores/n:trib", N)
     assert (g.findtext("n:CST", namespaces=N), g.findtext("n:cClassTrib", namespaces=N)) == ("000", "000001")
 

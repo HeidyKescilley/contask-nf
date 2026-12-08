@@ -139,7 +139,9 @@ export function problemasComex(c: ComexForm): string[] {
 }
 
 const MODOS = [["1", "Transfronteiriço (prestado do Brasil para o exterior)"], ["2", "Consumo no Brasil (o tomador veio ao Brasil)"],
-  ["3", "Presença comercial no exterior"], ["4", "Movimento temporário de pessoas físicas"]];
+  ["4", "Movimento temporário de pessoas físicas"], ["5", "Consumo no exterior (só no leiaute novo, NT 009)"],
+  ["6", "Consumo no Brasil e no exterior ao mesmo tempo (só no leiaute novo, NT 009)"],
+  ["3", "Presença comercial no exterior (só no leiaute antigo, NT 004)"]];
 const VINCULOS = [["0", "Sem vínculo"], ["1", "Controlada"], ["2", "Controladora"], ["3", "Coligada"], ["4", "Matriz"],
   ["5", "Filial ou sucursal"], ["6", "Outro vínculo"], ["9", "Desconhecido"]];
 const MEC_PRESTADOR = [["01", "Nenhum"], ["02", "ACC: adiantamento sobre contrato de câmbio"], ["03", "ACE: adiantamento sobre cambiais entregues"],

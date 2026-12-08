@@ -94,7 +94,7 @@ class ComercioExteriorIn(BaseModel):
     """Grupo comExt da nota com tomador no exterior (códigos do leiaute da NFS-e)."""
     moeda: str = "220"
     valor_moeda: Decimal = Field(gt=0)
-    modo: str = Field("1", pattern="^[1-4]$")
+    modo: str = Field("1", pattern="^[1-6]$")
     vinculo: str = Field("0", pattern="^[0-69]$")
     mec_prestador: str = Field("01", pattern="^0[1-8]$")
     mec_tomador: str = Field("01", pattern="^(0[1-9]|1[0-9]|2[0-6])$")

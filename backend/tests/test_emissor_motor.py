@@ -138,6 +138,8 @@ def test_cancelamento_valida_no_xsd():
     assinatura.assinar(raiz, raiz[0], chave, cert)
     validar_xsd(raiz, RESTRITA, "pedRegEvento_v1.01.xsd")
     assert raiz[0].get("Id") == "PRE" + CHAVE + "101101"
+    assert raiz.get("versao") == "1.02"  # a produção restrita recusa 1.01 desde 07/12/2026 (E1235)
+    assert montar_cancelamento(Cancelamento(PRODUCAO, OUTRO, CHAVE, "1", "Erro no valor do serviço")).get("versao") == "1.01"
     with pytest.raises(DpsInvalida, match="15 a 255"):
         montar_cancelamento(Cancelamento(RESTRITA, OUTRO, CHAVE, "1", "curta"))
 
