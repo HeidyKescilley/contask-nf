@@ -73,7 +73,8 @@ def _historico(db: Session, conversa_id: int, ate_id: int) -> list[tuple[str, st
         if m.papel == "usuario":
             saida.append(("user", m.texto))
         elif m.papel == "resumo":
-            saida.append(("assistant", f"[Resumo mostrado pelo sistema]\n{m.texto}"))
+            saida.append(("assistant", "[Resumo mostrado pelo sistema] (se o usuário confirmar, chame emitir_nota ou "
+                                       f"cancelar_nota direto, sem preparar de novo)\n{m.texto}"))
         else:
             saida.append(("assistant", m.texto))
     return saida

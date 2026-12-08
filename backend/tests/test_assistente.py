@@ -170,6 +170,28 @@ def test_emissao_so_com_sim_depois_do_resumo(cliente, llm, sefin):
         assert db.query(IaUso).count() == 4
 
 
+def test_preparar_de_novo_depois_do_sim_nao_pede_outra_confirmacao(cliente, llm, sefin):
+    """A LLM às vezes refaz a preparação depois do "sim": com os mesmos dados, vale o resumo já confirmado."""
+    e, s = _pronta(cliente)
+    _ligar(cliente)
+    cid = _conversa(cliente)
+    llm.turnos.append([_preparo(e), ("texto", "Confira.")])
+    _msg(cliente, cid, "Emite igual à penúltima")
+    llm.turnos.append([_preparo(e), ("ferramentas", [("emitir_nota", {})]), ("texto", "Nota emitida.")])
+    novas = _msg(cliente, cid, "Sim")
+    assert llm.resultados[-2]["ja_confirmado"] is True
+    assert llm.resultados[-1].get("situacao") == "autorizada", llm.resultados[-1]
+    assert len(sefin.recebidas) == 1
+    assert [m["papel"] for m in novas] == ["assistente"]  # nenhum resumo novo
+    # Com dados diferentes, o "sim" não vale: aparece um resumo novo
+    llm.turnos.append([_preparo(e), ("texto", "Confira.")])
+    _msg(cliente, cid, "Outra igual")
+    llm.turnos.append([_preparo(e, valor=999), ("ferramentas", [("emitir_nota", {})]), ("texto", "...")])
+    novas = _msg(cliente, cid, "sim")
+    assert "ja_confirmado" not in llm.resultados[-2] and "confirmação" in llm.resultados[-1]["erro"]
+    assert novas[0]["papel"] == "resumo" and len(sefin.recebidas) == 1
+
+
 def test_rascunho_vencido_ou_alterado_nao_emite(cliente, llm, sefin):
     e, s = _pronta(cliente)
     _ligar(cliente)

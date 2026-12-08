@@ -401,6 +401,10 @@ def preparar_nota(ctx: Contexto, valor, cnpj_prestador: str | None = None, tomad
     if erros:
         return {"pronta": False, "problemas": erros, "_auditoria": "nota com problemas"}
     texto = resumo_emissao(db, e, s, dados, res.get("ambiente"), res.get("canal"), ctx.canal)
+    ja = _ja_confirmado(ctx, "emissao", dados)
+    if ja is not None:
+        return {"pronta": True, "rascunho_id": ja.id, "ja_confirmado": True, "_auditoria": f"rascunho {ja.id} (já confirmado)",
+                "instrucao": "O usuário já confirmou exatamente este resumo. Chame emitir_nota agora, sem preparar de novo."}
     rascunho = _novo_rascunho(ctx, "emissao", dados, v)
     _mostrar_resumo(ctx, rascunho, texto)
     saida = {"pronta": True, "rascunho_id": rascunho.id, "resumo": texto,
@@ -453,6 +457,18 @@ def _novo_rascunho(ctx: Contexto, tipo: str, dados: dict, valor: Decimal | None)
     return r
 
 
+def _ja_confirmado(ctx: Contexto, tipo: str, dados: dict) -> IaRascunho | None:
+    """No chat: o rascunho pendente com os mesmos dados que o usuário acabou de confirmar. A LLM às vezes prepara de
+    novo depois do "sim"; sem isso, um resumo novo apareceria e o "sim" não valeria (a pessoa confirmaria de novo)."""
+    if ctx.canal != "chat":
+        return None
+    try:
+        r = _rascunho_confirmado(ctx, tipo, None, marcar=False)
+    except ErroFerramenta:
+        return None
+    return r if r.hash == _hash(dados) else None
+
+
 def _mostrar_resumo(ctx: Contexto, r: IaRascunho, texto: str) -> None:
     """No chat, o próprio servidor escreve o resumo na conversa (não é a LLM quem monta)."""
     if ctx.canal != "chat":
@@ -466,7 +482,7 @@ def _mostrar_resumo(ctx: Contexto, r: IaRascunho, texto: str) -> None:
     ctx.resumos.append(m)
 
 
-def _rascunho_confirmado(ctx: Contexto, tipo: str, rascunho_id) -> IaRascunho:
+def _rascunho_confirmado(ctx: Contexto, tipo: str, rascunho_id, marcar: bool = True) -> IaRascunho:
     """A trava: o rascunho certo, dentro do prazo, com os dados iguais e confirmado pelo usuário."""
     db = ctx.db
     if ctx.canal == "chat":
@@ -507,8 +523,9 @@ def _rascunho_confirmado(ctx: Contexto, tipo: str, rascunho_id) -> IaRascunho:
                 IaRascunho.usado_em >= inicio)) or 0
             if feitas >= t.limite_dia:
                 raise ErroFerramenta(f"Limite de {t.limite_dia} notas por dia deste token atingido.")
-    r.usado_em = agora()  # um "sim" vale para um rascunho só
-    db.commit()
+    if marcar:
+        r.usado_em = agora()  # um "sim" vale para um rascunho só
+        db.commit()
     return r
 
 
@@ -632,6 +649,10 @@ def preparar_cancelamento(ctx: Contexto, nota_id, motivo: str, justificativa: st
     if certificado_emissor(ctx.db, e) is None:
         raise ErroFerramenta("Cadastre o certificado A1 da empresa ou o da contabilidade (procuração) para cancelar.")
     dados = {"nota_id": n.id, "motivo": str(motivo), "justificativa": just}
+    ja = _ja_confirmado(ctx, "cancelamento", dados)
+    if ja is not None:
+        return {"pronto": True, "rascunho_id": ja.id, "ja_confirmado": True, "_auditoria": f"rascunho {ja.id} (já confirmado)",
+                "instrucao": "O usuário já confirmou exatamente este resumo. Chame cancelar_nota agora, sem preparar de novo."}
     rot = {"1": "erro na emissão", "2": "serviço não prestado", "9": "outros"}[str(motivo)]
     linhas = ["Confira o cancelamento:", f"Nota: nº {n.numero_nfse or '-'} de {_nome(e)}",
               f"Tomador: {(n.tomador or {}).get('nome') or 'não identificado'}", f"Valor: {brl(n.valor_servico)}",
