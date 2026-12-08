@@ -13,7 +13,7 @@ import { cn, gravarLocal, lerLocal } from "@/lib/utils";
  * Novidades: janela que apresenta as funções novas (abre sozinha uma vez por versão e pelo botão Novidades).
  * Os exemplos são animações com dados fictícios, nunca dados de cliente.
  */
-export const VERSAO_NOVIDADES = "2026-12-assistente-mcp";
+export const VERSAO_NOVIDADES = "2026-12-assistente-mcp-2";
 const CHAVE_VISTO = "contask-novidades-visto";
 const EVENTO_ABRIR = "contask:novidades";
 export const EVENTO_ABRIR_ASSISTENTE = "contask:abrir-assistente";
@@ -88,8 +88,8 @@ function Conteudo({ fechar }: { fechar: () => void }) {
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="grid gap-px bg-borda md:grid-cols-2">
           <Bloco icone={<MessagesSquare className="size-4" />} selo="Assistente de IA" titulo="Peça a nota em português"
-            texto="Diga para quem, quanto e qual serviço. O assistente monta a nota, mostra o resumo e só emite depois que você confirma. Também cancela, consulta e explica rejeições."
-            exemplo={<ExemploChat />}
+            texto="Peça do seu jeito, como pediria a uma pessoa. O assistente monta a nota, mostra o resumo e só emite depois que você confirma. Também cancela, consulta e explica rejeições."
+            exemplo={<><ExemploChat /><Pedidos /></>}
             acao={chat?.disponivel
               ? <Button variante="primario" onClick={abrirAssistente}>Abrir o assistente <ArrowRight /></Button>
               : <Indisponivel motivo={chat?.motivo} carregando={perfil.isLoading} />} />
@@ -167,8 +167,8 @@ function ExemploChat() {
   const p = usePasso(5);
   return (
     <div className="flex h-[330px] flex-col justify-end gap-2 overflow-hidden rounded-xl bg-superficie-2 p-3" role="img"
-      aria-label="Exemplo: a pessoa pede uma nota de R$ 2.500,00, o assistente mostra o resumo e emite depois da confirmação.">
-      <Balao eu visivel={p >= 1}>Emite uma nota de R$ 2.500,00 para a Padaria Exemplo, contabilidade de novembro.</Balao>
+      aria-label="Exemplo: a pessoa pede uma nota igual à última, com outro valor; o assistente mostra o resumo e emite depois da confirmação.">
+      <Balao eu visivel={p >= 1}>Emite uma nota igual à última da Padaria Exemplo, só muda o valor para R$ 2.500,00.</Balao>
       <Digitando visivel={p === 1} />
       <Balao visivel={p >= 2}>
         <p className="font-medium">Confira antes de emitir:</p>
@@ -187,6 +187,29 @@ function ExemploChat() {
           <FileText className="size-3.5" aria-hidden /> DANFSe-128.pdf
         </span>
       </Balao>
+    </div>
+  );
+}
+
+const PEDIDOS = [
+  "Emita igual à última nota",
+  "Igual à nota nº 2",
+  "Igual à penúltima, para outro tomador",
+  "Repete a de outubro com valor de R$ 3.000,00",
+  "Cancela a nota 127, saiu com valor errado",
+  "Por que a minha nota foi rejeitada?",
+];
+
+/** Exemplos de pedidos livres (mostra que dá para pedir coisas específicas). */
+function Pedidos() {
+  return (
+    <div className="mt-3">
+      <p className="text-xs font-medium text-texto-2">Você pode pedir, por exemplo:</p>
+      <ul className="mt-1.5 flex flex-wrap gap-1.5">
+        {PEDIDOS.map((t) => (
+          <li key={t} className="rounded-full border border-borda bg-superficie px-2.5 py-1 text-xs text-texto">“{t}”</li>
+        ))}
+      </ul>
     </div>
   );
 }

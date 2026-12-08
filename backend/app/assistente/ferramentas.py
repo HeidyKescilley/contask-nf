@@ -196,10 +196,15 @@ DEFINICOES: list[dict] = [
     {"name": "emitir_nota",
      "description": "Emite a nota preparada, só depois de o usuário confirmar o resumo em uma mensagem nova.",
      "schema": _obj({"rascunho_id": {"type": "integer", "description": "Rascunho devolvido por preparar_nota."}})},
-    {"name": "consultar_notas", "description": "Lista as notas emitidas pelo Contask NF (mais recentes primeiro).",
+    {"name": "consultar_notas",
+     "description": "Lista as notas emitidas pelo Contask NF, das mais recentes para as mais antigas (a primeira é a "
+                    "última emitida, a segunda é a penúltima).",
      "schema": _obj({"cnpj_prestador": CNPJ, "situacao": {"type": "string", "enum": [
-         "autorizada", "rejeitada", "pendente", "cancelada"]}, "desde": S, "ate": S, "tomador": S})},
-    {"name": "ver_nota", "description": "Detalhes de uma nota emitida pelo Contask NF.",
+         "autorizada", "rejeitada", "pendente", "cancelada"]}, "desde": S, "ate": S, "tomador": S,
+         "numero_nfse": {"type": "string", "description": "Número da NFS-e (ex.: 2)."}})},
+    {"name": "ver_nota",
+     "description": "Detalhes de uma nota emitida pelo Contask NF. O campo repetir traz os dados para emitir uma "
+                    "nota igual: passe-os a preparar_nota, mudando só o que o usuário pedir.",
      "schema": _obj({"nota_id": {"type": "integer"}}, ["nota_id"])},
     {"name": "preparar_cancelamento",
      "description": "Confere se a nota pode ser cancelada e mostra o resumo ao usuário (não cancela).",
@@ -524,7 +529,36 @@ def _nota_out(db: Session, n: NotaEmitida) -> dict:
                             for a in ([ajuda("PENDENTE")] if n.situacao == "pendente" else ajuda_da_nota(n.erros))]
     if n.situacao == "cancelada":
         saida["cancelada_em"] = data_fmt(n.cancelado_em)
+    saida["repetir"] = _repetir(db, n, e)
     return saida
+
+
+def _info_usuario(db: Session, n: NotaEmitida) -> str | None:
+    """Só o texto que a pessoa escreveu: os textos legais e o fixo da empresa entram de novo na emissão."""
+    from app.emissor import textos
+    from app.models import EmissorEmpresa
+    cfg = db.get(EmissorEmpresa, n.empresa_id)
+    return textos.separar(n.info_complementar, cfg.texto_fixo if cfg else None)[0] or None
+
+
+def _repetir(db: Session, n: NotaEmitida, e: Empresa | None) -> dict:
+    """Argumentos de preparar_nota para emitir uma nota igual (a competência fica a de hoje, salvo pedido)."""
+    if n.comercio_exterior or ((n.tomador or {}).get("pais") or "BR").upper() != "BR":
+        return {"indisponivel": "Nota com tomador do exterior: emita pelo Emissor NFS-e."}
+    t = n.tomador or {}
+    s = db.get(ServicoEmissor, n.servico_id) if n.servico_id else None
+    ret = {k: float(v) for k, v in (("pis", n.ret_pis), ("cofins", n.ret_cofins), ("csll", n.ret_csll),
+                                     ("irrf", n.ret_irrf), ("inss", n.ret_cp)) if v}
+    r = {"cnpj_prestador": e.cnpj if e else None, "valor": float(n.valor_servico),
+         "tomador_documento": t.get("documento"), "tomador_nome": t.get("nome"), "tomador_email": t.get("email"),
+         "servico_id": s.id if s is not None and s.ativo else None, "descricao": n.descricao,
+         "desconto": float(n.desconto) if n.desconto else None, "iss_retido": bool(n.iss_retido),
+         "aliquota_iss": float(n.aliquota_iss) if n.iss_retido and n.aliquota_iss else None,
+         "retencoes": ret or None, "informacoes_complementares": _info_usuario(db, n)}
+    r = {k: v for k, v in r.items() if v not in (None, "", False)}
+    if n.servico_id and r.get("servico_id") is None:
+        r["aviso"] = "O serviço desta nota não está mais cadastrado: pergunte qual serviço usar."
+    return r
 
 
 def emitir_nota(ctx: Contexto, rascunho_id=None) -> dict:
@@ -545,7 +579,8 @@ def emitir_nota(ctx: Contexto, rascunho_id=None) -> dict:
 
 
 def consultar_notas(ctx: Contexto, cnpj_prestador: str | None = None, situacao: str | None = None,
-                    desde: str | None = None, ate: str | None = None, tomador: str | None = None) -> dict:
+                    desde: str | None = None, ate: str | None = None, tomador: str | None = None,
+                    numero_nfse: str | None = None) -> dict:
     ids = [e.id for e in empresas_elegiveis(ctx)]
     if cnpj_prestador:
         ids = [_empresa(ctx, cnpj_prestador).id]
@@ -560,6 +595,9 @@ def consultar_notas(ctx: Contexto, cnpj_prestador: str | None = None, situacao: 
     if d1:
         stmt = stmt.where(NotaEmitida.criado_em < datetime.combine(d1 + timedelta(days=1), datetime.min.time())
                           + timedelta(hours=3))
+    num = re.sub(r"\D", "", numero_nfse or "").lstrip("0")
+    if num:
+        stmt = stmt.where(NotaEmitida.numero_nfse.in_([num, num.zfill(15)]))
     notas = list(ctx.db.scalars(stmt.order_by(NotaEmitida.id.desc()).limit(200)))
     if tomador:
         alvo = tomador.lower().strip()

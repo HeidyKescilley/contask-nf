@@ -327,6 +327,45 @@ def test_mcp_rascunho_de_outro_token_nao_vale(cliente, llm, sefin):
     assert "Não há nota preparada" in res["erro"] and sefin.recebidas == []
 
 
+def test_repetir_nota_igual_a_anterior(cliente, llm, sefin):
+    """ "Emita igual à última / à nº X": consultar_notas acha a nota e ver_nota devolve os dados para preparar_nota."""
+    e, s = _pronta(cliente)
+    _ligar(cliente)
+    token = cliente.post("/api/perfil/mcp/tokens", json={"nome": "A", "emitir": True}).json()["token"]
+    for valor, desc in ((300, "Consultoria de outubro"), (450, "Consultoria de novembro")):
+        prep, _ = _chamar(cliente, token, "preparar_nota", {
+            "valor": valor, "tomador_documento": CLIENTE, "tomador_nome": "Tomador Teste Ltda",
+            "tomador_email": "fin@tomador.local", "descricao": desc, "retencoes": {"irrf": 4.5},
+            "informacoes_complementares": "Pedido 77"})
+        res, _ = _chamar(cliente, token, "emitir_nota", {"rascunho_id": prep["rascunho_id"]})
+        assert res["situacao"] == "autorizada", res
+    lista, _ = _chamar(cliente, token, "consultar_notas", {})
+    ultima, penultima = lista["notas"][:2]
+    assert ultima["valor"] == "R$ 450,00" and penultima["valor"] == "R$ 300,00"
+    # Pelo número da NFS-e ("a nota 2"; o número vem gravado com zeros à esquerda ou não)
+    from app.core.db import nova_sessao
+    from app.models import NotaEmitida, ServicoEmissor
+    with nova_sessao() as db:
+        db.get(NotaEmitida, penultima["nota_id"]).numero_nfse = "2"
+        db.commit()
+    achada, _ = _chamar(cliente, token, "consultar_notas", {"numero_nfse": "nº 002"})
+    assert [n["nota_id"] for n in achada["notas"]] == [penultima["nota_id"]]
+    vista, _ = _chamar(cliente, token, "ver_nota", {"nota_id": penultima["nota_id"]})
+    rep = vista["repetir"]
+    assert rep["valor"] == 300 and rep["descricao"] == "Consultoria de outubro" and rep["retencoes"] == {"irrf": 4.5}
+    assert rep["tomador_documento"] == CLIENTE and rep["tomador_email"] == "fin@tomador.local"
+    assert rep["informacoes_complementares"] == "Pedido 77" and rep["servico_id"] == s["id"]
+    # Os dados de repetir passam direto para preparar_nota
+    prep, _ = _chamar(cliente, token, "preparar_nota", rep)
+    assert prep["pronta"] and "R$ 300,00" in prep["resumo"] and "Consultoria de outubro" in prep["resumo"]
+    # Serviço apagado: avisa em vez de trocar por outro
+    with nova_sessao() as db:
+        db.get(ServicoEmissor, s["id"]).ativo = False
+        db.commit()
+    vista, _ = _chamar(cliente, token, "ver_nota", {"nota_id": ultima["nota_id"]})
+    assert "servico_id" not in vista["repetir"] and "não está mais cadastrado" in vista["repetir"]["aviso"]
+
+
 # ---------------------------------------------------------------------------
 # Monitor de erros de emissão
 # ---------------------------------------------------------------------------
