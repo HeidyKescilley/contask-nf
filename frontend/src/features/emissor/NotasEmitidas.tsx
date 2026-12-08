@@ -325,8 +325,8 @@ function AcoesNota({ n, comEmpresa, navegar, aoCancelar, aoEnviar }: {
             {n.cancela_pela_api ? (
               <DropdownMenuItem onSelect={() => aoCancelar(n)} className="text-cancelada"><Ban /> Cancelar nota</DropdownMenuItem>
             ) : (
-              // Por procuração a Sefin recusa o cancelamento (E0812/E0813): só pelo Emissor Nacional Web
-              <DropdownMenuItem asChild title="Emitida por procuração: a Sefin só aceita o cancelamento pelo Emissor Nacional Web (Procuração/Representação) ou com o certificado da empresa.">
+              // Sem certificado (próprio ou da contabilidade) para assinar: só pelo Emissor Nacional Web
+              <DropdownMenuItem asChild title="A empresa está sem certificado para assinar o cancelamento: cancele pelo Emissor Nacional Web ou cadastre o certificado.">
                 <a href="https://www.nfse.gov.br/EmissorNacional/" target="_blank" rel="noreferrer" className="text-cancelada"><Ban /> Cancelar no Emissor Nacional</a>
               </DropdownMenuItem>
             )}

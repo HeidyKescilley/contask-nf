@@ -693,14 +693,15 @@ def cancelar(db: Session, esc: int, nota_id: int, motivo: str, justificativa: st
     nota = _nota(db, esc, nota_id)
     if nota.situacao != "autorizada" or not nota.chave:
         raise ErroEmissao("Só dá para cancelar uma nota autorizada.", 409)
-    from app.api.emissor import certificado_emissor, certificado_proprio
+    from app.api.emissor import certificado_emissor
     e = db.get(Empresa, nota.empresa_id)
     if nota.canal == ISSNET_DF:  # no ISSNet a procuração também cancela (testado em 15/11/2026)
         return _cancelar_issnet(db, e, nota, certificado_emissor(db, e), motivo, justificativa)
-    cert = certificado_proprio(db, e)  # por procuração a Sefin recusa o evento (E0812/E0813)
+    # Certificado próprio ou, por procuração, o da contabilidade: autor = prestador, assinatura = procurador.
+    # A Sefin de produção recusava assim (E0812) até nov/2026 e passou a aceitar (teste real em 08/12/2026).
+    cert = certificado_emissor(db, e)
     if cert is None:
-        raise ErroEmissao("A Sefin não aceita cancelamento por procuração. Cancele pelo Emissor Nacional Web "
-                          "(Procuração/Representação) ou cadastre o certificado A1 da empresa.", 409)
+        raise ErroEmissao("Cadastre o certificado A1 da empresa ou o da contabilidade (procuração) para cancelar.", 409)
     try:
         raiz = montar_cancelamento(Cancelamento(ambiente=nota.ambiente, cnpj_autor=e.cnpj, chave=nota.chave,
                                                 motivo=motivo, justificativa=justificativa))

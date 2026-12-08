@@ -154,6 +154,7 @@ class SefinSimulada:
         self.modo = "ok"  # ok | rejeita | cai_depois | cai_antes
         self.recebidas: list[bytes] = []
         self.eventos = 0
+        self.pedidos_evento: list[bytes] = []
         self.eventos_fora: set[tuple[str, str]] = set()  # (chave, tipo) registrados fora do Contask
         self.leiaute_producao: str | None = None  # se definido, a produção recusa o outro leiaute com E1235
 
@@ -198,6 +199,7 @@ class SefinSimulada:
             return httpx.Response(200, json={"nfseXmlGZipB64": self._nfse(chave, OUTRO)})
         if req.method == "POST" and req.url.path.endswith("/eventos"):
             self.eventos += 1
+            self.pedidos_evento.append(gzip.decompress(base64.b64decode(json.loads(req.content)["pedidoRegistroEventoXmlGZipB64"])))
             chave = req.url.path.split("/")[-2]
             return httpx.Response(201, json={"eventoXmlGZipB64": base64.b64encode(gzip.compress(evento_xml(chave, "101101"))).decode()})
         return httpx.Response(404)
@@ -310,7 +312,7 @@ def test_bloqueios(cliente, sefin):
     assert cliente.get(f"/api/emissor/empresas/{proc['id']}").json()["config"]["proximo_numero"] == 1  # número não gasto
 
 
-def test_procuracao_emite_em_producao_e_nao_cancela(cliente, sefin, monkeypatch):
+def test_procuracao_emite_e_cancela_em_producao(cliente, sefin, monkeypatch):
     from app.core import config as cfgmod
     assert _contabilidade(cliente).status_code == 200
     proc = cliente.post("/api/empresas", data={"cnpj": CLIENTE, "razao_social": "Cliente", "modo_certificado": "contabilidade",
@@ -326,11 +328,16 @@ def test_procuracao_emite_em_producao_e_nao_cancela(cliente, sefin, monkeypatch)
         r = cliente.post("/api/emissor/notas", json=_emissao(proc, s, tomador={"documento": OUTRO, "nome": "Tomador Ltda"}))
         assert r.status_code == 201, r.text
         n = r.json()
-        assert n["situacao"] == "autorizada" and n["cancela_pela_api"] is False
+        assert n["situacao"] == "autorizada" and n["cancela_pela_api"] is True
         inf = etree.fromstring(sefin.recebidas[-1])[0]
         assert inf.find("n:tpAmb", NS).text == "1" and inf.find("n:prest/n:CNPJ", NS).text == CLIENTE
         r = cliente.post(f"/api/emissor/notas/{n['id']}/cancelar", json={"motivo": "1", "justificativa": "Valor informado errado na nota"})
-        assert r.status_code == 409 and "Emissor Nacional Web" in r.json()["detail"] and sefin.eventos == 0
+        assert r.status_code == 200, r.text
+        assert r.json()["situacao"] == "cancelada" and sefin.eventos == 1
+        # Aceito pela Sefin de produção em 08/12/2026: autor = prestador, assinatura = certificado do procurador
+        ped = etree.fromstring(sefin.pedidos_evento[-1])
+        assert ped.find("n:infPedReg/n:CNPJAutor", NS).text == CLIENTE
+        assert ped.find("{http://www.w3.org/2000/09/xmldsig#}Signature") is not None
     finally:
         monkeypatch.setenv("CONTASK_EMISSOR_PRODUCAO", "false")
         cfgmod.config.cache_clear()

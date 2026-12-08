@@ -43,7 +43,7 @@ def test_marcar_em_lote_e_pendencias(cliente):
     # por procuração: usa o certificado da contabilidade, mas a homologação recusa (E0718)
     assert itens[proc["id"]]["certificado"]["procuracao"] is True
     assert any("E0718" in p for p in itens[proc["id"]]["pendencias"])
-    assert any("cancelamento por procuração" in a for a in itens[proc["id"]]["avisos"])
+    assert any("Emite e cancela com o certificado da contabilidade" in a for a in itens[proc["id"]]["avisos"])
     assert itens[prop["id"]]["certificado"]["procuracao"] is False
     # sem serviço cadastrado é só aviso: dá para emitir duplicando uma nota (os códigos vêm dela)
     assert [a for a in itens[prop["id"]]["avisos"] if "Nenhum serviço" in a] == itens[prop["id"]]["avisos"] != []

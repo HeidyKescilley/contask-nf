@@ -161,7 +161,8 @@ def certificado_procuracao(db: Session, e: Empresa) -> Certificado | None:
     """Certificado da contabilidade, para empresa que entrou por procuração.
 
     Desde 01/11/2026 a Sefin de produção aceita a DPS assinada pelo procurador. A produção restrita
-    ainda recusa (E0718), e o cancelamento por procuração é recusado nos dois ambientes (E0812/E0813).
+    ainda recusa (E0718). O cancelamento por procuração (autor = prestador, assinado pelo procurador) é aceito
+    em produção desde dez/2026 (testado em 08/12/2026); antes dava E0812.
     """
     from app.core import procuracao
     # Com dois certificados na contabilidade, vale o que a busca no ADN confirmou ter a procuração da empresa
@@ -213,8 +214,7 @@ def _item_empresa(db: Session, e: Empresa) -> dict:
         if ambiente(cfg) == 2:
             pendencias.append("Emissão por procuração só é aceita em produção: a homologação da Sefin recusa (E0718). "
                               "Escolha Produção no ambiente de emissão ou cadastre o certificado da empresa.")
-        avisos.append("Emite com o certificado da contabilidade (procuração). O cancelamento por procuração não é "
-                      "aceito pela Sefin: cancele pelo Emissor Nacional Web ou cadastre o certificado da empresa.")
+        avisos.append("Emite e cancela com o certificado da contabilidade (procuração).")
         sync = db.get(SyncEstado, e.id)
         if sync is not None and sync.situacao == "sem_procuracao":
             avisos.append("A busca no ADN indica procuração pendente: confira se ela inclui os serviços da NFS-e.")
@@ -803,7 +803,7 @@ def _nota_out(db: Session, n: NotaEmitida) -> dict:
         "texto_fixo": textos.tem_fixo(n.info_complementar, fixo),
         "id": n.id, "empresa_id": n.empresa_id, "empresa_nome": e.apelido or e.nome_fantasia or e.razao_social,
         "empresa_cnpj": e.cnpj, "servico_id": n.servico_id, "ambiente": n.ambiente,
-        "cancela_pela_api": certificado_proprio(db, e) is not None or (n.canal == ISSNET_DF and certificado_emissor(db, e) is not None),
+        "cancela_pela_api": certificado_emissor(db, e) is not None,
         "homologacao": n.ambiente == 2, "serie": n.serie, "numero": n.numero, "id_dps": n.id_dps,
         "situacao": n.situacao, "competencia": n.competencia, "tomador": n.tomador, "descricao": n.descricao,
         "ctribnac": n.ctribnac, "ctribnac_formatado": tabelas.formatar_ctribnac(n.ctribnac),

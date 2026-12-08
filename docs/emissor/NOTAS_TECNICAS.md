@@ -87,6 +87,8 @@ O teste foi feito com a CONTELB (ME/EPP do Simples) emitindo para um tomador do 
   - **funciona (09/11/2026):** a nota emitida por procuração foi cancelada pelo motor do sistema depois que a CONTELB Serviços cadastrou o próprio certificado (autor = prestador, assinatura = e-CNPJ dela). Emitir por procuração e cancelar com o certificado próprio é uma combinação válida;
   - a consulta `GET /nfse/{chave}/eventos/101101/1` e o ADN demoram para mostrar o evento recém-registrado: logo depois do 201, a consulta respondeu 404;
   - o Emissor Nacional Web cancela por procuração, porque registra o evento dentro do próprio portal. Pela API, por enquanto, é preciso o certificado da própria empresa.
+  - **Mudou em 08/12/2026: a Sefin de produção passou a aceitar o cancelamento por procuração pela API.** Teste real liberado pela pessoa: a CONTELB Serviços emitiu a NFS-e nº 27 (R$ 1,00) por procuração e ela foi cancelada com **autor = prestador** e **assinatura = e-CNPJ da CONTELB Contabilidade** (HTTP 201), a mesma combinação que dava E0812 em 09/11. O sistema passou a cancelar por procuração.
+  - Para saber se mudou, não adianta testar numa nota já cancelada nem numa chave inexistente: a Sefin devolve E0840 ou E1831 antes de conferir o autor e a assinatura. Sem assinatura continua E0717.
 - **Como ficou no sistema:**
   - Empresa cadastrada por procuração emite com o certificado da contabilidade.
   - Na homologação, a emissão é barrada antes de gastar o número da DPS, porque lá a Sefin recusa com E0718.

@@ -312,7 +312,7 @@ export interface NotaEmitida {
   enviado_em: string | null;
   autorizado_em: string | null;
   cancelado_em: string | null;
-  /** false quando a empresa emite por procuração: a Sefin recusa o cancelamento (E0812/E0813) */
+  /** false quando a empresa está sem certificado (próprio ou da contabilidade por procuração) para assinar o cancelamento */
   cancela_pela_api: boolean;
   origem: "contask";
   data: string;

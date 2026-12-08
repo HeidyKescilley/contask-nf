@@ -580,7 +580,7 @@ def ver_nota(ctx: Contexto, nota_id) -> dict:
 
 
 def preparar_cancelamento(ctx: Contexto, nota_id, motivo: str, justificativa: str) -> dict:
-    from app.api.emissor import certificado_proprio
+    from app.api.emissor import certificado_emissor
     from app.emissor import motor
     n = _nota(ctx, nota_id)
     if n.situacao != "autorizada" or not n.chave:
@@ -591,9 +591,8 @@ def preparar_cancelamento(ctx: Contexto, nota_id, motivo: str, justificativa: st
     if not 15 <= len(just) <= 255:
         raise ErroFerramenta("A justificativa precisa ter de 15 a 255 caracteres.")
     e = ctx.db.get(Empresa, n.empresa_id)
-    if n.canal != motor.ISSNET_DF and certificado_proprio(ctx.db, e) is None:
-        raise ErroFerramenta("A Sefin não aceita cancelamento por procuração. Cancele pelo Emissor Nacional Web ou "
-                             "cadastre o certificado A1 da empresa.")
+    if certificado_emissor(ctx.db, e) is None:
+        raise ErroFerramenta("Cadastre o certificado A1 da empresa ou o da contabilidade (procuração) para cancelar.")
     dados = {"nota_id": n.id, "motivo": str(motivo), "justificativa": just}
     rot = {"1": "erro na emissão", "2": "serviço não prestado", "9": "outros"}[str(motivo)]
     linhas = ["Confira o cancelamento:", f"Nota: nº {n.numero_nfse or '-'} de {_nome(e)}",
