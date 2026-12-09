@@ -7,7 +7,7 @@
  * uma rota pública não estiver documentada (campo `rota`, no formato "MÉTODO /api/v1/caminho").
  */
 
-export const VERSAO = "1.2";
+export const VERSAO = "1.3";
 export const ATUALIZADA_EM = "09/12/2026";
 export const URL_BASE = "https://app.contasknf.com.br/api/v1";
 
@@ -250,7 +250,7 @@ export const EXEMPLO_NOTA = `{
   },
   "tomador": { "documento": "11444777000161", "nome": "CLIENTE EXEMPLO LTDA", "email": "financeiro@cliente.com.br" },
   "servico": { "id": 7, "descricao": "Honorários contábeis", "ctribnac": "171901", "cnbs": "113022100", "ctribmun": null },
-  "obra": null, "evento": null, "imovel": null,
+  "obra": null, "evento": null, "imovel": null, "tributacao_iss": "1", "tipo_imunidade": null,
   "mensagem": null,
   "erros": [],
   "cancelamento": null,
@@ -385,6 +385,8 @@ export const ENDPOINTS: EndpointDoc[] = [
           { nome: "obra", tipo: "objeto", obrigatorio: "condicional", descricao: "Obrigatório nos serviços de construção civil (07.02.01, 07.02.02, 07.04.01, 07.05.01, 07.05.02, 07.06.01, 07.06.02, 07.07.01, 07.08.01, 07.17.01, 07.19.01, 14.14.03 e 14.14.04; E0370). Informe um: cno (Cadastro Nacional de Obras), cib (Cadastro Imobiliário Brasileiro, 8 caracteres) ou endereco. Opcional: inscricao_imobiliaria. No ISSNet do DF, sempre o endereco." },
           { nome: "evento", tipo: "objeto", obrigatorio: "condicional", descricao: "Obrigatório no item 12 (diversões, lazer, entretenimento) e no subitem 17.10 (feiras, exposições, congressos; E0390): nome, inicio e fim (aaaa-mm-dd) e endereco, ou identificacao (código dado pelo município)." },
           { nome: "imovel", tipo: "objeto", obrigatorio: "condicional", descricao: "Obrigatório quando o cIndOp do serviço é de operação com imóvel (020101, 020201, 020202, 020301 ou 020401) e a nota leva o IBS/CBS (empresa fora do Simples, ou ISSNet do DF), exceto nos códigos de obra (E0932): cib ou endereco; opcionais inscricao_imobiliaria e cod_municipio (padrão: o do endereço ou o local da prestação)." },
+          { nome: "tributacao_iss", tipo: "texto", obrigatorio: "não", descricao: "Tributação do ISSQN (tribISSQN): 1 operação tributável, 2 imunidade, 3 exportação de serviço (tomador no exterior), 4 não incidência. Padrão: 4 nos serviços 99.xx.xx (E0532), 3 com exportação marcada em comercio_exterior e 1 nos demais. Use 4 quando o município não cobra ISS do serviço (E0540). Com 2, 3 ou 4 não há ISS retido nem alíquota." },
+          { nome: "tipo_imunidade", tipo: "texto", obrigatorio: "condicional", descricao: "Obrigatório só com tributacao_iss 2 (E0592): 0 não informado, 1 patrimônio, renda ou serviços dos entes públicos, 2 templos, 3 partidos, sindicatos, educação e assistência social sem fins lucrativos, 4 livros e jornais, 5 fonogramas musicais brasileiros." },
           { nome: "obra/evento/imovel.endereco", tipo: "objeto", obrigatorio: "condicional", descricao: "cep, logradouro, numero e bairro obrigatórios; complemento e cod_municipio (IBGE) opcionais. Na obra e no evento, o CEP tem de ser do município do local da prestação (E0380/E0398): sem municipio_prestacao, vale o cod_municipio do endereço." },
           { nome: "enviar_email", tipo: "booleano", obrigatorio: "não", descricao: "Envia o PDF e o XML por e-mail assim que a nota for autorizada. Padrão: a opção configurada na empresa." },
           { nome: "email_para", tipo: "texto ou lista", obrigatorio: "não", descricao: "Até 5 e-mails. Padrão: o e-mail do tomador. Informar email_para já liga o envio. Com enviar_email: true e sem destino, a nota não é emitida (422)." },
@@ -758,6 +760,14 @@ export const BOAS_PRATICAS: string[] = [
 ];
 
 export const HISTORICO: { versao: string; data: string; mudancas: string[] }[] = [
+  {
+    versao: "1.3",
+    data: "09/12/2026",
+    mudancas: [
+      "Campos tributacao_iss e tipo_imunidade em POST /nfse: tributação do ISSQN (tributável, imunidade, exportação ou não incidência). Os serviços 99.xx.xx saem sozinhos como não incidência.",
+      "A nota devolvida traz tributacao_iss e tipo_imunidade.",
+    ],
+  },
   {
     versao: "1.2",
     data: "09/12/2026",

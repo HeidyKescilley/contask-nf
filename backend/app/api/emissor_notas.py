@@ -219,6 +219,8 @@ def modelo_do_xml(xml: bytes, fixo: str | None = None) -> dict:
         "info_usuario": info, "texto_simples": tem_simples, "texto_procon": tem_procon,
         "texto_fixo": textos.tem_fixo(_t(dps, "n:serv/n:infoCompl/n:xInfComp"), fixo),
         "comercio_exterior": comercio_exterior, "piscofins": piscofins, **_especiais_do_xml(dps, ibs),
+        "tributacao_iss": _t(trib, "n:tribMun/n:tribISSQN") or "1",
+        "tipo_imunidade": _t(trib, "n:tribMun/n:tpImunidade"),
     }
 
 

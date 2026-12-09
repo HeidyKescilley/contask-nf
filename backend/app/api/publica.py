@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.api.emissor import (
     CodigosServicoIn, ComercioExteriorIn, EmissaoIn, EventoIn, ImovelIn, ObraIn, TomadorIn, _dig, _documento, _entrada, config_prestador,
-    tomador_da_brasilapi,
+    tomador_da_brasilapi, tributacao_iss_out,
 )
 from app.core import chaves_api
 from app.core.db import sessao
@@ -135,6 +135,9 @@ class NfseIn(BaseModel):
     obra: ObraIn | None = None
     evento: EventoIn | None = None
     imovel: ImovelIn | None = None
+    # Tributação do ISSQN: 1 tributável, 2 imunidade, 3 exportação, 4 não incidência. Vazio: automático
+    tributacao_iss: str | None = Field(None, pattern="^[1-4]$")
+    tipo_imunidade: str | None = Field(None, pattern="^[0-5]$")
     enviar_email: bool | None = None
     email_para: str | list[str] | None = None
 
@@ -198,6 +201,7 @@ def saida(db: Session, n: NotaEmitida) -> dict:
         "servico": {"id": n.servico_id, "descricao": n.descricao, "ctribnac": n.ctribnac, "cnbs": n.cnbs,
                     "ctribmun": n.ctribmun},
         **{g: (n.especiais or {}).get(g) for g in ("obra", "evento", "imovel")},
+        **tributacao_iss_out(n),
         "mensagem": n.mensagem,
         "erros": [{"codigo": x.get("codigo"), "descricao": x.get("descricao"), "complemento": x.get("complemento")}
                   for x in (n.erros or [])],
@@ -440,6 +444,7 @@ def emitir(d: NfseIn, request: Request, ctx: Contexto = Depends(contexto), db: S
             ret_irrf=r.irrf, ret_cp=r.inss, cod_municipio_prestacao=d.municipio_prestacao,
             info_complementar=d.informacoes_complementares, comercio_exterior=d.comercio_exterior,
             obra=d.obra, evento=d.evento, imovel=d.imovel,
+            tributacao_iss=d.tributacao_iss, tipo_imunidade=d.tipo_imunidade,
             cindop=servico.cindop if servico else None, cclasstrib=servico.cclasstrib if servico else None,
         ))
     except ValueError as ex:  # pydantic

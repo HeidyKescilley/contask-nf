@@ -15,7 +15,7 @@ import { api } from "@/lib/api";
 import {
   TEXTO_PROCON, TEXTO_SIMPLES, VARIAVEIS, abrirPrevia, aplicarVariaveis, apenasDigitos, arredondar, codigosIguais, escreverValor, lerValor, mascararCep,
   proximaData, useAtualizarEmissor, useEmpresasEmissoras, useServicos, variaveisDesconhecidas,
-  MOTIVOS_SUBSTITUICAO, CST_PISCOFINS, type PisCofins,
+  MOTIVOS_SUBSTITUICAO, CST_PISCOFINS, TIPOS_IMUNIDADE, TRIBUTACAO_ISS, type PisCofins,
   type CodigosServico, type ConsultaTomador, type CorpoEmissao, type EmpresaEmissora, type ModeloAdn, type NotaEmitida, type Rascunho,
   type Recorrente, type Servico, type Tomador,
 } from "@/lib/emissor";
@@ -86,6 +86,9 @@ export interface Form {
   pcAliqCofins: string;
   /** obra, evento e imóvel: só os que o código do serviço pede vão na nota */
   especiais: EspeciaisForm;
+  /** tribISSQN escolhido (vazio: automático pelo código e pela exportação) e o tipo de imunidade */
+  tribIss: string;
+  tipoImunidade: string;
 }
 
 const aliqTxt = (v: number | string | null | undefined) => (v === null || v === undefined || v === "" ? "" : escreverValor(Number(v)));
@@ -101,7 +104,8 @@ export function vazio(): Form {
   return { servicoId: null, servicoNota: null, localPrestacao: "", descricao: "", competencia: hoje(), valor: "", desconto: "", semTomador: false,
     exterior: false, comex: comexVazio(), tomador: TOMADOR_VAZIO, salvarTomador: true, issRetido: false, aliquota: "",
     ret: { ret_pis: "", ret_cofins: "", ret_csll: "", ret_irrf: "", ret_cp: "" }, info: "", textoSimples: true, textoProcon: true, textoFixo: true,
-    cindop: "", cclasstrib: "", pcCst: "", pcAliqPis: "", pcAliqCofins: "", especiais: especiaisVazio() };
+    cindop: "", cclasstrib: "", pcCst: "", pcAliqPis: "", pcAliqCofins: "", especiais: especiaisVazio(),
+    tribIss: "", tipoImunidade: "" };
 }
 
 const doTomador = (t: Partial<Tomador> | null | undefined): Tomador =>
@@ -130,7 +134,8 @@ export function daNota(n: NotaEmitida | ModeloAdn, duplicar = false): Form {
     // Duplicar: o texto fixo vale (inclusive de notas anteriores a ele); corrigir ou substituir: como estava
     textoFixo: duplicar || (n.texto_fixo ?? true),
     // os códigos IBS/CBS da nota original (inclusive os escolhidos só nela)
-    cindop: n.cindop ?? "", cclasstrib: n.cclasstrib ?? "", ...pisCofinsDe(n.piscofins), especiais: especiaisDe(n) };
+    cindop: n.cindop ?? "", cclasstrib: n.cclasstrib ?? "", ...pisCofinsDe(n.piscofins), especiais: especiaisDe(n),
+    tribIss: n.tributacao_iss ?? "", tipoImunidade: n.tipo_imunidade ?? "" };
 }
 
 /** Corpo salvo (rascunho ou recorrência) -> formulário. */
@@ -150,6 +155,7 @@ export function doCorpo(d: CorpoEmissao): Form {
     info: d.info_complementar ?? "", textoSimples: d.texto_simples ?? true, textoProcon: d.texto_procon ?? true,
     textoFixo: d.texto_fixo ?? true,
     cindop: d.cindop ?? "", cclasstrib: d.cclasstrib ?? "", ...pisCofinsDe(d.piscofins), especiais: especiaisDe(d),
+    tribIss: d.tributacao_iss ?? "", tipoImunidade: d.tipo_imunidade ?? "",
   };
 }
 
@@ -329,11 +335,16 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
   // Obra, evento e imóvel exigidos pelo código do serviço e pelo cIndOp (o imóvel só com o grupo IBS/CBS)
   const grupos = gruposPedidos(codigosAtuais?.ctribnac, cindopFinal, mostraIbs);
   const codigoServico = (codigosAtuais?.ctribnac ?? "").replace(/^(\d{2})(\d{2})(\d{2})$/, "$1.$2.$3");
+  // Tributação do ISSQN: 99.xx.xx é sempre não incidência; exportação vem do comércio exterior; o resto, a escolhida
+  const servico99 = (codigosAtuais?.ctribnac ?? "").startsWith("99");
+  const exportacaoMarcada = !f.semTomador && f.exterior && f.comex.exportacao;
+  const tribEfetiva = servico99 ? "4" : exportacaoMarcada ? "3" : (f.tribIss && f.tribIss !== "3" ? f.tribIss : "1");
+  const issRetidoFinal = f.issRetido && tribEfetiva === "1";
 
   const valor = num(f.valor);
   const desconto = num(f.desconto);
   const federais = mei ? 0 : RETENCOES.reduce((s, r) => s + num(f.ret[r.id]), 0);
-  const issEstimado = f.issRetido && precisaAliquota && num(f.aliquota) ? arredondar(valor * num(f.aliquota) / 100) : null;
+  const issEstimado = issRetidoFinal && precisaAliquota && num(f.aliquota) ? arredondar(valor * num(f.aliquota) / 100) : null;
   const liquido = arredondar(valor - desconto - federais - (issEstimado ?? 0));
 
   const t = f.tomador;
@@ -372,8 +383,9 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
     if (!t.nome.trim()) problemas.push("Informe o nome do tomador.");
     if (enderecoParcial) problemas.push("Complete o endereço do tomador (CEP, município, logradouro, número e bairro) ou deixe em branco.");
   }
-  if (f.issRetido && !exterior && (f.semTomador || !enderecoCompleto)) problemas.push("Com ISS retido, o endereço do tomador é obrigatório.");
-  if (precisaAliquota && !(num(f.aliquota) > 0 && num(f.aliquota) <= 5)) problemas.push("Informe a alíquota efetiva de ISS do Simples (até 5%).");
+  if (issRetidoFinal && !exterior && (f.semTomador || !enderecoCompleto)) problemas.push("Com ISS retido, o endereço do tomador é obrigatório.");
+  if (tribEfetiva === "2" && !f.tipoImunidade) problemas.push("Escolha o tipo de imunidade do ISSQN.");
+  if (precisaAliquota && tribEfetiva === "1" && !(num(f.aliquota) > 0 && num(f.aliquota) <= 5)) problemas.push("Informe a alíquota efetiva de ISS do Simples (até 5%).");
   if (federais + desconto >= valor && valor > 0) problemas.push("As retenções não podem chegar ao valor do serviço.");
   if (!modoRec && f.competencia > hoje()) problemas.push("A competência não pode ser futura.");
   const chaveOriginal = substituir?.chave ?? nota?.subst_chave ?? null;
@@ -396,8 +408,9 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
       : { ...t, documento: doc, pais: null, nif: null, nao_nif: null, cod_postal: null, cidade: null, estado_provincia: null },
     comercio_exterior: exterior ? comexCorpo(f.comex) : null,
     ...especiaisCorpo(f.especiais, grupos, issnet),
-    salvar_tomador: f.salvarTomador, iss_retido: f.issRetido,
-    aliquota_iss: precisaAliquota && num(f.aliquota) ? num(f.aliquota).toFixed(2) : null,
+    salvar_tomador: f.salvarTomador, iss_retido: issRetidoFinal,
+    aliquota_iss: precisaAliquota && tribEfetiva === "1" && num(f.aliquota) ? num(f.aliquota).toFixed(2) : null,
+    tributacao_iss: tribEfetiva, tipo_imunidade: tribEfetiva === "2" ? f.tipoImunidade || null : null,
     ...Object.fromEntries(RETENCOES.map((r) => [r.id, mei ? "0" : num(f.ret[r.id]).toFixed(2)])),
     piscofins: simples || !f.pcCst ? null : {
       cst: f.pcCst,
@@ -865,6 +878,30 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
           </div>
 
           <div className="mt-5 rounded-xl border border-borda p-4">
+            <div className="mb-4 grid gap-3 sm:grid-cols-2">
+              <Campo rotulo="Tributação do ISSQN"
+                ajuda={servico99 ? "Serviços 99 não têm ISSQN: sempre 4 - Não incidência."
+                  : exportacaoMarcada ? "Exportação marcada no comércio exterior (tomador no exterior)."
+                    : "Preenchida sozinha. Mude se a Sefin pedir (ex.: E0540, o município não cobra ISS deste serviço) ou se houver imunidade."}>
+                {(p) => (
+                  <Select {...p} value={tribEfetiva} disabled={servico99 || exportacaoMarcada}
+                    onChange={(ev) => setF({ ...f, tribIss: ev.target.value, issRetido: ev.target.value === "1" ? f.issRetido : false })}>
+                    {Object.entries(TRIBUTACAO_ISS).filter(([k]) => k !== "3" || exportacaoMarcada).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </Select>
+                )}
+              </Campo>
+              {tribEfetiva === "2" && (
+                <Campo rotulo="Tipo de imunidade" obrigatorio>
+                  {(p) => (
+                    <Select {...p} value={f.tipoImunidade} onChange={(ev) => setF({ ...f, tipoImunidade: ev.target.value })}>
+                      <option value="">Escolha o tipo…</option>
+                      {Object.entries(TIPOS_IMUNIDADE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                    </Select>
+                  )}
+                </Campo>
+              )}
+            </div>
+            {tribEfetiva === "1" ? (
             <label className="flex cursor-pointer items-start gap-3">
               <input type="checkbox" className="mt-0.5 size-4 accent-destaque" checked={f.issRetido} onChange={(ev) => setF({ ...f, issRetido: ev.target.checked })} />
               <span>
@@ -872,14 +909,15 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
                 <span className="block text-sm text-texto-2">O tomador recolhe o ISS. Exige o endereço do tomador.</span>
               </span>
             </label>
-            {precisaAliquota && (
+            ) : <p className="text-sm text-texto-2">Sem ISS nesta nota: não há retenção nem alíquota.</p>}
+            {precisaAliquota && tribEfetiva === "1" && (
               <div className="mt-3 max-w-xs">
                 <Campo rotulo="Alíquota efetiva do ISS no Simples (%)" obrigatorio ajuda="Empresa do Simples com ISS retido informa a alíquota efetiva da faixa.">
                   {(p) => <Input {...p} value={f.aliquota} inputMode="decimal" placeholder="2,00" className="text-right font-num" onChange={(ev) => setF({ ...f, aliquota: ev.target.value })} />}
                 </Campo>
               </div>
             )}
-            {f.issRetido && !precisaAliquota && <p className="mt-2 text-xs text-texto-2">A alíquota do ISS vem da parametrização do município na Sefin.</p>}
+            {issRetidoFinal && !precisaAliquota && <p className="mt-2 text-xs text-texto-2">A alíquota do ISS vem da parametrização do município na Sefin.</p>}
           </div>
 
           {!mei && (
@@ -958,7 +996,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
             <Linha rotulo="Valor do serviço" valor={moeda(valor || 0)} />
             {desconto > 0 && <Linha rotulo="(−) Desconto" valor={moeda(desconto)} />}
             {federais > 0 && <Linha rotulo="(−) Retenções federais" valor={moeda(federais)} />}
-            {f.issRetido && <Linha rotulo="(−) ISS retido" valor={issEstimado !== null ? moeda(issEstimado) : "pela Sefin"} />}
+            {issRetidoFinal && <Linha rotulo="(−) ISS retido" valor={issEstimado !== null ? moeda(issEstimado) : "pela Sefin"} />}
             <div className="border-t border-borda pt-2"><Linha rotulo="Valor líquido estimado" valor={moeda(liquido > 0 ? liquido : 0)} forte /></div>
           </dl>
           {problemas.length > 0 && (
@@ -1011,7 +1049,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
               ? <Linha rotulo="Próxima emissão" valor={proxima && rec?.ativa ? dataBR(proxima) : "Pausada"} />
               : <Linha rotulo="Competência" valor={f.competencia.split("-").reverse().join("/")} />}
             <Linha rotulo="Valor" valor={moeda(valor)} />
-            <Linha rotulo="ISS" valor={f.issRetido ? "Retido pelo tomador" : "Não retido"} />
+            <Linha rotulo="ISS" valor={tribEfetiva !== "1" ? TRIBUTACAO_ISS[tribEfetiva] : issRetidoFinal ? "Retido pelo tomador" : "Não retido"} />
             {mostraIbs && <Linha rotulo="IBS/CBS" valor={`cIndOp ${cindopFinal || "-"} · cClassTrib ${cclasstribFinal || "-"}`} />}
             {!simples && f.pcCst && <Linha rotulo="PIS/COFINS" valor={`CST ${f.pcCst}${f.pcAliqPis || f.pcAliqCofins ? ` · ${f.pcAliqPis || "0"}% e ${f.pcAliqCofins || "0"}%` : ""}`} />}
             {federais > 0 && <Linha rotulo="Retenções federais" valor={moeda(federais)} />}

@@ -280,7 +280,31 @@ export interface EventoNota { nome: string; inicio: string; fim: string; identif
 /** cIndOp de operação com imóvel (02xxxx), fora dos códigos de obra. */
 export interface ImovelNota { cib?: string | null; inscricao_imobiliaria?: string | null; cod_municipio?: string | null; endereco?: EnderecoLocal | null }
 /** Grupos que o código do serviço exige na nota. */
-export interface GruposEspeciais { obra?: ObraNota | null; evento?: EventoNota | null; imovel?: ImovelNota | null }
+export interface GruposEspeciais {
+  obra?: ObraNota | null; evento?: EventoNota | null; imovel?: ImovelNota | null;
+  /** tribISSQN: 1 tributável, 2 imunidade, 3 exportação, 4 não incidência (vazio: automático) */
+  tributacao_iss?: string | null;
+  tipo_imunidade?: string | null;
+}
+
+export const TRIBUTACAO_ISS: Record<string, string> = {
+  "1": "1 - Operação tributável", "2": "2 - Imunidade", "3": "3 - Exportação de serviço", "4": "4 - Não incidência",
+};
+
+export const TIPOS_IMUNIDADE: Record<string, string> = {
+  "0": "Imunidade (tipo não informado)",
+  "1": "Patrimônio, renda ou serviços, uns dos outros (CF, art. 150, VI, a)",
+  "2": "Entidades religiosas e templos de qualquer culto (VI, b)",
+  "3": "Partidos, sindicatos, educação e assistência social sem fins lucrativos (VI, c)",
+  "4": "Livros, jornais, periódicos e papel para impressão (VI, d)",
+  "5": "Fonogramas e videofonogramas musicais brasileiros (VI, e)",
+};
+
+/** Valor automático: 99.xx.xx é sempre não incidência (E0532); exportação marcada é 3; o resto, tributável. */
+export function tributacaoIssPadrao(ctribnac: string | null | undefined, exportacao: boolean): string {
+  if ((ctribnac ?? "").startsWith("99")) return "4";
+  return exportacao ? "3" : "1";
+}
 
 export interface NotaEmitida extends GruposEspeciais {
   comercio_exterior?: ComercioExterior | null;

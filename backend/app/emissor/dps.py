@@ -210,6 +210,8 @@ class DadosDps:
     subst: Substituicao | None = None         # NFS-e substituta
     comex: ComercioExterior | None = None     # tomador no exterior
     exportacao: bool = False                  # tribISSQN = 3: exportação de serviço (resultado no país do tomador)
+    trib_issqn: str | None = None             # tribISSQN escolhido na nota (1 a 4); vazio: ver trib_issqn()
+    tp_imunidade: str | None = None           # tpImunidade (0 a 5), só com tribISSQN = 2
     # Grupos que o código do serviço exige (ver especiais): dados já normalizados por especiais.normalizar
     obra: dict | None = None
     evento: dict | None = None
@@ -223,6 +225,29 @@ class DadosDps:
 def id_dps(cod_municipio: str, cnpj: str, serie: str, numero: int) -> str:
     """DPS + IBGE(7) + tipo de inscrição (2 = CNPJ) + CNPJ(14) + série(5) + número(15)."""
     return f"DPS{cod_municipio}2{cnpj}{int(serie):05d}{int(numero):015d}"
+
+
+TRIB_ISSQN = {"1": "Operação tributável", "2": "Imunidade", "3": "Exportação de serviço", "4": "Não incidência"}
+TIPOS_IMUNIDADE = {
+    "0": "Imunidade (tipo não informado)",
+    "1": "Patrimônio, renda ou serviços, uns dos outros (CF, art. 150, VI, a)",
+    "2": "Entidades religiosas e templos de qualquer culto (CF, art. 150, VI, b)",
+    "3": "Partidos, sindicatos, educação e assistência social sem fins lucrativos (CF, art. 150, VI, c)",
+    "4": "Livros, jornais, periódicos e o papel para impressão (CF, art. 150, VI, d)",
+    "5": "Fonogramas e videofonogramas musicais brasileiros (CF, art. 150, VI, e)",
+}
+
+
+def trib_issqn_padrao(ctribnac: str | None, exportacao: bool = False) -> str:
+    """Valor automático do tribISSQN: 99.xx.xx é sempre não incidência (E0532); exportação marcada no comércio
+    exterior é 3; o resto, operação tributável. A pessoa pode trocar na nota (ex.: E0540, imunidade)."""
+    if (ctribnac or "").startswith("99"):
+        return "4"
+    return "3" if exportacao else "1"
+
+
+def trib_issqn(d: "DadosDps") -> str:
+    return d.trib_issqn or trib_issqn_padrao(d.ctribnac, d.exportacao)
 
 
 def precisa_aliquota(p: Prestador, iss_retido: bool) -> bool:
@@ -301,8 +326,22 @@ def validar(d: DadosDps) -> None:
             raise DpsInvalida("Tomador no exterior: informe a moeda e o valor do serviço nessa moeda (comércio exterior, E0330).")
         if r.iss:
             raise DpsInvalida("Tomador no exterior não retém ISS: desmarque o ISS retido.")
-    if d.exportacao and not estrangeiro:
+    trib = trib_issqn(d)
+    if trib not in TRIB_ISSQN:
+        raise DpsInvalida("Tributação do ISSQN inválida: use 1 (tributável), 2 (imunidade), 3 (exportação) ou 4 "
+                          "(não incidência).")
+    if (d.exportacao or trib == "3") and not estrangeiro:
         raise DpsInvalida("Exportação de serviço só com tomador no exterior.")
+    if d.ctribnac.startswith("99") and trib != "4":
+        raise DpsInvalida(f"O serviço {formatar_codigo(d.ctribnac)} não tem incidência de ISSQN: a tributação do ISSQN "
+                          "deve ser 4 - Não incidência (E0532).")
+    if trib == "2":
+        if d.tp_imunidade not in TIPOS_IMUNIDADE:
+            raise DpsInvalida("Com imunidade, escolha o tipo de imunidade do ISSQN (E0592).")
+    elif d.tp_imunidade:
+        raise DpsInvalida("O tipo de imunidade só vale com a tributação do ISSQN 2 - Imunidade (E0592).")
+    if trib != "1" and r.iss:
+        raise DpsInvalida(f"Com {TRIB_ISSQN[trib].lower()}, não há ISS retido: desmarque o ISS retido (E0580).")
     if exige_ibscbs(d.prestador) and not codigos_ibscbs_validos(d):
         raise DpsInvalida("Empresa fora do Simples: informe o cIndOp e o cClassTrib (IBS/CBS) no cadastro do serviço. "
                           "O cadastro sugere os códigos pela NBS (Anexo VIII da NFS-e).")
@@ -378,7 +417,7 @@ def montar(d: DadosDps, leiaute: str | None = None) -> etree._Element:
     _e(rt, "opSimpNac", d.prestador.op_simples)
     if d.prestador.op_simples == "3":
         _e(rt, "regApTribSN", d.prestador.reg_ap_trib_sn or "1")
-    _e(rt, "regEspTrib", d.prestador.reg_esp_trib)
+    _e(rt, "regEspTrib", reg_esp_trib(d))
 
     if d.tomador:
         _toma(inf, d.tomador, 300)
@@ -411,7 +450,7 @@ def montar(d: DadosDps, leiaute: str | None = None) -> etree._Element:
     tm = _e(tr, "tribMun")
     _trib_issqn(tm, d)
     _e(tm, "tpRetISSQN", 2 if d.retencoes.iss else 1)  # 2 = retido pelo tomador
-    if precisa_aliquota(d.prestador, d.retencoes.iss):
+    if precisa_aliquota(d.prestador, d.retencoes.iss) and trib_issqn(d) == "1":
         _e(tm, "pAliq", _dec(d.aliquota_iss))
     _trib_fed(tr, d)
     tt = _e(tr, "totTrib")
@@ -580,11 +619,19 @@ def _imovel(ib, d: DadosDps, modo: str) -> None:
 
 
 def _trib_issqn(tm, d: DadosDps) -> None:
-    if d.exportacao:
-        _e(tm, "tribISSQN", 3)  # exportação de serviço
+    """tribISSQN: 1 tributável, 2 imunidade (com tpImunidade), 3 exportação (com o país do resultado),
+    4 não incidência."""
+    trib = trib_issqn(d)
+    _e(tm, "tribISSQN", trib)
+    if trib == "3":
         _e(tm, "cPaisResult", d.tomador.pais)
-    else:
-        _e(tm, "tribISSQN", 1)  # operação tributável
+    elif trib == "2":
+        _e(tm, "tpImunidade", d.tp_imunidade)
+
+
+def reg_esp_trib(d: DadosDps) -> str:
+    """Fora da operação tributável o regime especial vai como 0 - Nenhum (E0172)."""
+    return d.prestador.reg_esp_trib if trib_issqn(d) == "1" else "0"
 
 
 def _subst(inf, d: DadosDps) -> None:
@@ -695,7 +742,7 @@ def montar_issnet(d: DadosDps) -> etree._Element:
     _e(rt, "opSimpNac", d.prestador.op_simples)
     if d.prestador.op_simples == "3":
         _e(rt, "regApTribSN", d.prestador.reg_ap_trib_sn or "1")
-    _e(rt, "regEspTrib", d.prestador.reg_esp_trib)
+    _e(rt, "regEspTrib", reg_esp_trib(d))
 
     if d.tomador:
         _toma(inf, d.tomador, 150)

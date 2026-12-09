@@ -212,6 +212,13 @@ DEFINICOES: list[dict] = [
          "retencoes": _obj({k: {"type": "number"} for k in ("pis", "cofins", "csll", "irrf", "inss")}),
          "informacoes_complementares": S,
          "obra": OBRA, "evento": EVENTO, "imovel": IMOVEL,
+         "tributacao_iss": {"type": "string", "enum": ["1", "2", "3", "4"], "description":
+                            "Tributação do ISSQN. Vazio: automático (99.xx.xx é 4, os demais 1). 2 imunidade (com "
+                            "tipo_imunidade), 4 não incidência (quando a Sefin recusar com E0540). Só mude se o usuário "
+                            "pedir ou a Sefin exigir."},
+         "tipo_imunidade": {"type": "string", "enum": ["0", "1", "2", "3", "4", "5"], "description":
+                            "Só com tributacao_iss 2: 0 não informado, 1 entes públicos, 2 templos, 3 partidos, "
+                            "sindicatos, educação e assistência social, 4 livros e jornais, 5 fonogramas."},
      }, ["valor"])},
     {"name": "emitir_nota",
      "description": "Emite a nota preparada, só depois de o usuário confirmar o resumo em uma mensagem nova.",
@@ -435,7 +442,8 @@ def preparar_nota(ctx: Contexto, valor, cnpj_prestador: str | None = None, tomad
                   tomador_nome: str | None = None, tomador_email: str | None = None, servico_id=None,
                   descricao: str | None = None, competencia: str | None = None, desconto=None, iss_retido: bool = False,
                   aliquota_iss=None, retencoes: dict | None = None, informacoes_complementares: str | None = None,
-                  obra: dict | None = None, evento: dict | None = None, imovel: dict | None = None) -> dict:
+                  obra: dict | None = None, evento: dict | None = None, imovel: dict | None = None,
+                  tributacao_iss: str | None = None, tipo_imunidade: str | None = None) -> dict:
     from app.api.emissor import EmissaoIn, _entrada
     from app.api.publica import TomadorApiIn, _tomador
     from app.emissor import validacao
@@ -466,6 +474,10 @@ def preparar_nota(ctx: Contexto, valor, cnpj_prestador: str | None = None, tomad
         "ret_irrf": str(r.get("irrf", 0)), "ret_cp": str(r.get("inss", 0)),
         "info_complementar": (informacoes_complementares or "").strip() or None,
     }
+    if tributacao_iss:
+        dados["tributacao_iss"] = str(tributacao_iss)
+        if str(tributacao_iss) == "2" and tipo_imunidade is not None:
+            dados["tipo_imunidade"] = str(tipo_imunidade)
     if evento:
         evento = {**evento, "inicio": _iso(evento.get("inicio")), "fim": _iso(evento.get("fim"))}
     from app.emissor import especiais
@@ -509,6 +521,11 @@ def resumo_emissao(db: Session, e: Empresa, s: ServicoEmissor, d: dict, ambiente
               f"Competência: {data_fmt(date.fromisoformat(d['competencia']))}",
               f"Valor do serviço: {brl(d['valor'])}"]
     linhas += _linhas_especiais(d)
+    from app.emissor.dps import TIPOS_IMUNIDADE, TRIB_ISSQN, trib_issqn_padrao
+    trib = d.get("tributacao_iss") or trib_issqn_padrao(s.ctribnac)
+    if trib != "1":
+        extra = f" ({TIPOS_IMUNIDADE.get(d.get('tipo_imunidade') or '', 'tipo não informado')})" if trib == "2" else ""
+        linhas.append(f"Tributação do ISSQN: {TRIB_ISSQN[trib]}{extra}")
     if Decimal(d["desconto"] or 0):
         linhas.append(f"Desconto: {brl(d['desconto'])}")
     if d["iss_retido"]:
@@ -689,7 +706,9 @@ def _repetir(db: Session, n: NotaEmitida, e: Empresa | None) -> dict:
          "desconto": float(n.desconto) if n.desconto else None, "iss_retido": bool(n.iss_retido),
          "aliquota_iss": float(n.aliquota_iss) if n.iss_retido and n.aliquota_iss else None,
          "retencoes": ret or None, "informacoes_complementares": _info_usuario(db, n),
-         **{g: _sem_vazios((n.especiais or {}).get(g)) for g in ("obra", "evento", "imovel")}}
+         **{g: _sem_vazios((n.especiais or {}).get(g)) for g in ("obra", "evento", "imovel")},
+         "tributacao_iss": ((n.especiais or {}).get("iss") or {}).get("tributacao"),
+         "tipo_imunidade": ((n.especiais or {}).get("iss") or {}).get("imunidade")}
     r = {k: v for k, v in r.items() if v not in (None, "", False)}
     if n.servico_id and r.get("servico_id") is None:
         r["aviso"] = "O serviço desta nota não está mais cadastrado: pergunte qual serviço usar."

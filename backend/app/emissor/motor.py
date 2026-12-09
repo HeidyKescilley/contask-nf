@@ -152,6 +152,9 @@ class Entrada:
     comercio_exterior: dict | None = None
     # Obra, evento e imóvel que o código do serviço exige: {"obra": {...}, "evento": {...}, "imovel": {...}}
     especiais: dict | None = None
+    # tribISSQN escolhido na nota (1 a 4) e o tipo de imunidade; vazio: automático (dps.trib_issqn_padrao)
+    tributacao_iss: str | None = None
+    tipo_imunidade: str | None = None
     # API pública: chave de homologação força a produção restrita; a referência do sistema do cliente
     ambiente_forcado: int | None = None
     chave_api_id: int | None = None
@@ -216,6 +219,8 @@ def _dados(e: Empresa, cfg: EmissorEmpresa, nota: NotaEmitida) -> DadosDps:
         if nota.subst_chave else None,
         comex=_comex(nota.comercio_exterior),
         exportacao=bool((nota.comercio_exterior or {}).get("exportacao")),
+        trib_issqn=((nota.especiais or {}).get("iss") or {}).get("tributacao"),
+        tp_imunidade=((nota.especiais or {}).get("iss") or {}).get("imunidade"),
         **{g: (nota.especiais or {}).get(g) for g in ("obra", "evento", "imovel")},
     )
 
@@ -313,6 +318,9 @@ def _preencher(db: Session, nota: NotaEmitida, e: Empresa, cfg: EmissorEmpresa, 
         nota.especiais = especiais.normalizar(ent.especiais, nota.ctribnac, nota.cindop)
     except ValueError as ex:
         raise ErroEmissao(str(ex)) from None
+    if ent.tributacao_iss:  # guardado junto dos grupos especiais (JSON da nota)
+        nota.especiais = {**(nota.especiais or {}), "iss": {
+            "tributacao": ent.tributacao_iss, "imunidade": ent.tipo_imunidade if ent.tributacao_iss == "2" else None}}
     # Obra e evento: o local da prestação é o do endereço informado (o CEP tem de ser de lá, E0380/E0398)
     nota.cod_municipio_prestacao = (ent.cod_municipio_prestacao or especiais.municipio_local(nota.especiais)
                                     or cfg.cod_municipio)

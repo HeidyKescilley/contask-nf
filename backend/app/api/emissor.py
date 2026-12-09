@@ -798,6 +798,9 @@ class EmissaoIn(BaseModel):
     obra: ObraIn | None = None
     evento: EventoIn | None = None
     imovel: ImovelIn | None = None
+    # Tributação do ISSQN (tribISSQN): 1 tributável, 2 imunidade, 3 exportação, 4 não incidência. Vazio: automático
+    tributacao_iss: str | None = Field(None, pattern="^[1-4]$")
+    tipo_imunidade: str | None = Field(None, pattern="^[0-5]$")  # só com tributacao_iss = 2
     rascunho_id: int | None = None   # rascunho que vira esta nota (é apagado depois da emissão)
     substituicao: SubstituicaoIn | None = None  # a nota sai como substituta (grupo subst da DPS)
 
@@ -825,6 +828,7 @@ def _entrada(d: EmissaoIn):
         comercio_exterior=_comex(d),
         piscofins=_piscofins(d.piscofins),
         especiais=especiais_de(d),
+        tributacao_iss=d.tributacao_iss, tipo_imunidade=d.tipo_imunidade,
     )
 
 
@@ -855,6 +859,15 @@ def _utc(dt):
     return dt.replace(tzinfo=timezone.utc) if dt is not None and dt.tzinfo is None else dt
 
 
+def tributacao_iss_out(n: NotaEmitida) -> dict:
+    """tribISSQN efetivo da nota (o escolhido ou o automático) e o tipo de imunidade."""
+    from app.emissor.dps import trib_issqn_padrao
+    iss = (n.especiais or {}).get("iss") or {}
+    return {"tributacao_iss": iss.get("tributacao") or trib_issqn_padrao(
+                n.ctribnac, bool((n.comercio_exterior or {}).get("exportacao"))),
+            "tipo_imunidade": iss.get("imunidade")}
+
+
 def _nota_out(db: Session, n: NotaEmitida) -> dict:
     e = db.get(Empresa, n.empresa_id)
     f = lambda v: float(v) if v is not None else None  # noqa: E731
@@ -874,6 +887,7 @@ def _nota_out(db: Session, n: NotaEmitida) -> dict:
         "cnbs": n.cnbs, "cnbs_formatado": tabelas.formatar_nbs(n.cnbs), "ctribmun": n.ctribmun,
         "canal": n.canal, "cindop": n.cindop, "cclasstrib": n.cclasstrib, "comercio_exterior": n.comercio_exterior,
         **{g: (n.especiais or {}).get(g) for g in ("obra", "evento", "imovel")},
+        **tributacao_iss_out(n),
         "cod_municipio_prestacao": n.cod_municipio_prestacao,
         "valor_servico": f(n.valor_servico), "desconto": f(n.desconto), "iss_retido": n.iss_retido,
         "aliquota_iss": f(n.aliquota_iss), "ret_pis": f(n.ret_pis), "ret_cofins": f(n.ret_cofins),

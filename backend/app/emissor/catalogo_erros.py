@@ -47,6 +47,27 @@ CATALOGO: dict[str, dict] = {
         "solucao": "Complete o endereço do tomador na nota e reenvie.",
         "quem": "cliente", "previne": True,
     },
+    "E0532": {
+        "titulo": "Serviço 99 sem incidência de ISSQN",
+        "causa": "Os serviços 99.xx.xx não têm ISSQN nem ICMS: a nota precisa sair com a tributação do ISSQN "
+                 "4 - Não incidência.",
+        "solucao": "O Contask já preenche 4 - Não incidência nesses códigos. Em Corrigir e reenviar, confira o campo "
+                   "Tributação do ISSQN e envie de novo.",
+        "quem": "contask", "previne": True,
+    },
+    "E0540": {
+        "titulo": "Município diz que o serviço não tem incidência de ISSQN",
+        "causa": "Na parametrização do município de incidência, este código de serviço é não incidente. A nota precisa sair "
+                 "com a tributação do ISSQN 4 - Não incidência.",
+        "solucao": "Em Corrigir e reenviar, escolha 4 - Não incidência em Tributação do ISSQN (sem ISS retido) e envie de novo.",
+        "quem": "cliente", "previne": False,
+    },
+    "E0539": {
+        "titulo": "Município diz que o serviço tem incidência de ISSQN",
+        "causa": "A nota saiu como não incidência, mas na parametrização do município este código de serviço é incidente.",
+        "solucao": "Em Corrigir e reenviar, escolha 1 - Operação tributável em Tributação do ISSQN e envie de novo.",
+        "quem": "cliente", "previne": False,
+    },
     "E0718": {
         "titulo": "Procuração não vale na homologação",
         "causa": "A produção restrita (homologação) da Sefin não reconhece procurações: só aceita o certificado da empresa.",
