@@ -20,7 +20,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.emissor import (
-    CodigosServicoIn, ComercioExteriorIn, EmissaoIn, TomadorIn, _dig, _documento, _entrada, config_prestador,
+    CodigosServicoIn, ComercioExteriorIn, EmissaoIn, EventoIn, ImovelIn, ObraIn, TomadorIn, _dig, _documento, _entrada, config_prestador,
     tomador_da_brasilapi,
 )
 from app.core import chaves_api
@@ -131,6 +131,10 @@ class NfseIn(BaseModel):
     municipio_prestacao: str | None = None
     informacoes_complementares: str | None = Field(None, max_length=2000)
     comercio_exterior: ComercioExteriorIn | None = None
+    # Exigidos conforme o código do serviço: obra (construção civil), evento (item 12 e 17.10), imóvel (cIndOp 02xxxx)
+    obra: ObraIn | None = None
+    evento: EventoIn | None = None
+    imovel: ImovelIn | None = None
     enviar_email: bool | None = None
     email_para: str | list[str] | None = None
 
@@ -193,6 +197,7 @@ def saida(db: Session, n: NotaEmitida) -> dict:
         "tomador": {"documento": t.get("documento"), "nome": t.get("nome"), "email": t.get("email")} if t else None,
         "servico": {"id": n.servico_id, "descricao": n.descricao, "ctribnac": n.ctribnac, "cnbs": n.cnbs,
                     "ctribmun": n.ctribmun},
+        **{g: (n.especiais or {}).get(g) for g in ("obra", "evento", "imovel")},
         "mensagem": n.mensagem,
         "erros": [{"codigo": x.get("codigo"), "descricao": x.get("descricao"), "complemento": x.get("complemento")}
                   for x in (n.erros or [])],
@@ -434,6 +439,7 @@ def emitir(d: NfseIn, request: Request, ctx: Contexto = Depends(contexto), db: S
             iss_retido=d.iss_retido, aliquota_iss=d.aliquota_iss, ret_pis=r.pis, ret_cofins=r.cofins, ret_csll=r.csll,
             ret_irrf=r.irrf, ret_cp=r.inss, cod_municipio_prestacao=d.municipio_prestacao,
             info_complementar=d.informacoes_complementares, comercio_exterior=d.comercio_exterior,
+            obra=d.obra, evento=d.evento, imovel=d.imovel,
             cindop=servico.cindop if servico else None, cclasstrib=servico.cclasstrib if servico else None,
         ))
     except ValueError as ex:  # pydantic

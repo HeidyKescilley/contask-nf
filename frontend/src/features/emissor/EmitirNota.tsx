@@ -26,6 +26,7 @@ import { formatarDoc, mascararCnpj, UFS } from "@/lib/formato";
 import { moeda } from "@/lib/notas";
 import { cn } from "@/lib/utils";
 import { AbasEmissor } from "./Abas";
+import { CamposEspeciais, especiaisCorpo, especiaisDe, especiaisVazio, gruposPedidos, problemasEspeciais, type EspeciaisForm } from "./CamposEspeciais";
 import { CamposIbsCbs } from "./CamposIbsCbs";
 import { ValidacaoDialog, validarNota, type ResultadoValidacao } from "./ValidacaoNota";
 import {
@@ -82,6 +83,8 @@ export interface Form {
   pcCst: string;
   pcAliqPis: string;
   pcAliqCofins: string;
+  /** obra, evento e imóvel: só os que o código do serviço pede vão na nota */
+  especiais: EspeciaisForm;
 }
 
 const aliqTxt = (v: number | string | null | undefined) => (v === null || v === undefined || v === "" ? "" : escreverValor(Number(v)));
@@ -97,7 +100,7 @@ export function vazio(): Form {
   return { servicoId: null, servicoNota: null, localPrestacao: "", descricao: "", competencia: hoje(), valor: "", desconto: "", semTomador: false,
     exterior: false, comex: comexVazio(), tomador: TOMADOR_VAZIO, salvarTomador: true, issRetido: false, aliquota: "",
     ret: { ret_pis: "", ret_cofins: "", ret_csll: "", ret_irrf: "", ret_cp: "" }, info: "", textoSimples: true, textoProcon: true, textoFixo: true,
-    cindop: "", cclasstrib: "", pcCst: "", pcAliqPis: "", pcAliqCofins: "" };
+    cindop: "", cclasstrib: "", pcCst: "", pcAliqPis: "", pcAliqCofins: "", especiais: especiaisVazio() };
 }
 
 const doTomador = (t: Partial<Tomador> | null | undefined): Tomador =>
@@ -126,7 +129,7 @@ export function daNota(n: NotaEmitida | ModeloAdn, duplicar = false): Form {
     // Duplicar: o texto fixo vale (inclusive de notas anteriores a ele); corrigir ou substituir: como estava
     textoFixo: duplicar || (n.texto_fixo ?? true),
     // os códigos IBS/CBS da nota original (inclusive os escolhidos só nela)
-    cindop: n.cindop ?? "", cclasstrib: n.cclasstrib ?? "", ...pisCofinsDe(n.piscofins) };
+    cindop: n.cindop ?? "", cclasstrib: n.cclasstrib ?? "", ...pisCofinsDe(n.piscofins), especiais: especiaisDe(n) };
 }
 
 /** Corpo salvo (rascunho ou recorrência) -> formulário. */
@@ -145,7 +148,7 @@ export function doCorpo(d: CorpoEmissao): Form {
     ret: { ret_pis: v(d.ret_pis), ret_cofins: v(d.ret_cofins), ret_csll: v(d.ret_csll), ret_irrf: v(d.ret_irrf), ret_cp: v(d.ret_cp) },
     info: d.info_complementar ?? "", textoSimples: d.texto_simples ?? true, textoProcon: d.texto_procon ?? true,
     textoFixo: d.texto_fixo ?? true,
-    cindop: d.cindop ?? "", cclasstrib: d.cclasstrib ?? "", ...pisCofinsDe(d.piscofins),
+    cindop: d.cindop ?? "", cclasstrib: d.cclasstrib ?? "", ...pisCofinsDe(d.piscofins), especiais: especiaisDe(d),
   };
 }
 
@@ -322,6 +325,9 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
   const mostraIbs = !!cfg?.exige_ibscbs || issnet;
   const cindopFinal = f.cindop || codigosAtuais?.cindop || "";
   const cclasstribFinal = f.cclasstrib || codigosAtuais?.cclasstrib || "";
+  // Obra, evento e imóvel exigidos pelo código do serviço e pelo cIndOp (o imóvel só com o grupo IBS/CBS)
+  const grupos = gruposPedidos(codigosAtuais?.ctribnac, cindopFinal, mostraIbs);
+  const codigoServico = (codigosAtuais?.ctribnac ?? "").replace(/^(\d{2})(\d{2})(\d{2})$/, "$1.$2.$3");
 
   const valor = num(f.valor);
   const desconto = num(f.desconto);
@@ -351,6 +357,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
   else if (mostraIbs && (!cindopFinal || !cclasstribFinal)) problemas.push("Escolha o cIndOp e o cClassTrib (IBS/CBS) da nota.");
   if (issnet && usaNota && !f.servicoNota?.ctribmun) problemas.push("Informe o código municipal do DF (cTribMun) do serviço.");
   if (f.localPrestacao && apenasDigitos(f.localPrestacao).length !== 7) problemas.push("O local da prestação deve ter o código IBGE de 7 dígitos.");
+  problemas.push(...problemasEspeciais(f.especiais, grupos, issnet, f.localPrestacao));
   if (!f.descricao.trim()) problemas.push("Informe a descrição do serviço.");
   if (!(valor > 0)) problemas.push("Informe o valor do serviço.");
   if (f.valor && isNaN(lerValor(f.valor))) problemas.push("Valor do serviço inválido. Use o formato 1.234,56.");
@@ -387,6 +394,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
       ? { ...t, documento: "", nif: t.nif?.trim() || null, nao_nif: t.nif?.trim() ? null : t.nao_nif || null }
       : { ...t, documento: doc, pais: null, nif: null, nao_nif: null, cod_postal: null, cidade: null, estado_provincia: null },
     comercio_exterior: exterior ? comexCorpo(f.comex) : null,
+    ...especiaisCorpo(f.especiais, grupos, issnet),
     salvar_tomador: f.salvarTomador, iss_retido: f.issRetido,
     aliquota_iss: precisaAliquota && num(f.aliquota) ? num(f.aliquota).toFixed(2) : null,
     ...Object.fromEntries(RETENCOES.map((r) => [r.id, mei ? "0" : num(f.ret[r.id]).toFixed(2)])),
@@ -819,6 +827,8 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
                   {(p) => <Input {...p} value={f.localPrestacao} inputMode="numeric" maxLength={7} placeholder={empresa.config?.cod_municipio ?? ""}
                     onChange={(ev) => setF({ ...f, localPrestacao: apenasDigitos(ev.target.value) })} />}
                 </Campo>
+                <CamposEspeciais grupos={grupos} f={f.especiais} issnet={issnet} codigo={codigoServico}
+                  mudar={(especiais) => setF((a) => ({ ...a, especiais }))} />
                 {modoRec && (
                   <div>
                     <p className="mb-1.5 text-xs font-medium text-texto-2">Variáveis (clique para inserir na descrição)</p>

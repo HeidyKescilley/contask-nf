@@ -210,6 +210,10 @@ class DadosDps:
     subst: Substituicao | None = None         # NFS-e substituta
     comex: ComercioExterior | None = None     # tomador no exterior
     exportacao: bool = False                  # tribISSQN = 3: exportação de serviço (resultado no país do tomador)
+    # Grupos que o código do serviço exige (ver especiais): dados já normalizados por especiais.normalizar
+    obra: dict | None = None
+    evento: dict | None = None
+    imovel: dict | None = None
 
     @property
     def id_dps(self) -> str:
@@ -302,10 +306,34 @@ def validar(d: DadosDps) -> None:
     if exige_ibscbs(d.prestador) and not codigos_ibscbs_validos(d):
         raise DpsInvalida("Empresa fora do Simples: informe o cIndOp e o cClassTrib (IBS/CBS) no cadastro do serviço. "
                           "O cadastro sugere os códigos pela NBS (Anexo VIII da NFS-e).")
+    _validar_especiais(d)
     if (exige_ibscbs(d.prestador) and d.cindop in INCIDENCIA_NO_TOMADOR and d.cclasstrib[:3] not in CST_SEM_TRIBUTACAO
             and (d.tomador is None or not d.tomador.tem_endereco)):
         raise DpsInvalida("Com IBS/CBS no endereço do tomador (cIndOp " + d.cindop + "), informe o tomador com CNPJ ou "
                           "CPF e endereço completo (E0239).")
+
+
+def _validar_especiais(d: DadosDps, ibscbs: bool | None = None) -> None:
+    """Obra, evento e imóvel exigidos pelo código do serviço (E0370, E0390, E0932)."""
+    from app.emissor import especiais as esp
+    cod = formatar_codigo(d.ctribnac)
+    if esp.pede_obra(d.ctribnac) and not d.obra:
+        raise DpsInvalida(f"O serviço {cod} é de obra: informe a obra (CNO, CIB ou endereço) (E0370).")
+    if esp.pede_evento(d.ctribnac) and not d.evento:
+        raise DpsInvalida(f"O serviço {cod} é de evento: informe o nome, as datas e o endereço do evento (E0390).")
+    vai_ibscbs = exige_ibscbs(d.prestador) if ibscbs is None else ibscbs
+    if vai_ibscbs and esp.pede_imovel(d.ctribnac, d.cindop) and not d.imovel:
+        raise DpsInvalida(f"O cIndOp {d.cindop} é de operação com imóvel: informe o imóvel (CIB ou endereço) (E0932).")
+    for g, rotulo, cod_erro in ((d.obra, "da obra", "E0380"), (d.evento, "do evento", "E0398")):
+        mun = ((g or {}).get("endereco") or {}).get("cod_municipio")
+        if mun and mun != d.cod_municipio_prestacao:
+            raise DpsInvalida(f"O endereço {rotulo} é de outro município ({mun}) que o local da prestação "
+                              f"({d.cod_municipio_prestacao}): a Sefin exige o mesmo município ({cod_erro}).")
+
+
+def formatar_codigo(c: str | None) -> str:
+    c = c or ""
+    return f"{c[:2]}.{c[2:4]}.{c[4:6]}" if len(c) == 6 else c
 
 
 def _e(pai, tag, texto=None):
@@ -370,6 +398,8 @@ def montar(d: DadosDps, leiaute: str | None = None) -> etree._Element:
         _e(cs, "xDescServ", d.descricao[:2000])
         _e(cs, "cNBS", d.cnbs)
     _comex(s, d, nt009)
+    _obra(s, d)
+    _evento(s, d)
     if d.info_complementar:
         _e(_e(s, "infoCompl"), "xInfComp", d.info_complementar[:2000])
 
@@ -467,6 +497,88 @@ def _comex(s, d: DadosDps, nt009: bool = False) -> None:
         _e(g, tag, v)
 
 
+def _end_simples(pai, e: dict) -> None:
+    """Endereço da obra, do evento ou do imóvel (TCEnderObraEvento, TCEnderecoSimples, TCEnderImovel): CEP,
+    logradouro, número, complemento e bairro; o município é o do CEP."""
+    end = _e(pai, "end")
+    _e(end, "CEP", e["cep"])
+    _e(end, "xLgr", e["logradouro"][:255])
+    _e(end, "nro", e["numero"][:60])
+    if e.get("complemento"):
+        _e(end, "xCpl", e["complemento"][:156])
+    _e(end, "xBairro", e["bairro"][:60])
+
+
+def _end_issnet(pai, e: dict, cod_municipio: str) -> None:
+    """ISSNet do DF: endereço completo (TCEndereco, com o município)."""
+    end = _e(pai, "end")
+    nac = _e(end, "endNac")
+    _e(nac, "cMun", e.get("cod_municipio") or cod_municipio)
+    _e(nac, "CEP", e["cep"])
+    _e(end, "xLgr", e["logradouro"][:255])
+    _e(end, "nro", e["numero"][:60])
+    if e.get("complemento"):
+        _e(end, "xCpl", e["complemento"][:156])
+    _e(end, "xBairro", e["bairro"][:60])
+
+
+def _obra(s, d: DadosDps, issnet: bool = False) -> None:
+    """Grupo obra (depois de comExt). Sefin: CNO, CIB ou endereço (um só). ISSNet: sempre o endereço."""
+    o = d.obra
+    if not o:
+        return
+    g = _e(s, "obra")
+    if o.get("inscricao_imobiliaria"):
+        _e(g, "inscImobFisc", o["inscricao_imobiliaria"])
+    if issnet:
+        _end_issnet(g, o["endereco"], d.cod_municipio_prestacao)
+    elif o.get("cno"):
+        _e(g, "cObra", o["cno"])
+    elif o.get("cib"):
+        _e(g, "cCIB", o["cib"])
+    else:
+        _end_simples(g, o["endereco"])
+
+
+def _evento(s, d: DadosDps, issnet: bool = False) -> None:
+    """Grupo atvEvento (depois de obra). Sefin: identificação do município ou endereço. ISSNet: endereço."""
+    v = d.evento
+    if not v:
+        return
+    g = _e(s, "atvEvento")
+    _e(g, "xNome", v["nome"][:255])
+    _e(g, "dtIni", v["inicio"])
+    _e(g, "dtFim", v["fim"])
+    if issnet:
+        _end_issnet(g, v["endereco"], d.cod_municipio_prestacao)
+    elif v.get("identificacao") and not v.get("endereco"):
+        _e(g, "idAtvEvt", v["identificacao"])
+    else:
+        _end_simples(g, v["endereco"])
+
+
+def _imovel(ib, d: DadosDps, modo: str) -> None:
+    """Grupo imovel do IBSCBS. NT 004: CIB ou endereço. NT 009: município e unidade imobiliária (CIB ou
+    endereço). ISSNet: endereço completo."""
+    from app.emissor import especiais as esp
+    i = d.imovel
+    if not i or esp.pede_obra(d.ctribnac):  # nos códigos de obra o grupo é proibido (E0931)
+        return
+    g = _e(ib, "imovel")
+    end = i.get("endereco") or {}
+    if modo == NT009:
+        _e(g, "cMun", i.get("cod_municipio") or end.get("cod_municipio") or d.cod_municipio_prestacao)
+        g = _e(g, "gUnidImob")
+    if i.get("inscricao_imobiliaria"):
+        _e(g, "inscImobFisc", i["inscricao_imobiliaria"])
+    if modo == "issnet":
+        _end_issnet(g, end, i.get("cod_municipio") or d.cod_municipio_prestacao)
+    elif i.get("cib"):
+        _e(g, "cCIB", i["cib"])
+    else:
+        _end_simples(g, end)
+
+
 def _trib_issqn(tm, d: DadosDps) -> None:
     if d.exportacao:
         _e(tm, "tribISSQN", 3)  # exportação de serviço
@@ -525,6 +637,7 @@ def _ibscbs(inf, d: DadosDps, nt009: bool) -> None:
         _e(ib, "cIndOp", d.cindop)
     if not nt009:
         _e(ib, "indDest", 0)  # o destinatário é o próprio tomador (na NT 009 vai no infDPS)
+    _imovel(ib, d, NT009 if nt009 else NT004)
     trib = _e(_e(ib, "valores"), "trib")
     if nt009:
         _e(trib, "CST", cst)
@@ -549,6 +662,10 @@ def validar_issnet(d: DadosDps) -> None:
     if d.comex is not None and d.comex.vinculo == "0" and d.tomador is not None and d.tomador.estrangeiro:
         raise DpsInvalida("No ISSNet do DF não existe a opção \"sem vínculo\" entre prestador e tomador: escolha o vínculo "
                           "ou \"Desconhecido\".")
+    _validar_especiais(d, ibscbs=True)
+    for g, rotulo in ((d.obra, "da obra"), (d.evento, "do evento"), (d.imovel, "do imóvel")):
+        if g and not g.get("endereco"):
+            raise DpsInvalida(f"No ISSNet do DF, informe o endereço {rotulo} (CEP, logradouro, número e bairro).")
     if d.tomador and not d.tomador.estrangeiro and len(d.tomador.documento) == 14 and not d.tomador.tem_endereco:
         raise DpsInvalida("No ISSNet do DF, tomador com CNPJ precisa do endereço completo (CEP, município, logradouro, "
                           "número e bairro) (E0235).")
@@ -592,6 +709,8 @@ def montar_issnet(d: DadosDps) -> etree._Element:
     if d.cnbs:
         _e(cs, "cNBS", d.cnbs)
     _comex(s, d)
+    _obra(s, d, issnet=True)
+    _evento(s, d, issnet=True)
     if d.info_complementar:
         _e(_e(s, "infoCompl"), "xInfComp", d.info_complementar[:2000])
 
@@ -618,6 +737,7 @@ def montar_issnet(d: DadosDps) -> etree._Element:
     _e(ib, "finNFSe", 0)            # NFS-e regular
     _e(ib, "cIndOp", d.cindop)
     _e(ib, "indDest", 0)            # o destinatário é o próprio tomador
+    _imovel(ib, d, "issnet")
     g = _e(_e(_e(ib, "valores"), "trib"), "gIBSCBS")
     _e(g, "CST", d.cclasstrib[:3])  # o CST são os 3 primeiros dígitos do cClassTrib
     _e(g, "cClassTrib", d.cclasstrib)

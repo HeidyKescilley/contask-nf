@@ -7,8 +7,8 @@
  * uma rota pública não estiver documentada (campo `rota`, no formato "MÉTODO /api/v1/caminho").
  */
 
-export const VERSAO = "1.1";
-export const ATUALIZADA_EM = "08/12/2026";
+export const VERSAO = "1.2";
+export const ATUALIZADA_EM = "09/12/2026";
 export const URL_BASE = "https://app.contasknf.com.br/api/v1";
 
 export type Obrigatorio = "sim" | "não" | "condicional";
@@ -250,6 +250,7 @@ export const EXEMPLO_NOTA = `{
   },
   "tomador": { "documento": "11444777000161", "nome": "CLIENTE EXEMPLO LTDA", "email": "financeiro@cliente.com.br" },
   "servico": { "id": 7, "descricao": "Honorários contábeis", "ctribnac": "171901", "cnbs": "113022100", "ctribmun": null },
+  "obra": null, "evento": null, "imovel": null,
   "mensagem": null,
   "erros": [],
   "cancelamento": null,
@@ -381,6 +382,10 @@ export const ENDPOINTS: EndpointDoc[] = [
           { nome: "municipio_prestacao", tipo: "texto", obrigatorio: "não", descricao: "Código IBGE (7 dígitos) do local da prestação. Padrão: o município da empresa." },
           { nome: "informacoes_complementares", tipo: "texto (até 2.000)", obrigatorio: "não", descricao: "Texto livre. O texto fixo da empresa e o texto legal do Simples entram sozinhos." },
           { nome: "comercio_exterior", tipo: "objeto", obrigatorio: "condicional", descricao: "Obrigatório com tomador no exterior: moeda (código do Banco Central, ex.: 220 = dólar), valor_moeda e, se precisar, modo, vinculo, mec_prestador, mec_tomador, mov_temp_bens, mdic e exportacao (true quando o resultado do serviço se verifica no exterior)." },
+          { nome: "obra", tipo: "objeto", obrigatorio: "condicional", descricao: "Obrigatório nos serviços de construção civil (07.02.01, 07.02.02, 07.04.01, 07.05.01, 07.05.02, 07.06.01, 07.06.02, 07.07.01, 07.08.01, 07.17.01, 07.19.01, 14.14.03 e 14.14.04; E0370). Informe um: cno (Cadastro Nacional de Obras), cib (Cadastro Imobiliário Brasileiro, 8 caracteres) ou endereco. Opcional: inscricao_imobiliaria. No ISSNet do DF, sempre o endereco." },
+          { nome: "evento", tipo: "objeto", obrigatorio: "condicional", descricao: "Obrigatório no item 12 (diversões, lazer, entretenimento) e no subitem 17.10 (feiras, exposições, congressos; E0390): nome, inicio e fim (aaaa-mm-dd) e endereco, ou identificacao (código dado pelo município)." },
+          { nome: "imovel", tipo: "objeto", obrigatorio: "condicional", descricao: "Obrigatório quando o cIndOp do serviço é de operação com imóvel (020101, 020201, 020202, 020301 ou 020401) e a nota leva o IBS/CBS (empresa fora do Simples, ou ISSNet do DF), exceto nos códigos de obra (E0932): cib ou endereco; opcionais inscricao_imobiliaria e cod_municipio (padrão: o do endereço ou o local da prestação)." },
+          { nome: "obra/evento/imovel.endereco", tipo: "objeto", obrigatorio: "condicional", descricao: "cep, logradouro, numero e bairro obrigatórios; complemento e cod_municipio (IBGE) opcionais. Na obra e no evento, o CEP tem de ser do município do local da prestação (E0380/E0398): sem municipio_prestacao, vale o cod_municipio do endereço." },
           { nome: "enviar_email", tipo: "booleano", obrigatorio: "não", descricao: "Envia o PDF e o XML por e-mail assim que a nota for autorizada. Padrão: a opção configurada na empresa." },
           { nome: "email_para", tipo: "texto ou lista", obrigatorio: "não", descricao: "Até 5 e-mails. Padrão: o e-mail do tomador. Informar email_para já liga o envio. Com enviar_email: true e sem destino, a nota não é emitida (422)." },
         ],
@@ -422,6 +427,35 @@ export const ENDPOINTS: EndpointDoc[] = [
   },
   "informacoes_complementares": "Pagamento via PIX.",
   "enviar_email": true
+}`,
+      },
+      {
+        titulo: "Serviço de obra (campo exigido pelo código)",
+        linguagem: "json",
+        codigo: `{
+  "referencia": "OBRA-0007",
+  "servico": { "ctribnac": "070201", "cnbs": "101011100", "cindop": "020201", "cclasstrib": "200046" },
+  "valor": 18000.00,
+  "tomador": { "documento": "11444777000161" },
+  "obra": {
+    "cno": "512345678901",
+    "inscricao_imobiliaria": "0012345"
+  }
+}`,
+      },
+      {
+        titulo: "Serviço de evento (item 12 ou 17.10)",
+        linguagem: "json",
+        codigo: `{
+  "referencia": "FEIRA-2026",
+  "servico": { "ctribnac": "171001", "cnbs": "118066100" },
+  "valor": 9500.00,
+  "tomador": { "documento": "11444777000161" },
+  "evento": {
+    "nome": "Feira do Livro de Brasília",
+    "inicio": "2026-11-01", "fim": "2026-11-05",
+    "endereco": { "cep": "70040010", "logradouro": "SBS Quadra 2", "numero": "10", "bairro": "Asa Sul" }
+  }
 }`,
       },
       {
@@ -724,6 +758,14 @@ export const BOAS_PRATICAS: string[] = [
 ];
 
 export const HISTORICO: { versao: string; data: string; mudancas: string[] }[] = [
+  {
+    versao: "1.2",
+    data: "09/12/2026",
+    mudancas: [
+      "Campos obra, evento e imovel em POST /nfse: obrigatórios quando o código do serviço pede (construção civil, item 12 e 17.10, operações com imóvel), como exige a NFS-e desde a reforma tributária.",
+      "A nota devolvida traz obra, evento e imovel (null quando não se aplicam).",
+    ],
+  },
   {
     versao: "1.1",
     data: "08/12/2026",

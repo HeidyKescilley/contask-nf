@@ -388,6 +388,30 @@ def test_repetir_nota_igual_a_anterior(cliente, llm, sefin):
     assert "servico_id" not in vista["repetir"] and "não está mais cadastrado" in vista["repetir"]["aviso"]
 
 
+def test_servico_de_evento_pede_os_dados_do_evento(cliente, llm, sefin):
+    """Item 12 / 17.10: sem o evento a validação recusa (E0390); com ele, o resumo mostra e repetir devolve."""
+    e, _ = _pronta(cliente)
+    _ligar(cliente)
+    s = cliente.post(f"/api/emissor/empresas/{e['id']}/servicos",
+                     json={"descricao": "Organização de feira", "ctribnac": "171001", "cnbs": "118066100"}).json()
+    token = cliente.post("/api/perfil/mcp/tokens", json={"nome": "A", "emitir": True}).json()["token"]
+    base = {"valor": 800, "servico_id": s["id"], "tomador_documento": CLIENTE, "tomador_nome": "Tomador Teste Ltda"}
+    prep, _ = _chamar(cliente, token, "preparar_nota", base)
+    assert not prep["pronta"] and "E0390" in " ".join(prep["problemas"])
+    evento = {"nome": "Feira do Livro", "inicio": "01/11/2026", "fim": "05/11/2026",
+              "endereco": {"cep": "70040-010", "logradouro": "SBS Quadra 2", "numero": "10", "bairro": "Asa Sul"}}
+    prep, _ = _chamar(cliente, token, "preparar_nota", {**base, "evento": evento, "obra": {"cno": "123"}})
+    assert prep["pronta"], prep
+    assert "Evento: Feira do Livro, 01/11/2026 a 05/11/2026, SBS Quadra 2, 10, Asa Sul, CEP 70040-010" in prep["resumo"]
+    assert "Obra" not in prep["resumo"]  # o código não pede obra: não vai à nota
+    res, _ = _chamar(cliente, token, "emitir_nota", {"rascunho_id": prep["rascunho_id"]})
+    assert res["situacao"] == "autorizada", res
+    vista, _ = _chamar(cliente, token, "ver_nota", {"nota_id": res["nota_id"]})
+    assert vista["repetir"]["evento"]["nome"] == "Feira do Livro" and "obra" not in vista["repetir"]
+    prep, _ = _chamar(cliente, token, "preparar_nota", vista["repetir"])
+    assert prep["pronta"], prep
+
+
 # ---------------------------------------------------------------------------
 # Monitor de erros de emissão
 # ---------------------------------------------------------------------------

@@ -708,6 +708,47 @@ def _piscofins(p: PisCofinsIn | None) -> dict | None:
     return {"cst": p.cst, "aliq_pis": f(p.aliq_pis), "aliq_cofins": f(p.aliq_cofins)}
 
 
+class EnderecoLocalIn(BaseModel):
+    """Endereço da obra, do evento ou do imóvel (o município é o do CEP; o código IBGE é opcional)."""
+    cep: str
+    cod_municipio: str | None = None
+    logradouro: str
+    numero: str
+    complemento: str | None = None
+    bairro: str
+
+
+class ObraIn(BaseModel):
+    """Serviços de construção civil (07.02.01, 07.02.02, 07.04.01, 07.05.01...): CNO, CIB ou endereço."""
+    cno: str | None = Field(None, max_length=40)
+    cib: str | None = Field(None, max_length=12)
+    inscricao_imobiliaria: str | None = Field(None, max_length=40)
+    endereco: EnderecoLocalIn | None = None
+
+
+class EventoIn(BaseModel):
+    """Item 12 e subitem 17.10: nome, datas e identificação do município ou endereço do evento."""
+    nome: str = Field(max_length=255)
+    inicio: date
+    fim: date
+    identificacao: str | None = Field(None, max_length=40)
+    endereco: EnderecoLocalIn | None = None
+
+
+class ImovelIn(BaseModel):
+    """cIndOp de operação com imóvel (02xxxx), fora dos códigos de obra: CIB ou endereço do imóvel."""
+    cib: str | None = Field(None, max_length=12)
+    inscricao_imobiliaria: str | None = Field(None, max_length=40)
+    cod_municipio: str | None = None
+    endereco: EnderecoLocalIn | None = None
+
+
+def especiais_de(d) -> dict | None:
+    """obra, evento e imovel da entrada (EmissaoIn ou o corpo da API pública) para o motor."""
+    g = {k: getattr(d, k).model_dump(mode="json") for k in ("obra", "evento", "imovel") if getattr(d, k, None)}
+    return g or None
+
+
 class EmissaoIn(BaseModel):
     empresa_id: int
     servico_id: int | None = None
@@ -735,6 +776,10 @@ class EmissaoIn(BaseModel):
     texto_procon: bool = True
     texto_fixo: bool = True
     comercio_exterior: ComercioExteriorIn | None = None  # obrigatório com tomador no exterior
+    # Exigidos conforme o código do serviço (ver emissor.especiais); os que o código não pede são ignorados
+    obra: ObraIn | None = None
+    evento: EventoIn | None = None
+    imovel: ImovelIn | None = None
     rascunho_id: int | None = None   # rascunho que vira esta nota (é apagado depois da emissão)
     substituicao: SubstituicaoIn | None = None  # a nota sai como substituta (grupo subst da DPS)
 
@@ -761,6 +806,7 @@ def _entrada(d: EmissaoIn):
         ibscbs={k: v for k, v in validar_ibscbs(d.cindop, d.cclasstrib).items() if v},
         comercio_exterior=_comex(d),
         piscofins=_piscofins(d.piscofins),
+        especiais=especiais_de(d),
     )
 
 
@@ -809,6 +855,7 @@ def _nota_out(db: Session, n: NotaEmitida) -> dict:
         "ctribnac": n.ctribnac, "ctribnac_formatado": tabelas.formatar_ctribnac(n.ctribnac),
         "cnbs": n.cnbs, "cnbs_formatado": tabelas.formatar_nbs(n.cnbs), "ctribmun": n.ctribmun,
         "canal": n.canal, "cindop": n.cindop, "cclasstrib": n.cclasstrib, "comercio_exterior": n.comercio_exterior,
+        **{g: (n.especiais or {}).get(g) for g in ("obra", "evento", "imovel")},
         "cod_municipio_prestacao": n.cod_municipio_prestacao,
         "valor_servico": f(n.valor_servico), "desconto": f(n.desconto), "iss_retido": n.iss_retido,
         "aliquota_iss": f(n.aliquota_iss), "ret_pis": f(n.ret_pis), "ret_cofins": f(n.ret_cofins),

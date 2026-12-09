@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 
 from app.core.certificados import carregar_pfx, situacao_validade
 from app.core.config import config
-from app.emissor import assinatura, textos
+from app.emissor import assinatura, especiais, textos
 from app.emissor.dps import (
     BRASILIA, NT004, NT009, PRODUCAO, RESTRITA, Cancelamento, ComercioExterior, DadosDps, DpsInvalida, Prestador, Retencoes,
     Substituicao, TomadorDps, centavos, gravar_leiaute_producao, id_dps, leiaute_do_ambiente, montar, montar_cancelamento,
@@ -150,6 +150,8 @@ class Entrada:
     piscofins: dict | None = None
     # Tomador no exterior: grupo comExt e exportação (ver api.emissor.ComercioExteriorIn)
     comercio_exterior: dict | None = None
+    # Obra, evento e imóvel que o código do serviço exige: {"obra": {...}, "evento": {...}, "imovel": {...}}
+    especiais: dict | None = None
     # API pública: chave de homologação força a produção restrita; a referência do sistema do cliente
     ambiente_forcado: int | None = None
     chave_api_id: int | None = None
@@ -214,6 +216,7 @@ def _dados(e: Empresa, cfg: EmissorEmpresa, nota: NotaEmitida) -> DadosDps:
         if nota.subst_chave else None,
         comex=_comex(nota.comercio_exterior),
         exportacao=bool((nota.comercio_exterior or {}).get("exportacao")),
+        **{g: (nota.especiais or {}).get(g) for g in ("obra", "evento", "imovel")},
     )
 
 
@@ -306,7 +309,13 @@ def _preencher(db: Session, nota: NotaEmitida, e: Empresa, cfg: EmissorEmpresa, 
     nota.competencia = ent.competencia
     nota.tomador = ent.tomador
     nota.comercio_exterior = ent.comercio_exterior
-    nota.cod_municipio_prestacao = ent.cod_municipio_prestacao or cfg.cod_municipio
+    try:
+        nota.especiais = especiais.normalizar(ent.especiais, nota.ctribnac, nota.cindop)
+    except ValueError as ex:
+        raise ErroEmissao(str(ex)) from None
+    # Obra e evento: o local da prestação é o do endereço informado (o CEP tem de ser de lá, E0380/E0398)
+    nota.cod_municipio_prestacao = (ent.cod_municipio_prestacao or especiais.municipio_local(nota.especiais)
+                                    or cfg.cod_municipio)
     nota.valor_servico, nota.desconto = centavos(ent.valor), centavos(ent.desconto)
     nota.iss_retido = ent.iss_retido
     nota.aliquota_iss = Decimal(str(ent.aliquota_iss)) if ent.aliquota_iss is not None else None

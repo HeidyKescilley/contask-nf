@@ -214,6 +214,8 @@ class NotaEmitida(Base):
     tomador: Mapped[dict | None] = mapped_column(JSON)  # cópia dos dados do tomador usados na nota
     # Tomador no exterior: grupo comExt (moeda, valor na moeda, modo...) e se é exportação de serviço
     comercio_exterior: Mapped[dict | None] = mapped_column(JSON)
+    # Grupos que o código do serviço exige na DPS: {"obra": {...}, "evento": {...}, "imovel": {...}} (ver emissor.especiais)
+    especiais: Mapped[dict | None] = mapped_column(JSON)
     descricao: Mapped[str] = mapped_column(Text)
     ctribnac: Mapped[str] = mapped_column(String(6))
     cnbs: Mapped[str] = mapped_column(String(9))

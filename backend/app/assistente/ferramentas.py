@@ -86,6 +86,11 @@ def _data(v: str | None) -> date | None:
     raise ErroFerramenta("Data inválida: use dd/mm/aaaa.")
 
 
+def _iso(v) -> str | None:
+    d = _data(v) if isinstance(v, str) else None
+    return d.isoformat() if d else None
+
+
 def _decimal(v, nome: str) -> Decimal:
     try:
         t = str(v).replace("R$", "").strip()
@@ -166,6 +171,18 @@ def _obj(props: dict, obrig: list[str] | None = None) -> dict:
 
 S = {"type": "string"}
 CNPJ = {"type": "string", "description": "CNPJ da empresa prestadora (só números ou formatado)."}
+ENDERECO = _obj({"cep": S, "cod_municipio": {"type": "string", "description": "IBGE, 7 dígitos (opcional)."},
+                 "logradouro": S, "numero": S, "complemento": S, "bairro": S},
+                ["cep", "logradouro", "numero", "bairro"])
+OBRA = _obj({"cno": {"type": "string", "description": "Cadastro Nacional de Obras."},
+             "cib": {"type": "string", "description": "Cadastro Imobiliário Brasileiro (8 caracteres)."},
+             "inscricao_imobiliaria": S, "endereco": ENDERECO})
+EVENTO = _obj({"nome": S, "inicio": {"type": "string", "description": "dd/mm/aaaa"},
+               "fim": {"type": "string", "description": "dd/mm/aaaa"},
+               "identificacao": {"type": "string", "description": "Código dado pelo município (no lugar do endereço)."},
+               "endereco": ENDERECO}, ["nome", "inicio", "fim"])
+IMOVEL = _obj({"cib": {"type": "string", "description": "Cadastro Imobiliário Brasileiro (8 caracteres)."},
+               "inscricao_imobiliaria": S, "cod_municipio": S, "endereco": ENDERECO})
 
 DEFINICOES: list[dict] = [
     {"name": "listar_empresas", "description": "Lista as empresas da conta que podem emitir NFS-e pelo assistente.",
@@ -177,7 +194,9 @@ DEFINICOES: list[dict] = [
      "schema": _obj({"documento": S, "nome": S})},
     {"name": "preparar_nota",
      "description": "Monta e valida a nota (não emite). O sistema mostra o resumo ao usuário e guarda um rascunho "
-                    "por 10 minutos.",
+                    "por 10 minutos. Alguns serviços exigem dados a mais (a validação avisa): obra na construção "
+                    "civil (CNO, CIB ou endereço), evento no item 12 e no 17.10 (nome, datas e endereço) e imóvel "
+                    "quando a operação é com imóvel (CIB ou endereço). Pergunte esses dados ao usuário; nunca invente.",
      "schema": _obj({
          "cnpj_prestador": CNPJ,
          "valor": {"type": "number", "description": "Valor do serviço em reais."},
@@ -192,6 +211,7 @@ DEFINICOES: list[dict] = [
          "aliquota_iss": {"type": "number", "description": "Só quando o ISS é retido pelo tomador."},
          "retencoes": _obj({k: {"type": "number"} for k in ("pis", "cofins", "csll", "irrf", "inss")}),
          "informacoes_complementares": S,
+         "obra": OBRA, "evento": EVENTO, "imovel": IMOVEL,
      }, ["valor"])},
     {"name": "emitir_nota",
      "description": "Emite a nota preparada, só depois de o usuário confirmar o resumo em uma mensagem nova.",
@@ -359,7 +379,8 @@ def _servico(ctx: Contexto, e: Empresa, servico_id) -> ServicoEmissor:
 def preparar_nota(ctx: Contexto, valor, cnpj_prestador: str | None = None, tomador_documento: str | None = None,
                   tomador_nome: str | None = None, tomador_email: str | None = None, servico_id=None,
                   descricao: str | None = None, competencia: str | None = None, desconto=None, iss_retido: bool = False,
-                  aliquota_iss=None, retencoes: dict | None = None, informacoes_complementares: str | None = None) -> dict:
+                  aliquota_iss=None, retencoes: dict | None = None, informacoes_complementares: str | None = None,
+                  obra: dict | None = None, evento: dict | None = None, imovel: dict | None = None) -> dict:
     from app.api.emissor import EmissaoIn, _entrada
     from app.api.publica import TomadorApiIn, _tomador
     from app.emissor import validacao
@@ -390,6 +411,13 @@ def preparar_nota(ctx: Contexto, valor, cnpj_prestador: str | None = None, tomad
         "ret_irrf": str(r.get("irrf", 0)), "ret_cp": str(r.get("inss", 0)),
         "info_complementar": (informacoes_complementares or "").strip() or None,
     }
+    if evento:
+        evento = {**evento, "inicio": _iso(evento.get("inicio")), "fim": _iso(evento.get("fim"))}
+    from app.emissor import especiais
+    pedidos = especiais.grupos(s.ctribnac, s.cindop)  # os que o código não pede não vão à nota nem ao resumo
+    for nome, g in (("obra", obra), ("evento", evento), ("imovel", imovel)):
+        if g and nome in pedidos:
+            dados[nome] = g
     try:
         ent = _entrada(EmissaoIn(**dados))
     except HTTPException as ex:
@@ -425,6 +453,7 @@ def resumo_emissao(db: Session, e: Empresa, s: ServicoEmissor, d: dict, ambiente
               f"Serviço: {formatar_ctribnac(s.ctribnac)}, {(d['descricao'] or '')[:200]}",
               f"Competência: {data_fmt(date.fromisoformat(d['competencia']))}",
               f"Valor do serviço: {brl(d['valor'])}"]
+    linhas += _linhas_especiais(d)
     if Decimal(d["desconto"] or 0):
         linhas.append(f"Desconto: {brl(d['desconto'])}")
     if d["iss_retido"]:
@@ -440,6 +469,30 @@ def resumo_emissao(db: Session, e: Empresa, s: ServicoEmissor, d: dict, ambiente
     if canal_conversa == "chat":
         linhas.append('Para emitir, responda "sim". Para mudar algo, diga o que mudar.')
     return "\n".join(linhas)
+
+
+def _end_txt(e: dict | None) -> str:
+    if not e:
+        return ""
+    cep = re.sub(r"\D", "", e.get("cep") or "")
+    partes = [e.get("logradouro"), e.get("numero"), e.get("complemento"), e.get("bairro"),
+              f"CEP {cep[:5]}-{cep[5:]}" if len(cep) == 8 else None]
+    return ", ".join(str(p).strip() for p in partes if p and str(p).strip())
+
+
+def _linhas_especiais(d: dict) -> list[str]:
+    """Obra, evento e imóvel no resumo (só os que o código pede chegam à nota)."""
+    linhas = []
+    if o := d.get("obra"):
+        ident = (f"CNO {o['cno']}" if o.get("cno") else f"CIB {o['cib']}" if o.get("cib") else _end_txt(o.get("endereco")))
+        linhas.append(f"Obra: {ident}")
+    if v := d.get("evento"):
+        datas = " a ".join(data_fmt(date.fromisoformat(x)) for x in (v.get("inicio"), v.get("fim")) if x)
+        local = _end_txt(v.get("endereco")) or (f"identificação {v['identificacao']}" if v.get("identificacao") else "")
+        linhas.append(f"Evento: {v.get('nome')}, {datas}" + (f", {local}" if local else ""))
+    if i := d.get("imovel"):
+        linhas.append("Imóvel: " + (f"CIB {i['cib']}" if i.get("cib") else _end_txt(i.get("endereco"))))
+    return linhas
 
 
 def _novo_rascunho(ctx: Contexto, tipo: str, dados: dict, valor: Decimal | None) -> IaRascunho:
@@ -558,6 +611,12 @@ def _info_usuario(db: Session, n: NotaEmitida) -> str | None:
     return textos.separar(n.info_complementar, cfg.texto_fixo if cfg else None)[0] or None
 
 
+def _sem_vazios(g: dict | None) -> dict | None:
+    if not g:
+        return None
+    return {k: (_sem_vazios(v) if isinstance(v, dict) else v) for k, v in g.items() if v not in (None, "")}
+
+
 def _repetir(db: Session, n: NotaEmitida, e: Empresa | None) -> dict:
     """Argumentos de preparar_nota para emitir uma nota igual (a competência fica a de hoje, salvo pedido)."""
     if n.comercio_exterior or ((n.tomador or {}).get("pais") or "BR").upper() != "BR":
@@ -571,7 +630,8 @@ def _repetir(db: Session, n: NotaEmitida, e: Empresa | None) -> dict:
          "servico_id": s.id if s is not None and s.ativo else None, "descricao": n.descricao,
          "desconto": float(n.desconto) if n.desconto else None, "iss_retido": bool(n.iss_retido),
          "aliquota_iss": float(n.aliquota_iss) if n.iss_retido and n.aliquota_iss else None,
-         "retencoes": ret or None, "informacoes_complementares": _info_usuario(db, n)}
+         "retencoes": ret or None, "informacoes_complementares": _info_usuario(db, n),
+         **{g: _sem_vazios((n.especiais or {}).get(g)) for g in ("obra", "evento", "imovel")}}
     r = {k: v for k, v in r.items() if v not in (None, "", False)}
     if n.servico_id and r.get("servico_id") is None:
         r["aviso"] = "O serviço desta nota não está mais cadastrado: pergunte qual serviço usar."

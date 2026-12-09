@@ -218,7 +218,36 @@ def modelo_do_xml(xml: bytes, fixo: str | None = None) -> dict:
         "ret_irrf": _num(_t(fed, "n:vRetIRRF")), "ret_cp": _num(_t(fed, "n:vRetCP")), **ret,
         "info_usuario": info, "texto_simples": tem_simples, "texto_procon": tem_procon,
         "texto_fixo": textos.tem_fixo(_t(dps, "n:serv/n:infoCompl/n:xInfComp"), fixo),
-        "comercio_exterior": comercio_exterior, "piscofins": piscofins,
+        "comercio_exterior": comercio_exterior, "piscofins": piscofins, **_especiais_do_xml(dps, ibs),
+    }
+
+
+def _end_do_xml(el) -> dict | None:
+    """Endereço da obra, do evento ou do imóvel (nacional: CEP direto; ISSNet: endNac com o município)."""
+    if el is None:
+        return None
+    cep = _t(el, "n:CEP") or _t(el, "n:endNac/n:CEP")
+    if not cep:
+        return None
+    return {"cep": cep, "cod_municipio": _t(el, "n:endNac/n:cMun"), "logradouro": _t(el, "n:xLgr") or "",
+            "numero": _t(el, "n:nro") or "", "complemento": _t(el, "n:xCpl"), "bairro": _t(el, "n:xBairro") or ""}
+
+
+def _especiais_do_xml(dps, ibs) -> dict:
+    """obra, evento e imovel da nota original, para a cópia sair igual."""
+    o, v = dps.find("n:serv/n:obra", N), dps.find("n:serv/n:atvEvento", N)
+    im = ibs.find("n:imovel", N) if ibs is not None else None
+    un = im.find("n:gUnidImob", N) if im is not None else None  # NT 009
+    base = un if un is not None else im
+    return {
+        "obra": {"cno": _t(o, "n:cObra"), "cib": _t(o, "n:cCIB"), "inscricao_imobiliaria": _t(o, "n:inscImobFisc"),
+                 "endereco": _end_do_xml(o.find("n:end", N))} if o is not None else None,
+        "evento": {"nome": _t(v, "n:xNome") or "", "inicio": _t(v, "n:dtIni") or "", "fim": _t(v, "n:dtFim") or "",
+                   "identificacao": _t(v, "n:idAtvEvt"), "endereco": _end_do_xml(v.find("n:end", N))}
+        if v is not None else None,
+        "imovel": {"cib": _t(base, "n:cCIB"), "inscricao_imobiliaria": _t(base, "n:inscImobFisc"),
+                   "cod_municipio": _t(im, "n:cMun"), "endereco": _end_do_xml(base.find("n:end", N))}
+        if base is not None else None,
     }
 
 

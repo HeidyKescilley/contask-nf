@@ -264,7 +264,25 @@ export interface ErroSefin { codigo: string | null; descricao: string | null; co
 /** Solução do catálogo de erros conhecidos (monitor de erros de emissão). */
 export interface AjudaErro { codigo: string; titulo: string; causa: string; solucao: string; quem: string }
 
-export interface NotaEmitida {
+/** Endereço da obra, do evento ou do imóvel (o município é o do CEP; o código IBGE é opcional). */
+export interface EnderecoLocal {
+  cep: string;
+  cod_municipio?: string | null;
+  logradouro: string;
+  numero: string;
+  complemento?: string | null;
+  bairro: string;
+}
+/** Construção civil (07.02.01, 07.02.02, 07.04.01...): CNO, CIB ou endereço. */
+export interface ObraNota { cno?: string | null; cib?: string | null; inscricao_imobiliaria?: string | null; endereco?: EnderecoLocal | null }
+/** Item 12 e subitem 17.10: nome, datas e endereço (ou identificação dada pelo município). */
+export interface EventoNota { nome: string; inicio: string; fim: string; identificacao?: string | null; endereco?: EnderecoLocal | null }
+/** cIndOp de operação com imóvel (02xxxx), fora dos códigos de obra. */
+export interface ImovelNota { cib?: string | null; inscricao_imobiliaria?: string | null; cod_municipio?: string | null; endereco?: EnderecoLocal | null }
+/** Grupos que o código do serviço exige na nota. */
+export interface GruposEspeciais { obra?: ObraNota | null; evento?: EventoNota | null; imovel?: ImovelNota | null }
+
+export interface NotaEmitida extends GruposEspeciais {
   comercio_exterior?: ComercioExterior | null;
   id: number;
   empresa_id: number;
@@ -384,7 +402,7 @@ export function useNotasEmpresa(empresaId: number | null, f: FiltrosNotas) {
 }
 
 /** Corpo da emissão (POST /api/emissor/notas). Rascunhos e recorrências guardam o mesmo formato. */
-export interface CorpoEmissao {
+export interface CorpoEmissao extends GruposEspeciais {
   servico_id?: number | null;
   /** sem serviço cadastrado: os códigos vêm da nota duplicada */
   servico?: CodigosServico | null;
@@ -465,7 +483,7 @@ export function useRecorrentes(empresaId: number | null) {
 }
 
 /** Modelo para duplicar uma nota do ADN (lida do XML). */
-export interface ModeloAdn {
+export interface ModeloAdn extends GruposEspeciais {
   comercio_exterior?: ComercioExterior | null;
   empresa_id: number;
   numero_nfse: string | null;
