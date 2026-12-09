@@ -544,6 +544,13 @@ def codigos_exterior():
             "moedas": [{"codigo": c, "nome": n} for c, n in MOEDAS]}
 
 
+@router.get("/codigos/municipios")
+def codigos_municipios(uf: str = ""):
+    """Municípios da UF (código IBGE e nome), para escolher na tela em vez de digitar o código."""
+    from app.core import ibge
+    return ibge.lista(uf)
+
+
 @router.get("/codigos/ibscbs")
 def codigos_ibscbs(ctribnac: str = "", cnbs: str = ""):
     """cIndOp e cClassTrib que valem para a NFS-e, com os sugeridos para o serviço (Anexo VIII) primeiro."""

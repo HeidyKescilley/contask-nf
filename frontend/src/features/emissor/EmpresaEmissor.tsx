@@ -21,6 +21,7 @@ import { AbasEmissor } from "./Abas";
 import { cn } from "@/lib/utils";
 import { SeloCertEmissor, SeloSituacaoEmissor } from "./EmpresasEmissoras";
 import { ServicoDialog } from "./ServicoDialog";
+import { CamposMunicipio } from "./CamposMunicipio";
 import { confirmar } from "@/components/confirmar";
 
 export function EmpresaEmissor() {
@@ -308,10 +309,11 @@ function FormPrestador({ e, cfg, ultima }: { e: EmpresaEmissora; cfg: ConfigPres
           ajuda={e.canal === "issnet_df" ? "Obrigatória no ISSNet do DF (a do cadastro da empresa no ISSNet)." : "Só preencha se o município tiver a inscrição no cadastro nacional (CNC). Informar sem ter gera recusa (E0120)."}>
           {(p) => <Input {...p} value={d.inscricao_municipal} maxLength={15} onChange={(ev) => setD({ ...d, inscricao_municipal: ev.target.value })} />}
         </Campo>
-        <Campo rotulo="Código IBGE do município"
-          ajuda={cfg.cod_municipio ? "Preenchido sozinho pelo município e UF da empresa." : "Não foi possível descobrir pelo município da empresa: informe os 7 dígitos (ex.: Brasília 5300108)."}>
-          {(p) => <Input {...p} value={d.cod_municipio} inputMode="numeric" maxLength={7} onChange={(ev) => setD({ ...d, cod_municipio: apenasDigitos(ev.target.value) })} />}
-        </Campo>
+        <div className="grid grid-cols-6 gap-3">
+          <CamposMunicipio codigo={d.cod_municipio} rotulo="Município da empresa" classeUf="col-span-2" classeMunicipio="col-span-4"
+            ajuda={cfg.cod_municipio ? "Preenchido sozinho pelo cadastro da empresa. É o local da prestação padrão das notas." : "Não foi possível descobrir pelo cadastro da empresa: escolha a UF e o município."}
+            aoMudar={(m) => setD((a) => ({ ...a, cod_municipio: m.codigo }))} />
+        </div>
         {e.canal !== "issnet_df" && (
           <>
             <Campo rotulo="Série da DPS" ajuda="De 1 a 49999. Use outra série se a empresa já emite por outro sistema.">

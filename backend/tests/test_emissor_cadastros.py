@@ -193,3 +193,20 @@ def test_garantir_municipio_preenche_o_prestador():
     assert garantir_municipio(Db(), e, cfg) == "5300108" and cfg.cod_municipio == "5300108"
     sem = Empresa(cnpj="60741606000100", razao_social="Y")
     assert garantir_municipio(Db(), sem, EmissorEmpresa(empresa_id=2)) is None
+
+
+def test_municipios_da_uf_para_escolher_na_tela(cliente, monkeypatch):
+    from app.core import ibge
+    # sem a API do IBGE (fixture), vem da cópia local da tabela do IBGE
+    df = cliente.get("/api/emissor/codigos/municipios?uf=df").json()
+    assert df == [{"codigo": "5300108", "nome": "Brasília"}]
+    go = cliente.get("/api/emissor/codigos/municipios?uf=GO").json()
+    assert len(go) > 200 and {"codigo": "5208707", "nome": "Goiânia"} in go
+    assert [m["nome"] for m in go[:2]] == ["Abadia de Goiás", "Abadiânia"]  # ordem alfabética sem acento
+    assert cliente.get("/api/emissor/codigos/municipios?uf=XX").json() == []
+    assert cliente.get("/api/emissor/codigos/municipios").json() == []
+    # com a API do IBGE respondendo, a lista vem dela
+    ibge._listas.clear()
+    ibge._listas_falha.clear()
+    monkeypatch.setattr(ibge, "_baixar_lista", lambda uf: [{"codigo": "5300108", "nome": "Brasília (IBGE)"}])
+    assert cliente.get("/api/emissor/codigos/municipios?uf=DF").json()[0]["nome"] == "Brasília (IBGE)"

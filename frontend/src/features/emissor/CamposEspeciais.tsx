@@ -1,6 +1,7 @@
 import { Building, CalendarDays, Home } from "lucide-react";
 import { Campo, Input, Select } from "@/components/ui/campos";
 import { apenasDigitos, mascararCep, type EnderecoLocal, type GruposEspeciais } from "@/lib/emissor";
+import { CamposMunicipio } from "./CamposMunicipio";
 
 /**
  * Grupos que o código do serviço exige na nota (Anexo I da NFS-e v1.02):
@@ -126,27 +127,27 @@ export function problemasEspeciais(f: EspeciaisForm, grupos: Grupo[], issnet: bo
   return p;
 }
 
-function CamposEndereco({ e, mudar, ajudaMunicipio }: { e: EnderecoForm; mudar: (c: Partial<EnderecoForm>) => void; ajudaMunicipio: string }) {
+function CamposEndereco({ e, mudar, ajudaMunicipio, localPrestacao }: {
+  e: EnderecoForm; mudar: (c: Partial<EnderecoForm>) => void; ajudaMunicipio: string; localPrestacao?: string | null;
+}) {
   const txt = (k: keyof EnderecoForm) => (ev: React.ChangeEvent<HTMLInputElement>) => mudar({ [k]: ev.target.value });
   return (
     <>
-      <Campo rotulo="CEP" obrigatorio className="col-span-3 sm:col-span-2">
+      <CamposMunicipio codigo={e.cod_municipio} padrao={localPrestacao} ajuda={ajudaMunicipio}
+        classeUf="col-span-2 sm:col-span-1" classeMunicipio="col-span-4 sm:col-span-3" aoMudar={(m) => mudar({ cod_municipio: m.codigo })} />
+      <Campo rotulo="CEP" obrigatorio className="col-span-6 sm:col-span-2">
         {(p) => <Input {...p} value={mascararCep(e.cep)} inputMode="numeric" onChange={(ev) => mudar({ cep: apenasDigitos(ev.target.value) })} />}
-      </Campo>
-      <Campo rotulo="Cód. IBGE do município" className="col-span-3 sm:col-span-2" ajuda={ajudaMunicipio}>
-        {(p) => <Input {...p} value={e.cod_municipio} inputMode="numeric" maxLength={7} placeholder="Opcional"
-          onChange={(ev) => mudar({ cod_municipio: apenasDigitos(ev.target.value) })} />}
-      </Campo>
-      <Campo rotulo="Número" obrigatorio className="col-span-6 sm:col-span-2">
-        {(p) => <Input {...p} value={e.numero} maxLength={60} onChange={txt("numero")} placeholder="S/N se não houver" />}
       </Campo>
       <Campo rotulo="Logradouro" obrigatorio className="col-span-6 sm:col-span-4">
         {(p) => <Input {...p} value={e.logradouro} maxLength={255} onChange={txt("logradouro")} />}
       </Campo>
-      <Campo rotulo="Bairro" obrigatorio className="col-span-6 sm:col-span-2">
+      <Campo rotulo="Número" obrigatorio className="col-span-6 sm:col-span-2">
+        {(p) => <Input {...p} value={e.numero} maxLength={60} onChange={txt("numero")} placeholder="S/N se não houver" />}
+      </Campo>
+      <Campo rotulo="Bairro" obrigatorio className="col-span-6 sm:col-span-3">
         {(p) => <Input {...p} value={e.bairro} maxLength={60} onChange={txt("bairro")} />}
       </Campo>
-      <Campo rotulo="Complemento" className="col-span-6">
+      <Campo rotulo="Complemento" className="col-span-6 sm:col-span-3">
         {(p) => <Input {...p} value={e.complemento} maxLength={156} onChange={txt("complemento")} placeholder="Opcional" />}
       </Campo>
     </>
@@ -166,8 +167,10 @@ function Bloco({ icone: Icone, titulo, motivo, children }: { icone: typeof Home;
 const MUN_LOCAL = "Em branco: o do local da prestação.";
 
 /** Campos da obra, do evento e do imóvel, conforme o código do serviço e o cIndOp da nota. */
-export function CamposEspeciais({ grupos, f, mudar, issnet, codigo }: {
+export function CamposEspeciais({ grupos, f, mudar, issnet, codigo, localPrestacao }: {
   grupos: Grupo[]; f: EspeciaisForm; mudar: (f: EspeciaisForm) => void; issnet: boolean; codigo: string;
+  /** Código IBGE do local da prestação (ou o da empresa), usado quando o município fica em branco. */
+  localPrestacao?: string | null;
 }) {
   if (!grupos.length) return null;
   const set = <K extends keyof EspeciaisForm>(k: K, c: Partial<EspeciaisForm[K]>) => mudar({ ...f, [k]: { ...f[k], ...c } });
@@ -201,7 +204,7 @@ export function CamposEspeciais({ grupos, f, mudar, issnet, codigo }: {
               {(p) => <Input {...p} value={o.cib} maxLength={9} onChange={(ev) => set("obra", { cib: ev.target.value.toUpperCase() })} />}
             </Campo>
           )}
-          {(issnet || o.ident === "endereco") && <CamposEndereco e={o.end} mudar={setEnd("obra")} ajudaMunicipio={MUN_LOCAL} />}
+          {(issnet || o.ident === "endereco") && <CamposEndereco e={o.end} mudar={setEnd("obra")} ajudaMunicipio={MUN_LOCAL} localPrestacao={localPrestacao} />}
         </Bloco>
       )}
       {grupos.includes("evento") && (
@@ -230,7 +233,7 @@ export function CamposEspeciais({ grupos, f, mudar, issnet, codigo }: {
               {(p) => <Input {...p} value={e.identificacao} maxLength={30} onChange={(ev) => set("evento", { identificacao: ev.target.value })} />}
             </Campo>
           )}
-          {(issnet || e.ident === "endereco") && <CamposEndereco e={e.end} mudar={setEnd("evento")} ajudaMunicipio={MUN_LOCAL} />}
+          {(issnet || e.ident === "endereco") && <CamposEndereco e={e.end} mudar={setEnd("evento")} ajudaMunicipio={MUN_LOCAL} localPrestacao={localPrestacao} />}
         </Bloco>
       )}
       {grupos.includes("imovel") && (
@@ -253,14 +256,13 @@ export function CamposEspeciais({ grupos, f, mudar, issnet, codigo }: {
               <Campo rotulo="CIB" obrigatorio className="col-span-6 sm:col-span-3" ajuda="8 caracteres: 7 mais o dígito verificador.">
                 {(p) => <Input {...p} value={i.cib} maxLength={9} onChange={(ev) => set("imovel", { cib: ev.target.value.toUpperCase() })} />}
               </Campo>
-              <Campo rotulo="Cód. IBGE do município do imóvel" className="col-span-6 sm:col-span-3" ajuda="Em branco: o do local da prestação.">
-                {(p) => <Input {...p} value={i.cod_municipio} inputMode="numeric" maxLength={7} placeholder="Opcional"
-                  onChange={(ev) => set("imovel", { cod_municipio: apenasDigitos(ev.target.value) })} />}
-              </Campo>
+              <CamposMunicipio codigo={i.cod_municipio} padrao={localPrestacao} rotulo="Município do imóvel"
+                ajuda={MUN_LOCAL} classeUf="col-span-2 sm:col-span-1" classeMunicipio="col-span-4 sm:col-span-2"
+                aoMudar={(m) => set("imovel", { cod_municipio: m.codigo })} />
             </>
           )}
           {(issnet || i.ident === "endereco") && (
-            <CamposEndereco e={i.end} mudar={setEnd("imovel")} ajudaMunicipio={MUN_LOCAL} />
+            <CamposEndereco e={i.end} mudar={setEnd("imovel")} ajudaMunicipio={MUN_LOCAL} localPrestacao={localPrestacao} />
           )}
         </Bloco>
       )}

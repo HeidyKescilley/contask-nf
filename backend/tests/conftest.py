@@ -55,6 +55,9 @@ def _sem_rede_ibge(monkeypatch):
     from app.emissor import municipio
     ibge._cache.clear()
     ibge._falhas.clear()
+    ibge._listas.clear()
+    ibge._listas_falha.clear()
+    monkeypatch.setattr(ibge, "_baixar_lista", lambda uf: None)  # usa a cópia local da tabela do IBGE
     municipio._consultados.clear()
     monkeypatch.setattr(ibge, "_baixar", lambda uf, cliente=None: {"DF": {"BRASILIA": "5300108"},
                                                                     "SP": {"SAO PAULO": "3550308"}}.get(uf))

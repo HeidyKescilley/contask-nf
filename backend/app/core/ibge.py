@@ -76,3 +76,48 @@ def codigo(uf: str | None, municipio: str | None, cliente: httpx.Client | None =
         return None
     mapa = municipios(uf, cliente)
     return (mapa or {}).get(normalizar(m))
+
+
+# ---- Lista de municípios de uma UF (para escolher na tela) -------------------------------------------
+LISTA_IBGE = "https://servicodados.ibge.gov.br/api/v1/localidades/estados/{uf}/municipios?orderBy=nome"
+_listas: dict[str, list[dict[str, str]]] = {}
+_listas_falha: dict[str, float] = {}
+
+
+def _baixar_lista(uf: str) -> list[dict[str, str]] | None:
+    """Municípios da UF direto da API de localidades do IBGE: [{codigo, nome}]."""
+    try:
+        with httpx.Client(timeout=TIMEOUT, headers={"User-Agent": "ContaskNF/0.1", "Accept": "application/json"}) as c:
+            r = c.get(LISTA_IBGE.format(uf=uf))
+            if r.status_code != 200:
+                return None
+            itens = r.json()
+    except (httpx.HTTPError, ValueError):
+        return None
+    lista = [{"codigo": str(m.get("id")), "nome": m.get("nome")} for m in (itens if isinstance(itens, list) else [])
+             if len(str(m.get("id") or "")) == 7 and m.get("nome")]
+    return lista or None
+
+
+def _lista_local(uf: str) -> list[dict[str, str]]:
+    """Cópia local da tabela do IBGE (a mesma do DANFSe), para quando a API do IBGE não responde."""
+    from app.fiscal.danfse import _ibge
+    return [{"codigo": c, "nome": n} for c, (n, u) in _ibge()["municipios"].items() if u == uf]
+
+
+def lista(uf: str | None) -> list[dict[str, str]]:
+    """Municípios da UF em ordem alfabética. Vem do IBGE; se ele falhar, da cópia local da tabela do IBGE."""
+    uf = (uf or "").strip().upper()
+    if len(uf) != 2 or not uf.isalpha():
+        return []
+    if uf in _listas:
+        return _listas[uf]
+    itens = None
+    if time.monotonic() - _listas_falha.get(uf, -ESPERA_FALHA) >= ESPERA_FALHA:
+        itens = _baixar_lista(uf)
+        if not itens:
+            _listas_falha[uf] = time.monotonic()
+    if itens:
+        _listas[uf] = sorted(itens, key=lambda m: normalizar(m["nome"]))
+        return _listas[uf]
+    return sorted(_lista_local(uf), key=lambda m: normalizar(m["nome"]))

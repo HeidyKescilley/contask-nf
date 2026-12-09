@@ -4,13 +4,14 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
 import { Button } from "@/components/ui/button";
-import { Aviso, Campo, Input, Select } from "@/components/ui/campos";
+import { Aviso, Campo, Input } from "@/components/ui/campos";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { apenasDigitos, mascararCep, useAtualizarEmissor, type ConsultaTomador, type Tomador } from "@/lib/emissor";
-import { formatarDoc, mascararCnpj, UFS } from "@/lib/formato";
+import { formatarDoc, mascararCnpj } from "@/lib/formato";
 import { AbasEmissor } from "./Abas";
 import { CamposTomadorExterior, ehExterior, problemasExterior } from "./TomadorExterior";
+import { CamposMunicipio } from "./CamposMunicipio";
 import { confirmar } from "@/components/confirmar";
 
 const VAZIO: Tomador = { documento: "", nome: "", inscricao_municipal: "", cep: "", cod_municipio: "", municipio: "", uf: "",
@@ -105,15 +106,8 @@ export function TomadorDialog({ tomador, aberto, aoFechar, aoSalvar }: {
           <Campo rotulo="CEP" className="col-span-3 sm:col-span-2">
             {(p) => <Input {...p} value={mascararCep(f.cep)} inputMode="numeric" onChange={(ev) => setF({ ...f, cep: apenasDigitos(ev.target.value) })} />}
           </Campo>
-          <Campo rotulo="Município" className="col-span-3 sm:col-span-2">
-            {(p) => <Input {...p} value={f.municipio ?? ""} onChange={set("municipio")} />}
-          </Campo>
-          <Campo rotulo="UF" className="col-span-3 sm:col-span-1">
-            {(p) => <Select {...p} value={f.uf ?? ""} onChange={set("uf")}><option value="">—</option>{UFS.map((u) => <option key={u}>{u}</option>)}</Select>}
-          </Campo>
-          <Campo rotulo="Cód. IBGE" className="col-span-3 sm:col-span-1">
-            {(p) => <Input {...p} value={f.cod_municipio ?? ""} inputMode="numeric" maxLength={7} onChange={(ev) => setF({ ...f, cod_municipio: apenasDigitos(ev.target.value) })} />}
-          </Campo>
+          <CamposMunicipio codigo={f.cod_municipio ?? ""} uf={f.uf} nome={f.municipio} classeUf="col-span-3 sm:col-span-1" classeMunicipio="col-span-6 sm:col-span-3"
+            aoMudar={(m) => setF((a) => ({ ...a, cod_municipio: m.codigo, municipio: m.nome, uf: m.uf }))} />
           <Campo rotulo="Logradouro" className="col-span-6 sm:col-span-4">
             {(p) => <Input {...p} value={f.logradouro ?? ""} maxLength={255} onChange={set("logradouro")} />}
           </Campo>

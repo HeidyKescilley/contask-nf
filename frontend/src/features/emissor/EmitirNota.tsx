@@ -22,10 +22,11 @@ import {
 import { nomeExibicao, useEmpresaSelecionada } from "@/lib/empresas";
 import { CONTRATE, useTesteGratis } from "@/lib/sessao";
 import { EstadoSemEmpresa } from "@/pages/paginas";
-import { formatarDoc, mascararCnpj, UFS } from "@/lib/formato";
+import { formatarDoc, mascararCnpj } from "@/lib/formato";
 import { moeda } from "@/lib/notas";
 import { cn } from "@/lib/utils";
 import { AbasEmissor } from "./Abas";
+import { CamposMunicipio } from "./CamposMunicipio";
 import { CamposEspeciais, especiaisCorpo, especiaisDe, especiaisVazio, gruposPedidos, problemasEspeciais, type EspeciaisForm } from "./CamposEspeciais";
 import { CamposIbsCbs } from "./CamposIbsCbs";
 import { ValidacaoDialog, validarNota, type ResultadoValidacao } from "./ValidacaoNota";
@@ -369,7 +370,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
   } else if (!f.semTomador) {
     if (![11, 14].includes(doc.length)) problemas.push("Informe o CNPJ ou CPF do tomador.");
     if (!t.nome.trim()) problemas.push("Informe o nome do tomador.");
-    if (enderecoParcial) problemas.push("Complete o endereço do tomador (CEP, código IBGE, logradouro, número e bairro) ou deixe em branco.");
+    if (enderecoParcial) problemas.push("Complete o endereço do tomador (CEP, município, logradouro, número e bairro) ou deixe em branco.");
   }
   if (f.issRetido && !exterior && (f.semTomador || !enderecoCompleto)) problemas.push("Com ISS retido, o endereço do tomador é obrigatório.");
   if (precisaAliquota && !(num(f.aliquota) > 0 && num(f.aliquota) <= 5)) problemas.push("Informe a alíquota efetiva de ISS do Simples (até 5%).");
@@ -717,15 +718,8 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
               <Campo rotulo="CEP" className="col-span-3 sm:col-span-2" ajuda={f.issRetido ? "Endereço obrigatório com ISS retido." : "Endereço opcional."}>
                 {(p) => <Input {...p} value={mascararCep(t.cep)} inputMode="numeric" onChange={(ev) => setF({ ...f, tomador: { ...t, cep: apenasDigitos(ev.target.value) } })} />}
               </Campo>
-              <Campo rotulo="Município" className="col-span-3 sm:col-span-2">
-                {(p) => <Input {...p} value={t.municipio ?? ""} onChange={setT("municipio")} />}
-              </Campo>
-              <Campo rotulo="UF" className="col-span-3 sm:col-span-1">
-                {(p) => <Select {...p} value={t.uf ?? ""} onChange={setT("uf")}><option value="">—</option>{UFS.map((u) => <option key={u}>{u}</option>)}</Select>}
-              </Campo>
-              <Campo rotulo="Cód. IBGE" className="col-span-3 sm:col-span-1">
-                {(p) => <Input {...p} value={t.cod_municipio ?? ""} inputMode="numeric" maxLength={7} onChange={(ev) => setF({ ...f, tomador: { ...t, cod_municipio: apenasDigitos(ev.target.value) } })} />}
-              </Campo>
+              <CamposMunicipio codigo={t.cod_municipio ?? ""} uf={t.uf} nome={t.municipio} classeUf="col-span-3 sm:col-span-1" classeMunicipio="col-span-6 sm:col-span-3"
+                aoMudar={(m) => setF((a) => ({ ...a, tomador: { ...a.tomador, cod_municipio: m.codigo, municipio: m.nome, uf: m.uf } }))} />
               <Campo rotulo="Logradouro" className="col-span-6 sm:col-span-4">
                 {(p) => <Input {...p} value={t.logradouro ?? ""} maxLength={255} onChange={setT("logradouro")} />}
               </Campo>
@@ -822,12 +816,14 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
                   ajuda={modoRec ? "Use as variáveis abaixo para o texto mudar a cada mês." : "Pode ajustar só para esta nota (mês de referência, contrato…). O cadastro do serviço não muda."}>
                   {(p) => <textarea {...p} rows={3} maxLength={2000} value={f.descricao} onChange={(ev) => setF({ ...f, descricao: ev.target.value })} className={CLASSE_TEXTO} />}
                 </Campo>
-                <Campo rotulo="Local da prestação (código IBGE)" className="max-w-xs"
-                  ajuda={`Em branco: município da empresa${empresa.config?.cod_municipio ? ` (${empresa.config.cod_municipio})` : ""}.`}>
-                  {(p) => <Input {...p} value={f.localPrestacao} inputMode="numeric" maxLength={7} placeholder={empresa.config?.cod_municipio ?? ""}
-                    onChange={(ev) => setF({ ...f, localPrestacao: apenasDigitos(ev.target.value) })} />}
-                </Campo>
+                <div className="grid max-w-xl grid-cols-6 gap-3">
+                  <CamposMunicipio codigo={f.localPrestacao} rotulo="Local da prestação" padrao={empresa.config?.cod_municipio}
+                    classeUf="col-span-2" classeMunicipio="col-span-4"
+                    ajuda="Onde o serviço foi prestado. Em branco, vale o município da empresa."
+                    aoMudar={(m) => setF((a) => ({ ...a, localPrestacao: m.codigo }))} />
+                </div>
                 <CamposEspeciais grupos={grupos} f={f.especiais} issnet={issnet} codigo={codigoServico}
+                  localPrestacao={f.localPrestacao || empresa.config?.cod_municipio}
                   mudar={(especiais) => setF((a) => ({ ...a, especiais }))} />
                 {modoRec && (
                   <div>
