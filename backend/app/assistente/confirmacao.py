@@ -12,6 +12,9 @@ AFIRMA = {"sim", "s", "confirmo", "confirma", "confirmado", "confirmada", "pode"
           "correta", "isso", "perfeito", "positivo", "claro", "manda", "mande", "segue", "prossiga", "autorizo"}
 AFIRMA_EMISSAO = {"emite", "emita", "emitir", "emitida"}
 AFIRMA_CANCELAMENTO = {"cancela", "cancele", "cancelar", "cancelada"}
+AFIRMA_CONFIGURACAO = {"salva", "salve", "salvar", "configura", "configure", "configurar", "cadastra", "cadastre",
+                       "cadastrar"}
+AFIRMA_TIPO = {"emissao": AFIRMA_EMISSAO, "cancelamento": AFIRMA_CANCELAMENTO, "configuracao": AFIRMA_CONFIGURACAO}
 NEGA = {"nao", "nem", "mas", "porem", "errado", "errada", "espera", "espere", "aguarde", "aguarda", "altera",
         "alterar", "altere", "muda", "mudar", "mude", "troca", "trocar", "troque", "corrige", "corrigir", "corrija",
         "antes", "depois", "outro", "outra", "menos", "mais", "exceto", "talvez"}
@@ -30,8 +33,9 @@ def eh_confirmacao(texto: str, tipo: str = "emissao") -> bool:
     palavras = re.findall(r"[a-z]+", t)
     if not palavras or len(palavras) > MAX_PALAVRAS:
         return False
-    afirma = AFIRMA | (AFIRMA_EMISSAO if tipo == "emissao" else AFIRMA_CANCELAMENTO)
-    nega = NEGA | (AFIRMA_CANCELAMENTO if tipo == "emissao" else AFIRMA_EMISSAO)
+    proprias = AFIRMA_TIPO.get(tipo, AFIRMA_EMISSAO)
+    afirma = AFIRMA | proprias
+    nega = NEGA | set().union(*(v for k, v in AFIRMA_TIPO.items() if v is not proprias))
     if any(p in nega for p in palavras):
         return False
     return any(p in afirma for p in palavras)

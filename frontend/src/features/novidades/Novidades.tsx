@@ -13,7 +13,7 @@ import { cn, gravarLocal, lerLocal } from "@/lib/utils";
  * Novidades: janela que apresenta as funções novas (abre sozinha uma vez por versão e pelo botão Novidades).
  * Os exemplos são animações com dados fictícios, nunca dados de cliente.
  */
-export const VERSAO_NOVIDADES = "2026-12-assistente-mcp-2";
+export const VERSAO_NOVIDADES = "2026-12-assistente-mcp-3";
 const CHAVE_VISTO = "contask-novidades-visto";
 const EVENTO_ABRIR = "contask:novidades";
 export const EVENTO_ABRIR_ASSISTENTE = "contask:abrir-assistente";
@@ -88,13 +88,13 @@ function Conteudo({ fechar }: { fechar: () => void }) {
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="grid gap-px bg-borda md:grid-cols-2">
           <Bloco icone={<MessagesSquare className="size-4" />} selo="Assistente de IA" titulo="Peça a nota em português"
-            texto="Peça do seu jeito, como pediria a uma pessoa. O assistente monta a nota, mostra o resumo e só emite depois que você confirma. Também cancela, consulta e explica rejeições."
+            texto="Peça do seu jeito, como pediria a uma pessoa. O assistente monta a nota, mostra o resumo e só emite depois que você confirma. Também cancela, consulta, explica rejeições e configura empresas para emitir."
             exemplo={<><ExemploChat /><Pedidos /></>}
             acao={chat?.disponivel
               ? <Button variante="primario" onClick={abrirAssistente}>Abrir o assistente <ArrowRight /></Button>
               : <Indisponivel motivo={chat?.motivo} carregando={perfil.isLoading} />} />
           <Bloco icone={<Plug className="size-4" />} selo="MCP" titulo="Use no Claude, ChatGPT e outros"
-            texto="Conecte o Contask NF ao assistente que você já usa. Ele consulta, emite e cancela notas das empresas da sua conta, com limite por dia e valor máximo por nota."
+            texto="Conecte o Contask NF ao assistente que você já usa. Ele consulta, emite e cancela notas e configura empresas da sua conta, com limite por dia e valor máximo por nota."
             exemplo={<ExemploMcp />}
             acao={mcp?.disponivel
               ? <Button onClick={() => ir("/perfil?aba=assistente")}><KeyRound /> Criar meu token</Button>
@@ -103,7 +103,7 @@ function Conteudo({ fechar }: { fechar: () => void }) {
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-borda px-5 py-3 sm:px-8">
-        <p className="text-xs text-texto-2">Criado para emitir e cancelar notas e tirar dúvidas básicas. Não substitui a consulta ao seu contador.</p>
+        <p className="text-xs text-texto-2">Criado para emitir e cancelar notas, configurar empresas e tirar dúvidas básicas. Não substitui a consulta ao seu contador.</p>
         <Button variante="fantasma" tamanho="pequeno" onClick={fechar}>Agora não</Button>
       </div>
     </>
@@ -198,6 +198,7 @@ const PEDIDOS = [
   "Repete a de outubro com valor de R$ 3.000,00",
   "Cancela a nota 127, saiu com valor errado",
   "Por que a minha nota foi rejeitada?",
+  "Configura a Padaria Exemplo para emitir notas",
 ];
 
 /** Exemplos de pedidos livres (mostra que dá para pedir coisas específicas). */

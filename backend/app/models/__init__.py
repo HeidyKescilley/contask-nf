@@ -799,6 +799,7 @@ class TokenMcp(Base):
     prefixo: Mapped[str] = mapped_column(String(20))
     hash: Mapped[str] = mapped_column(String(64), unique=True)
     emitir: Mapped[bool] = mapped_column(Boolean, default=False)  # emitir e cancelar (desligado por padrão)
+    configurar: Mapped[bool] = mapped_column(Boolean, default=False)  # cadastrar e configurar empresas emissoras
     limite_dia: Mapped[int] = mapped_column(Integer, default=10)
     valor_maximo: Mapped[Decimal] = mapped_column(Numeric(15, 2), default=Decimal("5000"))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
@@ -814,7 +815,7 @@ class IaRascunho(Base):
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuario.id", ondelete="CASCADE"))
     conversa_id: Mapped[int | None] = mapped_column(ForeignKey("ia_conversa.id", ondelete="CASCADE"), index=True)
     token_id: Mapped[int | None] = mapped_column(ForeignKey("token_mcp.id", ondelete="CASCADE"), index=True)
-    tipo: Mapped[str] = mapped_column(String(12))  # emissao | cancelamento
+    tipo: Mapped[str] = mapped_column(String(12))  # emissao | cancelamento | configuracao
     dados: Mapped[dict] = mapped_column(JSON)
     hash: Mapped[str] = mapped_column(String(64))
     resumo_id: Mapped[int | None] = mapped_column(Integer)  # IaMensagem com o resumo mostrado ao usuário

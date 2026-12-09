@@ -346,7 +346,7 @@ def test_mcp_rascunho_de_outro_token_nao_vale(cliente, llm, sefin):
     t2 = cliente.post("/api/perfil/mcp/tokens", json={"nome": "B", "emitir": True}).json()["token"]
     prep, _ = _chamar(cliente, t1, "preparar_nota", {"valor": 100, "tomador_documento": CLIENTE, "tomador_nome": "Tomador Teste Ltda"})
     res, _ = _chamar(cliente, t2, "emitir_nota", {"rascunho_id": prep["rascunho_id"]})
-    assert "Não há nota preparada" in res["erro"] and sefin.recebidas == []
+    assert "Não há nada preparado" in res["erro"] and sefin.recebidas == []
 
 
 def test_repetir_nota_igual_a_anterior(cliente, llm, sefin):

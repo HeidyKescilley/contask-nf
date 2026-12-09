@@ -240,14 +240,65 @@ DEFINICOES: list[dict] = [
      "schema": _obj({"codigo": S, "nota_id": {"type": "integer"}})},
 ]
 
+SERVICO_NOVO = _obj({
+    "descricao": {"type": "string", "description": "Descrição do serviço (vai na nota)."},
+    "ctribnac": {"type": "string", "description": "Código de tributação nacional, 6 dígitos (buscar_codigo_servico)."},
+    "cnbs": {"type": "string", "description": "NBS, 9 dígitos (sugestões do Anexo VIII em buscar_codigo_servico)."},
+    "cindop": {"type": "string", "description": "Indicador da operação IBS/CBS. Obrigatório fora do Simples."},
+    "cclasstrib": {"type": "string", "description": "Classificação tributária IBS/CBS. Obrigatório fora do Simples."},
+    "ctribmun": {"type": "string", "description": "Código municipal (só se o usuário informar; no DF, o do ISSNet)."},
+}, ["descricao", "ctribnac", "cnbs"])
+
+DEFINICOES += [
+    {"name": "empresas_para_configurar",
+     "description": "Empresas da conta (ativas) com a situação do emissor: se emite, se está pronta, certificado, "
+                    "configuração, serviços e pendências. Use para configurar uma empresa já cadastrada.",
+     "schema": _obj({"busca": {"type": "string", "description": "Parte do nome ou do CNPJ."}})},
+    {"name": "consultar_cnpj",
+     "description": "Para uma empresa da conta, mostra a situação do emissor. Para CNPJ novo, os dados da Receita "
+                    "(razão social, município, Simples/MEI) e se a conta pode cadastrá-la.",
+     "schema": _obj({"cnpj": S}, ["cnpj"])},
+    {"name": "buscar_codigo_servico",
+     "description": "Tabelas oficiais da NFS-e: busca o código de tributação nacional pelo texto e, para um código, "
+                    "as NBS, cIndOp e cClassTrib sugeridos (Anexo VIII). Mostre as opções ao usuário e deixe ele "
+                    "escolher; não decida o código sozinho.",
+     "schema": _obj({"texto": {"type": "string", "description": "Ex.: contabilidade, consultoria, reforma."},
+                     "ctribnac": {"type": "string", "description": "Código escolhido (ex.: 17.19.01)."}})},
+    {"name": "preparar_configuracao",
+     "description": "Confere e mostra ao usuário o resumo para cadastrar (CNPJ novo, pela procuração da "
+                    "contabilidade) ou configurar uma empresa para emitir: regime, município, inscrição municipal, "
+                    "série, próximo número e serviços. Não grava. Campo vazio mantém o valor atual (empresa nova: "
+                    "dados da Receita). Nunca peça certificado nem senha: o A1 só é enviado pela tela Empresas.",
+     "schema": _obj({
+         "cnpj": S,
+         "regime_tributario": {"type": "string", "enum": ["simples", "presumido", "real"]},
+         "enquadramento_simples": {"type": "string", "enum": ["me_epp", "mei"]},
+         "apuracao_simples": {"type": "string", "enum": ["1", "2", "3"], "description":
+                              "ME/EPP: 1 federais e municipal pelo Simples (padrão); 2 ISS fora do Simples; 3 os dois fora."},
+         "regime_especial": {"type": "string", "enum": ["0", "1", "2", "3", "4", "5", "6", "9"], "description":
+                             "0 nenhum (padrão), 1 cooperativa, 2 estimativa, 3 ME municipal, 4 notário, 5 autônomo, "
+                             "6 sociedade de profissionais, 9 outros."},
+         "inscricao_municipal": {"type": "string", "description": "Só se o usuário informar."},
+         "cod_municipio": {"type": "string", "description": "IBGE, 7 dígitos. Vazio: o do cadastro da empresa."},
+         "serie": {"type": "string", "description": "Série da DPS (1 a 49999). Vazio: 1 ou a atual."},
+         "proximo_numero": {"type": "integer", "description": "Próximo número da DPS. Vazio: 1 ou o atual."},
+         "servicos": {"type": "array", "items": SERVICO_NOVO, "description": "Serviços a cadastrar (até 5)."},
+     }, ["cnpj"])},
+    {"name": "salvar_configuracao",
+     "description": "Grava a configuração preparada, só depois de o usuário confirmar o resumo em uma mensagem nova.",
+     "schema": _obj({"rascunho_id": {"type": "integer", "description": "Rascunho devolvido por preparar_configuracao."}})},
+]
+
 ESCRITA = {"emitir_nota", "cancelar_nota"}
+CONFIGURACAO = {"salvar_configuracao"}
 
 
 def definicoes(canal: str, token: TokenMcp | None = None) -> list[dict]:
-    """No MCP, emitir e cancelar só aparecem com o escopo "emitir" ligado no token."""
-    if canal == "mcp" and not (token and token.emitir):
-        return [d for d in DEFINICOES if d["name"] not in ESCRITA]
-    return DEFINICOES
+    """No MCP, emitir e cancelar só aparecem com o escopo "emitir" e salvar a configuração com o "configurar"."""
+    if canal != "mcp":
+        return DEFINICOES
+    fora = (set() if token and token.emitir else ESCRITA) | (set() if token and token.configurar else CONFIGURACAO)
+    return [d for d in DEFINICOES if d["name"] not in fora]
 
 
 # ---------------------------------------------------------------------------
@@ -260,6 +311,10 @@ def executar(ctx: Contexto, nome: str, args: dict) -> dict:
              "preparar_nota": preparar_nota, "emitir_nota": emitir_nota, "consultar_notas": consultar_notas,
              "ver_nota": ver_nota, "preparar_cancelamento": preparar_cancelamento, "cancelar_nota": cancelar_nota,
              "explicar_erro": explicar_erro}
+    from app.assistente import configurar
+    funcs.update({n: getattr(configurar, n) for n in ("empresas_para_configurar", "consultar_cnpj",
+                                                      "buscar_codigo_servico", "preparar_configuracao",
+                                                      "salvar_configuracao")})
     f = funcs.get(nome)
     nota_id = None
     if f is None or nome not in {d["name"] for d in definicoes(ctx.canal, ctx.token)}:
@@ -549,7 +604,7 @@ def _rascunho_confirmado(ctx: Contexto, tipo: str, rascunho_id, marcar: bool = T
         if r is not None and (ctx.token is None or r.token_id != ctx.token.id or r.tipo != tipo):
             r = None
     if r is None or r.escritorio_id != ctx.escritorio_id or r.usuario_id != ctx.usuario_id:
-        raise ErroFerramenta("Não há nota preparada para confirmar. Prepare de novo.")
+        raise ErroFerramenta("Não há nada preparado para confirmar. Prepare de novo.")
     if r.usado_em is not None:
         raise ErroFerramenta("Este rascunho já foi usado ou foi substituído. Prepare de novo.")
     if agora() - _utc(r.criado_em) > VALIDADE_RASCUNHO:
@@ -564,7 +619,10 @@ def _rascunho_confirmado(ctx: Contexto, tipo: str, rascunho_id, marcar: bool = T
             raise ErroFerramenta("Falta a confirmação do usuário. Peça que ele confira o resumo e responda sim.")
     else:
         t = ctx.token
-        if t is None or not t.emitir:
+        if tipo == "configuracao":
+            if t is None or not t.configurar:
+                raise ErroFerramenta("Este token não pode configurar empresas. Ligue o escopo no perfil do Contask NF.")
+        elif t is None or not t.emitir:
             raise ErroFerramenta("Este token não pode emitir nem cancelar. Ligue o escopo no perfil do Contask NF.")
         if tipo == "emissao":
             if r.valor is not None and Decimal(r.valor) > Decimal(t.valor_maximo):

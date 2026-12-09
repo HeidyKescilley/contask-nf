@@ -421,20 +421,19 @@ def obter_empresa(empresa_id: int, db: Session = Depends(sessao), esc: int = Dep
     return _item_empresa(db, e)
 
 
-@router.put("/empresas/{empresa_id}/config")
-def salvar_config(empresa_id: int, dados: ConfigIn, db: Session = Depends(sessao), esc: int = Depends(escritorio_atual)):
-    e = _empresa(db, empresa_id, esc)
+def validar_config(dados: ConfigIn) -> dict:
+    """Confere os dados de prestador (tela, assistente e MCP) e devolve os campos normalizados."""
     regime = dados.regime_tributario or None
     if regime is not None and regime not in REGIMES:
         raise HTTPException(422, "Regime tributário inválido.")
+    op, ap = dados.op_simples, dados.reg_ap_trib_sn or None
     if regime in ("presumido", "real"):
-        dados.op_simples, dados.reg_ap_trib_sn = "1", None  # fora do Simples
-    elif regime == "simples" and dados.op_simples not in ("2", "3"):
+        op, ap = "1", None  # fora do Simples
+    elif regime == "simples" and op not in ("2", "3"):
         raise HTTPException(422, "Empresa do Simples Nacional: escolha ME/EPP ou MEI.")
-    if dados.op_simples not in OP_SIMPLES:
+    if op not in OP_SIMPLES:
         raise HTTPException(422, "Situação no Simples Nacional inválida.")
-    ap = dados.reg_ap_trib_sn or None
-    if dados.op_simples == "3":
+    if op == "3":
         if ap not in REG_AP_TRIB_SN:
             raise HTTPException(422, "Para ME/EPP do Simples, informe o regime de apuração dos tributos.")
     elif ap:
@@ -450,14 +449,26 @@ def salvar_config(empresa_id: int, dados: ConfigIn, db: Session = Depends(sessao
     mun = _dig(dados.cod_municipio)
     if mun and len(mun) != 7:
         raise HTTPException(422, "O código IBGE do município deve ter 7 dígitos.")
-    c = config_prestador(db, e)
-    c.cod_municipio = mun or c.cod_municipio
-    c.percentual_tributos = dados.percentual_tributos
-    c.regime_tributario = regime
+    campos = {"regime_tributario": regime, "op_simples": op, "reg_ap_trib_sn": ap, "reg_esp_trib": dados.reg_esp_trib,
+              "serie": str(int(serie)), "proximo_numero": dados.proximo_numero, "inscricao_municipal": im,
+              "cod_municipio": mun or None, "percentual_tributos": dados.percentual_tributos}
     if "texto_fixo" in dados.model_fields_set:
-        c.texto_fixo = " ".join((dados.texto_fixo or "").split()) or None
-    c.inscricao_municipal, c.op_simples, c.reg_ap_trib_sn = im, dados.op_simples, ap
-    c.reg_esp_trib, c.serie, c.proximo_numero = dados.reg_esp_trib, str(int(serie)), dados.proximo_numero
+        campos["texto_fixo"] = " ".join((dados.texto_fixo or "").split()) or None
+    return campos
+
+
+def aplicar_config(c: EmissorEmpresa, campos: dict) -> None:
+    for k, v in campos.items():
+        if k == "cod_municipio":
+            v = v or c.cod_municipio
+        setattr(c, k, v)
+
+
+@router.put("/empresas/{empresa_id}/config")
+def salvar_config(empresa_id: int, dados: ConfigIn, db: Session = Depends(sessao), esc: int = Depends(escritorio_atual)):
+    e = _empresa(db, empresa_id, esc)
+    campos = validar_config(dados)
+    aplicar_config(config_prestador(db, e), campos)
     db.commit()
     return _item_empresa(db, e)
 

@@ -13,7 +13,7 @@ import { api } from "@/lib/api";
 import { formatarDataHora } from "@/lib/formato";
 import { useSessao } from "@/lib/sessao";
 
-interface Token { id: number; nome: string; prefixo: string; emitir: boolean; limite_dia: number; valor_maximo: number; criado_em: string; ultimo_uso_em: string | null }
+interface Token { id: number; nome: string; prefixo: string; emitir: boolean; configurar: boolean; limite_dia: number; valor_maximo: number; criado_em: string; ultimo_uso_em: string | null }
 interface PerfilAssistente {
   ligado: boolean; conversas: number;
   chat: { disponivel: boolean; motivo: string | null };
@@ -151,6 +151,7 @@ function LinhaToken({ t }: { t: Token }) {
         <p className="font-medium">{t.nome} <span className="font-mono text-xs font-normal text-texto-2">{t.prefixo}…</span></p>
         <p className="text-xs text-texto-2">
           {t.emitir ? `Pode emitir e cancelar: até ${t.limite_dia} notas por dia, ${brl(t.valor_maximo)} por nota` : "Só consulta e preparo (não emite)"}
+          {t.configurar ? " · configura empresas" : ""}
           {" · "}{t.ultimo_uso_em ? `último uso ${formatarDataHora(t.ultimo_uso_em)}` : "nunca usado"}
         </p>
       </div>
@@ -163,11 +164,17 @@ function LinhaToken({ t }: { t: Token }) {
   );
 }
 
-function CamposEscopo({ emitir, setEmitir, limite, setLimite, maximo, setMaximo }: {
-  emitir: boolean; setEmitir: (v: boolean) => void; limite: number; setLimite: (v: number) => void; maximo: number; setMaximo: (v: number) => void;
+function CamposEscopo({ emitir, setEmitir, configurar, setConfigurar, limite, setLimite, maximo, setMaximo }: {
+  emitir: boolean; setEmitir: (v: boolean) => void; configurar: boolean; setConfigurar: (v: boolean) => void;
+  limite: number; setLimite: (v: number) => void; maximo: number; setMaximo: (v: number) => void;
 }) {
   return (
     <div className="space-y-3">
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-0.5 size-4 accent-destaque" checked={configurar} onChange={(e) => setConfigurar(e.target.checked)} />
+        <span><span className="font-medium">Permitir cadastrar e configurar empresas</span>
+          <span className="block text-xs text-texto-2">O assistente conectado poderá cadastrar CNPJs pela procuração da contabilidade e ajustar regime, município, série e serviços do emissor, sempre em duas etapas. Certificado e senha nunca passam por ele.</span></span>
+      </label>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-0.5 size-4 accent-destaque" checked={emitir} onChange={(e) => setEmitir(e.target.checked)} />
         <span><span className="font-medium">Permitir emitir e cancelar notas</span>
@@ -190,10 +197,11 @@ function CriarToken({ fechar, criado }: { fechar: () => void; criado: (token: st
   const qc = useQueryClient();
   const [nome, setNome] = useState("");
   const [emitir, setEmitir] = useState(false);
+  const [configurar, setConfigurar] = useState(false);
   const [limite, setLimite] = useState(10);
   const [maximo, setMaximo] = useState(5000);
   const criar = useMutation({
-    mutationFn: () => api<{ token: string }>("/api/perfil/mcp/tokens", { method: "POST", body: JSON.stringify({ nome, emitir, limite_dia: limite, valor_maximo: maximo }) }),
+    mutationFn: () => api<{ token: string }>("/api/perfil/mcp/tokens", { method: "POST", body: JSON.stringify({ nome, emitir, configurar, limite_dia: limite, valor_maximo: maximo }) }),
     onSuccess: (r) => { qc.invalidateQueries({ queryKey: CHAVE }); criado(r.token); },
   });
   const enviar = (ev: FormEvent) => { ev.preventDefault(); if (nome.trim()) criar.mutate(); };
@@ -202,7 +210,7 @@ function CriarToken({ fechar, criado }: { fechar: () => void; criado: (token: st
       <DialogContent titulo="Criar token do MCP" descricao="O token vale só para você e para as empresas da sua conta.">
         <form onSubmit={enviar} className="space-y-4">
           <Campo rotulo="Nome" obrigatorio ajuda="Para reconhecer depois, ex.: Claude do notebook">{(a) => <Input {...a} value={nome} onChange={(e) => setNome(e.target.value)} maxLength={80} autoFocus required />}</Campo>
-          <CamposEscopo emitir={emitir} setEmitir={setEmitir} limite={limite} setLimite={setLimite} maximo={maximo} setMaximo={setMaximo} />
+          <CamposEscopo emitir={emitir} setEmitir={setEmitir} configurar={configurar} setConfigurar={setConfigurar} limite={limite} setLimite={setLimite} maximo={maximo} setMaximo={setMaximo} />
           {criar.isError && <Aviso tom="erro">{(criar.error as Error).message}</Aviso>}
           <div className="flex justify-end gap-2">
             <Button type="button" variante="fantasma" onClick={fechar} disabled={criar.isPending}>Cancelar</Button>
@@ -217,17 +225,18 @@ function CriarToken({ fechar, criado }: { fechar: () => void; criado: (token: st
 function EditarToken({ t, fechar }: { t: Token; fechar: () => void }) {
   const qc = useQueryClient();
   const [emitir, setEmitir] = useState(t.emitir);
+  const [configurar, setConfigurar] = useState(t.configurar);
   const [limite, setLimite] = useState(t.limite_dia);
   const [maximo, setMaximo] = useState(t.valor_maximo);
   const salvar = useMutation({
-    mutationFn: () => api(`/api/perfil/mcp/tokens/${t.id}`, { method: "PUT", body: JSON.stringify({ emitir, limite_dia: limite, valor_maximo: maximo }) }),
+    mutationFn: () => api(`/api/perfil/mcp/tokens/${t.id}`, { method: "PUT", body: JSON.stringify({ emitir, configurar, limite_dia: limite, valor_maximo: maximo }) }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: CHAVE }); toast.success("Permissões salvas."); fechar(); },
   });
   return (
     <Dialog open onOpenChange={(v) => !v && !salvar.isPending && fechar()}>
       <DialogContent titulo={`Permissões: ${t.nome}`}>
         <div className="space-y-4">
-          <CamposEscopo emitir={emitir} setEmitir={setEmitir} limite={limite} setLimite={setLimite} maximo={maximo} setMaximo={setMaximo} />
+          <CamposEscopo emitir={emitir} setEmitir={setEmitir} configurar={configurar} setConfigurar={setConfigurar} limite={limite} setLimite={setLimite} maximo={maximo} setMaximo={setMaximo} />
           {salvar.isError && <Aviso tom="erro">{(salvar.error as Error).message}</Aviso>}
           <div className="flex justify-end gap-2">
             <Button variante="fantasma" onClick={fechar} disabled={salvar.isPending}>Cancelar</Button>

@@ -53,7 +53,7 @@ export function Assistente() {
 
   return (
     <>
-      <Cabecalho titulo="Assistente" descricao="Emita, consulte e cancele notas conversando. A nota só sai depois que você confirmar o resumo com “sim”."
+      <Cabecalho titulo="Assistente" descricao="Emita, consulte e cancele notas e configure empresas conversando. Nada é gravado antes de você confirmar o resumo com “sim”."
         acoes={<Button variante="primario" onClick={() => nova.mutate()} disabled={nova.isPending}>{nova.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Nova conversa</Button>} />
       <div className="grid gap-4 lg:grid-cols-[16rem_1fr]">
         <aside className="rounded-xl border border-borda bg-superficie shadow-1 p-2 lg:h-[calc(100dvh-13rem)] lg:overflow-y-auto" aria-label="Conversas">

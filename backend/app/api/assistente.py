@@ -115,7 +115,7 @@ def apagar(cid: int, request: Request, db: Session = Depends(sessao)):
 # ---------------------------------------------------------------------------
 
 def _token_out(t: TokenMcp) -> dict:
-    return {"id": t.id, "nome": t.nome, "prefixo": t.prefixo, "emitir": t.emitir, "limite_dia": t.limite_dia,
+    return {"id": t.id, "nome": t.nome, "prefixo": t.prefixo, "emitir": t.emitir, "configurar": bool(t.configurar), "limite_dia": t.limite_dia,
             "valor_maximo": float(t.valor_maximo), "criado_em": _utc(t.criado_em),
             "ultimo_uso_em": _utc(t.ultimo_uso_em)}
 
@@ -163,12 +163,14 @@ def apagar_conversas(request: Request, db: Session = Depends(sessao)):
 class TokenIn(BaseModel):
     nome: str = Field(min_length=1, max_length=80)
     emitir: bool = False
+    configurar: bool = False
     limite_dia: int = Field(10, ge=1, le=500)
     valor_maximo: Decimal = Field(Decimal("5000"), gt=0, le=Decimal("10000000"))
 
 
 class TokenEdicao(BaseModel):
     emitir: bool
+    configurar: bool = False
     limite_dia: int = Field(ge=1, le=500)
     valor_maximo: Decimal = Field(gt=0, le=Decimal("10000000"))
 
@@ -189,7 +191,7 @@ def criar_token(d: TokenIn, request: Request, db: Session = Depends(sessao)):
         raise HTTPException(409, f"Limite de {MAX_TOKENS_ATIVOS} tokens ativos. Revogue um antes.")
     bruto = PREFIXO_TOKEN + secrets.token_urlsafe(30)[:40]
     t = TokenMcp(usuario_id=u.id, escritorio_id=u.escritorio_id, nome=d.nome.strip(), prefixo=bruto[:12],
-                 hash=hash_token(bruto), emitir=d.emitir, limite_dia=d.limite_dia, valor_maximo=d.valor_maximo)
+                 hash=hash_token(bruto), emitir=d.emitir, configurar=d.configurar, limite_dia=d.limite_dia, valor_maximo=d.valor_maximo)
     db.add(t)
     db.commit()
     return {**_token_out(t), "token": bruto}
@@ -206,7 +208,7 @@ def _token(db: Session, u: Usuario, tid: int) -> TokenMcp:
 def editar_token(tid: int, d: TokenEdicao, request: Request, db: Session = Depends(sessao)):
     u = _usuario(request)
     t = _token(db, u, tid)
-    t.emitir, t.limite_dia, t.valor_maximo = d.emitir, d.limite_dia, d.valor_maximo
+    t.emitir, t.configurar, t.limite_dia, t.valor_maximo = d.emitir, d.configurar, d.limite_dia, d.valor_maximo
     db.commit()
     return _token_out(t)
 
