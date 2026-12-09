@@ -15,7 +15,10 @@ def engine():
     if _engine is None:
         cfg = config()
         cfg.dados_dir.mkdir(parents=True, exist_ok=True)
-        _engine = create_engine(cfg.db_url, connect_args={"check_same_thread": False, "timeout": 30})
+        # Uma tela usa a conexão por milissegundos; as buscas soltam a conexão enquanto esperam o ADN.
+        # Folga para as buscas simultâneas (até 32 workers) sem faltar conexão para as telas.
+        _engine = create_engine(cfg.db_url, connect_args={"check_same_thread": False, "timeout": 30},
+                                pool_size=20, max_overflow=60, pool_timeout=30)
 
         @event.listens_for(_engine, "connect")
         def _pragmas(dbapi_conn, _):

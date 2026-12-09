@@ -289,6 +289,7 @@ def executar_job(job_id: int, sessao_factory: Callable[[], Session], ctx: Contex
                     ctx.publicar({"tipo": "log", "id": job.id, "empresa_id": empresa.id,
                                   "escritorio_id": empresa.escritorio_id, "nivel": "aviso", "mensagem": msg})
 
+                db.commit()  # devolve a conexão ao pool enquanto espera o ADN (a chamada pode levar minutos)
                 try:
                     resp = cliente.distribuicao(nsu, cnpj=empresa.cnpj, ao_esperar=_esperando)
                 except (ErroProcuracao, ErroCertificadoADN) as e:
@@ -356,6 +357,7 @@ def executar_job(job_id: int, sessao_factory: Callable[[], Session], ctx: Contex
                                            f"Falha ao gravar a página a partir do NSU {nsu}: {type(e).__name__}: {e}", ctx)
                 nsu = maior
                 ctx.publicar(resumo_job(db, job))
+                db.commit()  # sem conexão presa durante a pausa entre páginas
                 ctx.dormir(ctx.pausa)
         finally:
             cliente.close()

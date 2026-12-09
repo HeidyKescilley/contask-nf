@@ -351,3 +351,26 @@ def test_ssl_context_carrega_pfx_sem_deixar_arquivo(tmp_path, monkeypatch):
     ctx = ssl_context(criar_pfx("X", cnpj=C1), SENHA)
     assert ctx.minimum_version.name == "TLSv1_2"
     assert list(tmp_path.iterdir()) == []
+
+
+def test_busca_nao_prende_conexao_enquanto_espera_o_adn(base):
+    """Busca lenta no ADN não pode ocupar conexão do banco (as telas ficavam sem nenhuma)."""
+    from app.core.db import engine
+    adn = ADNSimulado()
+    _popular(adn, C1, 130)
+    presas = []
+
+    def fabrica(pfx, senha):
+        cli = adn.fabrica(pfx, senha)
+        original = cli.distribuicao
+
+        def distribuicao(*a, **k):
+            presas.append(engine().pool.checkedout())
+            return original(*a, **k)
+        cli.distribuicao = distribuicao
+        return cli
+
+    ctx = Contexto(fabrica=fabrica, pausa=0, publicar=lambda e: None,
+                   dormir=lambda s: presas.append(engine().pool.checkedout()))
+    assert executar_job(_job(base[C1]), nova_sessao, ctx) == "concluido"
+    assert len(presas) > 3 and set(presas) == {0}
