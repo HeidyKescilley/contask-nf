@@ -38,6 +38,10 @@ async def lifespan(_app: FastAPI):
             "Defina CONTASK_CHAVE_MESTRA (chave Fernet em base64) no ambiente ou no .env. Sem ela a API não sobe."
         )
     cfg = config()
+    from app.core.db import nova_sessao as _sessao
+    from app.emissor.prestados import espelhar_pendentes
+    with _sessao() as db:  # notas emitidas antes de entrarem nos prestados na hora
+        espelhar_pendentes(db)
     g = None
     if cfg.fila_ativa:
         from app.adn.cliente import ClienteADN

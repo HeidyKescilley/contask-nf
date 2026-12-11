@@ -180,7 +180,16 @@ def processar_documento(db: Session, empresa: Empresa, doc: DocDFe, chaves: set[
             _gravar(caminho, doc.xml)
             reg.xml_path, reg.chave = _rel(caminho), ev.chave
             ja = db.scalar(select(EventoNota).where(EventoNota.empresa_id == empresa.id, EventoNota.nsu == doc.nsu))
-            if ja is None:
+            # Evento gravado na hora pelo emissor (cancelamento pelo Contask): o do ADN só completa o NSU
+            sem_nsu = None if ja is not None else db.scalar(select(EventoNota).where(
+                EventoNota.empresa_id == empresa.id, EventoNota.chave == ev.chave, EventoNota.codigo == ev.codigo,
+                EventoNota.nsu.is_(None)))
+            if sem_nsu is not None:
+                db.flush()
+                sem_nsu.nsu, sem_nsu.documento_id = doc.nsu, reg.id
+                sem_nsu.data_evento = ev.data_evento or sem_nsu.data_evento
+                sem_nsu.descricao = ev.descricao or sem_nsu.descricao
+            elif ja is None:
                 db.flush()  # garante reg.id
                 db.add(EventoNota(empresa_id=empresa.id, chave=ev.chave, codigo=ev.codigo,
                                   descricao=ev.descricao or DESCRICOES.get(ev.codigo or "") or doc.tipo_evento,

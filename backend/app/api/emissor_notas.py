@@ -70,10 +70,12 @@ def _confere(item: dict, q: str, numero: str, situacao: str) -> bool:
 
 @router.get("/empresas/{empresa_id}/notas")
 def notas_da_empresa(empresa_id: int, inicio: date | None = None, fim: date | None = None, q: str = "",
-                     numero: str = "", situacao: str = "", db: Session = Depends(sessao),
-                     esc: int = Depends(escritorio_atual)):
+                     numero: str = "", situacao: str = "",
+                     campo_data: str = Query("competencia", pattern="^(emissao|competencia)$"),
+                     db: Session = Depends(sessao), esc: int = Depends(escritorio_atual)):
     """Notas do ambiente em que a empresa emite. Em produção, inclui as prestadas que vieram do ADN
-    (emitidas fora do Contask), para consultar e duplicar."""
+    (emitidas fora do Contask), para consultar e duplicar. O período vale pela competência (padrão) ou
+    pela data de emissão."""
     e = _empresa(db, empresa_id, esc)
     cfg = config_prestador(db, e)
     amb = ambiente(cfg)
@@ -96,19 +98,27 @@ def notas_da_empresa(empresa_id: int, inicio: date | None = None, fim: date | No
             chaves.add(n.chave)
         item = _nota_out(db, n)
         item["data"] = _com_fuso(n.autorizado_em or n.criado_em, timezone.utc)
-        if no_periodo(_dia(item["data"])) and _confere(item, q, numero, situacao):
+        ref = n.competencia if campo_data == "competencia" else _dia(item["data"])
+        if no_periodo(ref) and _confere(item, q, numero, situacao):
             itens.append(item)
     if amb == PRODUCAO:
         stmt = select(Nota).where(Nota.empresa_id == e.id, Nota.papel == "prestada")
-        if inicio:  # margem de um dia por causa do fuso; o filtro exato é feito abaixo
-            stmt = stmt.where(Nota.data_emissao >= datetime.combine(inicio - timedelta(days=1), time.min))
-        if fim:
-            stmt = stmt.where(Nota.data_emissao < datetime.combine(fim + timedelta(days=2), time.min))
+        if campo_data == "competencia":
+            if inicio:
+                stmt = stmt.where(Nota.competencia >= inicio)
+            if fim:
+                stmt = stmt.where(Nota.competencia <= fim)
+        else:
+            if inicio:  # margem de um dia por causa do fuso; o filtro exato é feito abaixo
+                stmt = stmt.where(Nota.data_emissao >= datetime.combine(inicio - timedelta(days=1), time.min))
+            if fim:
+                stmt = stmt.where(Nota.data_emissao < datetime.combine(fim + timedelta(days=2), time.min))
         for n in db.scalars(stmt):
             if n.chave in chaves:
                 continue  # já está na lista como nota do Contask
             item = _nota_adn(n)
-            if no_periodo(_dia(item["data"])) and _confere(item, q, numero, situacao):
+            ref = n.competencia if campo_data == "competencia" else _dia(item["data"])
+            if no_periodo(ref) and _confere(item, q, numero, situacao):
                 itens.append(item)
 
     itens.sort(key=lambda i: i["data"] or datetime.min.replace(tzinfo=BRASILIA), reverse=True)

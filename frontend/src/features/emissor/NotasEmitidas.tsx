@@ -101,6 +101,7 @@ export function NotasEmitidas() {
     q: params.get("q") ?? "",
     numero: params.get("numero") ?? "",
     situacao: params.get("situacao") ?? "",
+    campo_data: params.get("campo_data") === "emissao" ? "emissao" : "",
   };
   const [busca, setBusca] = useState(filtros.q);
   const [numero, setNumero] = useState(filtros.numero);
@@ -161,8 +162,16 @@ export function NotasEmitidas() {
 
           <div className="rounded-2xl border border-borda bg-superficie p-3 shadow-1 sm:p-4">
             <div className="grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
+              <Campo rotulo="Data usada" className="sm:w-40">
+                {(p) => (
+                  <Select {...p} value={filtros.campo_data} onChange={(ev) => definir({ campo_data: ev.target.value })}>
+                    <option value="">Competência</option>
+                    <option value="emissao">Emissão</option>
+                  </Select>
+                )}
+              </Campo>
               <div className="col-span-2 sm:col-span-1">
-                <span className="mb-1.5 block text-[13px] font-medium">Mês de emissão</span>
+                <span className="mb-1.5 block text-[13px] font-medium">{filtros.campo_data === "emissao" ? "Mês de emissão" : "Mês de competência"}</span>
                 <div className="flex items-center rounded-xl border border-borda bg-superficie-2/50 p-0.5">
                   <Button tamanho="icone" variante="fantasma" className="size-8 rounded-[9px]" aria-label="Mês anterior" onClick={() => andar(-1)}><ChevronLeft /></Button>
                   <span className="min-w-40 flex-1 text-center text-sm font-medium first-letter:uppercase" aria-live="polite">

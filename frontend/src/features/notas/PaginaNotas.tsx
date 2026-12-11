@@ -38,7 +38,7 @@ function useFiltrosUrl() {
     }, { replace: true });
   return {
     q: p.get("q") ?? "", inicio: p.get("inicio") ?? "", fim: p.get("fim") ?? "",
-    campo_data: (p.get("campo_data") as "emissao" | "competencia") || "emissao",
+    campo_data: (p.get("campo_data") as "emissao" | "competencia") || "competencia",
     status: p.get("status") ?? "", page: Number(p.get("page")) || 1, ordem: p.get("ordem") ?? "emissao_desc",
     definir,
   };
@@ -90,10 +90,10 @@ export function PaginaNotas({ papel }: { papel: Papel }) {
             )}
           </div>
           <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-            <Select value={f.campo_data} onChange={(e) => f.definir({ campo_data: e.target.value === "emissao" ? null : e.target.value })}
+            <Select value={f.campo_data} onChange={(e) => f.definir({ campo_data: e.target.value === "competencia" ? null : e.target.value })}
               aria-label="Data usada no período" className="col-span-2 sm:w-[136px]">
-              <option value="emissao">Por emissão</option>
               <option value="competencia">Por competência</option>
+              <option value="emissao">Por emissão</option>
             </Select>
             <Input type="date" value={f.inicio} onChange={(e) => f.definir({ inicio: e.target.value || null })} className="sm:w-[150px]" aria-label="Início do período" />
             <Input type="date" value={f.fim} onChange={(e) => f.definir({ fim: e.target.value || null })} className="sm:w-[150px]" aria-label="Fim do período" />
@@ -236,8 +236,8 @@ function LinhaNota({ n, papel, abrir }: { n: Nota; papel: Papel; abrir: (m: Modo
       <td className="px-3 py-2 text-texto-2">{n.emitente_uf ?? "—"}</td>
       <td className="truncate px-3 py-2 font-num text-[13px] tabular-nums">{n.numero ?? "—"}<span className="text-texto-2"> / {n.serie ?? "—"}</span>
         {n.origem && (
-          <Dica texto={n.origem === "importada_abrasf" ? "Enviada por XML (padrão municipal ABRASF): não está no Portal Nacional e não tem DANFSe nacional." : "Enviada por XML (padrão nacional)."} lado="top">
-            <span className="block font-sans text-[11px] text-texto-2">{n.origem === "importada_abrasf" ? "XML municipal" : "XML enviado"}</span>
+          <Dica texto={n.origem === "emitida" ? "Emitida pelo Contask: entrou na hora, sem esperar a busca no Ambiente Nacional." : n.origem === "importada_abrasf" ? "Enviada por XML (padrão municipal ABRASF): não está no Portal Nacional e não tem DANFSe nacional." : "Enviada por XML (padrão nacional)."} lado="top">
+            <span className="block font-sans text-[11px] text-texto-2">{n.origem === "emitida" ? "Emitida no Contask" : n.origem === "importada_abrasf" ? "XML municipal" : "XML enviado"}</span>
           </Dica>
         )}</td>
       <td className={cn("px-3 py-2 text-right font-num text-[13px] tabular-nums", cancelada && "text-texto-2 line-through")}>{moeda(n.valor_servico)}</td>

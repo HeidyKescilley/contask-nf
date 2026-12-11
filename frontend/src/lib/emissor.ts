@@ -413,7 +413,8 @@ export interface ListaNotas {
   totais: { quantidade: number; autorizadas: number; valor_autorizado: number };
 }
 
-export interface FiltrosNotas { inicio: string; fim: string; q: string; numero: string; situacao: string }
+/** campo_data vazio: período pela competência (padrão); "emissao": pela data de emissão. */
+export interface FiltrosNotas { inicio: string; fim: string; q: string; numero: string; situacao: string; campo_data: string }
 
 export function useNotasEmpresa(empresaId: number | null, f: FiltrosNotas) {
   const p = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]);

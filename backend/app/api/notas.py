@@ -125,7 +125,7 @@ def nota_resumo(n: Nota) -> dict:
 @router.get("/empresas/{empresa_id}/notas")
 def listar_notas(
     empresa_id: int, papel: str | None = None, q: str | None = None, inicio: str | None = None, fim: str | None = None,
-    campo_data: str = Query("emissao", pattern="^(emissao|competencia)$"), status: str | None = None,
+    campo_data: str = Query("competencia", pattern="^(emissao|competencia)$"), status: str | None = None,
     page: int = Query(1, ge=1), limite: int = Query(50, ge=1, le=200),
     ordem: str = Query("emissao_desc", pattern="^(emissao_desc|emissao|valor_desc|valor|numero_desc|numero)$"),
     db: Session = Depends(sessao), esc: int = Depends(escritorio_atual),

@@ -394,6 +394,8 @@ def _autorizar(db: Session, e: Empresa, nota: NotaEmitida, xml: bytes, chave: st
     nota.situacao, nota.erros, nota.mensagem = "autorizada", None, None
     nota.autorizado_em = agora()
     _concluir_substituicao(db, nota)
+    from app.emissor.prestados import espelhar
+    espelhar(db, nota)  # entra nos Serviços Prestados na hora (o ISSNet do DF nem passa pelo ADN)
 
 
 ERROS_ESQUEMA = {"E1235"}
@@ -739,6 +741,8 @@ def cancelar(db: Session, esc: int, nota_id: int, motivo: str, justificativa: st
     nota.xml_cancelamento_path = _gravar(e, nota.ambiente, f"EVT_{nota.chave}_101101.xml", r.xml)
     nota.situacao, nota.cancelado_em = "cancelada", agora()
     nota.motivo_cancelamento = " ".join(justificativa.split())
+    from app.emissor.prestados import espelhar
+    espelhar(db, nota)
     db.commit()
     return nota
 
@@ -774,6 +778,8 @@ def verificar_situacao(db: Session, esc: int, nota_id: int) -> tuple[NotaEmitida
             codigo, data = dados_do_evento(xml)
             rel = _gravar(e, nota.ambiente, f"EVT_{nota.chave}_{codigo or tipo}.xml", xml)
             marcar_cancelada(nota, codigo or tipo, data, rel, motivo_do_evento(xml))
+            from app.emissor.prestados import espelhar
+            espelhar(db, nota)
             db.commit()
             return nota, "A nota foi cancelada fora do Contask. A situação foi atualizada."
     return nota, "Nenhum cancelamento registrado para esta nota. Ela continua autorizada."
@@ -811,5 +817,7 @@ def _cancelar_issnet(db: Session, e: Empresa, nota: NotaEmitida, cert, motivo: s
     nota.xml_cancelamento_path = _gravar(e, nota.ambiente, f"EVT_{nota.chave}_101101.xml", evs[0])
     nota.situacao, nota.cancelado_em = "cancelada", agora()
     nota.motivo_cancelamento = " ".join(justificativa.split())
+    from app.emissor.prestados import espelhar
+    espelhar(db, nota)
     db.commit()
     return nota

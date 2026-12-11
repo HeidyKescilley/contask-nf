@@ -88,7 +88,7 @@ def test_lista_da_empresa_com_filtros(cliente, sefin):
     b = cliente.post("/api/emissor/notas", json=_emissao(e, s, valor="250.00", tomador={"documento": "52998224725", "nome": "Maria Silva"})).json()
     url = f"/api/emissor/empresas/{e['id']}/notas"
     hoje = date.today()
-    r = cliente.get(url, params={"inicio": hoje.replace(day=1).isoformat(), "fim": hoje.isoformat()}).json()
+    r = cliente.get(url, params={"inicio": hoje.replace(day=1).isoformat(), "fim": hoje.isoformat(), "campo_data": "emissao"}).json()
     assert r["ambiente"] == RESTRITA and [n["id"] for n in r["notas"]] == [b["id"], a["id"]]
     assert r["totais"] == {"quantidade": 2, "autorizadas": 2, "valor_autorizado": 1250.0}
     assert all(n["origem"] == "contask" for n in r["notas"])
