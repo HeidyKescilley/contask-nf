@@ -12,7 +12,7 @@ CPF = "52998224725"
 
 
 def _planilha(tipo: str, linhas: list[dict]) -> bytes:
-    cols = lote.colunas(tipo)
+    cols = lote.colunas(tipo, ("obra", "evento", "imovel"))
     wb = Workbook()
     ws = wb.active
     ws.title = "Notas"
@@ -114,3 +114,77 @@ def test_competencia():
     assert lote.competencia("05/11/2026", h) == date(2026, 11, 5)
     assert lote.competencia("11/2026", h) == date(2026, 11, 1)
     assert lote.competencia("2026-11-05", h) == date(2026, 11, 5)
+
+
+def _sem_rede(monkeypatch, receita: dict | None = None):
+    """CEP, IBGE e Receita simulados (nada sai para a internet)."""
+    from app.core import brasilapi, ibge
+    monkeypatch.setattr(brasilapi, "consultar_cep", lambda cep, cliente=None: {
+        "logradouro": "SBS Quadra 2", "bairro": "Asa Sul", "municipio": "Brasília", "uf": "DF"} if cep == "70040010" else None)
+    monkeypatch.setattr(ibge, "codigo", lambda uf, mun, cliente=None: "5300108" if (mun or "").startswith("Bras") else None)
+    chamadas = []
+
+    def consultar(cnpj, cliente=None):
+        chamadas.append(cnpj)
+        if receita is None:
+            raise brasilapi.BrasilApiErro("fora do ar")
+        return {"bruto": receita}
+    monkeypatch.setattr(brasilapi, "consultar", consultar)
+    return chamadas
+
+
+RECEITA = {"razao_social": "CLIENTE RECEITA LTDA", "cep": "70040010", "codigo_municipio_ibge": 5300108, "municipio": "BRASILIA",
+           "uf": "DF", "logradouro": "QUADRA 2", "descricao_tipo_de_logradouro": "SBS", "numero": "10", "bairro": "ASA SUL",
+           "email": "FIN@RECEITA.COM.BR"}
+
+
+def test_colunas_de_obra_so_quando_o_servico_pede(cliente):
+    e, _ = _pronta(cliente)
+    cab = lambda tipo: [c.value for c in load_workbook(io.BytesIO(cliente.get(  # noqa: E731
+        f"/api/emissor/empresas/{e['id']}/lote/modelo?tipo={tipo}").content))["Notas"][1]]
+    assert not any(str(t).startswith(("Obra", "Evento", "Imóvel")) for t in cab("cadastrado"))
+    cliente.post(f"/api/emissor/empresas/{e['id']}/servicos",
+                 json={"descricao": "Reforma", "ctribnac": "070201", "cnbs": "101011100"})
+    c = cab("cadastrado")
+    assert "Obra: CNO" in c and "Obra: CEP" in c and not any(str(t).startswith(("Evento", "Imóvel")) for t in c)
+    c = cab("codigos")  # com códigos: todos os grupos, opcionais
+    assert {"Obra: CNO", "Evento: nome", "Imóvel: CIB", "Imóvel: CEP"} <= set(c)
+
+
+def test_obra_com_endereco_pelo_cep_e_tomador_pj_pela_receita(cliente, sefin, monkeypatch):
+    chamadas = _sem_rede(monkeypatch, RECEITA)
+    e, _ = _pronta(cliente)
+    s = cliente.post(f"/api/emissor/empresas/{e['id']}/servicos",
+                     json={"descricao": "Reforma", "ctribnac": "070201", "cnbs": "101011100"}).json()
+    linhas = [
+        {"servico": f"{s['id']} - Reforma", "valor": 5000, "tomador_doc": CLIENTE, "obra_cep": "70040-010", "obra_numero": "15"},
+        {"servico": f"{s['id']} - Reforma", "valor": 700, "tomador_doc": CLIENTE, "obra_cno": "51.234.56789/01"},
+        {"servico": f"{s['id']} - Reforma", "valor": 10, "tomador_doc": CLIENTE},  # obra faltando
+        {"servico": f"{s['id']} - Reforma", "valor": 10, "tomador_doc": CLIENTE, "obra_cep": "70040010"},  # sem número
+    ]
+    res = _analisar(cliente, e, _planilha("cadastrado", linhas)).json()
+    a, b, c, d = res["linhas"]
+    assert a["situacao"] == "ok", a
+    assert a["corpo"]["obra"]["endereco"] == {"cep": "70040010", "cod_municipio": "5300108", "logradouro": "SBS Quadra 2",
+                                              "numero": "15", "complemento": None, "bairro": "Asa Sul"}
+    t = a["corpo"]["tomador"]  # só o CNPJ na planilha: nome, endereço e e-mail da Receita
+    assert t["nome"] == "CLIENTE RECEITA LTDA" and t["cep"] == "70040010" and t["email"] == "fin@receita.com.br"
+    assert chamadas == [CLIENTE]  # o mesmo CNPJ em várias linhas: uma consulta só
+    assert b["situacao"] == "ok" and b["corpo"]["obra"]["cno"] == "51.234.56789/01"
+    assert c["situacao"] == "erro" and any("E0370" in p for p in c["problemas"])
+    assert d["situacao"] == "erro" and "número" in d["problemas"][0]
+    n = cliente.post("/api/emissor/notas", json=a["corpo"])
+    assert n.status_code == 201, n.text
+    assert n.json()["obra"]["endereco"]["cod_municipio"] == "5300108"
+
+
+def test_tomador_pj_com_receita_fora_do_ar(cliente, monkeypatch):
+    _sem_rede(monkeypatch, None)
+    e, _ = _pronta(cliente)
+    res = _analisar(cliente, e, _planilha("cadastrado", [
+        {"valor": 10, "tomador_doc": "11.444.777/0001-61"},
+        {"valor": 10, "tomador_doc": "11.444.777/0001-61", "tomador_nome": "Cliente Informado Ltda"},
+    ])).json()
+    a, b = res["linhas"]
+    assert a["situacao"] == "erro" and "Receita" in a["problemas"][0]
+    assert b["situacao"] == "ok" and b["corpo"]["tomador"]["nome"] == "Cliente Informado Ltda"

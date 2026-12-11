@@ -46,15 +46,16 @@ _COMUNS_FIM = [
     ("descricao", "Descrição do serviço", 46, "Em branco: a descrição do serviço cadastrado."),
     ("valor", "Valor do serviço", 14, "Obrigatório. Ex.: 1500,00"),
     ("desconto", "Desconto incondicionado", 13, "Opcional."),
-    ("tomador_doc", "Tomador CPF/CNPJ", 20, "Em branco (e sem nome): nota sem tomador. CNPJ sem nome: dados da Receita."),
-    ("tomador_nome", "Tomador nome", 36, "Obrigatório para CPF ainda não cadastrado."),
+    ("tomador_doc", "Tomador CPF/CNPJ", 20, "Em branco (e sem nome): nota sem tomador. Com CNPJ, o resto do tomador "
+                                           "(nome, endereço, e-mail) vem da Receita quando fica em branco."),
+    ("tomador_nome", "Tomador nome", 36, "CNPJ: opcional (vem da Receita). CPF ainda não cadastrado: obrigatório."),
     ("tomador_email", "Tomador e-mail", 28, "Opcional."),
-    ("cep", "CEP", 11, "Endereço opcional; se informar, preencha CEP, logradouro, número, bairro, município e UF."),
+    ("cep", "CEP", 11, "Endereço opcional (CNPJ: vem da Receita). Com o CEP, rua, bairro e município são completados sozinhos."),
     ("logradouro", "Logradouro", 30, ""),
     ("numero", "Número", 9, ""),
     ("complemento", "Complemento", 16, ""),
     ("bairro", "Bairro", 18, ""),
-    ("municipio", "Município", 22, "Nome do município, ex.: Brasília."),
+    ("municipio", "Município", 22, "Nome do município, ex.: Brasília (com o CEP, pode deixar em branco)."),
     ("uf", "UF", 6, "Sigla, ex.: DF."),
     ("iss_retido", "ISS retido", 10, "Sim ou Não (em branco: Não). Exige o endereço do tomador."),
     ("aliquota_iss", "Alíquota ISS (%)", 11, "Só Simples Nacional com ISS retido: alíquota efetiva."),
@@ -70,9 +71,44 @@ _COMUNS_FIM = [
 ]
 
 
-def colunas(tipo: str) -> list[tuple[str, str, int, str]]:
+def _endereco_cols(g: str, nome: str) -> list[tuple[str, str, int, str]]:
+    return [
+        (f"{g}_cep", f"{nome}: CEP", 11, f"Endereço {('da ' if g == 'obra' else 'do ') + nome.lower()}. Com o CEP, rua, "
+                                         "bairro e município são completados sozinhos; o número é obrigatório."),
+        (f"{g}_logradouro", f"{nome}: logradouro", 26, ""),
+        (f"{g}_numero", f"{nome}: número", 9, ""),
+        (f"{g}_complemento", f"{nome}: complemento", 14, ""),
+        (f"{g}_bairro", f"{nome}: bairro", 16, ""),
+        (f"{g}_municipio", f"{nome}: município", 18, ""),
+        (f"{g}_uf", f"{nome}: UF", 7, ""),
+    ]
+
+
+# Grupos que o código do serviço exige (ver emissor.especiais): só aparecem quando algum serviço pede
+GRUPOS_COLUNAS = {
+    "obra": [("obra_cno", "Obra: CNO", 18, "Construção civil: CNO, CIB ou o endereço da obra."),
+             ("obra_cib", "Obra: CIB", 12, "Cadastro Imobiliário Brasileiro (8 caracteres)."),
+             ("obra_inscricao", "Obra: inscrição imobiliária", 16, "Opcional.")] + _endereco_cols("obra", "Obra"),
+    "evento": [("evento_nome", "Evento: nome", 26, "Item 12 e 17.10: nome, datas e a identificação do município ou o endereço."),
+               ("evento_inicio", "Evento: início", 12, "dd/mm/aaaa."),
+               ("evento_fim", "Evento: fim", 12, "dd/mm/aaaa."),
+               ("evento_identificacao", "Evento: identificação", 16, "Dada pelo município (opcional se houver endereço).")]
+              + _endereco_cols("evento", "Evento"),
+    "imovel": [("imovel_cib", "Imóvel: CIB", 12, "Locação e outras operações com imóvel: CIB ou o endereço do imóvel."),
+               ("imovel_inscricao", "Imóvel: inscrição imobiliária", 16, "Opcional.")] + _endereco_cols("imovel", "Imóvel"),
+}
+
+
+def colunas(tipo: str, grupos: list[str] | tuple[str, ...] = ()) -> list[tuple[str, str, int, str]]:
     meio = _SERVICO_CADASTRADO if tipo == "cadastrado" else _SERVICO_CODIGOS
-    return _COMUNS_INICIO + meio + _COMUNS_FIM
+    extra = [c for g in ("obra", "evento", "imovel") if g in grupos for c in GRUPOS_COLUNAS[g]]
+    return _COMUNS_INICIO + meio + _COMUNS_FIM + extra
+
+
+def grupos_da_empresa(servicos: list[ServicoEmissor]) -> list[str]:
+    from app.emissor import especiais
+    pedidos = {g for s in servicos for g in especiais.grupos(s.ctribnac, s.cindop)}
+    return [g for g in especiais.GRUPOS if g in pedidos]
 
 
 def _norm(v) -> str:
@@ -80,7 +116,7 @@ def _norm(v) -> str:
     return re.sub(r"[^a-z0-9]", "", s)
 
 
-_TITULOS = {_norm(t): k for tipo in TIPOS for k, t, _, _ in colunas(tipo)}
+_TITULOS = {_norm(t): k for tipo in TIPOS for k, t, _, _ in colunas(tipo, ("obra", "evento", "imovel"))}
 
 
 def rotulo_servico(s: ServicoEmissor) -> str:
@@ -100,16 +136,19 @@ def modelo(db: Session, e: Empresa, tipo: str) -> bytes:
 
     servicos = list(db.scalars(select(ServicoEmissor).where(ServicoEmissor.empresa_id == e.id, ServicoEmissor.ativo.is_(True))
                                .order_by(ServicoEmissor.descricao)))
-    cols = colunas(tipo)
+    # Com serviço cadastrado: só os grupos que algum serviço da empresa pede; com códigos: todos, opcionais
+    grupos = grupos_da_empresa(servicos) if tipo == "cadastrado" else list(GRUPOS_COLUNAS)
+    cols = colunas(tipo, grupos)
     wb = Workbook()
     ws = wb.active
     ws.title = "Notas"
     ws.append([t for _, t, _, _ in cols])
     cab = PatternFill("solid", fgColor="1F3A5F")
+    cab_grupo = PatternFill("solid", fgColor="5B3A8C")
     for i, (chave, _, larg, ajuda) in enumerate(cols, start=1):
         c = ws.cell(row=1, column=i)
         c.font = Font(bold=True, color="FFFFFF")
-        c.fill = cab
+        c.fill = cab_grupo if chave.split("_")[0] in GRUPOS_COLUNAS else cab
         c.alignment = Alignment(wrap_text=True, vertical="center")
         if ajuda:
             c.comment = Comment(ajuda, "Contask NF")
@@ -124,13 +163,12 @@ def modelo(db: Session, e: Empresa, tipo: str) -> bytes:
     # Exemplos (a leitura recusa as linhas marcadas, para não virarem nota por engano)
     s0 = servicos[0] if servicos else None
     exemplos = [
-        {"competencia": None, "descricao": f"Serviço prestado - {MARCA_EXEMPLO}", "valor": 1500, "tomador_doc": "00.000.000/0001-91",
-         "tomador_nome": f"EXEMPLO TOMADOR LTDA - {MARCA_EXEMPLO}", "tomador_email": "financeiro@exemplo.com.br",
-         "iss_retido": "Não"},
+        # Tomador PJ: só o CNPJ (nome, endereço e e-mail vêm da Receita)
+        {"competencia": None, "descricao": f"Serviço prestado - {MARCA_EXEMPLO}", "valor": 1500,
+         "tomador_doc": "00.000.000/0001-91", "iss_retido": "Não"},
         {"competencia": date.today().replace(day=1), "descricao": f"Consultoria do mês - {MARCA_EXEMPLO}", "valor": 2350.5,
          "desconto": 50, "tomador_doc": "000.000.001-91", "tomador_nome": f"EXEMPLO PESSOA FÍSICA - {MARCA_EXEMPLO}",
-         "cep": "70040-010", "logradouro": "SBS Quadra 2", "numero": "10", "bairro": "Asa Sul", "municipio": "Brasília",
-         "uf": "DF", "iss_retido": "Sim", "ret_irrf": 35.26},
+         "cep": "70040-010", "numero": "10", "iss_retido": "Sim", "ret_irrf": 35.26},
     ]
     for ex in exemplos:
         if tipo == "cadastrado":
@@ -145,13 +183,14 @@ def modelo(db: Session, e: Empresa, tipo: str) -> bytes:
         for c in linha:
             c.fill = aviso
     ultima = MAX_LINHAS + 1
-    for k in ("competencia",):
+    for k in ("competencia",) + (("evento_inicio", "evento_fim") if "evento" in grupos else ()):
         for r in range(2, ultima + 1):
             ws[f"{letra(k)}{r}"].number_format = "DD/MM/YYYY"
     for k in ("valor", "desconto", "ret_pis", "ret_cofins", "ret_csll", "ret_irrf", "ret_cp"):
         for r in range(2, ultima + 1):
             ws[f"{letra(k)}{r}"].number_format = "#,##0.00"
-    for k in ("tomador_doc", "cep") + (("ctribnac", "cnbs", "ctribmun", "cindop", "cclasstrib") if tipo == "codigos" else ()):
+    for k in (("tomador_doc", "cep") + tuple(f"{g}_cep" for g in grupos)
+              + (("ctribnac", "cnbs", "ctribmun", "cindop", "cclasstrib") if tipo == "codigos" else ())):
         for r in range(2, ultima + 1):
             ws[f"{letra(k)}{r}"].number_format = "@"  # texto: o Excel não apaga zeros à esquerda
 
@@ -188,11 +227,15 @@ def modelo(db: Session, e: Empresa, tipo: str) -> bytes:
          "Os códigos vêm do cadastro." if tipo == "cadastrado" else
          "Serviço: informe os códigos em cada linha (tributação nacional e NBS; código municipal e IBS/CBS quando a "
          "empresa exige)."),
-        "Tomador: CNPJ sem nome busca os dados na Receita; CPF novo precisa do nome. Sem documento e sem nome: nota sem tomador.",
-        "Endereço do tomador: opcional, mas obrigatório com ISS retido. Use o nome do município e a UF.",
+        "Tomador pessoa jurídica: basta o CNPJ. Nome, endereço e e-mail em branco vêm da Receita (o que for preenchido vale).",
+        "Tomador pessoa física: CPF e nome (o endereço é obrigatório com ISS retido). Sem documento e sem nome: nota sem tomador.",
+        "Endereços: com o CEP, rua, bairro e município são completados sozinhos; informe o número.",
         "Valores: use vírgula para os centavos (1500,00). Retenções em R$; em branco, zero.",
         "Depois de importar, o Contask NF confere todas as linhas e mostra o resumo. Nada é emitido antes da sua confirmação.",
-        "Tomador no exterior, obra, evento e imóvel: emita pela tela Emitir nota.",
+        ("Colunas roxas (obra, evento, imóvel): só para os serviços que exigem esses dados (construção civil; item 12 e "
+         "17.10; locação e outras operações com imóvel). Nos demais, deixe em branco."
+         if grupos else "Tomador no exterior: emita pela tela Emitir nota."),
+        "Tomador no exterior: emita pela tela Emitir nota." if grupos else "",
         f"Até {MAX_LINHAS} notas por planilha.",
     ]
     for t in textos:
@@ -334,9 +377,112 @@ def _municipio(nome, uf, campo: str) -> str | None:
     return cod
 
 
+def _endereco(d: dict, prefixo: str, campo: str, completo: bool = False) -> dict | None:
+    """Endereço da linha; com o CEP, rua, bairro e município em branco vêm da BrasilAPI.
+    completo: obra, evento e imóvel exigem CEP, logradouro, número e bairro."""
+    from app.core import brasilapi
+    v = {k: _texto(d.get(f"{prefixo}{k}")) for k in ("cep", "logradouro", "numero", "complemento", "bairro", "municipio", "uf")}
+    if not any(v[k] for k in ("cep", "logradouro", "numero", "bairro", "municipio")):
+        return None
+    cep = re.sub(r"\D", "", v["cep"]).zfill(8) if v["cep"] else ""
+    if cep and not (v["logradouro"] and v["bairro"] and v["municipio"]):
+        achado = brasilapi.consultar_cep(cep) or {}
+        for k in ("logradouro", "bairro", "municipio", "uf"):
+            if not v[k] and achado.get(k):
+                v[k] = achado[k]
+    mun = _municipio(v["municipio"], v["uf"], campo)
+    falta = [n for n, k in (("CEP", cep), ("logradouro", v["logradouro"]), ("número", v["numero"]),
+                            ("bairro", v["bairro"]), ("município", mun)) if not k]
+    if falta and (completo or len(falta) < 5):
+        raise ErroLinha(f"{campo}: informe {', '.join(falta)}" + (" (o CEP completa rua, bairro e município)." if cep else "."))
+    return {"cep": cep or None, "cod_municipio": mun, "logradouro": v["logradouro"] or None, "numero": v["numero"] or None,
+            "complemento": v["complemento"] or None, "bairro": v["bairro"] or None}
+
+
+def _receita(doc: str, cache: dict) -> dict | None:
+    """Dados do CNPJ na Receita (BrasilAPI), uma consulta por CNPJ no lote; None se não responder."""
+    from app.api.emissor import tomador_da_brasilapi
+    from app.core import brasilapi
+    if doc not in cache:
+        try:
+            cache[doc] = {k: v for k, v in tomador_da_brasilapi(brasilapi.consultar(doc)["bruto"]).items() if v}
+        except brasilapi.BrasilApiErro:
+            cache[doc] = None
+    return cache[doc]
+
+
+def _tomador_da_linha(db: Session, esc: int, d: dict, tomadores: dict) -> dict | None:
+    """CPF/CNPJ e o que veio na linha. Tomador PJ: nome, endereço e e-mail em branco vêm do cadastro de tomadores
+    ou da Receita; o que a linha traz prevalece."""
+    from app.api.publica import EnderecoApiIn, TomadorApiIn, _tomador
+    from app.models import Tomador
+    doc, nome = _documento(d.get("tomador_doc")), _texto(d.get("tomador_nome"))
+    if not doc and not nome:
+        return None
+    if not doc:
+        raise ErroLinha("Informe o CPF ou CNPJ do tomador (ou deixe nome e documento em branco para nota sem tomador).")
+    end = _endereco(d, "", "Endereço do tomador")
+    email = _texto(d.get("tomador_email")) or None
+    if len(doc) == 14:
+        salvo = db.scalar(select(Tomador).where(Tomador.escritorio_id == esc, Tomador.documento == doc))
+        tem_salvo = salvo is not None and bool(salvo.nome) and bool(salvo.cep and salvo.cod_municipio)
+        if not tem_salvo and not (nome and end):
+            r = _receita(doc, tomadores.setdefault("_receita", {}))
+            if r is None and not nome:
+                raise ErroLinha("Não foi possível consultar o CNPJ do tomador na Receita agora. Informe o nome (e o "
+                                "endereço, se o serviço exigir) ou tente de novo.")
+            r = r or {}
+            nome = nome or r.get("nome")
+            email = email or r.get("email")
+            if end is None and r.get("cep") and r.get("cod_municipio") and r.get("logradouro") and r.get("bairro"):
+                end = {k: r.get(k) for k in ("cep", "cod_municipio", "logradouro", "numero", "complemento", "bairro")}
+    chave = (doc, nome, repr(sorted((end or {}).items())), email)
+    if chave not in tomadores:
+        try:
+            api_end = EnderecoApiIn(cep=end["cep"], codigo_municipio=end["cod_municipio"], logradouro=end["logradouro"],
+                                    numero=end["numero"], complemento=end["complemento"], bairro=end["bairro"]) if end else None
+            t = _tomador(db, esc, TomadorApiIn(documento=doc, nome=nome or None, email=email, endereco=api_end))
+        except HTTPException as ex:
+            raise ErroLinha(str(ex.detail)) from None
+        tomadores[chave] = t.model_dump(mode="json") if t is not None else None
+    return tomadores[chave]
+
+
+def _data_evento(v, rotulo: str) -> str:
+    if v in (None, ""):
+        raise ErroLinha(f"Evento: informe a data de {rotulo}.")
+    try:
+        return competencia(v, date.today()).isoformat()
+    except ErroLinha:
+        raise ErroLinha(f"Evento: data de {rotulo} inválida ({_texto(v)}): use dd/mm/aaaa.") from None
+
+
+def _grupos_da_linha(d: dict, pedidos: list[str]) -> dict:
+    """obra, evento e imóvel preenchidos na linha (só os que o código do serviço pede)."""
+    preenchido = lambda g: any(_texto(v) for k, v in d.items() if k.startswith(f"{g}_"))  # noqa: E731
+    saida: dict = {}
+    if "obra" in pedidos and preenchido("obra"):
+        saida["obra"] = {"cno": _texto(d.get("obra_cno")) or None, "cib": _texto(d.get("obra_cib")) or None,
+                         "inscricao_imobiliaria": _texto(d.get("obra_inscricao")) or None,
+                         "endereco": _endereco(d, "obra_", "Endereço da obra", completo=True)}
+    if "evento" in pedidos and preenchido("evento"):
+        nome = _texto(d.get("evento_nome"))
+        if not nome:
+            raise ErroLinha("Evento: informe o nome do evento.")
+        saida["evento"] = {"nome": nome, "inicio": _data_evento(d.get("evento_inicio"), "início"),
+                           "fim": _data_evento(d.get("evento_fim"), "fim"),
+                           "identificacao": _texto(d.get("evento_identificacao")) or None,
+                           "endereco": _endereco(d, "evento_", "Endereço do evento", completo=True)}
+    if "imovel" in pedidos and preenchido("imovel"):
+        end = _endereco(d, "imovel_", "Endereço do imóvel", completo=True)
+        saida["imovel"] = {"cib": _texto(d.get("imovel_cib")) or None,
+                           "inscricao_imobiliaria": _texto(d.get("imovel_inscricao")) or None,
+                           "cod_municipio": end["cod_municipio"] if end else None, "endereco": end}
+    return saida
+
+
 def _corpo(db: Session, esc: int, e: Empresa, tipo: str, d: dict, servicos: list[ServicoEmissor], hoje: date,
            tomadores: dict) -> tuple[dict, ServicoEmissor | None]:
-    from app.api.publica import EnderecoApiIn, TomadorApiIn, _tomador
     for k in ("descricao", "tomador_nome"):
         if MARCA_EXEMPLO.lower() in _texto(d.get(k)).lower():
             raise ErroLinha("Linha de exemplo do modelo: apague-a antes de importar.")
@@ -361,28 +507,11 @@ def _corpo(db: Session, esc: int, e: Empresa, tipo: str, d: dict, servicos: list
     if not desc and s is None:
         raise ErroLinha("Informe a descrição do serviço.")
     corpo["descricao"] = desc or None
-    # Tomador
-    doc, nome = _documento(d.get("tomador_doc")), _texto(d.get("tomador_nome"))
-    if doc or nome:
-        if not doc:
-            raise ErroLinha("Informe o CPF ou CNPJ do tomador (ou deixe nome e documento em branco para nota sem tomador).")
-        mun = _municipio(d.get("municipio"), d.get("uf"), "Endereço do tomador")
-        end = None
-        if any(_texto(d.get(k)) for k in ("cep", "logradouro", "numero", "bairro")) or mun:
-            end = EnderecoApiIn(cep=_texto(d.get("cep")) or None, codigo_municipio=mun,
-                                logradouro=_texto(d.get("logradouro")) or None, numero=_texto(d.get("numero")) or None,
-                                complemento=_texto(d.get("complemento")) or None, bairro=_texto(d.get("bairro")) or None)
-        chave = (doc, nome, end.model_dump_json() if end else "", _texto(d.get("tomador_email")))
-        if chave not in tomadores:  # CNPJ repetido na planilha consulta a Receita uma vez só
-            try:
-                t = _tomador(db, esc, TomadorApiIn(documento=doc, nome=nome or None,
-                                                   email=_texto(d.get("tomador_email")) or None, endereco=end))
-            except HTTPException as ex:
-                raise ErroLinha(str(ex.detail)) from None
-            tomadores[chave] = t.model_dump(mode="json") if t is not None else None
-        corpo["tomador"] = tomadores[chave]
-    else:
-        corpo["tomador"] = None
+    corpo["tomador"] = _tomador_da_linha(db, esc, d, tomadores)
+    from app.emissor import especiais
+    ctrib = s.ctribnac if s is not None else corpo["servico"]["ctribnac"]
+    cindop = (s.cindop if s is not None else None) or corpo.get("cindop")
+    corpo.update(_grupos_da_linha(d, especiais.grupos(ctrib, cindop)))
     corpo["iss_retido"] = _sim(d.get("iss_retido"))
     aliq = _decimal(d.get("aliquota_iss"), "Alíquota do ISS")
     corpo["aliquota_iss"] = str(aliq) if aliq else None

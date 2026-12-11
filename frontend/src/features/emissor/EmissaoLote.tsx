@@ -177,12 +177,13 @@ function Lote({ empresa }: { empresa: EmpresaEmissora }) {
         <p className="mb-3 text-sm text-texto-2">Escolha o modelo. Os dois já vêm com duas linhas de exemplo (em amarelo), que devem ser apagadas antes de importar.</p>
         <div className="grid gap-3 md:grid-cols-2">
           <Modelo href={`${base}/modelo?tipo=cadastrado`} titulo="Com serviço cadastrado"
-            texto={empresa.servicos ? `Cada linha escolhe um dos ${empresa.servicos} serviço(s) cadastrado(s) da empresa. Os códigos vêm do cadastro e não aparecem na planilha.`
+            texto={empresa.servicos ? `Cada linha escolhe um dos ${empresa.servicos} serviço(s) cadastrado(s) da empresa. Os códigos vêm do cadastro e não aparecem na planilha; as colunas de obra, evento ou imóvel só aparecem se algum serviço exigir.`
               : "A empresa ainda não tem serviço cadastrado: cadastre em Empresas emissoras ou use o modelo com códigos."} />
           <Modelo href={`${base}/modelo?tipo=codigos`} titulo="Com os códigos do serviço"
-            texto="Cada linha traz os códigos (tributação nacional, NBS e, quando a empresa exige, código municipal e IBS/CBS). Útil para serviços variados." />
+            texto="Cada linha traz os códigos (tributação nacional, NBS e, quando a empresa exige, código municipal e IBS/CBS), com colunas opcionais de obra, evento e imóvel. Útil para serviços variados." />
         </div>
-        <p className="mt-3 text-xs text-texto-2">Competência em branco = data de hoje. Tomador no exterior, obra, evento e imóvel: use Emitir nota.</p>
+        <p className="mt-3 text-xs text-texto-2">Competência em branco = data de hoje. Tomador PJ: basta o CNPJ (nome, endereço e e-mail vêm da Receita). Com o CEP, rua, bairro e município são completados sozinhos.
+          {" "}Quando um serviço exige obra, evento ou imóvel (ex.: locação), a planilha traz essas colunas. Tomador no exterior: use Emitir nota.</p>
       </Passo>
 
       <Passo n={2} titulo="Importe a planilha preenchida">

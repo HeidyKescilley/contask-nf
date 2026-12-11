@@ -51,3 +51,26 @@ def consultar(cnpj: str, cliente: httpx.Client | None = None) -> dict:
         "situacao_cadastral": (d.get("descricao_situacao_cadastral") or "").strip().upper() or None,
         "bruto": d,
     }
+
+
+URL_CEP = "https://brasilapi.com.br/api/cep/v2/{cep}"
+_ceps: dict[str, dict | None] = {}
+
+
+def consultar_cep(cep: str, cliente: httpx.Client | None = None) -> dict | None:
+    """Logradouro, bairro, cidade e UF do CEP; None se não achar ou se a BrasilAPI não responder."""
+    cep = "".join(ch for ch in str(cep or "") if ch.isdigit())
+    if len(cep) != 8:
+        return None
+    if cep in _ceps:
+        return _ceps[cep]
+    try:
+        with (cliente or _cliente()) as c:
+            r = c.get(URL_CEP.format(cep=cep))
+        d = r.json() if r.status_code == 200 else None
+    except (httpx.HTTPError, ValueError):
+        return None  # falha de rede não fica no cache
+    res = {"logradouro": (d.get("street") or "").strip() or None, "bairro": (d.get("neighborhood") or "").strip() or None,
+           "municipio": (d.get("city") or "").strip() or None, "uf": (d.get("state") or "").strip().upper() or None} if d else None
+    _ceps[cep] = res
+    return res
