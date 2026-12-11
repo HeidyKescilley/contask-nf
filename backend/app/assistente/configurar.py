@@ -113,6 +113,9 @@ def _motivo_sem_cadastro(ctx: Contexto) -> str | None:
     from app.core.uso import LimiteTeste, exigir_vaga_empresa
     try:
         exigir_conta_contador(ctx.db, ctx.escritorio_id)
+    except HTTPException:
+        return "não: a conta é de uma empresa só e não cadastra outros CNPJs."
+    try:
         exigir_vaga_empresa(ctx.db, ctx.escritorio_id)
         exigir_vaga_cnpj(ctx.db, ctx.escritorio_id)
     except LimiteTeste as ex:
