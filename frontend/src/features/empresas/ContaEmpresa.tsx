@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { EstadoErro, Esqueleto } from "@/components/estados";
 import { useContabilidade } from "@/lib/empresas";
-import { useContaEmpresa, useSessao } from "@/lib/sessao";
+import { useContaEmpresa, useSessao, useVariosCnpjs } from "@/lib/sessao";
 
 /** Página inicial: o emissor na conta de empresa, o dashboard na de contador. */
 export function Inicio() {
@@ -23,7 +23,8 @@ export function MinhaEmpresa() {
 export function SoContador({ children }: { children: ReactNode }) {
   const sessao = useSessao();
   const contaEmpresa = useContaEmpresa();
+  const varios = useVariosCnpjs();
   if (sessao.isLoading) return <Esqueleto className="h-64 w-full" />;
-  if (contaEmpresa) return <Navigate to="/minha-empresa" replace />;
+  if (contaEmpresa && !varios) return <Navigate to="/minha-empresa" replace />;
   return <>{children}</>;
 }

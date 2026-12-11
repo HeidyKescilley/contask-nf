@@ -16,6 +16,7 @@ from app.core.certificados import (
 )
 from app.core.config import config
 from app.core.escritorios import conta_empresa, exigir_conta_contador
+from app.core.planos import exigir_vaga_cnpj
 from app.core.uso import LimiteTeste, exigir_vaga_empresa
 from app.core.db import sessao
 from app.fiscal.documentos import cnpj_valido, formatar_cnpj, limpar_cnpj, raiz_cnpj
@@ -225,7 +226,10 @@ async def salvar_contabilidade(
 
     e = atual or db.scalar(select(Empresa).where(Empresa.escritorio_id == esc, Empresa.cnpj == c))
     if e is None:
+        exigir_vaga_cnpj(db, esc)
         e = Empresa(cnpj=c, escritorio_id=esc)
+    elif not e.ativa:
+        exigir_vaga_cnpj(db, esc)
     antigo_cert = e.certificado_id
     e.razao_social, e.nome_fantasia, e.apelido = razao_social.strip(), _texto(nome_fantasia), _texto(apelido)
     e.uf, e.municipio, e.situacao_cadastral = _texto(uf), _texto(municipio), _texto(situacao_cadastral)
@@ -362,6 +366,7 @@ async def criar_empresa(
         exigir_vaga_empresa(db, esc)
     except LimiteTeste as erro:
         raise HTTPException(403, str(erro)) from None
+    exigir_vaga_cnpj(db, esc)
     avisos: list[str] = []
     e = Empresa(cnpj=c, razao_social=razao_social.strip(), nome_fantasia=_texto(nome_fantasia),
                 apelido=_texto(apelido), uf=_texto(uf), municipio=_texto(municipio),
@@ -411,6 +416,8 @@ def editar_empresa(empresa_id: int, dados: EmpresaPatch, db: Session = Depends(s
         raise HTTPException(422, "Informe a razão social.")
     if campos.get("ativa") is False and e.is_contabilidade:
         raise HTTPException(409, "A contabilidade não pode ser desativada.")
+    if campos.get("ativa") is True and not e.ativa:
+        exigir_vaga_cnpj(db, esc)
     for k, v in campos.items():
         if isinstance(v, str):
             v = v.strip() if k == "razao_social" else _texto(v)

@@ -43,6 +43,8 @@ class Escritorio(Base):
     teste_ate: Mapped[date | None] = mapped_column(Date)
     # Limite de XMLs novos por mês; vazio = o padrão do sistema (CONTASK_LIMITE_XMLS_MES), 0 = sem limite
     limite_xmls_mes: Mapped[int | None] = mapped_column(Integer)
+    # Plano contratado (core/planos.py: número de CNPJs e IA); vazio = conta antiga, sem plano escolhido
+    plano: Mapped[str | None] = mapped_column(String(30))
     # Mensalidade: controle manual (a cobrança é feita fora do sistema)
     mensalidade: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
     dia_vencimento: Mapped[int | None] = mapped_column(Integer)

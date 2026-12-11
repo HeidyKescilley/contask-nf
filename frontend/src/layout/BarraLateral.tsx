@@ -3,7 +3,7 @@ import { useEffect, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Dica } from "@/components/ui/tooltip";
 import { useEstadoAssistente } from "@/features/assistente/estado";
-import { useContaEmpresa } from "@/lib/sessao";
+import { useContaEmpresa, useVariosCnpjs } from "@/lib/sessao";
 import { cn, useCelular, useMidia } from "@/lib/utils";
 import { type ItemNav, NAVEGACAO, NAVEGACAO_EMPRESA } from "./navegacao";
 
@@ -44,7 +44,12 @@ export function BarraLateral({ recolhida: recolhidaDesktop, alternar, aberta, fe
   const recolhida = (recolhidaDesktop || tablet) && !celular;
   // Rota ativa calculada aqui: o Slot do tooltip não aceita className em forma de função.
   const { search, pathname } = useLocation();
-  const base = useContaEmpresa() ? NAVEGACAO_EMPRESA : NAVEGACAO;
+  const contaEmpresa = useContaEmpresa();
+  const varios = useVariosCnpjs();
+  // Empresa Plus e Pro: "Empresas" (a lista) logo depois de "Minha empresa"
+  const base = !contaEmpresa ? NAVEGACAO : varios
+    ? NAVEGACAO_EMPRESA.flatMap((i) => i.rota === "/minha-empresa" ? [i, { ...NAVEGACAO.find((n) => n.rota === "/empresas")!, descricao: "As outras empresas do plano" }] : [i])
+    : NAVEGACAO_EMPRESA;
   const assistente = useEstadoAssistente(!itensFixos);
   const itens = itensFixos ?? base.filter((i) => !i.assistente || assistente.data?.disponivel);
   // Gaveta aberta no celular: Esc fecha

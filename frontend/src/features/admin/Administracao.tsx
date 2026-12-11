@@ -37,7 +37,7 @@ type Situacao = "teste" | "ativo" | "suspenso";
 type Tipo = "contador" | "empresa";
 const TIPOS: { valor: Tipo; rotulo: string; dica: string }[] = [
   { valor: "contador", rotulo: "Contador", dica: "Escritório de contabilidade: cadastra várias empresas clientes." },
-  { valor: "empresa", rotulo: "Empresa", dica: "A própria empresa: um CNPJ só, com foco na emissão de notas." },
+  { valor: "empresa", rotulo: "Empresa", dica: "A própria empresa, com foco na emissão de notas: 1 CNPJ, ou até 3 e 5 nos planos Plus e Pro." },
 ];
 interface EscritorioAdm {
   id: number;
@@ -49,6 +49,8 @@ interface EscritorioAdm {
   teste_ate: string | null;
   /** motivo do bloqueio (suspenso ou teste vencido); null = acesso liberado */
   bloqueio: string | null;
+  plano: string | null;
+  cnpjs_ativos: number;
   limite_xmls_mes: number | null;
   limite_efetivo: number;
   xmls_no_mes: number;
@@ -186,7 +188,8 @@ function CartaoEscritorio({ e, euId, aoSenha, aoNovoUsuario, aoPlano, aoPagament
             <SeloTermosEscritorio e={e} />
           </div>
           <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-texto-2">
-            <span>{e.tipo === "empresa" ? (e.empresas ? "CNPJ cadastrado" : "CNPJ ainda não cadastrado") : `${e.empresas} empresa(s)`}</span>
+            <SeloPlano e={e} />
+            {!e.plano && <span>{e.tipo === "empresa" ? (e.empresas ? "CNPJ cadastrado" : "CNPJ ainda não cadastrado") : `${e.empresas} empresa(s)`}</span>}
             <span>XMLs no mês: <span className="font-num">{e.xmls_no_mes}{e.limite_efetivo > 0 ? ` / ${e.limite_efetivo}` : ""}</span>{pct !== null && ` (${pct}%)`}</span>
             <span>Mensalidade: {e.mensalidade !== null ? moeda(e.mensalidade) : "—"}</span>
             <span>Próximo vencimento: {dataBR(e.proximo_vencimento)}</span>
@@ -274,15 +277,22 @@ function LinhaUsuario({ u, eu, aoSenha }: { u: UsuarioAdm; eu: boolean; aoSenha:
 // Campos do plano (usados na criação e na edição)
 // ---------------------------------------------------------------------------
 
+interface PlanoVenda { codigo: string; nome: string; tipo: Tipo; max_cnpjs: number; ia: boolean; preco: number }
+
+function usePlanos() {
+  return useQuery({ queryKey: ["admin", "planos"], queryFn: () => api<PlanoVenda[]>("/api/admin/planos"), staleTime: Infinity });
+}
+
 interface FormPlano {
+  plano: string;
   situacao: Situacao; teste_ate: string; limite: string; mensalidade: string; dia: string; vencimento: string; obs: string;
 }
 
-const planoVazio = (): FormPlano => ({ situacao: "ativo", teste_ate: "", limite: "", mensalidade: "", dia: "", vencimento: "", obs: "" });
+const planoVazio = (): FormPlano => ({ plano: "", situacao: "ativo", teste_ate: "", limite: "", mensalidade: "", dia: "", vencimento: "", obs: "" });
 
 function planoDe(e: EscritorioAdm): FormPlano {
   return {
-    situacao: e.situacao, teste_ate: e.teste_ate ?? "", limite: e.limite_xmls_mes?.toString() ?? "",
+    plano: e.plano ?? "", situacao: e.situacao, teste_ate: e.teste_ate ?? "", limite: e.limite_xmls_mes?.toString() ?? "",
     mensalidade: e.mensalidade !== null ? e.mensalidade.toFixed(2).replace(".", ",") : "", dia: e.dia_vencimento?.toString() ?? "",
     vencimento: e.proximo_vencimento ?? "", obs: e.observacoes ?? "",
   };
@@ -292,7 +302,7 @@ const numero = (s: string) => { const t = s.trim().replace(/\./g, "").replace(",
 
 function corpoDoForm(p: FormPlano) {
   return {
-    situacao: p.situacao, teste_ate: p.situacao === "teste" && p.teste_ate ? p.teste_ate : null,
+    plano: p.plano || null, situacao: p.situacao, teste_ate: p.situacao === "teste" && p.teste_ate ? p.teste_ate : null,
     limite_xmls_mes: p.limite.trim() ? Number(p.limite) : null, mensalidade: numero(p.mensalidade),
     dia_vencimento: p.dia.trim() ? Number(p.dia) : null, proximo_vencimento: p.vencimento || null, observacoes: p.obs.trim() || null,
   };
@@ -305,9 +315,27 @@ function problemasPlano(p: FormPlano): string | null {
   return null;
 }
 
-function CamposPlano({ p, setP, comSuspenso }: { p: FormPlano; setP: (p: FormPlano) => void; comSuspenso: boolean }) {
+function CamposPlano({ p, setP, comSuspenso, tipo }: { p: FormPlano; setP: (p: FormPlano) => void; comSuspenso: boolean; tipo: Tipo }) {
+  const planos = usePlanos();
+  const opcoes = (planos.data ?? []).filter((x) => x.tipo === tipo);
+  const escolhido = opcoes.find((x) => x.codigo === p.plano);
   return (
     <div className="grid grid-cols-2 gap-3">
+      <Campo rotulo="Plano" className="col-span-2"
+        ajuda={planos.isError ? "Não foi possível carregar os planos." : escolhido
+          ? `Até ${escolhido.max_cnpjs} CNPJ${escolhido.max_cnpjs > 1 ? "s" : ""}, ${escolhido.ia ? "com" : "sem"} assistente de IA e MCP. No teste grátis valem as regras do teste.`
+          : "Sem plano: sem limite de CNPJs, e o assistente segue a liberação em Assistente IA."}>
+        {(a) => (
+          <Select {...a} value={escolhido ? p.plano : ""} disabled={planos.isLoading}
+            onChange={(ev) => {
+              const novo = opcoes.find((x) => x.codigo === ev.target.value);
+              setP({ ...p, plano: ev.target.value, mensalidade: novo ? novo.preco.toFixed(2).replace(".", ",") : p.mensalidade });
+            }}>
+            <option value="">{planos.isLoading ? "Carregando…" : "Sem plano escolhido"}</option>
+            {opcoes.map((x) => <option key={x.codigo} value={x.codigo}>{x.nome} · {moeda(x.preco)} · até {x.max_cnpjs} CNPJ{x.max_cnpjs > 1 ? "s" : ""}{x.ia ? " · IA e MCP" : ""}</option>)}
+          </Select>
+        )}
+      </Campo>
       <Campo rotulo="Situação">
         {(a) => (
           <Select {...a} value={p.situacao} onChange={(ev) => setP({ ...p, situacao: ev.target.value as Situacao })}>
@@ -372,13 +400,13 @@ function NovoEscritorio({ aberto, aoFechar, aoCriar }: { aberto: boolean; aoFech
     <Dialog open={aberto} onOpenChange={(v) => !v && !criar.isPending && fechar()}>
       <DialogContent titulo="Nova conta" descricao="Cria a conta e o primeiro usuário, com senha inicial de troca obrigatória.">
         <form className="space-y-4" onSubmit={enviar}>
-          <CampoTipo tipo={tipo} setTipo={setTipo} />
+          <CampoTipo tipo={tipo} setTipo={(t) => { setTipo(t); setP({ ...p, plano: "" }); }} />
           <Campo rotulo={tipo === "empresa" ? "Nome da empresa" : "Nome do escritório"} obrigatorio>{(a) => <Input {...a} value={nome} onChange={(e) => setNome(e.target.value)} autoFocus required />}</Campo>
           <div className="grid grid-cols-2 gap-3">
             <Campo rotulo="E-mail do primeiro usuário" obrigatorio>{(a) => <Input {...a} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />}</Campo>
             <Campo rotulo="Nome da pessoa">{(a) => <Input {...a} value={pessoa} onChange={(e) => setPessoa(e.target.value)} />}</Campo>
           </div>
-          <CamposPlano p={p} setP={setP} comSuspenso={false} />
+          <CamposPlano p={p} setP={setP} comSuspenso={false} tipo={tipo} />
           {(erro || criar.isError) && <Aviso tom="erro">{erro ?? (criar.error as Error).message}</Aviso>}
           <div className="flex justify-end gap-2">
             <Button type="button" variante="fantasma" onClick={fechar} disabled={criar.isPending}>Cancelar</Button>
@@ -415,12 +443,12 @@ function FormPlanoEdicao({ e, aoFechar }: { e: EscritorioAdm; aoFechar: () => vo
   });
   return (
     <form className="space-y-4" onSubmit={(ev) => { ev.preventDefault(); if (!erro) salvar.mutate(); }}>
-      <CampoTipo tipo={tipo} setTipo={setTipo} />
+      <CampoTipo tipo={tipo} setTipo={(t) => { setTipo(t); setP({ ...p, plano: "" }); }} />
       {tipo === "empresa" && e.tipo !== "empresa" && e.empresas > 1 && (
-        <Aviso tom="alerta">Esta conta tem {e.empresas} empresas. A conta de empresa tem um CNPJ só: exclua as outras antes de mudar.</Aviso>
+        <Aviso tom="alerta">Esta conta tem {e.empresas} empresas. A conta de empresa vai até 1 CNPJ (Individual), 3 (Plus) ou 5 (Pro): escolha o plano que comporta ou exclua as outras antes de mudar.</Aviso>
       )}
       <Campo rotulo="Nome" obrigatorio>{(a) => <Input {...a} value={nome} onChange={(ev) => setNome(ev.target.value)} required />}</Campo>
-      <CamposPlano p={p} setP={setP} comSuspenso={!temAdmin} />
+      <CamposPlano p={p} setP={setP} comSuspenso={!temAdmin} tipo={tipo} />
       {p.situacao === "suspenso" && e.situacao !== "suspenso" && (
         <Aviso tom="alerta">Ao suspender, ninguém do escritório entra e as buscas e notas recorrentes param. Nada é apagado: ao reativar, tudo volta de onde parou.</Aviso>
       )}
@@ -552,5 +580,19 @@ export function SenhaInicial({ dados, aoFechar, caminho = "" }: { dados: ComSenh
         <div className="mt-5 flex justify-end"><Button variante="primario" onClick={aoFechar}>Pronto, já enviei</Button></div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function SeloPlano({ e }: { e: EscritorioAdm }) {
+  const planos = usePlanos();
+  const p = planos.data?.find((x) => x.codigo === e.plano);
+  if (!e.plano) return <span>Sem plano escolhido</span>;
+  if (!p) return <span>Plano {e.plano}</span>;
+  const cheio = e.cnpjs_ativos >= p.max_cnpjs;
+  return (
+    <span>
+      Plano <b className="font-medium text-texto">{p.nome}</b> · <span className={cn("font-num", cheio && "font-medium text-cancelada")}>{e.cnpjs_ativos} de {p.max_cnpjs} CNPJs</span>
+      {p.ia ? " · IA e MCP" : ""}
+    </span>
   );
 }

@@ -23,8 +23,8 @@ SITUACOES = {"teste", "ativo", "suspenso"}
 TIPOS = {"contador", "empresa"}
 TIPO_ROTULO = {"contador": "Contador", "empresa": "Empresa"}
 # Conta de empresa: um CNPJ só (o da própria empresa, cadastrado como empresa principal da conta)
-MSG_CONTA_EMPRESA = ("Sua conta é da sua empresa e tem um CNPJ só. Para cuidar de vários CNPJs, "
-                     "fale com o suporte do Contask NF sobre a conta de contador.")
+MSG_CONTA_EMPRESA = ("Sua conta é da sua empresa e tem um CNPJ só. Para cuidar de mais CNPJs, "
+                     "fale com o suporte do Contask NF sobre os planos Empresa Plus e Empresa Pro.")
 # Frase única de todo recurso fechado no teste grátis
 CONTRATE = "Contrate um plano para ter acesso completo ao sistema."
 
@@ -58,8 +58,10 @@ def conta_empresa(db: Session, escritorio_id: int) -> bool:
 
 
 def exigir_conta_contador(db: Session, escritorio_id: int) -> None:
-    """403 na conta de empresa para tudo que cadastra outro CNPJ."""
-    if conta_empresa(db, escritorio_id):
+    """403 na conta de empresa para tudo que cadastra outro CNPJ, salvo nos planos de empresa com mais de um
+    CNPJ (Empresa Plus e Empresa Pro). O número de CNPJs do plano é conferido em planos.exigir_vaga_cnpj."""
+    from app.core.planos import varios_cnpjs
+    if conta_empresa(db, escritorio_id) and not varios_cnpjs(db.get(Escritorio, escritorio_id)):
         from fastapi import HTTPException
         raise HTTPException(403, MSG_CONTA_EMPRESA)
 

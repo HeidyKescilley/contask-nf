@@ -6,7 +6,7 @@ import { Esqueleto } from "@/components/estados";
 import type { Empresa } from "@/lib/api";
 import { nomeExibicao, useEmpresaSelecionada } from "@/lib/empresas";
 import { formatarDoc, limparCnpj } from "@/lib/formato";
-import { useContaEmpresa } from "@/lib/sessao";
+import { useContaEmpresa, useVariosCnpjs } from "@/lib/sessao";
 import { cn } from "@/lib/utils";
 
 const normalizar = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
@@ -39,6 +39,7 @@ export function SeletorEmpresa() {
   const busca = useRef<HTMLInputElement>(null);
   const navegar = useNavigate();
   const contaEmpresa = useContaEmpresa();
+  const varios = useVariosCnpjs();
 
   // O Radix foca o menu ao abrir; depois disso, o foco vai para a busca (digitar já filtra)
   useEffect(() => {
@@ -137,7 +138,8 @@ export function SeletorEmpresa() {
             <DM.Item onSelect={() => navegar("/minha-empresa")} className="flex cursor-default items-center gap-2 rounded-lg px-2.5 py-2 text-sm outline-none data-[highlighted]:bg-superficie-2">
               <Settings2 className="size-4 text-texto-2" aria-hidden /> Minha empresa
             </DM.Item>
-          ) : (<>
+          ) : null}
+          {(!contaEmpresa || varios) && (<>
           <DM.Item onSelect={() => navegar("/empresas/nova")} className="flex cursor-default items-center gap-2 rounded-lg px-2.5 py-2 text-sm outline-none data-[highlighted]:bg-superficie-2">
             <Plus className="size-4 text-texto-2" aria-hidden /> Nova empresa
           </DM.Item>

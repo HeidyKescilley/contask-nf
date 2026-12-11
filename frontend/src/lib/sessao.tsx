@@ -20,7 +20,7 @@ export type TipoConta = "contador" | "empresa";
 export interface Sessao {
   usuario: Usuario | null;
   /** tipo: contador (escritório com várias empresas) | empresa (a própria empresa, um CNPJ só) */
-  escritorio: { id: number; nome: string; tipo: TipoConta } | null;
+  escritorio: { id: number; nome: string; tipo: TipoConta; plano?: PlanoConta | null } | null;
   tem_contabilidade: boolean;
   empresas: number;
   /** versão vigente dos Termos de Uso ainda não aceita por este usuário: o sistema fica travado até aceitar */
@@ -65,6 +65,15 @@ export function useTesteGratis() {
 }
 
 /** Conta da própria empresa: um CNPJ só e foco no emissor. */
+/** Plano contratado (número de CNPJs e IA); vazio nas contas sem plano escolhido. */
+export interface PlanoConta { codigo: string; nome: string; max_cnpjs: number; ia: boolean; cnpjs: number; vale_agora: boolean }
+
+/** Conta de empresa com plano de mais de um CNPJ (Empresa Plus e Empresa Pro): lista e cadastra empresas. */
+export function useVariosCnpjs() {
+  const e = useSessao().data?.escritorio;
+  return e?.tipo === "empresa" && (e.plano?.max_cnpjs ?? 1) > 1;
+}
+
 export function useContaEmpresa() {
   return useSessao().data?.escritorio?.tipo === "empresa";
 }

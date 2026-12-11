@@ -182,6 +182,8 @@ def importar(pedido: PedidoImportar, db: Session = Depends(sessao), esc: int = D
         exigir_vaga_empresa(db, esc, len(novas))
     except LimiteTeste as erro:
         raise HTTPException(403, str(erro)) from None
+    from app.core.planos import exigir_vaga_cnpj
+    exigir_vaga_cnpj(db, esc, len(novas))
     resultado = []
     for l in pedido.linhas:
         cnpj = _cnpj_celula(l.cnpj)

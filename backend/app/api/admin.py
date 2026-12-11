@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.core import autenticacao as auth
 from app.core import escritorios as regras
+from app.core import planos as catalogo_planos
 from app.core.config import config
 from app.core.db import sessao
 from app.core.uso import inicio_do_mes, xmls_no_mes
@@ -99,6 +100,7 @@ def _usuario_out(u: Usuario) -> dict:
 
 class Plano(BaseModel):
     situacao: str = "ativo"
+    plano: str | None = None  # código de core/planos.py; vazio = sem plano escolhido
     teste_ate: date | None = None
     limite_xmls_mes: int | None = Field(None, ge=0)
     mensalidade: Decimal | None = Field(None, ge=0)
@@ -160,6 +162,7 @@ def _escritorio_out(db: Session, e: Escritorio, n_emp: int, usuarios: list) -> d
     return {
         "id": e.id, "nome": e.nome, "tipo": e.tipo, "empresas": n_emp, "usuarios": usuarios,
         "situacao": e.situacao, "teste_ate": e.teste_ate, "bloqueio": regras.motivo_bloqueio(e),
+        "plano": e.plano, "cnpjs_ativos": catalogo_planos.cnpjs_em_uso(db, e.id),
         "limite_xmls_mes": e.limite_xmls_mes, "limite_efetivo": regras.limite_xmls(db, e.id),
         "xmls_no_mes": xmls_no_mes(db, e.id),
         "mensalidade": _f(e.mensalidade), "dia_vencimento": e.dia_vencimento, "proximo_vencimento": venc,
@@ -194,6 +197,24 @@ def _aplicar_plano(db: Session, e: Escritorio, d: Plano, adm: Usuario) -> None:
             raise HTTPException(409, "Este escritório tem um administrador do sistema: ele não pode ser suspenso.")
     antes = e.situacao
     mudancas = []
+    codigo = (d.plano or "").strip() or None
+    if codigo is not None:
+        p = catalogo_planos.PLANOS.get(codigo)
+        if p is None:
+            raise HTTPException(422, "Plano inválido.")
+        if p.tipo != e.tipo:
+            raise HTTPException(422, f"O plano {p.nome} é de conta de {regras.TIPO_ROTULO[p.tipo].lower()}; "
+                                     f"esta conta é de {regras.TIPO_ROTULO[e.tipo].lower()}.")
+        n = catalogo_planos.cnpjs_em_uso(db, e.id) if e.id else 0
+        if n > p.max_cnpjs:
+            raise HTTPException(409, f"A conta tem {n} CNPJs ativos e o plano {p.nome} vai até {p.max_cnpjs}. "
+                                     "Desative empresas ou escolha um plano maior.")
+        if d.mensalidade is None and e.mensalidade is None:
+            d.mensalidade = p.preco
+    if codigo != e.plano:
+        nomes = {k: v.nome for k, v in catalogo_planos.PLANOS.items()}
+        _evento(db, e.id, adm, "plano", f"Plano: {nomes.get(e.plano, 'sem plano')} para {nomes.get(codigo, 'sem plano')}") if e.id else None
+        e.plano = codigo
     for campo in ("teste_ate", "limite_xmls_mes", "mensalidade", "dia_vencimento", "proximo_vencimento", "observacoes"):
         novo = getattr(d, campo)
         if campo == "observacoes":
@@ -234,7 +255,8 @@ def editar_escritorio(escritorio_id: int, d: EdicaoEscritorio, db: Session = Dep
         if d.tipo not in regras.TIPOS:
             raise HTTPException(422, "Tipo de conta inválido: use contador ou empresa.")
         n = db.scalar(select(func.count()).select_from(Empresa).where(Empresa.escritorio_id == e.id)) or 0
-        if d.tipo == "empresa" and n > 1:
+        p_novo = catalogo_planos.PLANOS.get((d.plano or "").strip())
+        if d.tipo == "empresa" and n > (p_novo.max_cnpjs if p_novo and p_novo.tipo == "empresa" else 1):
             raise HTTPException(409, f"Esta conta tem {n} empresas. A conta de empresa tem um CNPJ só: "
                                      "exclua as outras antes de mudar o tipo.")
         _evento(db, e.id, adm, "plano", f"Tipo de conta: {regras.TIPO_ROTULO[e.tipo]} para {regras.TIPO_ROTULO[d.tipo]}")
@@ -426,3 +448,9 @@ def volume(db: Session = Depends(sessao), _adm: Usuario = Depends(exigir_admin))
         escritorios.append({"id": e.id, "nome": e.nome, "tipo": e.tipo, "situacao": e.situacao, "empresas": len(ids), **conta})
     escritorios.sort(key=lambda x: (-x["xmls"] - x["emitidas"], x["nome"]))
     return {"totais": somar(escritorios), "inicio_mes": ini, "escritorios": escritorios}
+
+
+@router.get("/planos")
+def listar_planos(adm: Usuario = Depends(exigir_admin)):
+    """Planos à venda: o que a administração escolhe no plano de cada cliente."""
+    return catalogo_planos.catalogo()

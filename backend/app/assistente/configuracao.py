@@ -48,6 +48,10 @@ def escritorio_liberado(db: Session, c: IaConfig, escritorio_id: int) -> str | N
     motivo = motivo_bloqueio(esc)
     if motivo:
         return motivo
+    from app.core.planos import motivo_sem_ia
+    sem_ia = motivo_sem_ia(esc)
+    if sem_ia:
+        return sem_ia
     if not (c.liberar_todos or escritorio_id in (c.escritorios or [])):
         return "O assistente ainda não foi liberado para a sua conta."
     if em_teste(db, escritorio_id) and not c.liberar_teste:

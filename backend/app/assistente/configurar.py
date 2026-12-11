@@ -107,14 +107,18 @@ def consultar_cnpj(ctx: Contexto, cnpj: str) -> dict:
 def _motivo_sem_cadastro(ctx: Contexto) -> str | None:
     """Por que a conta não pode cadastrar CNPJ novo pelo assistente (None: pode)."""
     from app.api.empresas import _contabilidade
-    from app.core.escritorios import conta_empresa
+    from fastapi import HTTPException
+    from app.core.escritorios import exigir_conta_contador
+    from app.core.planos import exigir_vaga_cnpj
     from app.core.uso import LimiteTeste, exigir_vaga_empresa
-    if conta_empresa(ctx.db, ctx.escritorio_id):
-        return "não: a conta é de uma empresa só e não cadastra outros CNPJs."
     try:
+        exigir_conta_contador(ctx.db, ctx.escritorio_id)
         exigir_vaga_empresa(ctx.db, ctx.escritorio_id)
+        exigir_vaga_cnpj(ctx.db, ctx.escritorio_id)
     except LimiteTeste as ex:
         return f"não: {ex}"
+    except HTTPException as ex:
+        return f"não: {ex.detail}"
     contab = _contabilidade(ctx.db, ctx.escritorio_id)
     if contab is None or contab.certificado_id is None:
         return "não: cadastre primeiro a contabilidade e o certificado dela na tela Empresas."
