@@ -45,6 +45,7 @@ const Administradores = tela(() => import("@/features/admin/Administradores"), "
 const AssistenteIA = tela(() => import("@/features/admin/AssistenteIA"), "AssistenteIA");
 const ErrosEmissao = tela(() => import("@/features/admin/ErrosEmissao"), "ErrosEmissao");
 const Assistente = tela(() => import("@/features/assistente/Assistente"), "Assistente");
+const ConsultaTributaria = tela(() => import("@/features/consulta/ConsultaTributaria"), "ConsultaTributaria");
 const Perfil = tela(() => import("@/features/assistente/Perfil"), "Perfil");
 const CertificadoApi = tela(() => import("@/features/desenvolvedor/Desenvolvedor"), "CertificadoApi");
 const ChavesApi = tela(() => import("@/features/desenvolvedor/Desenvolvedor"), "ChavesApi");
@@ -109,6 +110,7 @@ const rotas = createBrowserRouter([
       { path: "configuracoes", element: <Configuracoes /> },
       { path: "assistente", element: <Assistente /> },
       { path: "perfil", element: <Perfil /> },
+      { path: "consulta", element: <ConsultaTributaria /> },
       { path: "desenvolvedor", element: <InicioDesenvolvedor /> },
       { path: "desenvolvedor/chaves", element: <ChavesApi /> },
       { path: "desenvolvedor/certificado", element: <CertificadoApi /> },

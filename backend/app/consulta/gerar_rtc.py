@@ -1,0 +1,130 @@
+"""Gera `rtc.json` (base da Consulta tributária) a partir da calculadora oficial da Receita Federal.
+
+Fonte: https://github.com/ReceitaFederal/calculadora-rtc-regime-regular (licença MIT). O banco da
+calculadora é montado pelas migrações Flyway do repositório (flyway/sql); aqui elas são aplicadas num
+SQLite temporário e só as tabelas da NFS-e são exportadas:
+
+- LISTA_SERVICOS_LC_116 e NBS (descrições)
+- CLASSIF_NBS_INDOP_LC: correlação item da LC 116 x NBS x indicador da operação (cIndOp) x cClassTrib
+  (o Anexo VIII da NFS-e, com vigência)
+- INDICADOR_OPERACAO_IBS_CBS: cIndOp, tipo de operação e local de incidência
+- CLASSIFICACAO_TRIBUTARIA (+ situação tributária, reduções, fundamentação legal) e NBS_APLICAVEL
+- ALIQUOTA_REFERENCIA (CBS, IBS UF e IBS municipal por período)
+
+Uso (atualizar a base quando a Receita publicar nova versão):
+    git clone --depth 1 https://github.com/ReceitaFederal/calculadora-rtc-regime-regular.git <pasta>
+    python -m app.consulta.gerar_rtc <pasta>
+"""
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+DESTINO = Path(__file__).with_name("rtc.json")
+TRIBUTOS = {2: "cbs", 3: "ibs_uf", 4: "ibs_mun"}
+
+
+def montar_banco(repo: Path, destino: Path) -> None:
+    sql = repo / "flyway" / "sql"
+    arqs = [sql / "criacao" / "beforeMigrate.sql", sql / "criacao" / "B0001__sistema_tributario_completo.sql"]
+    arqs += sorted((sql / "manutencao").glob("V*.sql"), key=lambda p: int(re.match(r"V(\d+)", p.name).group(1)))
+    c = sqlite3.connect(destino)
+    c.isolation_level = None
+    for a in arqs:
+        c.execute("PRAGMA foreign_keys=OFF")  # cada migração roda inteira; a integridade é conferida no fim
+        c.executescript(a.read_text(encoding="utf-8"))
+    if c.execute("PRAGMA foreign_key_check").fetchall():
+        raise SystemExit("O banco da calculadora ficou com chaves estrangeiras quebradas.")
+    c.close()
+
+
+def exportar(db: Path, repo: Path) -> dict:
+    c = sqlite3.connect(db)
+    q = lambda s, *a: c.execute(s, a).fetchall()  # noqa: E731
+    versao = q("select VRBD_VERSAO_BASE_DADO, VRBD_DATA from VERSAO_BASE_DADO order by VRBD_ID desc limit 1")
+    try:
+        commit = subprocess.run(["git", "-C", str(repo), "log", "-1", "--format=%h %cs"], capture_output=True,
+                                text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        commit = None
+
+    lc116 = {cd: desc for cd, desc in q("select LSLC_CD, LSLC_DESCRICAO from LISTA_SERVICOS_LC_116 "
+                                        "where LSLC_FIM_VIGENCIA is null")}
+    nbs = {cd: desc for cd, desc in q("select NBS_CD, NBS_DESCRICAO from NBS where NBS_FIM_VIGENCIA is null")}
+
+    cindop = {}
+    for cd, local, ini, fim, tipo in q("select IOIC_CD, IOIC_LOCAL_INCIDENCIA, IOIC_INICIO_VIGENCIA, IOIC_FIM_VIGENCIA, "
+                                       "IOIC_TIPO_OPERACAO from INDICADOR_OPERACAO_IBS_CBS"):
+        cindop.setdefault(cd, []).append({"tipo": " ".join((tipo or "").split()), "local": local, "ini": ini, "fim": fim})
+
+    reducoes: dict[int, dict] = {}
+    for cltr, tbto, valor, ini, fim in q("select PERE_CLTR_ID, PERE_TBTO_ID, PERE_VALOR, PERE_INICIO_VIGENCIA, "
+                                         "PERE_FIM_VIGENCIA from PERCENTUAL_REDUCAO where PERE_FIM_VIGENCIA is null"):
+        if tbto in TRIBUTOS:
+            reducoes.setdefault(cltr, {})[TRIBUTOS[tbto]] = valor
+    fundamentos: dict[int, list] = {}
+    for cltr, curto, texto in q("select f.FDCL_CLTR_ID, l.FDLG_TEXTO_CURTO, l.FDLG_TEXTO from FUNDAMENTACAO_CLASSIFICACAO f "
+                                "join FUNDAMENTACAO_LEGAL l on l.FDLG_ID = f.FDCL_FDLG_ID where f.FDCL_FIM_VIGENCIA is null"):
+        fundamentos.setdefault(cltr, []).append({"curto": curto, "texto": (texto or "").replace("\\n", "\n").strip()})
+    cclass, por_id = {}, {}
+    for (cid, cd, desc, sitr_cd, sitr_desc, tipo_aliq, nomencl, ini, fim, cred_cbs, cred_ibs, cred_ant) in q(
+            "select t.CLTR_ID, t.CLTR_CD, t.CLTR_DESCRICAO, s.SITR_CD, s.SITR_DESCRICAO, t.CLTR_TIPO_ALIQUOTA, "
+            "t.CLTR_NOMENCLATURA, t.CLTR_INICIO_VIGENCIA, t.CLTR_FIM_VIGENCIA, "
+            "t.CLTR_IN_APROPRIACAO_CREDITOS_ADQUIRENTES_CBS, t.CLTR_IN_APROPRIACAO_CREDITOS_ADQUIRENTES_IBS, "
+            "t.CLTR_CREDITO_OPERACAO_ANTECEDENTE "
+            "from CLASSIFICACAO_TRIBUTARIA t join SITUACAO_TRIBUTARIA s on s.SITR_ID = t.CLTR_SITR_ID "
+            "where t.CLTR_FIM_VIGENCIA is null or t.CLTR_FIM_VIGENCIA > t.CLTR_INICIO_VIGENCIA"):
+        por_id[cid] = cd
+        cclass[cd] = {"descricao": " ".join(desc.split()), "cst": sitr_cd, "cst_descricao": sitr_desc,
+                      "tipo_aliquota": tipo_aliq, "nomenclatura": nomencl, "ini": ini, "fim": fim,
+                      "reducao": reducoes.get(cid, {}), "credito_adquirente": bool(cred_cbs or cred_ibs),
+                      "credito_antecedente": cred_ant, "fundamentos": fundamentos.get(cid, [])}
+
+    correlacao = []
+    vistos = set()
+    for item, nbs_cd, ind, cltr, ini, fim, onerosa, exterior in q(
+            "select x.CNIL_LSLC_CD, x.CNIL_NBS_CD, i.IOIC_CD, x.CNIL_CLTR_ID, x.CNIL_INICIO_VIGENCIA, x.CNIL_FIM_VIGENCIA, "
+            "x.CNIL_IN_PS_ONEROSA, x.CNIL_IN_ADQ_EXTERIOR from CLASSIF_NBS_INDOP_LC x "
+            "join INDICADOR_OPERACAO_IBS_CBS i on i.IOIC_ID = x.CNIL_IOIC_ID order by x.CNIL_ID"):
+        linha = (item, nbs_cd, ind, por_id.get(cltr), ini, fim, int(bool(onerosa)), int(bool(exterior)))
+        if linha[3] and linha not in vistos:
+            vistos.add(linha)
+            correlacao.append(list(linha))
+
+    aplicaveis: dict[str, list[str]] = {}
+    for nbs_cd, cltr in q("select NBSA_NBS_CD, NBSA_CLTR_ID from NBS_APLICAVEL where NBSA_FIM_VIGENCIA is null"):
+        if por_id.get(cltr):
+            aplicaveis.setdefault(nbs_cd, []).append(por_id[cltr])
+
+    aliquotas = [{"tributo": TRIBUTOS[t], "valor": v, "ini": ini, "fim": fim}
+                 for v, ini, fim, t in q("select ALRE_VALOR, ALRE_INICIO_VIGENCIA, ALRE_FIM_VIGENCIA, ALRE_TBTO_ID "
+                                         "from ALIQUOTA_REFERENCIA") if t in TRIBUTOS]
+    c.close()
+    return {
+        "fonte": {"repositorio": "https://github.com/ReceitaFederal/calculadora-rtc-regime-regular",
+                  "commit": commit, "versao_base": versao[0][0] if versao else None,
+                  "data_base": versao[0][1][:10] if versao else None,
+                  "licenca": "MIT, Receita Federal do Brasil"},
+        "lc116": lc116, "nbs": nbs, "cindop": cindop, "cclasstrib": cclass, "correlacao": correlacao,
+        "nbs_aplicaveis": aplicaveis, "aliquotas": aliquotas,
+    }
+
+
+def main(repo: str) -> None:
+    repo_p = Path(repo)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        db = Path(tmp) / "calculadora.db"
+        montar_banco(repo_p, db)
+        dados = exportar(db, repo_p)
+    DESTINO.write_text(json.dumps(dados, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"{DESTINO.name}: {len(dados['correlacao'])} correlações, {len(dados['cclasstrib'])} cClassTrib, "
+          f"{len(dados['nbs'])} NBS ({DESTINO.stat().st_size // 1024} KB)")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])
