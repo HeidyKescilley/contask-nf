@@ -32,6 +32,7 @@ const EmpresaEmissor = tela(() => import("@/features/emissor/EmpresaEmissor"), "
 const EmpresasEmissoras = tela(() => import("@/features/emissor/EmpresasEmissoras"), "EmpresasEmissoras");
 const Tomadores = tela(() => import("@/features/emissor/Tomadores"), "Tomadores");
 const EmitirNota = tela(() => import("@/features/emissor/EmitirNota"), "EmitirNota");
+const EmissaoLote = tela(() => import("@/features/emissor/EmissaoLote"), "EmissaoLote");
 const NotasEmitidas = tela(() => import("@/features/emissor/NotasEmitidas"), "NotasEmitidas");
 const EditarRecorrente = tela(() => import("@/features/emissor/Recorrentes"), "EditarRecorrente");
 const Recorrentes = tela(() => import("@/features/emissor/Recorrentes"), "Recorrentes");
@@ -92,6 +93,7 @@ const rotas = createBrowserRouter([
       { path: "exportacoes", element: <Exportacoes /> },
       { path: "emissor", element: <NotasEmitidas /> },
       { path: "emissor/emitir", element: <EmitirNota /> },
+      { path: "emissor/lote", element: <EmissaoLote /> },
       { path: "emissor/recorrentes", element: <Recorrentes /> },
       { path: "emissor/recorrentes/nova", element: <EditarRecorrente /> },
       { path: "emissor/recorrentes/:id", element: <EditarRecorrente /> },

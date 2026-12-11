@@ -5,7 +5,7 @@ import json
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from lxml import etree
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -579,3 +579,38 @@ def editar_recorrente(recorrente_id: int, d: RecorrenteIn, db: Session = Depends
 def excluir_recorrente(recorrente_id: int, db: Session = Depends(sessao), esc: int = Depends(escritorio_atual)):
     db.delete(_recorrente(db, recorrente_id, esc))
     db.commit()
+
+
+# ---------------------------------------------------------------------------
+# Emissão em lote por planilha
+# ---------------------------------------------------------------------------
+
+@router.get("/empresas/{empresa_id}/lote/modelo")
+def modelo_lote(empresa_id: int, tipo: str = Query("cadastrado"), db: Session = Depends(sessao),
+                esc: int = Depends(escritorio_atual)):
+    """Planilha .xlsx de exemplo: "cadastrado" (cita o serviço da empresa) ou "codigos" (códigos em cada linha)."""
+    from fastapi import Response
+    from app.emissor import lote
+    if tipo not in lote.TIPOS:
+        raise HTTPException(422, "Modelo inválido: use cadastrado ou codigos.")
+    e = _empresa(db, empresa_id, esc)
+    nome = "notas_em_lote_servico_cadastrado.xlsx" if tipo == "cadastrado" else "notas_em_lote_com_codigos.xlsx"
+    return Response(lote.modelo(db, e, tipo), headers={"Content-Disposition": f'attachment; filename="{nome}"'},
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@router.post("/empresas/{empresa_id}/lote/analisar")
+async def analisar_lote(empresa_id: int, arquivo: UploadFile | None = File(None), db: Session = Depends(sessao),
+                        esc: int = Depends(escritorio_atual)):
+    """Confere a planilha linha a linha, sem enviar nada à Sefin, e devolve o resumo e o corpo de cada nota."""
+    from fastapi.concurrency import run_in_threadpool
+    from app.emissor import lote
+    if arquivo is None:
+        raise HTTPException(422, "Selecione a planilha (.xlsx).")
+    conteudo = await arquivo.read()
+    if len(conteudo) > lote.MAX_BYTES:
+        raise HTTPException(422, "Arquivo grande demais (máximo 5 MB).")
+    if not (arquivo.filename or "").lower().endswith((".xlsx", ".xlsm")):
+        raise HTTPException(422, "Envie a planilha no formato .xlsx (baixe um dos modelos).")
+    e = _empresa(db, empresa_id, esc)
+    return await run_in_threadpool(lote.analisar, db, esc, e, conteudo)

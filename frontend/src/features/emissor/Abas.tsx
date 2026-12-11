@@ -8,6 +8,7 @@ import { useContaEmpresa } from "@/lib/sessao";
 const ABAS = [
   { rota: "/emissor", rotulo: "Notas", ativa: (p: string) => p === "/emissor" },
   { rota: "/emissor/emitir", rotulo: "Emitir nota", ativa: (p: string) => p === "/emissor/emitir" },
+  { rota: "/emissor/lote", rotulo: "Emitir em lote", ativa: (p: string) => p === "/emissor/lote" },
   { rota: "/emissor/recorrentes", rotulo: "Recorrentes", ativa: (p: string) => p.startsWith("/emissor/recorrentes") },
   { rota: "/emissor/empresas", rotulo: "Empresas emissoras", ativa: (p: string) => p.startsWith("/emissor/empresas") },
   { rota: "/emissor/tomadores", rotulo: "Tomadores", ativa: (p: string) => p === "/emissor/tomadores" },
