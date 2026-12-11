@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
 import { Selo } from "@/components/selos";
 import { Segmentado } from "@/components/ui/abas";
+import { Button } from "@/components/ui/button";
 import { Aviso, Campo, Input } from "@/components/ui/campos";
 import { api } from "@/lib/api";
 import { moeda } from "@/lib/notas";
@@ -15,7 +16,8 @@ import { cn } from "@/lib/utils";
 // ---------------------------------------------------------------------------
 
 interface Ano { ano: number; cbs: number; ibs_uf: number; ibs_mun: number; projecao: boolean; fonte: string }
-interface Efetivas { cbs: number; ibs_uf: number; ibs_mun: number; ibs: number; total: number }
+/** Vazio (null): sem valor para o ano (alíquota fixa só com o total da lei, ou ainda não divulgada). */
+interface Efetivas { cbs: number | null; ibs_uf: number | null; ibs_mun: number | null; ibs: number | null; total: number | null; regra: string | null }
 interface Classificacao {
   codigo: string; descricao: string; cst: string; cst_descricao: string; tipo_aliquota: string;
   reducao: { cbs?: number; ibs_uf?: number; ibs_mun?: number }; credito_adquirente: boolean;
@@ -70,18 +72,8 @@ export function ConsultaTributaria() {
         <Segmentado rotulo="Tipo de consulta" valor={aba} aoTrocar={(id) => definir({ aba: id === "reforma" ? null : id })}
           itens={[{ id: "reforma", rotulo: "Reforma: IBS e CBS" }, { id: "retencoes", rotulo: "Retenções" }]} />
         <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); buscar(texto); }}>
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-texto-2" aria-hidden />
-            <Input value={texto} onChange={(e) => setTexto(e.target.value)} className="pl-9 pr-9" aria-label="Serviço, item da LC 116 ou NBS"
-              placeholder="Descreva o serviço ou digite o item da LC 116, o código de tributação nacional ou a NBS" />
-            {texto && (
-              <button type="button" onClick={() => { setTexto(""); buscar(""); }} aria-label="Limpar"
-                className="absolute right-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-texto-2 hover:bg-superficie-2 hover:text-texto">
-                <X className="size-4" />
-              </button>
-            )}
-          </div>
-          <button type="submit" className="h-10 rounded-xl bg-destaque px-5 text-sm font-medium text-white hover:opacity-90">Consultar</button>
+          <CampoBusca texto={texto} setTexto={setTexto} buscar={(v) => { setTexto(v); buscar(v); }} />
+          <Button type="submit" variante="primario" className="h-10 px-5">Consultar</Button>
         </form>
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-texto-2">
           <span>Exemplos:</span>
@@ -94,6 +86,65 @@ export function ConsultaTributaria() {
 
       {aba === "reforma" ? <Reforma q={q} /> : <Retencoes q={q} definir={definir} params={params} />}
     </>
+  );
+}
+
+interface Sugestao { item: string; descricao: string | null; detalhe: string | null }
+
+/** Campo de busca com sugestões enquanto digita (combobox: setas, Enter e Esc). */
+function CampoBusca({ texto, setTexto, buscar }: { texto: string; setTexto: (v: string) => void; buscar: (v: string) => void }) {
+  const [aberto, setAberto] = useState(false);
+  const [ativo, setAtivo] = useState(-1);
+  const [termo, setTermo] = useState("");
+  useEffect(() => { const t = setTimeout(() => setTermo(texto), 180); return () => clearTimeout(t); }, [texto]);
+  const sug = useQuery({
+    enabled: aberto && termo.trim().length >= 2, queryKey: ["consulta", "sugestoes", termo],
+    queryFn: () => api<Sugestao[]>(`/api/consulta/sugestoes?${new URLSearchParams({ q: termo })}`),
+    staleTime: 300_000, placeholderData: (ant) => ant,
+  });
+  const lista = aberto && texto.trim().length >= 2 ? sug.data ?? [] : [];
+  useEffect(() => setAtivo(-1), [termo]);
+  const escolher = (x: Sugestao) => { setAberto(false); buscar(x.item); };
+  return (
+    <div className="relative flex-1">
+      <Search className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-texto-2" aria-hidden />
+      <Input value={texto} className="pl-9 pr-9" aria-label="Serviço, item da LC 116 ou NBS" autoComplete="off"
+        role="combobox" aria-expanded={lista.length > 0} aria-controls="consulta-sugestoes" aria-autocomplete="list"
+        aria-activedescendant={ativo >= 0 ? `sugestao-${ativo}` : undefined}
+        placeholder="Descreva o serviço ou digite o item da LC 116, o código de tributação nacional ou a NBS"
+        onChange={(e) => { setTexto(e.target.value); setAberto(true); }}
+        onFocus={() => setAberto(true)}
+        onBlur={() => setTimeout(() => setAberto(false), 120)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" && lista.length) { e.preventDefault(); setAberto(true); setAtivo((a) => (a + 1) % lista.length); }
+          else if (e.key === "ArrowUp" && lista.length) { e.preventDefault(); setAtivo((a) => (a <= 0 ? lista.length - 1 : a - 1)); }
+          else if (e.key === "Enter" && ativo >= 0 && lista[ativo]) { e.preventDefault(); escolher(lista[ativo]); }
+          else if (e.key === "Enter") setAberto(false);
+          else if (e.key === "Escape") setAberto(false);
+        }} />
+      {texto && (
+        <button type="button" onClick={() => { setTexto(""); buscar(""); }} aria-label="Limpar"
+          className="absolute right-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-texto-2 hover:bg-superficie-2 hover:text-texto">
+          <X className="size-4" />
+        </button>
+      )}
+      {lista.length > 0 && (
+        <ul id="consulta-sugestoes" role="listbox" aria-label="Sugestões"
+          className="absolute inset-x-0 top-full z-30 mt-1 max-h-80 overflow-y-auto rounded-xl border border-borda bg-superficie p-1 shadow-3">
+          {lista.map((x, i) => (
+            <li key={x.item} id={`sugestao-${i}`} role="option" aria-selected={i === ativo}
+              onMouseDown={(e) => { e.preventDefault(); escolher(x); }} onMouseEnter={() => setAtivo(i)}
+              className={cn("flex cursor-pointer items-baseline gap-3 rounded-lg px-3 py-2 text-sm", i === ativo && "bg-superficie-2")}>
+              <span className="w-16 shrink-0 font-num font-semibold">{x.item}</span>
+              <span className="min-w-0">
+                <span className="line-clamp-2">{x.descricao}</span>
+                {x.detalhe && <span className="block truncate text-xs text-texto-2">{x.detalhe}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -208,9 +259,11 @@ function CartaoReforma({ it, anos }: { it: ItemTrib; anos: Ano[] }) {
                   <td className="px-3 py-2.5 font-num">{c.reducao.cbs ? pct(c.reducao.cbs) : "—"}</td>
                   {c.aliquotas.map((a) => (
                     <td key={a.ano} className="px-3 py-2.5 text-right font-num tabular-nums">
-                      {a.efetivas ? (
-                        <>{pct(a.efetivas.cbs)} · {pct(a.efetivas.ibs)} · <b>{pct(a.efetivas.total)}</b></>
-                      ) : <span className="text-texto-2">sem IBS/CBS na nota</span>}
+                      {!a.efetivas ? <span className="text-texto-2">sem IBS/CBS na nota</span>
+                        : a.efetivas.total === null ? <span className="text-texto-2">a definir</span>
+                          : a.efetivas.cbs === null ? <><span className="text-texto-2">total</span> <b>{pct(a.efetivas.total)}</b></>
+                            : <>{pct(a.efetivas.cbs)} · {pct(a.efetivas.ibs)} · <b>{pct(a.efetivas.total)}</b></>}
+                      {a.efetivas?.regra && <div className="mt-0.5 max-w-[16rem] text-left text-[11px] font-sans leading-snug text-texto-2 sm:ml-auto">{a.efetivas.regra}</div>}
                     </td>
                   ))}
                 </tr>
@@ -297,7 +350,7 @@ function Retencoes({ q, definir, params }: { q: string; definir: (m: Record<stri
           {(p) => <Input {...p} value={a} inputMode="decimal" placeholder="2 a 5" onChange={(e) => setA(e.target.value.replace(/[^\d.,]/g, ""))} />}
         </Campo>
         <label className="col-span-2 flex h-10 items-center gap-2 text-sm">
-          <input type="checkbox" checked={simples} onChange={(e) => definir({ simples: e.target.checked ? "1" : null })} className="size-4 accent-[var(--destaque,#2563eb)]" />
+          <input type="checkbox" checked={simples} onChange={(e) => definir({ simples: e.target.checked ? "1" : null })} className="size-4 accent-destaque" />
           Prestador optante do Simples Nacional
         </label>
         <Segmentado rotulo="Ano" pequeno valor={ano} aoTrocar={setAno} className="col-span-2 sm:ml-auto"

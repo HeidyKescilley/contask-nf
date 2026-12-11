@@ -66,7 +66,7 @@ def _tokens(v: str) -> list[str]:
 
 # Como as pessoas descrevem o serviço x palavras das tabelas (LC 116 e NBS)
 SINONIMOS = {
-    "advogado": ["advocacia", "juridic"], "advogados": ["advocacia"], "juridico": ["advocacia"],
+    "advogado": ["advocacia"], "advogados": ["advocacia"], "juridico": ["advocacia"],
     "medico": ["medicina"], "medicos": ["medicina"], "consulta": ["medicina", "consultoria"],
     "contador": ["contabilidade"], "contadores": ["contabilidade"], "contabil": ["contabilidade"],
     "contabeis": ["contabilidade"], "escrituracao": ["contabilidade"],
@@ -85,6 +85,8 @@ SINONIMOS = {
     "manutencao": ["manutencao", "conservacao"], "conserto": ["reparacao", "conserto"], "mecanico": ["conserto", "manutencao"],
     "fotografia": ["fotografia"], "foto": ["fotografia"], "traducao": ["traducao"], "despachante": ["despachantes"],
     "consultor": ["consultoria"], "auditor": ["auditoria"], "corretor": ["corretagem"], "corretagem": ["corretagem"],
+    "honorarios": ["contabilidade", "advocacia"], "honorario": ["contabilidade", "advocacia"],
+    "desenvolvimento": ["programas", "sistemas"], "programador": ["programacao"], "ti": ["informatica"],
     "representante": ["representacao"], "representacao": ["representacao"], "academia": ["condicionamento"],
 }
 
@@ -187,6 +189,72 @@ def _buscar_itens(d: dict, q: str) -> list[str]:
     return [i for _, _, i in pontos[:MAX_ITENS]]
 
 
+MAX_SUGESTOES = 8
+
+
+def sugerir(q: str) -> list[dict]:
+    """Sugestões enquanto a pessoa digita: itens da LC 116 pelo começo do código ou pelas palavras do serviço
+    (a última palavra pode estar pela metade). Rápido: só o índice em memória."""
+    d = base()
+    q = (q or "").strip()
+    if len(q) < 2:
+        return []
+    saida: list[dict] = []
+
+    def add(item: str, extra: str | None = None) -> None:
+        if len(saida) < MAX_SUGESTOES and all(x["item"] != _item_fmt(item) for x in saida):
+            saida.append({"item": _item_fmt(item), "descricao": d["lc116"].get(item), "detalhe": extra})
+
+    if re.fullmatch(r"[\d.\- ]+", q):
+        dig = re.sub(r"\D", "", q)
+        tipo, v = interpretar(q)
+        if tipo != "texto":
+            for i in _buscar_itens(d, q):
+                add(i, {"nbs": f"NBS {_nbs_fmt(v)}", "ctribnac": f"Código nacional {v[:2]}.{v[2:4]}.{v[4:]}"}.get(tipo))
+        # começo do item (17 -> 17.01, 17.02...; 1.13 -> NBS 1.13...)
+        alvo = q.replace(" ", "")
+        for i in sorted((i for i in d["lc116"] if "." in i), key=_ordem):
+            if _item_fmt(i).startswith(alvo) or i.startswith(alvo):
+                add(i)
+        if len(dig) >= 4 and len(saida) < MAX_SUGESTOES:
+            for nbs in sorted(n for n in {l[1] for l in d["correlacao"]} if n.startswith(dig)):
+                for i in sorted({l[0] for l in d["por_item"].get("", [])} | {l[0] for l in d["correlacao"] if l[1] == nbs}, key=_ordem):
+                    add(i, f"NBS {_nbs_fmt(nbs)} · {(d['nbs'].get(nbs) or '')[:60]}")
+        return saida
+
+    toks = _tokens(q)
+    if not toks:
+        return []
+    # Cada palavra pode estar abreviada (honor cont): vale o começo dela e os sinônimos das palavras que
+    # começam com ela (advog -> advogado -> advocacia). Começo de palavra pesa menos que a palavra inteira.
+    termos = []
+    for t in toks:
+        exatos = {_raiz(x) for x in [t, *SINONIMOS.get(t, [])]}
+        for chave, sins in SINONIMOS.items():
+            if chave.startswith(t) and chave != t:
+                exatos |= {_raiz(x) for x in [chave, *sins]}
+        termos.append((exatos, _raiz(t)))
+    pontos = []
+    for item, pesos in d["indice"].items():
+        acertos = []
+        for exatos, prefixo in termos:
+            melhor = 0.0
+            for r, p in pesos.items():
+                if r in exatos or any(len(a) >= 4 and r.startswith(a) for a in exatos):
+                    melhor = max(melhor, p)
+                elif len(prefixo) >= 3 and r.startswith(prefixo):
+                    melhor = max(melhor, p * 0.5)
+            acertos.append(melhor)
+        n = sum(1 for x in acertos if x)
+        if n:
+            pontos.append((n, sum(acertos), item))
+    if pontos:
+        melhor = max(p[0] for p in pontos)  # todas as palavras; senão, as que têm mais
+        for _, _, item in sorted((p for p in pontos if p[0] == melhor), key=lambda x: (-x[1], _ordem(x[2]))):
+            add(item)
+    return saida
+
+
 def _ordem(item: str) -> tuple[int, ...]:
     return tuple(int(p) for p in item.split(".") if p.isdigit())
 
@@ -202,14 +270,41 @@ def aliquotas(d: dict, ano: int) -> dict:
             "projecao": False, "fonte": NOTA_2026 if ano == 2026 else "Alíquotas de referência da calculadora da Receita."}
 
 
-def _efetivas(c: dict, aliq: dict) -> dict | None:
-    """Alíquotas da classificação no ano: a de referência menos o percentual de redução."""
+# Classificações de alíquota fixa cujo total está na lei, para os anos sem alíquota na calculadora
+TOTAL_FIXO_LEI = {"221001": (3.65, "LC 214/2025, art. 487, § 2º: 3,65% da receita bruta recebida (IBS e CBS somados)")}
+
+
+def _efetivas(c: dict, aliq: dict, cod: str = "") -> dict | None:
+    """Alíquotas da classificação no ano.
+
+    - Alíquota própria da classificação na calculadora (ex.: 221001): usa ela.
+    - Alíquota fixa ou uniforme do setor sem valor na calculadora para o ano: o total da lei, quando houver;
+      senão, nada (não usa a de referência, que não vale para elas).
+    - Senão: a de referência menos o percentual de redução, vezes a redução da base de cálculo (ex.: 222001).
+    """
     if c["cst"] in CSTS_SEM_TRIBUTO or c["tipo_aliquota"] == "Sem alíquota":
         return None
-    r = c.get("reducao") or {}
-    ef = {k: round(aliq[k] * (1 - (r.get(k) or 0) / 100), 4) for k in ("cbs", "ibs_uf", "ibs_mun")}
+    ref = date(aliq["ano"], 6, 30)
+    fixas = {x["tributo"]: x["valor"] for x in c.get("fixas") or [] if _vigente(x["ini"], x["fim"], ref)}
+    if fixas:
+        ef = {k: round(fixas.get(k, 0.0), 4) for k in ("cbs", "ibs_uf", "ibs_mun")}
+        regra = "Alíquota fixa da classificação (calculadora da Receita)."
+    elif c["tipo_aliquota"] in ("Fixa", "Uniforme setorial"):
+        if cod not in TOTAL_FIXO_LEI:
+            tipo = "fixa" if c["tipo_aliquota"] == "Fixa" else "uniforme do setor"
+            return {"cbs": None, "ibs_uf": None, "ibs_mun": None, "ibs": None, "total": None,
+                    "regra": f"Alíquota {tipo} definida em lei específica, ainda sem valor na calculadora para este ano."}
+        total, fonte = TOTAL_FIXO_LEI[cod]
+        return {"cbs": None, "ibs_uf": None, "ibs_mun": None, "ibs": None, "total": total,
+                "regra": f"{fonte}. A divisão entre CBS e IBS deste ano ainda não está na calculadora."}
+    else:
+        r = c.get("reducao") or {}
+        fator = (c.get("tratamento") or {}).get("fator_base") or 1
+        ef = {k: round(aliq[k] * (1 - (r.get(k) or 0) / 100) * fator, 4) for k in ("cbs", "ibs_uf", "ibs_mun")}
+        regra = f"Base de cálculo reduzida a {fator * 100:g}% do valor." if fator != 1 else None
     ef["ibs"] = round(ef["ibs_uf"] + ef["ibs_mun"], 4)
     ef["total"] = round(ef["cbs"] + ef["ibs"], 4)
+    ef["regra"] = regra
     return ef
 
 
@@ -221,7 +316,7 @@ def _classificacao(d: dict, cod: str, anos: list[dict]) -> dict | None:
             "tipo_aliquota": c["tipo_aliquota"], "reducao": c.get("reducao") or {},
             "credito_adquirente": c["credito_adquirente"], "vigencia_inicio": c["ini"],
             "fundamento": c["fundamentos"][0] if c["fundamentos"] else None,
-            "aliquotas": [{"ano": a["ano"], "projecao": a["projecao"], "efetivas": _efetivas(c, a)} for a in anos]}
+            "aliquotas": [{"ano": a["ano"], "projecao": a["projecao"], "efetivas": _efetivas(c, a, cod)} for a in anos]}
 
 
 def _cindop(d: dict, cod: str, dia: date) -> dict:

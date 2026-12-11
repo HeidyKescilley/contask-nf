@@ -43,3 +43,9 @@ async def consulta_retencoes(q: str = Query("", max_length=200), valor: str | No
     if aliq is not None and aliq > 5:
         raise HTTPException(422, "A alíquota do ISS vai de 2% a 5%.")
     return await run_in_threadpool(retencoes.consultar, _texto(q), _valor(valor, "Valor"), simples, date.today(), aliq)
+
+
+@router.get("/sugestoes")
+def sugestoes(q: str = Query("", max_length=120)):
+    """Sugestões enquanto digita (itens da LC 116 pelo começo do código ou pelas palavras do serviço)."""
+    return tributaria.sugerir(" ".join((q or "").split()) + (" " if q.endswith(" ") else ""))

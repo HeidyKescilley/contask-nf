@@ -92,3 +92,37 @@ def test_rotas_exigem_login_e_validam(cliente, app_teste):
     assert linhas["IRRF"]["valor"] == 15.0
     assert cliente.get("/api/consulta/retencoes", params={"q": "17.19", "valor": "abc"}).status_code == 422
     assert cliente.get("/api/consulta/retencoes", params={"q": "17.19", "aliquota_iss": "9"}).status_code == 422
+
+
+def test_aliquota_fixa_e_base_reduzida():
+    """221001 (locação com alíquota sobre a receita bruta) usa a alíquota própria, não a de referência."""
+    from app.consulta.tributaria import _efetivas, aliquotas, base
+    d = base()
+    a26, a27 = aliquotas(d, 2026), aliquotas(d, 2027)
+    loc = d["cclasstrib"]["221001"]
+    e26 = _efetivas(loc, a26, "221001")
+    assert (e26["cbs"], e26["ibs"], e26["total"]) == (3.285, 0.365, 3.65)
+    e27 = _efetivas(loc, a27, "221001")
+    assert e27["total"] == 3.65 and e27["cbs"] is None and "487" in e27["regra"]
+    # setor financeiro: uniforme do setor, sem a alíquota de referência no ano sem valor
+    assert _efetivas(d["cclasstrib"]["010002"], a27, "010002")["total"] is None
+    # transporte internacional: base reduzida a 50%
+    assert _efetivas(d["cclasstrib"]["222001"], a26, "222001")["total"] == 0.5
+    # na consulta do serviço
+    it = tributaria.consultar("99.03.01", date(2026, 12, 11))["itens"][0]
+    c = {x["codigo"]: x for x in it["classificacoes"]}["221001"]
+    assert [x["efetivas"]["total"] for x in c["aliquotas"]] == [3.65, 3.65]
+
+
+def test_sugestoes_enquanto_digita(cliente):
+    def itens(q):
+        r = cliente.get("/api/consulta/sugestoes", params={"q": q})
+        assert r.status_code == 200
+        return [x["item"] for x in r.json()]
+    assert itens("contab")[0] == "17.19"
+    assert itens("honor cont")[0] == "17.19"
+    assert "17.14" in itens("advog")
+    assert itens("alug imo")[0] == "99.03.01"
+    assert itens("17.1")[:3] == ["17.10", "17.11", "17.12"]
+    assert itens("990301") == ["99.03.01"]
+    assert itens("x") == []

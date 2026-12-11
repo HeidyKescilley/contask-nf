@@ -941,3 +941,40 @@ class NfeEvento(Base):
     nsu: Mapped[int | None] = mapped_column(Integer)
     xml_path: Mapped[str | None] = mapped_column(String(500))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+# ---------------------------------------------------------------------------
+# Termos de Uso e contrato: versões publicadas pela administração e o aceite de cada usuário.
+# ---------------------------------------------------------------------------
+
+class TermoVersao(Base):
+    """Versão dos Termos de Uso e do contrato. Rascunho enquanto publicado_em é vazio; publicada, não muda mais.
+    A vigente é a última publicada: quem não aceitou ela só volta a usar o sistema depois de aceitar."""
+    __tablename__ = "termo_versao"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    numero: Mapped[int] = mapped_column(Integer, unique=True)
+    titulo: Mapped[str] = mapped_column(String(200))
+    resumo: Mapped[str | None] = mapped_column(Text)  # o que mudou, mostrado na tela de aceite
+    termos: Mapped[str] = mapped_column(Text)  # Markdown
+    contrato: Mapped[str] = mapped_column(Text)  # Markdown
+    hash: Mapped[str | None] = mapped_column(String(64))  # SHA-256 dos textos publicados
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    publicado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    publicado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+
+
+class AceiteTermo(Base):
+    """Aceite de uma versão por um usuário: prova de quem, quando, de onde e de qual texto (hash)."""
+    __tablename__ = "aceite_termo"
+    __table_args__ = (UniqueConstraint("versao_id", "usuario_id", name="uq_aceite_versao_usuario"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    versao_id: Mapped[int] = mapped_column(ForeignKey("termo_versao.id", ondelete="RESTRICT"), index=True)
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"), index=True)
+    escritorio_id: Mapped[int | None] = mapped_column(ForeignKey("escritorio.id", ondelete="SET NULL"), index=True)
+    nome: Mapped[str] = mapped_column(String(200))
+    email: Mapped[str] = mapped_column(String(200))
+    hash: Mapped[str] = mapped_column(String(64))
+    ip: Mapped[str | None] = mapped_column(String(64))
+    navegador: Mapped[str | None] = mapped_column(String(300))
+    origem: Mapped[str] = mapped_column(String(10), default="sistema")  # cadastro | sistema
+    aceito_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)

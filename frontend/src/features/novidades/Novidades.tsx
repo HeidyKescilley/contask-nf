@@ -1,6 +1,6 @@
 import * as D from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Bot, Check, FileText, KeyRound, MessagesSquare, Plug, Sparkles, X } from "lucide-react";
+import { ArrowRight, ArrowUpFromLine, Bot, Calculator, Check, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, KeyRound, MessagesSquare, Plug, Scale, Search, Sparkles, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { cn, gravarLocal, lerLocal } from "@/lib/utils";
  * Novidades: janela que apresenta as funções novas (abre sozinha uma vez por versão e pelo botão Novidades).
  * Os exemplos são animações com dados fictícios, nunca dados de cliente.
  */
-export const VERSAO_NOVIDADES = "2026-12-assistente-mcp-3";
+export const VERSAO_NOVIDADES = "2026-12-consulta-tributaria";
 const CHAVE_VISTO = "contask-novidades-visto";
 const EVENTO_ABRIR = "contask:novidades";
 export const EVENTO_ABRIR_ASSISTENTE = "contask:abrir-assistente";
@@ -57,35 +57,47 @@ export function JanelaNovidades() {
   );
 }
 
+interface Pagina {
+  id: string;
+  quando: string;
+  titulo: string;
+  descricao: string;
+  conteudo: ReactNode;
+  rodape?: string;
+}
+
 function Conteudo({ fechar }: { fechar: () => void }) {
   const navegar = useNavigate();
   const perfil = useQuery({ queryKey: ["perfil-assistente"], queryFn: () => api<PerfilIA>("/api/perfil/assistente"), retry: false, staleTime: 60_000 });
   const chat = perfil.data?.chat, mcp = perfil.data?.mcp;
   const ir = (rota: string) => { fechar(); navegar(rota); };
   const abrirAssistente = () => { fechar(); window.setTimeout(() => window.dispatchEvent(new Event(EVENTO_ABRIR_ASSISTENTE)), 50); };
+  const [pagina, setPagina] = useState(0);
 
-  return (
-    <>
-      <div className="relative shrink-0 overflow-hidden border-b border-borda px-5 pb-5 pt-5 sm:px-8 sm:pt-7">
-        <div aria-hidden className="pointer-events-none absolute -right-24 -top-28 size-72 rounded-full bg-destaque opacity-[0.13] blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute -left-16 top-10 size-52 rounded-full bg-[var(--conta-empresa)] opacity-[0.10] blur-3xl" />
-        <div className="relative flex items-start gap-3">
-          <div className="min-w-0 flex-1">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-destaque-suave px-2.5 py-1 text-xs font-medium text-destaque">
-              <Sparkles className="size-3.5" aria-hidden /> Novidades · dezembro de 2026
-            </span>
-            <D.Title className="mt-3 text-balance text-2xl font-semibold tracking-tight sm:text-[28px]">Emita notas fiscais conversando</D.Title>
-            <p className="mt-1.5 max-w-xl text-sm text-texto-2">
-              Dois jeitos novos de usar o Contask NF: o assistente aqui dentro e a conexão MCP com o assistente de IA que você já usa.
-            </p>
-          </div>
-          <D.Close className="-mr-2 -mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-texto-2 transition-colors duration-150 hover:bg-superficie-2 hover:text-texto" aria-label="Fechar">
-            <X className="size-4" />
-          </D.Close>
+  // Mais nova primeiro. Os exemplos usam dados fictícios.
+  const paginas: Pagina[] = [
+    {
+      id: "consulta", quando: "dezembro de 2026", titulo: "Consulta tributária",
+      descricao: "Digite o serviço, o item da LC 116 ou a NBS e veja os códigos da reforma e as retenções, com a base legal.",
+      rodape: "A consulta é uma orientação e não substitui a análise do seu contador.",
+      conteudo: (
+        <div className="grid gap-px bg-borda md:grid-cols-2">
+          <Bloco icone={<Calculator className="size-4" />} selo="Reforma: IBS e CBS" titulo="Todos os códigos de um serviço"
+            texto="Item da LC 116, NBS, indicador da operação (cIndOp), cClassTrib e CST, com a redução e as alíquotas de hoje e do ano que vem. A base vem da calculadora oficial da Receita."
+            exemplo={<ExemploReforma />}
+            acao={<Button variante="primario" onClick={() => ir("/consulta")}>Abrir a consulta <ArrowRight /></Button>} />
+          <Bloco icone={<Scale className="size-4" />} selo="Retenções" titulo="O que reter e quanto"
+            texto="IRRF, PIS, COFINS, CSLL, INSS e ISS do serviço, com o motivo e a lei. Informe o valor para ver o total retido e o líquido; marque se o prestador é do Simples."
+            exemplo={<ExemploRetencoes />}
+            acao={<Button onClick={() => ir("/consulta?aba=retencoes")}>Consultar retenções</Button>} />
         </div>
-      </div>
-
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      ),
+    },
+    {
+      id: "assistente", quando: "dezembro de 2026", titulo: "Emita notas fiscais conversando",
+      descricao: "Dois jeitos novos de usar o Contask NF: o assistente aqui dentro e a conexão MCP com o assistente de IA que você já usa.",
+      rodape: "Criado para emitir e cancelar notas, configurar empresas e tirar dúvidas básicas. Não substitui a consulta ao seu contador.",
+      conteudo: (
         <div className="grid gap-px bg-borda md:grid-cols-2">
           <Bloco icone={<MessagesSquare className="size-4" />} selo="Assistente de IA" titulo="Peça a nota em português"
             texto="Peça do seu jeito, como pediria a uma pessoa. O assistente monta a nota, mostra o resumo e só emite depois que você confirma. Também cancela, consulta, explica rejeições e configura empresas para emitir."
@@ -100,13 +112,157 @@ function Conteudo({ fechar }: { fechar: () => void }) {
               ? <Button onClick={() => ir("/perfil?aba=assistente")}><KeyRound /> Criar meu token</Button>
               : <Indisponivel motivo={mcp?.motivo} carregando={perfil.isLoading} />} />
         </div>
+      ),
+    },
+    {
+      id: "emissor", quando: "novembro e dezembro de 2026", titulo: "Emissor mais rápido",
+      descricao: "Emissão em lote por planilha e as notas emitidas aparecendo na hora em Serviços Prestados.",
+      conteudo: (
+        <div className="grid gap-px bg-borda md:grid-cols-2">
+          <Bloco icone={<FileSpreadsheet className="size-4" />} selo="Emissão em lote" titulo="Várias notas de uma vez"
+            texto="Baixe o modelo, preencha uma nota por linha e envie. O sistema confere cada linha antes de emitir, completa o tomador pessoa jurídica pelo CNPJ e o endereço pelo CEP."
+            exemplo={<ExemploLote />}
+            acao={<Button onClick={() => ir("/emissor/lote")}>Emitir em lote</Button>} />
+          <Bloco icone={<ArrowUpFromLine className="size-4" />} selo="Serviços Prestados" titulo="Nota emitida já entra nos prestados"
+            texto="A nota emitida pelo Contask NF aparece na hora em Serviços Prestados e entra nas exportações. As listas filtram pela data de competência, com a opção de usar a data de emissão."
+            exemplo={<ExemploPrestados />}
+            acao={<Button onClick={() => ir("/prestados")}>Ver Serviços Prestados</Button>} />
+        </div>
+      ),
+    },
+  ];
+  const p = paginas[pagina];
+  const total = paginas.length;
+
+  return (
+    <>
+      <div className="relative shrink-0 overflow-hidden border-b border-borda px-5 pb-5 pt-5 sm:px-8 sm:pt-7">
+        <div aria-hidden className="pointer-events-none absolute -right-24 -top-28 size-72 rounded-full bg-destaque opacity-[0.13] blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -left-16 top-10 size-52 rounded-full bg-[var(--conta-empresa)] opacity-[0.10] blur-3xl" />
+        <div className="relative flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-destaque-suave px-2.5 py-1 text-xs font-medium text-destaque">
+              <Sparkles className="size-3.5" aria-hidden /> {pagina === 0 ? "Novidade" : "Novidades"} · {p.quando}
+            </span>
+            <D.Title className="mt-3 text-balance text-2xl font-semibold tracking-tight sm:text-[28px]">{p.titulo}</D.Title>
+            <p className="mt-1.5 max-w-xl text-sm text-texto-2">{p.descricao}</p>
+          </div>
+          <D.Close className="-mr-2 -mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-texto-2 transition-colors duration-150 hover:bg-superficie-2 hover:text-texto" aria-label="Fechar">
+            <X className="size-4" />
+          </D.Close>
+        </div>
       </div>
 
+      <div className="min-h-0 flex-1 overflow-y-auto" key={p.id}>{p.conteudo}</div>
+
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-borda px-5 py-3 sm:px-8">
-        <p className="text-xs text-texto-2">Criado para emitir e cancelar notas, configurar empresas e tirar dúvidas básicas. Não substitui a consulta ao seu contador.</p>
+        <nav aria-label="Páginas das novidades" className="flex items-center gap-1">
+          <Button variante="fantasma" tamanho="icone" aria-label="Novidade mais nova" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}><ChevronLeft /></Button>
+          <div className="flex items-center gap-1.5 px-1">
+            {paginas.map((x, i) => (
+              <button key={x.id} type="button" onClick={() => setPagina(i)} aria-label={`${x.titulo} (${i + 1} de ${total})`} aria-current={i === pagina ? "page" : undefined}
+                className={cn("h-2 rounded-full transition-all duration-200", i === pagina ? "w-5 bg-destaque" : "w-2 bg-borda-forte hover:bg-texto-2")} />
+            ))}
+          </div>
+          <Button variante="fantasma" tamanho="icone" aria-label="Novidade anterior" disabled={pagina === total - 1} onClick={() => setPagina(pagina + 1)}><ChevronRight /></Button>
+          <span className="ml-1 font-num text-xs text-texto-2">{pagina + 1} de {total}</span>
+        </nav>
+        {p.rodape && <p className="order-last w-full text-xs text-texto-2 sm:order-none sm:w-auto sm:flex-1 sm:px-3">{p.rodape}</p>}
         <Button variante="fantasma" tamanho="pequeno" onClick={fechar}>Agora não</Button>
       </div>
     </>
+  );
+}
+
+/** Exemplo da consulta da reforma (dados ilustrativos do item 17.19). */
+function ExemploReforma() {
+  const p = usePasso(3);
+  return (
+    <div className="flex h-[330px] flex-col gap-2 overflow-hidden rounded-xl bg-superficie-2 p-3" role="img"
+      aria-label="Exemplo: a busca por contabilidade mostra o item 17.19, a NBS, o cClassTrib 200052 com redução de 30% e as alíquotas.">
+      <div className="flex items-center gap-2 rounded-lg bg-superficie px-3 py-2 text-[13px] ring-1 ring-borda">
+        <Search className="size-3.5 text-texto-2" aria-hidden /> contabilidade
+      </div>
+      <div className={cn("rounded-lg bg-superficie p-3 text-xs ring-1 ring-borda", aparece(p >= 1))}>
+        <p className="text-[13px] font-semibold">17.19 · Contabilidade</p>
+        <p className="mt-0.5 text-texto-2">Código nacional 17.19.01 · NBS 1.1302.21.00 · cIndOp 100301</p>
+      </div>
+      <div className={cn("rounded-lg bg-superficie p-3 text-xs ring-1 ring-borda", aparece(p >= 2))}>
+        <div className="flex items-baseline justify-between"><b className="font-num text-[13px]">200052</b><span className="text-texto-2">CST 200 · redução de 30%</span></div>
+        <p className="mt-0.5 text-texto-2">Profissões intelectuais</p>
+        <dl className={cn("mt-2 grid grid-cols-2 gap-2 font-num", aparece(p >= 3))}>
+          <div className="rounded-md bg-superficie-2 px-2 py-1.5"><dt className="text-texto-2">2026</dt><dd className="font-semibold">0,7%</dd></div>
+          <div className="rounded-md bg-superficie-2 px-2 py-1.5"><dt className="text-texto-2">2027 (projeção)</dt><dd className="font-semibold">7,91%</dd></div>
+        </dl>
+      </div>
+    </div>
+  );
+}
+
+/** Exemplo da consulta de retenções (serviço de limpeza, R$ 10.000,00). */
+function ExemploRetencoes() {
+  const p = usePasso(4, 900);
+  const linhas: [string, string, string, boolean][] = [
+    ["IRRF", "1%", "R$ 100,00", true], ["PIS/COFINS/CSLL", "4,65%", "R$ 465,00", true],
+    ["INSS", "11%", "depende", false], ["ISS", "tomador retém", "", true],
+  ];
+  return (
+    <div className="flex h-[330px] flex-col gap-2 overflow-hidden rounded-xl bg-superficie-2 p-3" role="img"
+      aria-label="Exemplo: limpeza de R$ 10.000,00 retém IRRF de 1%, PIS, COFINS e CSLL de 4,65%, INSS depende da cessão de mão de obra e o ISS fica com o tomador.">
+      <div className="flex items-center justify-between rounded-lg bg-superficie px-3 py-2 text-[13px] ring-1 ring-borda">
+        <span>Limpeza e conservação</span><span className="font-num text-texto-2">R$ 10.000,00</span>
+      </div>
+      <ul className="space-y-1.5">
+        {linhas.map(([t, a, v, sim], i) => (
+          <li key={t} className={cn("flex items-center gap-2 rounded-lg bg-superficie px-3 py-2 text-xs ring-1 ring-borda", aparece(p >= Math.min(i + 1, 4)))}>
+            <span className={cn("inline-flex h-5 items-center rounded px-1.5 text-[11px] font-medium", sim ? "bg-autorizada-suave text-autorizada" : "bg-rejeitada-suave text-rejeitada")}>{sim ? "Retém" : "Depende"}</span>
+            <span className="font-medium">{t}</span>
+            <span className="ml-auto font-num text-texto-2">{a}</span>
+            {v && <span className="w-20 text-right font-num">{v}</span>}
+          </li>
+        ))}
+      </ul>
+      <p className={cn("mt-auto rounded-lg bg-superficie px-3 py-2 text-xs ring-1 ring-borda", aparece(p >= 4))}>
+        Líquido a receber: <b className="font-num">R$ 9.435,00</b>
+      </p>
+    </div>
+  );
+}
+
+/** Exemplo da emissão em lote. */
+function ExemploLote() {
+  const p = usePasso(3);
+  const linhas = [["Padaria Exemplo", "R$ 2.500,00"], ["Mercado Modelo", "R$ 1.200,00"], ["Oficina Teste", "R$ 890,00"]];
+  return (
+    <div className="flex h-[260px] flex-col gap-1.5 overflow-hidden rounded-xl bg-superficie-2 p-3" role="img"
+      aria-label="Exemplo: planilha com três notas conferidas e emitidas.">
+      {linhas.map(([t, v], i) => (
+        <div key={t} className="flex items-center gap-2 rounded-lg bg-superficie px-3 py-2 text-xs ring-1 ring-borda">
+          <span className="font-num text-texto-2">{i + 2}</span><span className="font-medium">{t}</span>
+          <span className="ml-auto font-num">{v}</span>
+          <span className={cn("transition-opacity duration-300", p > i ? "opacity-100" : "opacity-0")}><Check className="size-3.5 text-[var(--autorizada)]" aria-hidden /></span>
+        </div>
+      ))}
+      <p className={cn("mt-auto text-xs text-texto-2", aparece(p >= 3))}>3 notas conferidas e emitidas.</p>
+    </div>
+  );
+}
+
+/** Exemplo da nota emitida já nos prestados. */
+function ExemploPrestados() {
+  return (
+    <div className="flex h-[260px] flex-col gap-1.5 overflow-hidden rounded-xl bg-superficie-2 p-3" role="img"
+      aria-label="Exemplo: a nota 128, emitida no Contask, aparece na lista de Serviços Prestados filtrada por competência.">
+      <div className="rounded-lg bg-superficie px-3 py-2 text-xs text-texto-2 ring-1 ring-borda">Competência: dezembro de 2026</div>
+      <div className="flex items-center gap-2 rounded-lg bg-superficie px-3 py-2 text-xs ring-1 ring-borda">
+        <span className="font-num font-medium">Nº 128</span><span>Padaria Exemplo</span>
+        <span className="ml-auto inline-flex h-5 items-center rounded bg-destaque-suave px-1.5 text-[11px] font-medium text-destaque">Emitida no Contask</span>
+      </div>
+      <div className="flex items-center gap-2 rounded-lg bg-superficie px-3 py-2 text-xs ring-1 ring-borda">
+        <span className="font-num font-medium">Nº 127</span><span>Mercado Modelo</span>
+        <span className="ml-auto font-num">R$ 1.200,00</span>
+      </div>
+    </div>
   );
 }
 

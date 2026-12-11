@@ -4,6 +4,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Esqueleto } from "@/components/estados";
 import { Button } from "@/components/ui/button";
+import { AceiteNoCadastro, useTermosVigentes } from "@/features/termos/Termos";
 import { Aviso, Campo, Input } from "@/components/ui/campos";
 import { api } from "@/lib/api";
 import { type TipoConta, type Usuario, useSessao } from "@/lib/sessao";
@@ -172,13 +173,18 @@ export function Cadastrar() {
   const [confirma, setConfirma] = useState("");
   const [convite, setConvite] = useState("");
   const [tipo, setTipo] = useState<TipoConta>(usePerfil());
+  const termos = useTermosVigentes();
+  const [aceite, setAceite] = useState(false);
   useCorDaConta(tipo);
   const pedeConvite = sessao.data?.cadastro === "convite";
   const diasTeste = sessao.data?.teste_dias ?? 0;
   const diferentes = confirma.length > 0 && confirma !== senha;
   const cadastrar = useMutation({
     mutationFn: () => api<{ usuario: Usuario }>("/api/auth/cadastrar", {
-      method: "POST", body: JSON.stringify({ nome, email, senha, convite: pedeConvite ? convite : null, tipo }),
+      method: "POST", body: JSON.stringify({
+        nome, email, senha, convite: pedeConvite ? convite : null, tipo,
+        aceite_termos: termos.data && aceite ? termos.data.numero : null,
+      }),
     }),
     onSuccess: async () => {
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "sessao" });
@@ -250,8 +256,10 @@ export function Cadastrar() {
           {(p) => <Input {...p} type="password" value={confirma} onChange={(e) => setConfirma(e.target.value)}
             autoComplete="new-password" required />}
         </Campo>
+        {termos.data && <AceiteNoCadastro versao={termos.data} aceito={aceite} mudar={setAceite} />}
         <Button type="submit" variante="primario" className="w-full"
-          disabled={cadastrar.isPending || !nome.trim() || !email || !senha || !confirma || diferentes || (pedeConvite && !convite.trim())}>
+          disabled={cadastrar.isPending || !nome.trim() || !email || !senha || !confirma || diferentes
+            || (pedeConvite && !convite.trim()) || termos.isLoading || (!!termos.data && !aceite)}>
           {cadastrar.isPending ? <Loader2 className="animate-spin" /> : <ShieldCheck />} {tipo === "empresa" ? "Criar conta da empresa" : "Criar escritório"}
         </Button>
         <p className="text-center text-sm text-texto-2">

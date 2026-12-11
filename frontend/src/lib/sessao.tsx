@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { EstadoErro, Esqueleto } from "@/components/estados";
 import { api } from "./api";
+import { AceiteTermos } from "@/features/termos/Termos";
 import { useCorDaConta } from "./tema";
 
 export interface Usuario {
@@ -22,6 +23,8 @@ export interface Sessao {
   escritorio: { id: number; nome: string; tipo: TipoConta } | null;
   tem_contabilidade: boolean;
   empresas: number;
+  /** versão vigente dos Termos de Uso ainda não aceita por este usuário: o sistema fica travado até aceitar */
+  termos_pendentes?: boolean;
   /** só sem login: aberto (local) | convite | fechado (servidor: contas criadas pelo suporte) */
   cadastro?: "aberto" | "convite" | "fechado";
   /** só sem login: dias de teste grátis de quem se cadastra pela tela (0 = conta já ativa) */
@@ -107,5 +110,6 @@ export function Protegido({ children }: { children: ReactNode }) {
     );
   if (!data?.usuario) return <Navigate to="/entrar" replace state={{ voltar: local.pathname + local.search }} />;
   if (data.usuario.trocar_senha) return <Navigate to="/trocar-senha" replace />;
+  if (data.termos_pendentes) return <AceiteTermos />;
   return <>{children}</>;
 }

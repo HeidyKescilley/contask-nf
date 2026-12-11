@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core import autenticacao as auth
+from app.core import termos
 from app.core.config import config
 from app.core.db import sessao
 from app.models import Empresa, Escritorio
@@ -26,6 +27,8 @@ class Cadastro(BaseModel):
     convite: str | None = None
     # contador (escritório de contabilidade) | empresa (a própria empresa, um CNPJ só)
     tipo: str = "contador"
+    # número da versão dos termos lida e aceita na tela (obrigatório quando há versão publicada)
+    aceite_termos: int | None = None
 
 
 class TrocaSenha(BaseModel):
@@ -55,6 +58,7 @@ def _eu(db: Session, u) -> dict:
         "escritorio": {"id": esc.id, "nome": esc.nome, "tipo": esc.tipo} if esc else None,
         "tem_contabilidade": tem is not None,
         "empresas": empresas,
+        "termos_pendentes": termos.pendente(db, u),
     }
 
 
@@ -83,6 +87,9 @@ def cadastrar(dados: Cadastro, request: Request, response: Response, db: Session
     ip = f"cadastro:{ip_cliente(request)}"
     if limitador_cadastro.bloqueado(ip):
         raise HTTPException(429, "Muitos cadastros feitos daqui na última hora. Tente de novo mais tarde.")
+    vig = termos.vigente(db)
+    if vig is not None and dados.aceite_termos != vig.numero:
+        raise HTTPException(400, "Para criar a conta, leia e aceite os Termos de Uso e o Contrato.")
     convite = None
     if modo == "convite":
         convite = convites.valido(db, dados.convite or "")
@@ -95,6 +102,8 @@ def cadastrar(dados: Cadastro, request: Request, response: Response, db: Session
         if config().cadastro_teste_dias > 0:
             from app.core.escritorios import iniciar_teste
             iniciar_teste(db.get(Escritorio, u.escritorio_id), config().cadastro_teste_dias)
+        if vig is not None:
+            termos.aceitar(db, u, vig, ip_cliente(request), request.headers.get("user-agent"), origem="cadastro")
         db.commit()
         limitador_cadastro.falhou(ip)  # conta o cadastro feito
         u, token = auth.entrar(db, dados.email, dados.senha, ip_cliente(request))

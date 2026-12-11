@@ -54,6 +54,8 @@ const EnvioMensalXmls = tela(() => import("@/features/desenvolvedor/Desenvolvedo
 const InicioDesenvolvedor = tela(() => import("@/features/desenvolvedor/Desenvolvedor"), "InicioDesenvolvedor");
 const PadroesApi = tela(() => import("@/features/desenvolvedor/Desenvolvedor"), "PadroesApi");
 const RegistroChamadas = tela(() => import("@/features/desenvolvedor/Desenvolvedor"), "RegistroChamadas");
+const PaginaTermos = tela(() => import("@/features/termos/Termos"), "PaginaTermos");
+const TermosAdmin = tela(() => import("@/features/admin/Termos"), "TermosAdmin");
 const PortalDesenvolvedor = tela(() => import("@/features/desenvolvedor/Documentacao"), "PortalDesenvolvedor");
 
 const consultas = new QueryClient({
@@ -64,6 +66,7 @@ const rotas = createBrowserRouter([
   { path: "entrar", element: <Entrar /> },
   { path: "desenvolvedores", element: <PortalDesenvolvedor /> },
   { path: "cadastrar", element: <Cadastrar /> },
+  { path: "termos", element: <PaginaTermos /> },
   { path: "trocar-senha", element: <TrocarSenha /> },
   // Administração: ambiente separado do sistema, com login, sessão e menu próprios
   { path: "admin/entrar", element: <EntrarAdmin /> },
@@ -80,6 +83,7 @@ const rotas = createBrowserRouter([
       { path: "assistente", element: <AssistenteIA /> },
       { path: "monitoramento", element: <Monitoramento /> },
       { path: "administradores", element: <Administradores /> },
+      { path: "termos", element: <TermosAdmin /> },
       { path: "*", element: <NaoEncontrada /> },
     ],
   },

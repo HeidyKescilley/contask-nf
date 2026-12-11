@@ -40,7 +40,7 @@
       "url": "https://contasknf.com.br/",
       "description": "Download automático das NFS-e dos clientes de escritórios contábeis pelo Ambiente Nacional (ADN) e emissor de NFS-e.",
       "publisher": {"@id": "https://contasknf.com.br/#org"},
-      "offers": {"@type": "Offer", "price": "79.90", "priceCurrency": "BRL"}
+      "offers": {"@type": "AggregateOffer", "lowPrice": "59.90", "highPrice": "99.90", "priceCurrency": "BRL", "offerCount": 3}
     }
   ]
 }
@@ -57,7 +57,7 @@
   :root {
     --fundo: #f6f7f7; --superficie: #ffffff; --superficie-2: #eef0f0; --borda: #e3e6e6; --borda-forte: #cdd3d3;
     --texto: #15191a; --texto-2: #5f6a6c; --destaque: #1d4ed8; --destaque-forte: #1e40af; --destaque-texto: #ffffff;
-    --destaque-suave: #e8eefc; --ok: #15803d; --ok-suave: #e6f4ea; --erro: #b91c1c; --erro-suave: #fbe9e9;
+    --destaque-suave: #e8eefc; --ok: #166534; --ok-suave: #e6f4ea; --erro: #b91c1c; --erro-suave: #fbe9e9;
     --alerta: #b45309; --alerta-suave: #fbf0e1; --sombra: 0 24px 60px -30px rgb(14 40 48 / 0.35);
   }
   *, *::before, *::after { box-sizing: border-box; }
@@ -98,6 +98,7 @@
   .botao.secundario { background: var(--superficie); border-color: var(--borda-forte); }
   .botao.secundario:hover { background: var(--superficie-2); }
   .botao.pequeno { height: 38px; padding: 0 14px; font-size: 14px; border-radius: 10px; }
+  @media (max-width: 360px) { .acoes-topo { gap: 6px; } .botao.pequeno { padding: 0 10px; font-size: 13px; } .marca { font-size: 15px; gap: 7px; } .marca svg { width: 24px; height: 24px; } }
 
   /* Hero */
   .hero { padding: 72px 0 40px; }
@@ -195,6 +196,26 @@
   .plano li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; font-size: 15px; }
   .plano li svg { width: 18px; height: 18px; color: var(--ok); margin-top: 3px; }
   .plano .botao { width: 100%; }
+  /* Planos: abas Contador/BPO e Empresa, três cartões em cada */
+  .planos-abas { display: flex; width: max-content; max-width: 100%; margin: 0 auto 28px; padding: 4px; gap: 4px; border-radius: 999px;
+    background: var(--superficie-2); border: 1px solid var(--borda); }
+  .planos-abas button { font: inherit; font-size: 15px; font-weight: 500; border: 0; border-radius: 999px; padding: 9px 20px; cursor: pointer;
+    background: transparent; color: var(--texto-2); }
+  .planos-abas button[aria-selected="true"] { background: var(--superficie); color: var(--texto); box-shadow: 0 1px 3px rgb(14 40 48 / 0.14); }
+  .planos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+  .planos[hidden] { display: none; }
+  .planos .plano { display: flex; flex-direction: column; border: 1px solid var(--borda); box-shadow: none; padding: 28px; }
+  .planos .plano.destaque { border: 2px solid var(--destaque); box-shadow: var(--sombra); }
+  .planos .plano .nome { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--texto); font-size: 17px; }
+  .plano-selo { font-size: 12px; font-weight: 600; color: var(--destaque); background: var(--destaque-suave); padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+  .planos .valor strong { font-size: 44px; }
+  .planos .plano ul { flex: 1; margin: 18px 0 24px; }
+  .planos .plano li { font-size: 14.5px; }
+  .planos .plano li.sem { color: var(--texto-2); }
+  .planos .plano li.sem svg { color: var(--borda-forte); }
+  .planos-nota { text-align: center; color: var(--texto-2); font-size: 15px; margin: 24px 0 0; }
+  .planos-nota a { color: var(--destaque); }
+  @media (max-width: 900px) { .planos { grid-template-columns: 1fr; max-width: 440px; margin: 0 auto; } }
   .conta { font-size: 15px; color: var(--texto-2); }
   .conta p { margin: 0 0 14px; }
   .conta .destaque-num { color: var(--texto); font-weight: 600; }
@@ -304,7 +325,7 @@
         <ul class="garantias">
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> 30 dias grátis, tudo liberado</li>
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> Sem instalar nada</li>
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Empresas ilimitadas</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Sem limite de XML</li>
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> Sem fidelidade</li>
         </ul>
       </div>
@@ -468,36 +489,102 @@
   </section>
 
   <section class="bloco" id="preco" aria-labelledby="t-preco">
-    <div class="container preco-grade">
-      <div>
-        <div class="titulo-secao" style="margin-bottom:24px">
-          <span class="sobre">Preço</span>
-          <h2 id="t-preco">Um plano, sem surpresa</h2>
-          <p>Você paga pelo volume de notas novas, não pelo número de empresas.</p>
-        </div>
-        <div class="conta">
-          <p>Um escritório com <span class="destaque-num">45 clientes</span> de movimento médio recebe por volta de <span class="destaque-num">3.000 XMLs</span> (notas e eventos) por mês.</p>
-          <p>Todo o histórico de cada empresa é baixado no início <span class="destaque-num">sem contar no limite</span>.</p>
-          <p>O sistema avisa quando chegar a 80% do limite. Se o seu escritório precisar de mais, é só falar com a gente.</p>
-        </div>
+    <div class="container">
+      <div class="titulo-secao">
+        <span class="sobre">Preço</span>
+        <h2 id="t-preco">Planos por número de CNPJs, sem limite de XML</h2>
+        <p>Todos com 30 dias grátis, sem cartão de crédito e sem fidelidade.</p>
       </div>
-      <div class="plano">
-        <div class="nome">Plano Escritório</div>
-        <div class="valor"><strong>R$&nbsp;79,90</strong><span>/mês</span></div>
-        <p class="obs">30 dias grátis com tudo liberado, sem cartão de crédito. Sem fidelidade: cancele quando quiser.</p>
-        <ul>
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Até 3.000 XMLs novos por mês</li>
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Empresas ilimitadas</li>
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Histórico completo de cada empresa, sem custo extra</li>
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Usuários ilimitados da equipe</li>
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg> DANFSe, exportação ZIP e relatórios</li>
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Emissor de NFS-e com notas recorrentes</li>
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Backup diário e suporte por WhatsApp</li>
-        </ul>
-        <a class="botao primario" href="/30-dias-gratis/#teste">
-          Começar os 30 dias grátis <svg aria-hidden="true"><use href="#i-seta"/></svg>
-        </a>
+      <div class="planos-abas" role="tablist" aria-label="Tipo de conta"><button type="button" role="tab" id="aba-contador" aria-controls="planos-contador" aria-selected="true" data-grupo="contador">Contador/BPO</button><button type="button" role="tab" id="aba-empresa" aria-controls="planos-empresa" aria-selected="false" data-grupo="empresa">Empresa</button></div>
+      <div class="planos" id="planos-contador" role="tabpanel" aria-labelledby="aba-contador">
+        <article class="plano" aria-label="Plano Contador Basic">
+          <div class="nome">Contador Basic</div>
+          <div class="valor"><strong>R$&nbsp;59,90</strong><span>/mês</span></div>
+          <ul>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> <b>Até 20 CNPJs</b></li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Emissor de NFS-e com notas recorrentes e emissão em lote</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Notas emitidas e recebidas buscadas sozinhas, sem limite de XML</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> DANFSe, exportação ZIP e relatórios</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Consulta tributária: reforma (IBS/CBS) e retenções</li>
+            <li class="sem"><svg aria-hidden="true"><use href="#i-x"/></svg> Assistente de IA e conexão MCP</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Usuários ilimitados e suporte pelo WhatsApp</li>
+          </ul>
+          <a class="botao secundario" href="/30-dias-gratis/#teste">Testar 30 dias grátis</a>
+        </article>
+        <article class="plano destaque" aria-label="Plano Contador Plus">
+          <div class="nome">Contador Plus<span class="plano-selo">Mais escolhido</span></div>
+          <div class="valor"><strong>R$&nbsp;79,90</strong><span>/mês</span></div>
+          <ul>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> <b>Até 50 CNPJs</b></li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Emissor de NFS-e com notas recorrentes e emissão em lote</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Notas emitidas e recebidas buscadas sozinhas, sem limite de XML</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> DANFSe, exportação ZIP e relatórios</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Consulta tributária: reforma (IBS/CBS) e retenções</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Assistente de IA e conexão MCP</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Usuários ilimitados e suporte pelo WhatsApp</li>
+          </ul>
+          <a class="botao primario" href="/30-dias-gratis/#teste">Testar 30 dias grátis</a>
+        </article>
+        <article class="plano" aria-label="Plano Contador Pro">
+          <div class="nome">Contador Pro</div>
+          <div class="valor"><strong>R$&nbsp;99,90</strong><span>/mês</span></div>
+          <ul>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> <b>Até 150 CNPJs</b></li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Emissor de NFS-e com notas recorrentes e emissão em lote</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Notas emitidas e recebidas buscadas sozinhas, sem limite de XML</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> DANFSe, exportação ZIP e relatórios</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Consulta tributária: reforma (IBS/CBS) e retenções</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Assistente de IA e conexão MCP</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Usuários ilimitados e suporte pelo WhatsApp</li>
+          </ul>
+          <a class="botao secundario" href="/30-dias-gratis/#teste">Testar 30 dias grátis</a>
+        </article>
       </div>
+      <div class="planos" id="planos-empresa" role="tabpanel" aria-labelledby="aba-empresa" hidden>
+        <article class="plano" aria-label="Plano Empresa Individual">
+          <div class="nome">Empresa Individual</div>
+          <div class="valor"><strong>R$&nbsp;29,90</strong><span>/mês</span></div>
+          <ul>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> <b>1 CNPJ</b></li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Emissor de NFS-e com notas recorrentes e emissão em lote</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Notas emitidas e recebidas buscadas sozinhas, sem limite de XML</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> DANFSe, exportação ZIP e relatórios</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Consulta tributária: reforma (IBS/CBS) e retenções</li>
+            <li class="sem"><svg aria-hidden="true"><use href="#i-x"/></svg> Assistente de IA e conexão MCP</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Usuários ilimitados e suporte pelo WhatsApp</li>
+          </ul>
+          <a class="botao secundario" href="/30-dias-gratis/?perfil=empresa#teste">Testar 30 dias grátis</a>
+        </article>
+        <article class="plano destaque" aria-label="Plano Empresa Plus">
+          <div class="nome">Empresa Plus<span class="plano-selo">Mais escolhido</span></div>
+          <div class="valor"><strong>R$&nbsp;49,90</strong><span>/mês</span></div>
+          <ul>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> <b>Até 3 CNPJs</b></li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Emissor de NFS-e com notas recorrentes e emissão em lote</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Notas emitidas e recebidas buscadas sozinhas, sem limite de XML</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> DANFSe, exportação ZIP e relatórios</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Consulta tributária: reforma (IBS/CBS) e retenções</li>
+            <li class="sem"><svg aria-hidden="true"><use href="#i-x"/></svg> Assistente de IA e conexão MCP</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Usuários ilimitados e suporte pelo WhatsApp</li>
+          </ul>
+          <a class="botao primario" href="/30-dias-gratis/?perfil=empresa#teste">Testar 30 dias grátis</a>
+        </article>
+        <article class="plano" aria-label="Plano Empresa Pro">
+          <div class="nome">Empresa Pro</div>
+          <div class="valor"><strong>R$&nbsp;64,90</strong><span>/mês</span></div>
+          <ul>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> <b>Até 5 CNPJs</b></li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Emissor de NFS-e com notas recorrentes e emissão em lote</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Notas emitidas e recebidas buscadas sozinhas, sem limite de XML</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> DANFSe, exportação ZIP e relatórios</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Consulta tributária: reforma (IBS/CBS) e retenções</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Assistente de IA e conexão MCP</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Usuários ilimitados e suporte pelo WhatsApp</li>
+          </ul>
+          <a class="botao secundario" href="/30-dias-gratis/?perfil=empresa#teste">Testar 30 dias grátis</a>
+        </article>
+      </div>
+      <p class="planos-nota">Precisa de mais CNPJs? <a href="#" data-whats="Olá! Quero um plano do Contask NF com mais CNPJs.">Fale com a gente</a>.</p>
     </div>
   </section>
 
@@ -525,8 +612,8 @@
           <p>Todas as NFS-e e eventos que estão no Ambiente de Dados Nacional (ADN) da NFS-e para o CNPJ da empresa, tanto as prestadas quanto as tomadas.</p>
         </details>
         <details>
-          <summary>O que acontece se eu passar do limite de XMLs?</summary>
-          <p>O sistema avisa ao chegar em 80%. Ao atingir o limite, as buscas de notas novas param até o mês seguinte, e tudo que já foi baixado continua disponível. Se precisar de mais, ampliamos o seu plano.</p>
+          <summary>Tem limite de XMLs por mês?</summary>
+          <p>Não. Os planos variam pelo número de CNPJs: o sistema baixa todas as notas e eventos de cada empresa, com o histórico completo, sem cobrança por XML. Se o escritório crescer, é só mudar de plano.</p>
         </details>
         <details>
           <summary>O sistema emite notas?</summary>
@@ -580,6 +667,26 @@
 <script>
   // Contato: troque aqui o número de WhatsApp (só dígitos, com 55 e DDD) e o e-mail.
   const CONTATO = { whatsapp: "5561996543664", email: "" };
+
+  // Planos: troca entre Contador/BPO e Empresa (setas do teclado também)
+  (() => {
+    const abas = [...document.querySelectorAll(".planos-abas [role=tab]")];
+    const mostrar = (aba) => abas.forEach((a) => {
+      const sim = a === aba;
+      a.setAttribute("aria-selected", sim);
+      a.tabIndex = sim ? 0 : -1;
+      document.getElementById(a.getAttribute("aria-controls")).hidden = !sim;
+    });
+    abas.forEach((a, i) => {
+      a.tabIndex = a.getAttribute("aria-selected") === "true" ? 0 : -1;
+      a.addEventListener("click", () => mostrar(a));
+      a.addEventListener("keydown", (e) => {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        const prox = abas[(i + (e.key === "ArrowRight" ? 1 : abas.length - 1)) % abas.length];
+        mostrar(prox); prox.focus();
+      });
+    });
+  })();
 
   document.getElementById("ano").textContent = new Date().getFullYear();
   document.querySelectorAll("[data-whats]").forEach((a) => {

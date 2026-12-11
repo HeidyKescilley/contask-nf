@@ -5,7 +5,8 @@
   vendas (CONTASK_SITE_URL) só alcança as rotas do formulário de teste grátis (ROTAS_SITE).
 - Sec-Fetch-Site cross-site em requisições que mudam estado também é recusado.
 - Toda rota /api exige sessão válida, exceto as públicas; quem precisa trocar a senha só acessa
-  as rotas de login até trocar.
+  as rotas de login até trocar; quem não aceitou a versão vigente dos termos só acessa o login e o
+  aceite (428, core/termos.py).
 """
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -17,7 +18,7 @@ from app.core.config import config
 METODOS_ESCRITA = {"POST", "PUT", "PATCH", "DELETE"}
 ROTAS_PUBLICAS = {
     "/api/auth/eu", "/api/auth/entrar", "/api/auth/sair", "/api/auth/cadastrar", "/api/ping", "/api/saude",
-    "/api/status-nfse",
+    "/api/status-nfse", "/api/termos/vigente",
     "/api/publico/teste", "/api/publico/black-friday", "/api/publico/visita",
 }
 ROTAS_SITE = {"/api/publico/teste", "/api/publico/black-friday", "/api/publico/visita"}
@@ -53,6 +54,14 @@ def _usuario(token: str | None, area: str = "cliente"):
         if u is not None:
             db.expunge(u)
         return u
+
+
+def _termos_pendentes(u) -> bool:
+    from app.core import termos
+    from app.core.db import nova_sessao
+
+    with nova_sessao() as db:
+        return termos.pendente(db, u)
 
 
 class ProtecaoLocalMiddleware(BaseHTTPMiddleware):
@@ -104,6 +113,11 @@ class ProtecaoLocalMiddleware(BaseHTTPMiddleware):
                 return JSONResponse({"detail": "Entre com seu e-mail e senha."}, status_code=401)
             if u.trocar_senha and caminho not in ROTAS_TROCA_SENHA:
                 return JSONResponse({"detail": "Troque a senha para continuar."}, status_code=403)
+            # Termos novos: até aceitar, só login, senha e a própria tela de aceite
+            if (not caminho.startswith("/api/auth/") and caminho != "/api/termos/aceitar"
+                    and await run_in_threadpool(_termos_pendentes, u)):
+                return JSONResponse({"detail": "Aceite os Termos de Uso para continuar.", "codigo": "termos_pendentes"},
+                                    status_code=428)
             request.state.usuario = u
 
         resposta = await call_next(request)

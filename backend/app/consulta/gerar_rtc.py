@@ -71,6 +71,24 @@ def exportar(db: Path, repo: Path) -> dict:
     for cltr, curto, texto in q("select f.FDCL_CLTR_ID, l.FDLG_TEXTO_CURTO, l.FDLG_TEXTO from FUNDAMENTACAO_CLASSIFICACAO f "
                                 "join FUNDAMENTACAO_LEGAL l on l.FDLG_ID = f.FDCL_FDLG_ID where f.FDCL_FIM_VIGENCIA is null"):
         fundamentos.setdefault(cltr, []).append({"curto": curto, "texto": (texto or "").replace("\\n", "\n").strip()})
+    # Alíquota própria da classificação (ex.: 221001, locação com alíquota sobre a receita bruta)
+    fixas: dict[int, list] = {}
+    for cltr, tbto, valor, ini, fim in q("select AADV_CLTR_ID, AADV_TBTO_ID, AADV_VALOR, AADV_INICIO_VIGENCIA, "
+                                         "AADV_FIM_VIGENCIA from ALIQUOTA_AD_VALOREM where AADV_CLTR_ID is not null"):
+        if tbto in TRIBUTOS:
+            fixas.setdefault(cltr, []).append({"tributo": TRIBUTOS[tbto], "valor": valor, "ini": ini, "fim": fim})
+    # Tratamento (cálculo): a base reduzida aparece na expressão da base de cálculo (ex.: "baseCalculoInformada*0.5")
+    tratamentos: dict[int, dict] = {}
+    for cltr, desc, expr_base in q("select t.TRCL_CLTR_ID, r.TRTR_DESCRICAO, r.TRTR_EXPRESSAO_BASE_CALCULO "
+                                   "from TRATAMENTO_CLASSIFICACAO t join TRATAMENTO_TRIBUTARIO r on r.TRTR_ID = t.TRCL_TRTR_ID "
+                                   "where t.TRCL_FIM_VIGENCIA is null"):
+        fator = None
+        if expr_base and "*" in expr_base:
+            try:
+                fator = float(expr_base.rsplit("*", 1)[1])
+            except ValueError:
+                fator = None
+        tratamentos[cltr] = {"descricao": desc, "fator_base": fator}
     cclass, por_id = {}, {}
     for (cid, cd, desc, sitr_cd, sitr_desc, tipo_aliq, nomencl, ini, fim, cred_cbs, cred_ibs, cred_ant) in q(
             "select t.CLTR_ID, t.CLTR_CD, t.CLTR_DESCRICAO, s.SITR_CD, s.SITR_DESCRICAO, t.CLTR_TIPO_ALIQUOTA, "
@@ -83,7 +101,8 @@ def exportar(db: Path, repo: Path) -> dict:
         cclass[cd] = {"descricao": " ".join(desc.split()), "cst": sitr_cd, "cst_descricao": sitr_desc,
                       "tipo_aliquota": tipo_aliq, "nomenclatura": nomencl, "ini": ini, "fim": fim,
                       "reducao": reducoes.get(cid, {}), "credito_adquirente": bool(cred_cbs or cred_ibs),
-                      "credito_antecedente": cred_ant, "fundamentos": fundamentos.get(cid, [])}
+                      "credito_antecedente": cred_ant, "fundamentos": fundamentos.get(cid, []),
+                      "tratamento": tratamentos.get(cid), "fixas": fixas.get(cid, [])}
 
     correlacao = []
     vistos = set()

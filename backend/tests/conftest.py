@@ -11,8 +11,9 @@ def app_teste(tmp_path, monkeypatch):
     monkeypatch.setenv("CONTASK_FILA_ATIVA", "false")
     monkeypatch.setenv("CONTASK_EMISSOR_PRODUCAO", "false")  # nunca herdar a produção do .env real
     monkeypatch.setenv("CONTASK_LEIAUTE_PRODUCAO", "nt004")
-    from app.core import config as cfgmod, cripto, db
+    from app.core import config as cfgmod, cripto, db, termos
     cfgmod.config.cache_clear()
+    termos.limpar_cache()  # cada teste tem banco novo: a versão vigente dos termos não passa de um para outro
     db.reiniciar_para_testes()
     cripto.definir_chave_para_testes(Fernet.generate_key())
     from app.main import criar_app

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
+import { FileCheck2, FileClock,
   AlertTriangle, BadgeCheck, Ban, Building2, CircleDollarSign, FlaskConical, History, KeyRound, Loader2, Pencil, Play, Plus,
   ShieldCheck, UserPlus, UserRoundCheck, UserRoundX,
 } from "lucide-react";
@@ -30,6 +30,8 @@ export interface UsuarioAdm {
   admin_sistema: boolean;
   criado_em: string;
   ultimo_acesso_em: string | null;
+  /** aceite da versão vigente dos termos; vazio quando nenhuma versão foi publicada */
+  termos?: { versao: number; aceite: { aceito_em: string; ip: string | null; origem: string } | null } | null;
 }
 type Situacao = "teste" | "ativo" | "suspenso";
 type Tipo = "contador" | "empresa";
@@ -181,6 +183,7 @@ function CartaoEscritorio({ e, euId, aoSenha, aoNovoUsuario, aoPlano, aoPagament
             <h2 className="font-medium">{e.nome}</h2>
             <SeloSituacao e={e} />
             <SeloTipoConta tipo={e.tipo} />
+            <SeloTermosEscritorio e={e} />
           </div>
           <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-texto-2">
             <span>{e.tipo === "empresa" ? (e.empresas ? "CNPJ cadastrado" : "CNPJ ainda não cadastrado") : `${e.empresas} empresa(s)`}</span>
@@ -214,6 +217,16 @@ function CartaoEscritorio({ e, euId, aoSenha, aoNovoUsuario, aoPlano, aoPagament
   );
 }
 
+/** Resumo do aceite dos termos no escritório (só usuários ativos do sistema). */
+function SeloTermosEscritorio({ e }: { e: EscritorioAdm }) {
+  const us = e.usuarios.filter((u) => u.ativo && !u.admin_sistema && u.termos);
+  if (!us.length) return null;
+  const aceitos = us.filter((u) => u.termos?.aceite).length;
+  return aceitos === us.length
+    ? <Selo tom="ok" icone={FileCheck2}>Termos aceitos</Selo>
+    : <Selo tom="alerta" icone={FileClock}>Termos: {aceitos} de {us.length} aceitaram</Selo>;
+}
+
 function LinhaUsuario({ u, eu, aoSenha }: { u: UsuarioAdm; eu: boolean; aoSenha: (s: ComSenha) => void }) {
   const qc = useQueryClient();
   const atualizar = () => qc.invalidateQueries({ queryKey: CHAVE });
@@ -235,6 +248,9 @@ function LinhaUsuario({ u, eu, aoSenha }: { u: UsuarioAdm; eu: boolean; aoSenha:
           {u.admin_sistema && <Selo tom="destaque" icone={ShieldCheck}>Admin</Selo>}
           {!u.ativo && <Selo tom="erro" icone={UserRoundX}>Desativado</Selo>}
           {u.ativo && u.trocar_senha && <Selo tom="alerta" icone={KeyRound}>Senha inicial</Selo>}
+          {u.termos && !u.admin_sistema && (u.termos.aceite
+            ? <Selo tom="ok" icone={FileCheck2}>Termos v{u.termos.versao} aceitos em {formatarDataHora(u.termos.aceite.aceito_em)}</Selo>
+            : <Selo tom="alerta" icone={FileClock}>Termos v{u.termos.versao} pendentes</Selo>)}
         </p>
         <p className="text-xs text-texto-2">{u.email} · último acesso: {u.ultimo_acesso_em ? formatarDataHora(u.ultimo_acesso_em) : "nunca"}</p>
       </div>

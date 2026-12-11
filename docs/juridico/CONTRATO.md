@@ -1,7 +1,7 @@
 # Contrato de Prestação de Serviços: Contask NF
 
 > **Rascunho para revisão jurídica.** Os campos entre colchetes precisam ser preenchidos. Versão 1,
-> de 06/12/2026. Os Termos de Uso (TERMOS_DE_USO.md) fazem parte deste contrato.
+> de 06/12/2026; cláusula 9 (IA) incluída em 11/12/2026. Os Termos de Uso (TERMOS_DE_USO.md) fazem parte deste contrato.
 
 **CONTRATADA:** [RAZÃO SOCIAL], CNPJ [00.000.000/0000-00], com sede em [ENDEREÇO].
 
@@ -57,7 +57,7 @@ Licença de uso, por assinatura, do sistema Contask NF, com as funções descrit
 
 ## Cláusula 6: Preço e pagamento
 
-Plano [NOME]: R$ [VALOR] por mês, com [LIMITE] XMLs novos por mês, vencimento todo dia [DIA].
+Plano [NOME]: R$ [VALOR] por mês, com até [LIMITE] CNPJs cadastrados e sem limite de XMLs, vencimento todo dia [DIA].
 O reajuste é anual, pelo [ÍNDICE].
 
 ## Cláusula 7: Vigência e encerramento
@@ -73,7 +73,43 @@ O reajuste é anual, pelo [ÍNDICE].
    (ADN, Sefin Nacional, SEFAZ, prefeituras) nem por bloqueios da SEFAZ causados por outros
    sistemas que consultem os mesmos CNPJs.
 
-## Cláusula 9: Foro
+## Cláusula 9: Inteligência artificial e conteúdo gerado
+
+1. **Natureza auxiliar e opcional.** As funções de inteligência artificial (IA) do sistema são
+   auxiliares, ligadas por opção da CONTRATANTE e podem ser desligadas a qualquer momento, sem
+   prejuízo das demais funções. A CONTRATADA usa modelos de IA de terceiros, que podem ser
+   alterados ou substituídos, sem garantia de disponibilidade contínua de um modelo específico.
+2. **Natureza das respostas.** As respostas geradas por IA são probabilísticas e podem conter
+   imprecisões, omissões ou desatualizações. Não são aconselhamento contábil, fiscal, jurídico ou
+   financeiro e não substituem profissional habilitado. Cabe à CONTRATANTE conferir as respostas
+   antes de usá-las em decisões, comunicações a terceiros ou no cumprimento de obrigações legais,
+   inclusive fiscais e acessórias.
+3. **Revisão humana.** Toda emissão ou cancelamento de nota pedido pela IA só é feito depois da
+   confirmação do usuário. A CONTRATADA não responde por atos da CONTRATANTE baseados em respostas
+   de IA que ela não conferiu.
+4. **Dados e treinamento.** A CONTRATADA não usa conversas, dados das notas ou dados
+   identificáveis da CONTRATANTE para treinar, ajustar ou avaliar modelos de IA, próprios ou de
+   terceiros, nem para atender outros clientes, salvo autorização prévia, específica e por escrito
+   da CONTRATANTE, que pode ser revogada a qualquer momento. Dados anonimizados e estatísticas
+   agregadas podem ser usados para operar, monitorar e melhorar o serviço. Os provedores de IA
+   recebem só os dados necessários para responder a cada pedido e estão listados nos Termos de Uso
+   (seção 7).
+5. **Dados pessoais (LGPD).** A CONTRATANTE é controladora e a CONTRATADA é operadora dos dados
+   pessoais tratados neste contrato (Lei 13.709/2018, arts. 5º, 7º e 46). A CONTRATADA trata os
+   dados só para executar este contrato, adota as medidas de segurança do art. 46, avisa antes de
+   incluir ou trocar provedores de IA e comunica incidentes de segurança em até **[48 horas]** da
+   ciência.
+6. **Propriedade das entradas e saídas.** A CONTRATANTE mantém os direitos sobre os dados que
+   insere no sistema e sobre as respostas geradas para ela, ressalvados os direitos sobre o
+   sistema, os modelos e as licenças de terceiros.
+7. **Usos proibidos.** É vedado usar as funções de IA para decisões automatizadas sensíveis sem
+   revisão humana, para tratar dados sensíveis sem base legal, para ceder o acesso a terceiros ou
+   para treinar modelo concorrente com dados obtidos no sistema. O descumprimento permite suspender
+   a função, depois de aviso.
+8. **Responsabilidade.** O limite da Cláusula 8, item 1, não se aplica à violação de
+   confidencialidade ou de dados pessoais, nem aos casos de dolo ou culpa grave.
+
+## Cláusula 10: Foro
 
 Fica eleito o foro de [CIDADE/UF].
 

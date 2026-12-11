@@ -137,9 +137,11 @@ class Ativo(BaseModel):
 @router.get("/escritorios")
 def listar(db: Session = Depends(sessao), _adm: Usuario = Depends(exigir_admin)):
     n_emp = dict(db.execute(select(Empresa.escritorio_id, func.count()).group_by(Empresa.escritorio_id)).all())
+    from app.api.termos import aceites_dos_usuarios
+    versao, aceites = aceites_dos_usuarios(db)
     usuarios: dict[int, list] = {}
     for u in db.scalars(select(Usuario).order_by(Usuario.email)):
-        usuarios.setdefault(u.escritorio_id, []).append(_usuario_out(u))
+        usuarios.setdefault(u.escritorio_id, []).append(_usuario_out(u) | _termos_out(u, versao, aceites))
     return [_escritorio_out(db, e, n_emp.get(e.id, 0), usuarios.get(e.id, []))
             for e in db.scalars(select(Escritorio).order_by(Escritorio.nome))]
 
@@ -165,9 +167,16 @@ def _escritorio_out(db: Session, e: Escritorio, n_emp: int, usuarios: list) -> d
     }
 
 
+def _termos_out(u: Usuario, versao: int | None, aceites: dict[int, dict]) -> dict:
+    """Aceite da versão vigente dos termos (versao vazia: nenhuma publicada ainda)."""
+    return {"termos": {"versao": versao, "aceite": aceites.get(u.id)} if versao is not None else None}
+
+
 def _detalhe(db: Session, e: Escritorio) -> dict:
+    from app.api.termos import aceites_dos_usuarios
+    versao, aceites = aceites_dos_usuarios(db)
     n = db.scalar(select(func.count()).select_from(Empresa).where(Empresa.escritorio_id == e.id)) or 0
-    us = [_usuario_out(u) for u in db.scalars(select(Usuario).where(Usuario.escritorio_id == e.id).order_by(Usuario.email))]
+    us = [_usuario_out(u) | _termos_out(u, versao, aceites) for u in db.scalars(select(Usuario).where(Usuario.escritorio_id == e.id).order_by(Usuario.email))]
     return _escritorio_out(db, e, n, us)
 
 

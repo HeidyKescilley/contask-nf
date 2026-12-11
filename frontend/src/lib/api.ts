@@ -23,7 +23,7 @@ async function tratar<T>(r: Response): Promise<T> {
       // Administração: sessão própria, separada da do sistema
       if (!caminho.startsWith("/api/admin/auth/") && (r.status === 401 || (r.status === 403 && msg.startsWith("Troque a senha"))))
         window.dispatchEvent(new Event("contask:sessao-admin"));
-    } else if (!caminho.startsWith("/api/auth/") && (r.status === 401 || (r.status === 403 && msg.startsWith("Troque a senha"))))
+    } else if (!caminho.startsWith("/api/auth/") && (r.status === 401 || r.status === 428 || (r.status === 403 && msg.startsWith("Troque a senha"))))
       window.dispatchEvent(new Event("contask:sessao"));
     throw new ErroApi(r.status, msg);
   }

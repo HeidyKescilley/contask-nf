@@ -21,6 +21,10 @@ O Contask NF é oferecido por **[RAZÃO SOCIAL]**, CNPJ **[00.000.000/0000-00]**
 - **Notas de entrada (NF-e):** captura as NF-e de mercadorias destinadas às suas empresas pela
   Distribuição de DF-e da SEFAZ. Veja a seção 5, sobre a Ciência da Operação.
 - **Exportação e integração:** arquivos XML e PDF, planilhas e uma API para sistemas do cliente.
+- **Assistente de IA (opcional):** emite, consulta e cancela notas conversando, sempre com a
+  confirmação do usuário antes de qualquer emissão ou cancelamento. Regras no contrato (cláusula 9).
+- **Consulta tributária:** orientação sobre os códigos da reforma tributária (IBS e CBS) e as
+  retenções de um serviço. É apoio à decisão e não substitui a análise do contador.
 
 ## 3. Conta, acesso e certificados
 
@@ -75,7 +79,7 @@ cancelamento segue as regras e os prazos do município e do Sistema Nacional.
 
 ## 6. Planos, limites e pagamento
 
-Os planos, preços e limites (como XMLs novos por mês) estão na página de vendas e no contrato.
+Os planos, preços e limites (como o número de CNPJs de cada plano) estão na página de vendas e no contrato. Não há limite de XMLs.
 O teste grátis tem limites próprios, informados no cadastro.
 
 ## 7. Dados pessoais (LGPD)
@@ -86,7 +90,9 @@ O teste grátis tem limites próprios, informados no cadastro.
    quando a lei ou uma autoridade exigir.
 3. Os servidores ficam no Brasil.
 4. As gravações de uso da tela mascaram os dados dos clientes.
-5. Pedidos sobre dados pessoais vão para **[E-MAIL]**.
+5. As funções de IA usam provedores de inteligência artificial contratados pelo Contask NF, que
+   recebem só os dados necessários para responder a cada pedido: **[LISTA DE PROVEDORES DE IA]**.
+6. Pedidos sobre dados pessoais vão para **[E-MAIL]**.
 
 ## 8. Disponibilidade e responsabilidade
 
@@ -106,7 +112,8 @@ Você pode encerrar a conta quando quiser. Os XMLs ficam disponíveis para expor
 ## 10. Mudanças nestes termos
 
 Mudanças relevantes são avisadas por e-mail e no sistema com pelo menos 15 dias de antecedência.
-Continuar usando o sistema depois disso significa aceitar a nova versão.
+Quando a nova versão entra em vigor, o sistema pede o aceite de cada usuário, que só volta a usar
+o sistema depois de aceitar. O aceite fica registrado com data, hora, IP e a versão aceita.
 
 ## 11. Foro
 

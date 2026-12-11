@@ -1,4 +1,4 @@
-import { Activity, Calculator, AlertOctagon, BarChart3, Bot, Code2, Database, MessagesSquare, ArrowDownToLine, Inbox, ArrowUpFromLine, PackageOpen, Building2, FileArchive, LayoutDashboard, ReceiptText, Settings, ShieldCheck, UserCog, type LucideIcon } from "lucide-react";
+import { Activity, Calculator, AlertOctagon, BarChart3, Bot, Code2, Database, MessagesSquare, ArrowDownToLine, Inbox, ArrowUpFromLine, PackageOpen, Building2, FileArchive, LayoutDashboard, ReceiptText, Settings, ScrollText, ShieldCheck, UserCog, type LucideIcon } from "lucide-react";
 
 export interface ItemNav {
   rota: string;
@@ -47,5 +47,6 @@ export const NAVEGACAO_ADMIN: ItemNav[] = [
   { rota: "/admin/erros", rotulo: "Erros de emissão", icone: AlertOctagon, descricao: "Rejeições da Sefin e do ISSNet, com a solução" },
   { rota: "/admin/assistente", rotulo: "Assistente IA", icone: Bot, descricao: "LLM do chat, chaves, limites e uso" },
   { rota: "/admin/monitoramento", rotulo: "Monitoramento", icone: Activity, descricao: "Uso da plataforma, gravações e suporte" },
+  { rota: "/admin/termos", rotulo: "Termos e contrato", icone: ScrollText, descricao: "Versões publicadas e aceite de cada usuário" },
   { rota: "/admin/administradores", rotulo: "Administradores", icone: UserCog, descricao: "Quem entra na administração" },
 ];

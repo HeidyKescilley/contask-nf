@@ -26,7 +26,7 @@
     --texto: #15191a; --texto-2: #5f6a6c;
     --azul: #1d4ed8; --azul-forte: #1e40af; --azul-suave: #e8eefc;
     --roxo: #6d28d9; --roxo-forte: #5b21b6; --roxo-suave: #f1eafd;
-    --ok: #15803d; --ok-suave: #e6f4ea; --sombra: 0 24px 60px -30px rgb(14 40 48 / 0.35);
+    --ok: #166534; --ok-suave: #e6f4ea; --sombra: 0 24px 60px -30px rgb(14 40 48 / 0.35);
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -72,6 +72,7 @@
   .botao.secundario { background: var(--superficie); border-color: var(--borda-forte); }
   .botao.secundario:hover { background: var(--superficie-2); }
   .botao.pequeno { height: 38px; padding: 0 14px; font-size: 14px; border-radius: 10px; }
+  @media (max-width: 360px) { .acoes-topo { gap: 6px; } .botao.pequeno { padding: 0 10px; font-size: 13px; } .marca { font-size: 15px; gap: 7px; } .marca svg { width: 24px; height: 24px; } }
 
   .hero { padding: 64px 0 32px; text-align: center; }
   .selo { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ok);
@@ -157,7 +158,8 @@
   .depois .texto b { color: var(--texto); font-weight: 600; }
   .preco { background: var(--superficie); border: 2px solid var(--azul); border-radius: 22px; padding: 30px; box-shadow: var(--sombra); }
   .preco .nome { font-weight: 600; color: var(--azul); font-size: 15px; }
-  .valor { display: flex; align-items: baseline; gap: 6px; margin: 8px 0 6px; }
+  .valor { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; margin: 8px 0 6px; }
+  .valor .de { flex-basis: 100%; font-size: 14px; }
   .valor strong { font-size: 50px; letter-spacing: -0.04em; line-height: 1; font-weight: 650; font-family: "Geist Mono", ui-monospace, monospace; }
   .valor span { color: var(--texto-2); }
   .preco p { color: var(--texto-2); font-size: 14px; margin: 0 0 18px; }
@@ -299,7 +301,7 @@
           <h2 id="t-contador">As NFS-e de todos os seus clientes, baixadas sozinhas</h2>
           <p>O sistema busca no Ambiente Nacional as notas prestadas e tomadas de cada empresa do escritório, pela procuração eletrônica.</p>
           <ul>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Empresas ilimitadas, com o histórico completo de cada uma</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Histórico completo de cada empresa, sem limite de XML</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> XML e DANFSe de cada nota, cancelamentos e eventos</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Exportação ZIP e relatórios por período</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Emissor de NFS-e para os clientes, com notas recorrentes</li>
@@ -366,11 +368,12 @@
       </div>
       <div class="preco">
         <div class="nome">Depois do teste</div>
-        <div class="valor"><strong>R$&nbsp;79,90</strong><span>/mês</span></div>
-        <p>Sem fidelidade: cancele quando quiser.</p>
+        <div class="valor"><span class="de">a partir de</span><strong>R$&nbsp;29,90</strong><span>/mês</span></div>
+        <p>Sem fidelidade: cancele quando quiser. <a href="/#preco">Ver todos os planos</a>.</p>
         <ul>
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Escritório: até 3.000 XMLs novos por mês e empresas ilimitadas</li>
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Empresa: emissão de NFS-e sem cobrança por nota</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Contador/BPO: de R$ 59,90 (até 20 CNPJs) a R$ 99,90 (até 150 CNPJs)</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Empresa: de R$ 29,90 (1 CNPJ) a R$ 64,90 (até 5 CNPJs)</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Sem limite de XML e sem cobrança por nota emitida</li>
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> Usuários ilimitados da equipe</li>
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> Backup diário e suporte pelo WhatsApp</li>
         </ul>
