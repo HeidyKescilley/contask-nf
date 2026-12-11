@@ -782,7 +782,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
                       {f.servicoNota && (
                         <option value={DA_NOTA}>Da nota original · {f.servicoNota.ctribnac_formatado ?? f.servicoNota.ctribnac}</option>
                       )}
-                      {servicos.data?.map((s) => <option key={s.id} value={s.id}>{s.ctribnac_formatado} · {s.descricao.slice(0, 90)}</option>)}
+                      {servicos.data?.map((s) => <option key={s.id} value={s.id}>{s.nome ? `${s.nome} · ${s.ctribnac_formatado}` : `${s.ctribnac_formatado} · ${s.descricao.slice(0, 90)}`}</option>)}
                     </Select>
                   )}
                 </Campo>

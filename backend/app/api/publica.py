@@ -174,6 +174,12 @@ def _email_da_nota(db: Session, n: NotaEmitida) -> dict | None:
     return {"situacao": r.situacao, "para": r.para, "erro": r.erro, "em": _utc(r.criado_em)}
 
 
+def _nome_servico(db: Session, servico_id: int | None) -> str | None:
+    from app.api.emissor import rotulo_servico
+    s = db.get(ServicoEmissor, servico_id) if servico_id else None
+    return rotulo_servico(s) if s else None
+
+
 def saida(db: Session, n: NotaEmitida) -> dict:
     e = db.get(Empresa, n.empresa_id)
     t = n.tomador or {}
@@ -198,8 +204,9 @@ def saida(db: Session, n: NotaEmitida) -> dict:
                           "irrf": _f(n.ret_irrf), "inss": _f(n.ret_cp)},
         },
         "tomador": {"documento": t.get("documento"), "nome": t.get("nome"), "email": t.get("email")} if t else None,
-        "servico": {"id": n.servico_id, "descricao": n.descricao, "ctribnac": n.ctribnac, "cnbs": n.cnbs,
-                    "ctribmun": n.ctribmun},
+        "servico": {"id": n.servico_id, "nome": _nome_servico(db, n.servico_id), "descricao": n.descricao,
+                    "ctribnac": n.ctribnac, "cnbs": n.cnbs, "ctribmun": n.ctribmun, "cindop": n.cindop,
+                    "cclasstrib": n.cclasstrib},
         **{g: (n.especiais or {}).get(g) for g in ("obra", "evento", "imovel")},
         **tributacao_iss_out(n),
         "mensagem": n.mensagem,
@@ -244,8 +251,9 @@ def _empresa_out(db: Session, e: Empresa, ctx: Contexto) -> dict:
 
 
 def _servico_out(s: ServicoEmissor, padrao: bool) -> dict:
-    return {"id": s.id, "descricao": s.descricao, "ctribnac": s.ctribnac, "cnbs": s.cnbs, "ctribmun": s.ctribmun,
-            "cindop": s.cindop, "cclasstrib": s.cclasstrib, "padrao": padrao}
+    from app.api.emissor import rotulo_servico
+    return {"id": s.id, "nome": rotulo_servico(s), "descricao": s.descricao, "ctribnac": s.ctribnac, "cnbs": s.cnbs,
+            "ctribmun": s.ctribmun, "cindop": s.cindop, "cclasstrib": s.cclasstrib, "padrao": padrao}
 
 
 # ---------------------------------------------------------------------------
@@ -392,14 +400,27 @@ def conta(ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
     }
 
 
-@router.get("/empresas/{cnpj}/servicos")
-def servicos(cnpj: str, ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
-    e = _empresa(db, ctx, cnpj)
+def _lista_servicos(db: Session, e: Empresa) -> list[dict]:
+    """Serviços ativos da empresa, pelo nome. Cada um pode ser usado na emissão por servico_id."""
+    from sqlalchemy import func
     pad = db.get(ApiEmpresa, e.id)
     padrao = pad.servico_id if pad else None
     lista = db.scalars(select(ServicoEmissor).where(ServicoEmissor.empresa_id == e.id, ServicoEmissor.ativo.is_(True))
-                       .order_by(ServicoEmissor.descricao))
+                       .order_by(func.lower(func.coalesce(ServicoEmissor.nome, ServicoEmissor.descricao))))
     return [_servico_out(s, s.id == padrao) for s in lista]
+
+
+@router.get("/servicos")
+def servicos_da_empresa(prestador_cnpj: str | None = None, ctx: Contexto = Depends(contexto),
+                        db: Session = Depends(sessao)):
+    """Serviços cadastrados para mostrar no sistema do cliente: a empresa da chave, a única emissora da conta ou
+    a de prestador_cnpj."""
+    return _lista_servicos(db, _empresa(db, ctx, prestador_cnpj))
+
+
+@router.get("/empresas/{cnpj}/servicos")
+def servicos(cnpj: str, ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
+    return _lista_servicos(db, _empresa(db, ctx, cnpj))
 
 
 def _resposta(db: Session, request: Request, n: NotaEmitida, repetida: bool = False):

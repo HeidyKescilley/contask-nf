@@ -394,7 +394,7 @@ function ListaServicos({ empresaId, canal, exigeIbsCbs, ultima }: {
           {lista.data.map((s) => (
             <li key={s.id} className={`flex items-start gap-4 px-4 py-3 ${s.ativo ? "" : "opacity-60"}`}>
               <div className="min-w-0 flex-1">
-                <p className="line-clamp-2 text-sm font-medium">{s.descricao}{!s.ativo && <span className="ml-2 text-xs font-normal text-texto-2">(inativo)</span>}</p>
+                <p className="line-clamp-2 text-sm font-medium">{s.nome && <span className="mr-1.5 text-destaque">{s.nome} ·</span>}{s.descricao}{!s.ativo && <span className="ml-2 text-xs font-normal text-texto-2">(inativo)</span>}</p>
                 <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-texto-2">
                   <span title={s.ctribnac_descricao ?? undefined}>Item <span className="font-num">{s.ctribnac_formatado}</span> · {s.ctribnac_descricao}</span>
                   <span title={s.cnbs_descricao ?? undefined}>NBS <span className="font-num">{s.cnbs_formatado}</span></span>

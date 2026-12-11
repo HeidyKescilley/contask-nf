@@ -84,6 +84,10 @@ export function useRps(empresaId: number, ativo = true) {
 export interface Servico {
   id: number;
   empresa_id: number;
+  /** nome curto para escolher numa lista; não vai na nota */
+  nome: string | null;
+  /** nome ou, sem ele, o começo da descrição */
+  rotulo: string;
   descricao: string;
   ctribnac: string;
   ctribnac_formatado: string;

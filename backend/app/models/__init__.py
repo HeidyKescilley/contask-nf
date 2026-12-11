@@ -358,6 +358,8 @@ class ServicoEmissor(Base):
     __tablename__ = "servico_emissor"
     id: Mapped[int] = mapped_column(primary_key=True)
     empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"), index=True)
+    # Nome curto para escolher o serviço numa lista (ex.: "Exame e consulta"); não vai na nota
+    nome: Mapped[str | None] = mapped_column(String(80))
     descricao: Mapped[str] = mapped_column(Text)              # xDescServ (até 2000)
     ctribnac: Mapped[str] = mapped_column(String(6))           # código de tributação nacional (LC 116)
     cnbs: Mapped[str] = mapped_column(String(9))               # NBS 2.0

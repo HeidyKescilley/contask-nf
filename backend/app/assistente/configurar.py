@@ -225,7 +225,7 @@ def preparar_configuracao(ctx: Contexto, cnpj: str, regime_tributario: str | Non
     for s in servicos:
         if not isinstance(s, dict):
             raise ErroFerramenta("Argumentos inválidos.")
-        v = _http(_validar_servico, ServicoIn(descricao=s.get("descricao") or "", ctribnac=s.get("ctribnac") or "",
+        v = _http(_validar_servico, ServicoIn(nome=s.get("nome"), descricao=s.get("descricao") or "", ctribnac=s.get("ctribnac") or "",
                                               cnbs=s.get("cnbs") or "", ctribmun=s.get("ctribmun"),
                                               cindop=s.get("cindop"), cclasstrib=s.get("cclasstrib")))
         if campos["op_simples"] == "1" and not (v["cindop"] and v["cclasstrib"]):

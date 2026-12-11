@@ -65,7 +65,7 @@ function Escolhido({ codigo, descricao, limpar }: { codigo: string; descricao: s
   );
 }
 
-const VAZIO = { descricao: "", ctribnac: "", ctribnac_formatado: "", ctribnac_descricao: null as string | null,
+const VAZIO = { nome: "", descricao: "", ctribnac: "", ctribnac_formatado: "", ctribnac_descricao: null as string | null,
   cnbs: "", cnbs_formatado: "", cnbs_descricao: null as string | null, ctribmun: "", cindop: "", cclasstrib: "", ativo: true };
 
 export function ServicoDialog({ empresaId, servico, aberto, aoFechar, aoSalvar, canal = "nacional", modelo = null, exigeIbsCbs = false }: {
@@ -86,7 +86,7 @@ export function ServicoDialog({ empresaId, servico, aberto, aoFechar, aoSalvar, 
       ...modelo, ctribnac_formatado: modelo.ctribnac_formatado ?? modelo.ctribnac, ctribnac_descricao: modelo.ctribnac_descricao ?? null,
       cnbs_formatado: modelo.cnbs_formatado ?? modelo.cnbs, cnbs_descricao: modelo.cnbs_descricao ?? null, ativo: true,
     } : null);
-    if (aberto) setF(base ? { ...VAZIO, ...base, ctribmun: base.ctribmun ?? "", cindop: base.cindop ?? "", cclasstrib: base.cclasstrib ?? "" } : VAZIO);
+    if (aberto) setF(base ? { ...VAZIO, ...base, nome: (base as { nome?: string | null }).nome ?? "", ctribmun: base.ctribmun ?? "", cindop: base.cindop ?? "", cclasstrib: base.cclasstrib ?? "" } : VAZIO);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto, servico]);
 
@@ -98,7 +98,7 @@ export function ServicoDialog({ empresaId, servico, aberto, aoFechar, aoSalvar, 
 
   const salvar = useMutation({
     mutationFn: () => {
-      const corpo = JSON.stringify({ descricao: f.descricao, ctribnac: f.ctribnac, cnbs: f.cnbs, ctribmun: f.ctribmun,
+      const corpo = JSON.stringify({ nome: f.nome.trim() || null, descricao: f.descricao, ctribnac: f.ctribnac, cnbs: f.cnbs, ctribmun: f.ctribmun,
         cindop: f.cindop, cclasstrib: f.cclasstrib, ativo: f.ativo });
       return servico
         ? api<Servico>(`/api/emissor/servicos/${servico.id}`, { method: "PUT", body: corpo })
@@ -121,6 +121,10 @@ export function ServicoDialog({ empresaId, servico, aberto, aoFechar, aoSalvar, 
       <DialogContent largo titulo={servico ? "Editar serviço" : "Novo serviço"}
         descricao="A descrição e os códigos ficam salvos. Valor, retenções e tributos são informados em cada emissão.">
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (valido) salvar.mutate(); }}>
+          <Campo rotulo="Nome do serviço" ajuda="Opcional. Nome curto para escolher na emissão, na API e no assistente (ex.: Exame e consulta). Não vai na nota.">
+            {(p) => <Input {...p} value={f.nome} maxLength={80} placeholder="Ex.: Procedimento cirúrgico"
+              onChange={(e) => setF({ ...f, nome: e.target.value })} />}
+          </Campo>
           <Campo rotulo="Descrição do serviço" obrigatorio ajuda={`${f.descricao.length}/2000. Vai no campo "Discriminação" da nota.`}>
             {(p) => (
               <textarea {...p} value={f.descricao} maxLength={2000} rows={3}

@@ -84,6 +84,47 @@ def test_emissao_minima_com_os_padroes_da_empresa(cliente, sefin):
     assert lista["total"] == 3 and lista["dados"][0]["id"] == r.json()["id"]
 
 
+def test_lista_servicos_e_emite_com_o_escolhido_e_a_descricao_da_nota(cliente, sefin):
+    """Dois serviços cadastrados: o sistema do cliente lista, escolhe um e manda a descrição da nota.
+    A descrição vale só para a nota; os códigos são os do serviço escolhido e o cadastro não muda."""
+    e, s1 = _pronta(cliente)
+    r = cliente.put(f"/api/emissor/servicos/{s1['id']}", json={
+        "nome": "Exame e consulta", "descricao": "Consulta e exames", "ctribnac": "171901", "cnbs": "113022100"})
+    assert r.status_code == 200 and r.json()["nome"] == "Exame e consulta"
+    s2 = cliente.post(f"/api/emissor/empresas/{e['id']}/servicos", json={
+        "nome": "Procedimento cirúrgico", "descricao": "Procedimento cirúrgico ambulatorial",
+        "ctribnac": "171701", "cnbs": "113011000"}).json()
+    _padrao(cliente, e, s1)
+    h = _h(_chave(cliente))
+    lista = cliente.get("/api/v1/servicos", headers=h)
+    assert lista.status_code == 200, lista.text
+    assert [(x["id"], x["nome"], x["padrao"]) for x in lista.json()] == [
+        (s1["id"], "Exame e consulta", True), (s2["id"], "Procedimento cirúrgico", False)]
+    assert lista.json()[1]["ctribnac"] == "171701" and lista.json()[1]["descricao"] == "Procedimento cirúrgico ambulatorial"
+    assert cliente.get(f"/api/v1/servicos?prestador_cnpj={e['cnpj']}", headers=h).json() == lista.json()
+    assert cliente.get(f"/api/v1/empresas/{e['cnpj']}/servicos", headers=h).json() == lista.json()
+    assert cliente.get("/api/v1/servicos?prestador_cnpj=00000000000191", headers=h).status_code == 404
+    r = cliente.post("/api/v1/nfse", headers=h, json={
+        "valor": 1800, "servico_id": s2["id"], "descricao": "Exérese de lesão de pele em 10/12/2026",
+        "tomador": {"documento": CLIENTE, "nome": "Tomador Teste Ltda"}})
+    assert r.status_code == 201, r.text
+    sv = r.json()["servico"]
+    assert sv["id"] == s2["id"] and sv["nome"] == "Procedimento cirúrgico"
+    assert sv["descricao"] == "Exérese de lesão de pele em 10/12/2026"
+    assert (sv["ctribnac"], sv["cnbs"]) == ("171701", "113011000")
+    # O cadastro continua com a descrição dele
+    assert cliente.get("/api/v1/servicos", headers=h).json()[1]["descricao"] == "Procedimento cirúrgico ambulatorial"
+    # Sem descrição: vai a do cadastro; serviço desativado não é aceito
+    r = cliente.post("/api/v1/nfse", headers=h, json={"valor": 50, "servico_id": s2["id"], "tomador": {"documento": CLIENTE}})
+    assert r.status_code == 201 and r.json()["servico"]["descricao"] == "Procedimento cirúrgico ambulatorial"
+    cliente.put(f"/api/emissor/servicos/{s2['id']}", json={
+        "nome": "Procedimento cirúrgico", "descricao": "Procedimento cirúrgico ambulatorial",
+        "ctribnac": "171701", "cnbs": "113011000", "ativo": False})
+    assert [x["id"] for x in cliente.get("/api/v1/servicos", headers=h).json()] == [s1["id"]]
+    r = cliente.post("/api/v1/nfse", headers=h, json={"valor": 50, "servico_id": s2["id"], "tomador": {"documento": CLIENTE}})
+    assert r.status_code == 404
+
+
 def test_referencia_evita_nota_em_dobro_e_corrige_a_rejeitada(cliente, sefin):
     e, s = _pronta(cliente)
     _padrao(cliente, e, s)

@@ -64,6 +64,7 @@ class CodigosServicoIn(BaseModel):
 
 class ServicoIn(CodigosServicoIn):
     descricao: str
+    nome: str | None = None  # nome curto para escolher numa lista (não vai na nota)
     ativo: bool = True
 
 
@@ -245,7 +246,8 @@ def _item_empresa(db: Session, e: Empresa) -> dict:
 def _servico_out(s: ServicoEmissor) -> dict:
     serv = tabelas.servico(s.ctribnac)
     return {
-        "id": s.id, "empresa_id": s.empresa_id, "descricao": s.descricao, "ctribnac": s.ctribnac,
+        "id": s.id, "empresa_id": s.empresa_id, "nome": s.nome, "rotulo": rotulo_servico(s), "descricao": s.descricao,
+        "ctribnac": s.ctribnac,
         "ctribnac_formatado": tabelas.formatar_ctribnac(s.ctribnac),
         "ctribnac_descricao": serv["descricao"] if serv else None,
         "cnbs": s.cnbs, "cnbs_formatado": tabelas.formatar_nbs(s.cnbs), "cnbs_descricao": tabelas.nbs_descricao(s.cnbs),
@@ -254,13 +256,24 @@ def _servico_out(s: ServicoEmissor) -> dict:
     }
 
 
+def rotulo_servico(s: ServicoEmissor) -> str:
+    """Como o serviço aparece numa lista: o nome curto ou, sem ele, o começo da descrição."""
+    if s.nome:
+        return s.nome
+    d = " ".join((s.descricao or "").split())
+    return d if len(d) <= 80 else d[:77].rstrip() + "..."
+
+
 def _validar_servico(d: ServicoIn) -> dict:
     descricao = (d.descricao or "").strip()
     if not descricao:
         raise HTTPException(422, "Informe a descrição do serviço.")
     if len(descricao) > 2000:
         raise HTTPException(422, "A descrição pode ter no máximo 2.000 caracteres.")
-    return {"descricao": descricao, **_validar_codigos(d), "ativo": d.ativo}
+    nome = " ".join((d.nome or "").split()) or None
+    if nome and len(nome) > 80:
+        raise HTTPException(422, "O nome do serviço pode ter no máximo 80 caracteres.")
+    return {"nome": nome, "descricao": descricao, **_validar_codigos(d), "ativo": d.ativo}
 
 
 def validar_ibscbs(cindop: str | None, cclasstrib: str | None) -> dict:

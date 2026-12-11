@@ -187,7 +187,9 @@ IMOVEL = _obj({"cib": {"type": "string", "description": "Cadastro Imobiliário B
 DEFINICOES: list[dict] = [
     {"name": "listar_empresas", "description": "Lista as empresas da conta que podem emitir NFS-e pelo assistente.",
      "schema": _obj({})},
-    {"name": "listar_servicos", "description": "Lista os serviços cadastrados de uma empresa e qual é o padrão.",
+    {"name": "listar_servicos", "description": "Lista os serviços cadastrados de uma empresa (nome, descrição e "
+                                               "códigos) e qual é o padrão. Quando houver mais de um e o usuário "
+                                               "não disser qual, pergunte qual serviço usar.",
      "schema": _obj({"cnpj_prestador": CNPJ})},
     {"name": "buscar_tomador",
      "description": "Procura um tomador já usado (por CPF/CNPJ ou parte do nome). Para CNPJ novo, consulta a Receita.",
@@ -204,7 +206,9 @@ DEFINICOES: list[dict] = [
          "tomador_nome": {"type": "string", "description": "Nome do tomador (obrigatório para CPF ou tomador novo)."},
          "tomador_email": S,
          "servico_id": {"type": "integer", "description": "Serviço cadastrado (listar_servicos). Vazio: o padrão."},
-         "descricao": {"type": "string", "description": "Discriminação do serviço. Vazio: a do serviço cadastrado."},
+         "descricao": {"type": "string", "description": "Discriminação do serviço só nesta nota. Substitui a do "
+                       "serviço cadastrado e mantém os códigos dele (LC 116, NBS, cIndOp, cClassTrib). Vazio: a "
+                       "descrição do cadastro."},
          "competencia": {"type": "string", "description": "dd/mm/aaaa. Vazio: hoje."},
          "desconto": {"type": "number"},
          "iss_retido": {"type": "boolean"},
@@ -245,9 +249,21 @@ DEFINICOES: list[dict] = [
      "schema": _obj({"rascunho_id": {"type": "integer"}})},
     {"name": "explicar_erro", "description": "Explica um código de rejeição da Sefin ou do ISSNet e a solução.",
      "schema": _obj({"codigo": S, "nota_id": {"type": "integer"}})},
+    {"name": "consulta_tributaria",
+     "description": "Consulta tributária (só leitura), a mesma da tela: para um serviço (texto, item da LC 116, "
+                    "código de tributação nacional ou NBS), os códigos da reforma (NBS, cIndOp, cClassTrib) e as "
+                    "alíquotas de IBS e CBS do ano e do seguinte; e as retenções na fonte (IRRF, PIS, COFINS, CSLL, "
+                    "INSS, ISS). Mostre como referência das tabelas oficiais; a decisão final é do contador.",
+     "schema": _obj({"servico": {"type": "string", "description": "Ex.: contabilidade, 17.19, 171901, 1.1302.21.00."},
+                     "tipo": {"type": "string", "enum": ["reforma", "retencoes", "ambos"],
+                              "description": "O que consultar. Vazio: ambos."},
+                     "valor": {"type": "number", "description": "Valor do serviço, para calcular as retenções."},
+                     "simples": {"type": "boolean", "description": "Prestador do Simples Nacional (muda as retenções)."}},
+                    ["servico"])},
 ]
 
 SERVICO_NOVO = _obj({
+    "nome": {"type": "string", "description": "Nome curto para escolher numa lista (ex.: Exame e consulta). Não vai na nota."},
     "descricao": {"type": "string", "description": "Descrição do serviço (vai na nota)."},
     "ctribnac": {"type": "string", "description": "Código de tributação nacional, 6 dígitos (buscar_codigo_servico)."},
     "cnbs": {"type": "string", "description": "NBS, 9 dígitos (sugestões do Anexo VIII em buscar_codigo_servico)."},
@@ -317,7 +333,7 @@ def executar(ctx: Contexto, nome: str, args: dict) -> dict:
     funcs = {"listar_empresas": listar_empresas, "listar_servicos": listar_servicos, "buscar_tomador": buscar_tomador,
              "preparar_nota": preparar_nota, "emitir_nota": emitir_nota, "consultar_notas": consultar_notas,
              "ver_nota": ver_nota, "preparar_cancelamento": preparar_cancelamento, "cancelar_nota": cancelar_nota,
-             "explicar_erro": explicar_erro}
+             "explicar_erro": explicar_erro, "consulta_tributaria": consulta_tributaria}
     from app.assistente import configurar
     funcs.update({n: getattr(configurar, n) for n in ("empresas_para_configurar", "consultar_cnpj",
                                                       "buscar_codigo_servico", "preparar_configuracao",
@@ -384,10 +400,12 @@ def listar_servicos(ctx: Contexto, cnpj_prestador: str | None = None) -> dict:
     pad = ctx.db.get(ApiEmpresa, e.id)
     lista = ctx.db.scalars(select(ServicoEmissor).where(ServicoEmissor.empresa_id == e.id,
                                                         ServicoEmissor.ativo.is_(True)).order_by(ServicoEmissor.descricao))
-    servs = list(lista)
+    from app.api.emissor import rotulo_servico
+    servs = sorted(lista, key=lambda s: rotulo_servico(s).lower())
     padrao = pad.servico_id if pad and pad.servico_id else (servs[0].id if len(servs) == 1 else None)
     return {"empresa": _nome(e), "servicos": [
-        {"servico_id": s.id, "descricao": s.descricao[:300], "codigo": formatar_ctribnac(s.ctribnac),
+        {"servico_id": s.id, "nome": rotulo_servico(s), "descricao": s.descricao[:300],
+         "codigo": formatar_ctribnac(s.ctribnac), "nbs": s.cnbs, "cindop": s.cindop, "cclasstrib": s.cclasstrib,
          "padrao": s.id == padrao} for s in servs]}
 
 
@@ -833,3 +851,58 @@ def explicar_erro(ctx: Contexto, codigo: str | None = None, nota_id=None) -> dic
     return {"conhecido": True, "erros": [{"codigo": a["codigo"], "titulo": a["titulo"], "causa": a["causa"],
                                           "solucao": a["solucao"], "quem_resolve": QUEM.get(a["quem"], a["quem"])}
                                          for a in itens]}
+
+
+def consulta_tributaria(ctx: Contexto, servico: str, tipo: str | None = None, valor=None, simples: bool = False) -> dict:
+    """Resumo da Consulta tributária (a tela /consulta) para o chat e o MCP: só o que ajuda a responder."""
+    from datetime import date
+    from app.consulta import retencoes, tributaria
+    q = " ".join(str(servico or "").split())[:120]
+    if len(q) < 2:
+        raise ErroFerramenta("Informe o serviço, o item da LC 116, o código de tributação nacional ou a NBS.")
+    tipo = tipo or "ambos"
+    if tipo not in ("reforma", "retencoes", "ambos"):
+        raise ErroFerramenta("tipo deve ser reforma, retencoes ou ambos.")
+    try:
+        v = Decimal(str(valor)) if valor not in (None, "") else None
+    except Exception:
+        raise ErroFerramenta("Valor inválido.") from None
+    if v is not None and v < 0:
+        raise ErroFerramenta("Valor inválido.")
+    hoje = date.today()
+    saida: dict = {"consulta": q, "aviso": "Referência das tabelas oficiais (as mesmas da tela Consulta tributária, "
+                                          "com a base legal de cada linha). A decisão final é do contador."}
+    if tipo in ("reforma", "ambos"):
+        r = tributaria.consultar(q, hoje)
+        saida["aliquotas_de_referencia"] = [{k: a.get(k) for k in ("ano", "cbs", "ibs_uf", "ibs_mun", "projecao")}
+                                            for a in r.get("anos", [])]
+        saida["reforma"] = [{
+            "item": i["item"], "descricao": i["descricao"],
+            "codigos_tributacao_nacional": [c["codigo_formatado"] for c in i.get("ctribnac", [])][:6],
+            "nbs": [{"codigo": n["codigo_formatado"], "descricao": n.get("descricao"),
+                     "opcoes": [{"cindop": (o.get("cindop") or {}).get("codigo"), "cclasstrib": o.get("cclasstrib"),
+                                 "onerosa": o.get("onerosa")} for o in n.get("opcoes", [])][:4]}
+                    for n in i.get("nbs", [])][:6],
+            "classificacoes": [{
+                "cclasstrib": c["codigo"], "descricao": c.get("descricao"), "cst": c.get("cst"),
+                "reducao": c.get("reducao"), "fundamento": (c.get("fundamento") or {}).get("curto"),
+                "aliquotas": [{"ano": a["ano"], "projecao": a.get("projecao"),
+                               **{k: (a.get("efetivas") or {}).get(k) for k in ("cbs", "ibs", "total", "regra")}}
+                              for a in c.get("aliquotas", [])],
+            } for c in i.get("classificacoes", [])][:6],
+        } for i in r.get("itens", [])[:3]]
+    if tipo in ("retencoes", "ambos"):
+        r = retencoes.consultar(q, v, bool(simples), hoje)
+
+        def ano(x):
+            if not x:
+                return None
+            return {"ano": x.get("ano"), "iss_local": x.get("iss_local"), "total_retido": x.get("total_retido"),
+                    "liquido": x.get("liquido"), "observacoes": x.get("observacoes"),
+                    "tributos": [{k: l.get(k) for k in ("tributo", "aliquota", "situacao", "valor", "motivo", "base_legal")}
+                                 for l in x.get("linhas", [])]}
+        saida["retencoes"] = [{"item": i["item"], "descricao": i["descricao"], "ano_atual": ano(i.get("ano_atual")),
+                               "ano_seguinte": ano(i.get("ano_seguinte"))} for i in r.get("itens", [])[:3]]
+    if not saida.get("reforma") and not saida.get("retencoes"):
+        saida["resultado"] = "Nenhum serviço encontrado. Tente outras palavras, o item da LC 116 ou a NBS."
+    return saida

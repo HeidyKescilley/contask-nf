@@ -452,3 +452,26 @@ def test_dps_sem_tomador_no_diagnostico():
     xml = b'<DPS xmlns="http://www.sped.fazenda.gov.br/nfse"><infDPS><prest><CNPJ>1</CNPJ></prest><toma><CNPJ>2</CNPJ><xNome>Segredo</xNome></toma></infDPS></DPS>'
     t = dps_sem_tomador(xml)
     assert "Segredo" not in t and "<prest>" in t.replace("ns0:", "")
+
+
+def test_servicos_pelo_nome_e_consulta_tributaria_no_chat_e_no_mcp(cliente, llm, sefin):
+    e, s = _pronta(cliente)
+    _ligar(cliente)
+    cliente.post(f"/api/emissor/empresas/{e['id']}/servicos", json={
+        "nome": "Procedimento cirúrgico", "descricao": "Procedimento cirúrgico ambulatorial",
+        "ctribnac": "171701", "cnbs": "113011000"})
+    token = cliente.post("/api/perfil/mcp/tokens", json={"nome": "Claude Desktop"}).json()["token"]
+    nomes = [t["name"] for t in _rpc(cliente, token, "tools/list").json()["result"]["tools"]]
+    assert "consulta_tributaria" in nomes and "listar_servicos" in nomes
+    lista, _ = _chamar(cliente, token, "listar_servicos", {})
+    assert [x["nome"] for x in lista["servicos"]] == ["Honorários contábeis", "Procedimento cirúrgico"]
+    outro = lista["servicos"][1]["servico_id"]
+    # Descrição só desta nota, códigos do serviço escolhido
+    prep, _ = _chamar(cliente, token, "preparar_nota", {"valor": 300, "servico_id": outro, "descricao": "Exérese de lesão",
+                                                        "tomador_documento": CLIENTE, "tomador_nome": "Tomador Teste Ltda"})
+    assert prep["pronta"] and "Exérese de lesão" in prep["resumo"]
+    ct, raw = _chamar(cliente, token, "consulta_tributaria", {"servico": "contabilidade", "valor": 1000})
+    assert not raw["isError"] and ct["reforma"] and ct["retencoes"] and "contador" in ct["aviso"]
+    assert ct["reforma"][0]["item"] and ct["retencoes"][0]["ano_atual"]["tributos"]
+    ct, _ = _chamar(cliente, token, "consulta_tributaria", {"servico": "x"})
+    assert "erro" in ct

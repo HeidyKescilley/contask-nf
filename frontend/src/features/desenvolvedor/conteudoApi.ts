@@ -7,8 +7,8 @@
  * uma rota pública não estiver documentada (campo `rota`, no formato "MÉTODO /api/v1/caminho").
  */
 
-export const VERSAO = "1.3";
-export const ATUALIZADA_EM = "09/12/2026";
+export const VERSAO = "1.4";
+export const ATUALIZADA_EM = "11/12/2026";
 export const URL_BASE = "https://app.contasknf.com.br/api/v1";
 
 export type Obrigatorio = "sim" | "não" | "condicional";
@@ -135,13 +135,14 @@ Content-Type: application/json`,
     paragrafos: [
       "Tudo o que se repete em toda nota pode ficar configurado na plataforma (Desenvolvedor > Padrões da API). A regra é sempre a mesma: o que vier na requisição vale; o que não vier sai do padrão.",
       "Se a empresa presta um único serviço, marque \"Sempre usar este serviço nas chamadas da API\" e escolha o serviço: toda nota sai com a descrição e os códigos dele (código de tributação nacional, NBS, código municipal e IBS/CBS). A requisição pode mandar outro serviço (servico_id) ou outros códigos (servico) quando precisar.",
+      "Se a empresa presta mais de um serviço (por exemplo, uma clínica com \"Exame e consulta\" e \"Procedimento cirúrgico\"), cadastre cada um no emissor com um nome curto. Seu sistema busca a lista em GET /servicos, mostra os nomes para a pessoa escolher e manda o id escolhido em servico_id. A descricao enviada vale só para aquela nota e substitui a do cadastro; os códigos do serviço (LC 116, NBS, código municipal, cIndOp e cClassTrib) continuam os do cadastro.",
     ],
     tabela: {
       colunas: ["Informação", "Se não vier na requisição"],
       linhas: [
         ["Empresa (prestador_cnpj)", "A empresa da chave, ou a única empresa emissora da conta. Com várias, é obrigatório."],
         ["Serviço (servico_id ou servico)", "O serviço padrão da empresa. Sem padrão, é obrigatório."],
-        ["Descrição (descricao)", "A descrição do serviço usado."],
+        ["Descrição (descricao)", "A descrição do serviço usado. Se vier, vale só para a nota e não muda o cadastro nem os códigos."],
         ["Competência (competencia)", "A data de hoje (horário de Brasília)."],
         ["Dados do tomador", "Os do tomador já salvo com esse CPF/CNPJ; se for CNPJ novo, os da Receita Federal."],
         ["Local da prestação (municipio_prestacao)", "O município da empresa."],
@@ -249,7 +250,8 @@ export const EXEMPLO_NOTA = `{
     "retencoes": { "pis": 0.0, "cofins": 0.0, "csll": 0.0, "irrf": 0.0, "inss": 0.0 }
   },
   "tomador": { "documento": "11444777000161", "nome": "CLIENTE EXEMPLO LTDA", "email": "financeiro@cliente.com.br" },
-  "servico": { "id": 7, "descricao": "Honorários contábeis", "ctribnac": "171901", "cnbs": "113022100", "ctribmun": null },
+  "servico": { "id": 7, "nome": "Honorários contábeis", "descricao": "Honorários contábeis referentes a novembro de 2026",
+               "ctribnac": "171901", "cnbs": "113022100", "ctribmun": null, "cindop": null, "cclasstrib": null },
   "obra": null, "evento": null, "imovel": null, "tributacao_iss": "1", "tipo_imunidade": null,
   "mensagem": null,
   "erros": [],
@@ -275,7 +277,7 @@ export const CAMPOS_NOTA: CampoDoc[] = [
   { nome: "data_emissao", tipo: "data e hora | null", descricao: "Momento da autorização, em UTC." },
   { nome: "valores", tipo: "objeto", descricao: "servico, desconto, iss, aliquota_iss, iss_retido, liquido e retencoes (pis, cofins, csll, irrf, inss)." },
   { nome: "tomador", tipo: "objeto | null", descricao: "documento, nome e email do tomador usados na nota." },
-  { nome: "servico", tipo: "objeto", descricao: "id do serviço cadastrado (ou null), descricao, ctribnac, cnbs e ctribmun." },
+  { nome: "servico", tipo: "objeto", descricao: "id e nome do serviço cadastrado usado (null com códigos avulsos), descricao que saiu na nota, ctribnac, cnbs, ctribmun, cindop e cclasstrib." },
   { nome: "mensagem", tipo: "texto | null", descricao: "Observação do Contask ou da Sefin (ex.: motivo da pendência)." },
   { nome: "erros", tipo: "lista", descricao: "Erros da Sefin na rejeição: codigo (ex.: E0160), descricao e complemento." },
   { nome: "cancelamento", tipo: "objeto | null", descricao: "em (data e hora) e justificativa, quando cancelada." },
@@ -323,8 +325,8 @@ export const ENDPOINTS: EndpointDoc[] = [
       "pendencias": [],
       "certificado": { "titular": "SUA EMPRESA LTDA", "validade": "2027-08-15T23:59:59Z", "situacao": "ok", "procuracao": false },
       "padroes": {
-        "servico": { "id": 7, "descricao": "Honorários contábeis", "ctribnac": "171901", "cnbs": "113022100",
-                     "ctribmun": null, "cindop": null, "cclasstrib": null, "padrao": true },
+        "servico": { "id": 7, "nome": "Honorários contábeis", "descricao": "Honorários contábeis", "ctribnac": "171901",
+                     "cnbs": "113022100", "ctribmun": null, "cindop": null, "cclasstrib": null, "padrao": true },
         "enviar_email": true
       }
     }
@@ -336,21 +338,58 @@ export const ENDPOINTS: EndpointDoc[] = [
   },
   {
     id: "servicos",
-    rota: "GET /api/v1/empresas/{cnpj}/servicos",
-    titulo: "Listar os serviços da empresa",
-    resumo: "Serviços ativos cadastrados para a empresa, com os códigos. O campo padrao indica o serviço padrão da API. Use o id em servico_id para emitir com um serviço diferente do padrão.",
+    rota: "GET /api/v1/servicos",
+    titulo: "Listar os serviços cadastrados",
+    resumo: "Serviços ativos da empresa, para o seu sistema mostrar as opções e a pessoa escolher qual usar na nota. Cada serviço traz o nome (o curto, cadastrado no emissor, ou o começo da descrição), a descrição e os códigos. Na emissão, mande o id escolhido em servico_id.",
+    detalhes: [
+      "A empresa é a da chave, a única emissora da conta ou a informada em prestador_cnpj (com várias empresas emissoras, é obrigatório).",
+      "O campo padrao indica o serviço padrão da API (usado quando a emissão não manda servico_id).",
+      "Guarde o id no seu sistema: ele não muda quando o nome, a descrição ou os códigos são editados na plataforma. Um serviço desativado sai da lista e deixa de ser aceito na emissão (404).",
+    ],
+    campos: [
+      {
+        titulo: "Parâmetros (query)",
+        itens: [
+          { nome: "prestador_cnpj", tipo: "texto", obrigatorio: "condicional", descricao: "CNPJ da empresa. Só é obrigatório quando a conta tem mais de uma empresa emissora e a chave não está presa a uma empresa." },
+        ],
+      },
+      {
+        titulo: "Cada serviço da lista",
+        itens: [
+          { nome: "id", tipo: "inteiro", descricao: "Identificador do serviço. Use em servico_id na emissão." },
+          { nome: "nome", tipo: "texto", descricao: "Nome para mostrar na lista (ex.: Exame e consulta). Sem nome cadastrado, o começo da descrição." },
+          { nome: "descricao", tipo: "texto", descricao: "Descrição cadastrada: vai na nota quando a emissão não manda descricao." },
+          { nome: "ctribnac, cnbs, ctribmun", tipo: "texto", descricao: "Código de tributação nacional (LC 116), NBS e código municipal." },
+          { nome: "cindop, cclasstrib", tipo: "texto | null", descricao: "Indicador da operação e classificação tributária do IBS/CBS." },
+          { nome: "padrao", tipo: "booleano", descricao: "true no serviço padrão da API." },
+        ],
+      },
+    ],
     exemplos: [
       {
-        titulo: "Resposta (200)",
+        titulo: "Requisição",
+        linguagem: "http",
+        codigo: `GET /api/v1/servicos?prestador_cnpj=12345678000190
+Authorization: Bearer cnf_prod_...`,
+      },
+      {
+        titulo: "Resposta (200): uma clínica com dois serviços",
         linguagem: "json",
         codigo: `[
-  { "id": 7, "descricao": "Honorários contábeis", "ctribnac": "171901", "cnbs": "113022100",
-    "ctribmun": null, "cindop": null, "cclasstrib": null, "padrao": true },
-  { "id": 9, "descricao": "Consultoria tributária", "ctribnac": "171701", "cnbs": "113011000",
-    "ctribmun": null, "cindop": null, "cclasstrib": null, "padrao": false }
+  { "id": 12, "nome": "Exame e consulta", "descricao": "Consulta médica e exames complementares",
+    "ctribnac": "040101", "cnbs": "123012200", "ctribmun": null, "cindop": "030101", "cclasstrib": "200029", "padrao": true },
+  { "id": 13, "nome": "Procedimento cirúrgico", "descricao": "Procedimento cirúrgico ambulatorial",
+    "ctribnac": "040301", "cnbs": "123011100", "ctribmun": null, "cindop": "030101", "cclasstrib": "200029", "padrao": false }
 ]`,
       },
     ],
+    respostas: [{ status: "200", quando: "Lista (pode ser vazia)." }, { status: "403 / 404", quando: "Empresa de outra chave ou fora da conta." }, { status: "422", quando: "Conta com várias empresas emissoras e sem prestador_cnpj." }],
+  },
+  {
+    id: "servicos-empresa",
+    rota: "GET /api/v1/empresas/{cnpj}/servicos",
+    titulo: "Listar os serviços de uma empresa pelo CNPJ",
+    resumo: "A mesma lista de GET /servicos, com o CNPJ no caminho. Útil quando a conta tem várias empresas emissoras.",
     respostas: [{ status: "200", quando: "Lista (pode ser vazia)." }, { status: "403 / 404", quando: "Empresa de outra chave ou fora da conta." }],
   },
   {
@@ -371,9 +410,9 @@ export const ENDPOINTS: EndpointDoc[] = [
           { nome: "valor", tipo: "número", obrigatorio: "sim", descricao: "Valor do serviço, maior que zero, até 2 casas decimais." },
           { nome: "tomador", tipo: "objeto", obrigatorio: "condicional", descricao: "Quem contratou o serviço (campos abaixo). Recomendado: sem ele, a nota sai sem tomador identificado, o que nem todo município aceita." },
           { nome: "prestador_cnpj", tipo: "texto", obrigatorio: "condicional", descricao: "CNPJ da empresa que emite. Só é obrigatório quando a conta tem mais de uma empresa emissora e a chave não está presa a uma empresa." },
-          { nome: "servico_id", tipo: "inteiro", obrigatorio: "não", descricao: "Serviço cadastrado na plataforma (veja GET /empresas/{cnpj}/servicos). Sem ele, vale o serviço padrão." },
+          { nome: "servico_id", tipo: "inteiro", obrigatorio: "não", descricao: "Serviço cadastrado escolhido (o id de GET /servicos). A nota sai com os códigos dele: LC 116, NBS, código municipal, cIndOp e cClassTrib. Sem ele, vale o serviço padrão. Serviço de outra empresa ou desativado: 404." },
           { nome: "servico", tipo: "objeto", obrigatorio: "não", descricao: "Códigos avulsos, no lugar de um serviço cadastrado: ctribnac (código de tributação nacional, 6 dígitos), cnbs (NBS, 9 dígitos), ctribmun (código municipal, opcional), cindop e cclasstrib (IBS/CBS, opcionais). Com servico, informe também descricao." },
-          { nome: "descricao", tipo: "texto (até 2.000)", obrigatorio: "não", descricao: "Discriminação do serviço. Padrão: a descrição do serviço usado." },
+          { nome: "descricao", tipo: "texto (até 2.000)", obrigatorio: "não", descricao: "Discriminação do serviço nesta nota. Com servico_id (ou o padrão), substitui a descrição do cadastro só nesta nota e mantém todos os códigos do serviço; o cadastro não muda. Sem ela, vai a descrição cadastrada. Obrigatória com servico (códigos avulsos)." },
           { nome: "competencia", tipo: "data", obrigatorio: "não", descricao: "Competência (aaaa-mm-dd). Padrão: hoje." },
           { nome: "desconto", tipo: "número", obrigatorio: "não", descricao: "Desconto incondicionado. Padrão: 0." },
           { nome: "iss_retido", tipo: "booleano", obrigatorio: "não", descricao: "true quando o tomador retém o ISS. Padrão: false." },
@@ -402,6 +441,17 @@ export const ENDPOINTS: EndpointDoc[] = [
   "referencia": "PEDIDO-1001",
   "valor": 1500.00,
   "tomador": { "documento": "11444777000161" }
+}`,
+      },
+      {
+        titulo: "Escolhendo um dos serviços cadastrados, com a descrição desta nota",
+        linguagem: "json",
+        codigo: `{
+  "referencia": "ATEND-55120",
+  "servico_id": 13,
+  "descricao": "Procedimento cirúrgico ambulatorial: exérese de lesão de pele, em 10/12/2026",
+  "valor": 1800.00,
+  "tomador": { "documento": "123.456.789-09", "nome": "Maria da Silva" }
 }`,
       },
       {
@@ -760,6 +810,16 @@ export const BOAS_PRATICAS: string[] = [
 ];
 
 export const HISTORICO: { versao: string; data: string; mudancas: string[] }[] = [
+  {
+    versao: "1.4",
+    data: "11/12/2026",
+    mudancas: [
+      "GET /servicos: lista os serviços cadastrados da empresa (a da chave, a única emissora ou a de prestador_cnpj) para o seu sistema mostrar as opções. GET /empresas/{cnpj}/servicos continua valendo.",
+      "Os serviços têm nome (o curto cadastrado no emissor, ex.: Exame e consulta, ou o começo da descrição), nas listas, em GET /conta e na nota.",
+      "Em POST /nfse, a descricao enviada com servico_id substitui a do cadastro só naquela nota e mantém todos os códigos do serviço (LC 116, NBS, código municipal, cIndOp e cClassTrib).",
+      "A nota devolvida traz servico.nome, servico.cindop e servico.cclasstrib.",
+    ],
+  },
   {
     versao: "1.3",
     data: "09/12/2026",
