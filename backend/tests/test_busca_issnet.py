@@ -127,7 +127,7 @@ def test_prestados_vem_todos_pela_faixa_desde_outubro(pronto, cliente):
     s = _buscar(sim, pronto[C1])
     assert (s.situacao, s.ultimo_numero, s.falta_inscricao) == ("em_dia", 180, False)
     notas = _notas(pronto[C1])
-    assert {str(i) for i in range(61, 181)} <= set(notas)
+    assert {str(i) for i in range(61, 181)} == set(notas)  # as de antes de 10/2026 ficam de fora
     assert {n.origem for n in notas.values()} == {"issnet"}
     assert notas["70"].status == "cancelada" and notas["71"].status == "autorizada"
     # rodada seguinte: só o que veio depois, com poucas consultas

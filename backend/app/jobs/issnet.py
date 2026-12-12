@@ -260,6 +260,8 @@ class Busca:
                 log.warning("NFS-e do ISSNet ignorada (empresa %s): %s", self.e.id, ex)
                 continue
             saida.append(d)
+            if d.data_emissao and d.data_emissao.date() < INICIO:
+                continue  # o bloco de 50 números pode começar antes do período
             self.lidas[d.chave] = d
             for dona in self._donas(d):
                 nova = _gravar_nota(self.db, dona, d, xml)
