@@ -409,3 +409,19 @@ def test_contraprova_com_a_ultima_nota_informada(pronto, cliente):
         db.commit()
     s = _buscar(sim, pronto[C1])
     assert s.ultimo_numero == 90 and set(_notas(pronto[C1])) == {"10", "90"}
+
+
+def test_numero_que_ja_veio_pelo_adn_nao_aparece_como_faltando(pronto, cliente):
+    """O ISSNet não devolve a nota 2, mas o Portal Nacional já trouxe: não há o que avisar."""
+    with nova_sessao() as db:
+        enfileirar(db, pronto[C1], "incremental")
+        db.commit()
+    adn = ADNSimulado()
+    adn.adicionar_nota(C1, _chave(C1, 2), numero=2)
+    assert _rodar(adn, pronto[C1]) == "concluido"
+    sim = IssnetSimulado()
+    for i in (1, 3):
+        sim.nota(C1, FORA, i, "2026-11-05")
+    _informar(cliente, pronto[C1], C1)
+    s = _buscar(sim, pronto[C1])
+    assert {"1", "2", "3"} <= set(_notas(pronto[C1])) and s.numeros_faltando is None

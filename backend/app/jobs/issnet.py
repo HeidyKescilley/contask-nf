@@ -408,6 +408,10 @@ class Busca:
         faltam = [n for n in range(min(lidos), max(lidos)) if n not in lidos]
         if not faltam or len(faltam) > MAX_FALTANTES:
             return  # numeração que não é sequencial
+        # Há notas que o ISSNet não devolve e que já chegaram pelo Portal Nacional: essas não faltam
+        ja_tem = set(self.db.scalars(select(Nota.numero).where(
+            Nota.empresa_id == self.e.id, Nota.papel == "prestada", Nota.numero.in_([str(n) for n in faltam]))))
+        faltam = [n for n in faltam if str(n) not in ja_tem]
         for n in faltam:
             if not any(_numero(d) == n for d in self._faixa(im, n, n)):
                 self.faltando.add(n)
