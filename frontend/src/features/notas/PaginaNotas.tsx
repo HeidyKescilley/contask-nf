@@ -16,6 +16,7 @@ import { EstadoSemEmpresa } from "@/pages/paginas";
 import { PainelNota, type ModoPainel } from "./PainelNota";
 import { SeloNota } from "./SeloNota";
 import { AvisosCaptura } from "@/features/issnet/AvisosCaptura";
+import { PendenciaEmpresa } from "@/features/issnet/Issnet";
 import { CelulaCrf, CelulaRet } from "./Retencoes";
 import { ImportarXml } from "./ImportarXml";
 
@@ -77,6 +78,7 @@ export function PaginaNotas({ papel }: { papel: Papel }) {
   return (
     <>
       <Cabecalho titulo={titulo} descricao={descricao} acoes={<ImportarXml />} />
+      <PendenciaEmpresa empresaId={empresa.id} className="mb-4" />
       <AvisosCaptura className="mb-4" />
 
       <div className="mb-4 space-y-3 md:sticky md:top-14 md:z-20 md:-mx-6 md:border-b md:border-borda md:bg-fundo/90 md:px-6 md:pb-3 md:pt-1 md:backdrop-blur-md">

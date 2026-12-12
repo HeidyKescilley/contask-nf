@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, ChevronDown, Clock, Loader2 } from "lucide-react";
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { Selo } from "@/components/selos";
 import { Button } from "@/components/ui/button";
@@ -36,9 +36,10 @@ interface PainelGeral {
   em_dia: number;
   buscando: number;
   na_fila: number;
-  com_erro: number;
-  sem_autorizacao: number;
   sem_inscricao: EmpresaIssnet[];
+  sem_autorizacao: EmpresaIssnet[];
+  com_erro: EmpresaIssnet[];
+  com_numeros_faltando: EmpresaIssnet[];
 }
 
 const formatarInscricao = (v: string) => v.replace(/^(\d{2})(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3/$4-$5");
@@ -47,6 +48,7 @@ const notas = (n: number) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "nota" : 
 function SeloIssnet({ e }: { e: EmpresaIssnet }) {
   if (e.situacao === "buscando") return <Selo tom="destaque" icone={Loader2} className="[&_svg]:animate-spin">Buscando</Selo>;
   if (e.pendente) return <Selo tom="neutro" icone={Clock}>Na fila</Selo>;
+  if (e.situacao === "em_dia" && e.falta_inscricao && !e.simples) return <Selo tom="alerta" icone={AlertTriangle}>Falta a inscrição</Selo>;
   if (e.situacao === "em_dia") return <Selo tom="ok" icone={CheckCircle2}>Em dia</Selo>;
   if (e.situacao === "sem_autorizacao") return <Selo tom="alerta" icone={AlertTriangle}>Sem autorização</Selo>;
   if (e.situacao === "erro") return <Selo tom="erro" icone={AlertTriangle}>Erro</Selo>;
@@ -60,7 +62,12 @@ export function PainelIssnet({ empresaId }: { empresaId: number }) {
     refetchInterval: (x) => (x.state.data?.pendente || x.state.data?.situacao === "buscando" ? 10_000 : false),
   });
   const e = q.data;
+  const { hash } = useLocation();
+  const alvo = useRef<HTMLDivElement>(null);
+  const pronto = !!e;
+  useEffect(() => { if (pronto && hash === "#issnet") alvo.current?.scrollIntoView({ block: "center" }); }, [pronto, hash]);
   return (
+    <div id="issnet" ref={alvo} className="scroll-mt-20">
     <Painel titulo="Notas do ISSNet (DF)"
       descricao="Em fase de teste. Completa as notas do Distrito Federal, desde 10/2026, que não aparecem no Portal Nacional. É uma busca separada: uma não trava a outra.">
       {q.isLoading && <div className="h-24 animate-pulse rounded-lg bg-superficie-2" aria-label="Carregando" />}
@@ -88,26 +95,31 @@ export function PainelIssnet({ empresaId }: { empresaId: number }) {
         </>
       )}
     </Painel>
+    </div>
   );
 }
 
-function FormInscricao({ e }: { e: EmpresaIssnet }) {
+function useSalvarInscricao(empresaId: number) {
   const qc = useQueryClient();
-  const [aberto, setAberto] = useState(false);
-  const [valor, setValor] = useState("");
-  const salvar = useMutation({
-    mutationFn: () => api<EmpresaIssnet>(`/api/empresas/${e.empresa_id}/issnet`, { method: "PUT", body: JSON.stringify({ inscricao: valor }) }),
+  return useMutation({
+    mutationFn: (inscricao: string) => api<EmpresaIssnet>(`/api/empresas/${empresaId}/issnet`, { method: "PUT", body: JSON.stringify({ inscricao }) }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["issnet"] }); toast.success("Inscrição salva. A busca das notas emitidas já entrou na fila."); },
   });
+}
+
+function FormInscricao({ e }: { e: EmpresaIssnet }) {
+  const [aberto, setAberto] = useState(false);
+  const [valor, setValor] = useState("");
+  const salvar = useSalvarInscricao(e.empresa_id);
   if (!e.falta_inscricao && !aberto) {
     return <div className="mt-3"><Button variante="fantasma" tamanho="pequeno" onClick={() => setAberto(true)}>{e.inscricao ? "Corrigir inscrição" : "Informar inscrição"}</Button></div>;
   }
   return (
     <form className={cn("mt-4 rounded-xl border p-3.5", e.falta_inscricao ? "border-rejeitada/30 bg-rejeitada-suave" : "border-borda")}
-      onSubmit={(ev) => { ev.preventDefault(); if (valor.trim()) salvar.mutate(); }}>
+      onSubmit={(ev) => { ev.preventDefault(); if (valor.trim()) salvar.mutate(valor); }}>
       {e.falta_inscricao && (
         <p className="mb-3 text-sm">
-          {e.inscricao ? "O ISSNet não reconheceu a inscrição desta empresa." : "Falta a inscrição no CF/DF para buscar as notas emitidas."}{" "}
+          {e.inscricao ? "O ISSNet não reconheceu a inscrição desta empresa." : "Falta a inscrição no CF/DF: ainda não há nota emitida de onde tirá-la."}{" "}
           As notas recebidas são buscadas sem ela.
         </p>
       )}
@@ -126,7 +138,6 @@ function FormInscricao({ e }: { e: EmpresaIssnet }) {
 
 /** Resumo na Central de Buscas, com as empresas que ainda precisam da inscrição. */
 export function ResumoIssnet({ aoNavegar }: { aoNavegar: () => void }) {
-  const [aberto, setAberto] = useState(false);
   const q = useQuery({ queryKey: ["issnet", "geral"], queryFn: () => api<PainelGeral>("/api/issnet"), refetchInterval: 30_000 });
   const d = q.data;
   if (q.isLoading) return <div className="h-24 animate-pulse rounded-xl bg-superficie-2" />;
@@ -138,7 +149,6 @@ export function ResumoIssnet({ aoNavegar }: { aoNavegar: () => void }) {
     );
   }
   if (!d || d.empresas === 0) return null;
-  const falta = d.sem_inscricao;
   return (
     <section>
       <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-texto-2">ISSNet do Distrito Federal · em teste</h3>
@@ -148,31 +158,87 @@ export function ResumoIssnet({ aoNavegar }: { aoNavegar: () => void }) {
           {d.em_dia} em dia
           {d.buscando > 0 && ` · ${d.buscando} buscando`}
           {d.na_fila > 0 && ` · ${d.na_fila} na fila`}
-          {d.sem_autorizacao > 0 && ` · ${d.sem_autorizacao} sem autorização`}
-          {d.com_erro > 0 && ` · ${d.com_erro} com erro`}
         </p>
-        {falta.length > 0 && (
-          <div className="mt-3 border-t border-borda pt-3">
-            <button onClick={() => setAberto((a) => !a)} aria-expanded={aberto} className="flex w-full items-center gap-2 text-left">
-              <AlertTriangle className="size-4 shrink-0 text-rejeitada" aria-hidden />
-              <span className="flex-1">{falta.length === 1 ? "1 empresa precisa" : `${falta.length} empresas precisam`} da inscrição no CF/DF para buscar as notas emitidas</span>
-              <ChevronDown className={cn("size-4 shrink-0 text-texto-2 transition-transform", aberto && "rotate-180")} aria-hidden />
-            </button>
-            {aberto && (
-              <ul className="mt-2 max-h-64 overflow-auto rounded-lg border border-borda">
-                {falta.map((e) => (
-                  <li key={e.empresa_id} className="border-b border-borda last:border-0">
-                    <Link to={`/empresas/${e.empresa_id}`} onClick={aoNavegar} className="flex items-center justify-between gap-3 px-3 py-2 hover:bg-superficie-2">
-                      <span className="min-w-0 truncate">{e.nome}</span>
-                      <span className="shrink-0 font-num text-xs text-texto-2">{formatarDoc(e.cnpj)}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
+        <Pendencia itens={d.sem_inscricao} aoNavegar={aoNavegar} tom="alerta" comInscricao
+          titulo={(n) => `${n === 1 ? "1 empresa precisa" : `${n} empresas precisam`} da inscrição no CF/DF`}
+          ajuda="O sistema usa a inscrição da última nota emitida. Estas empresas não têm nenhuma nota com ela: digite o número aqui, e a busca das emitidas começa na hora. O CF/DF está no cartão de inscrição da empresa." />
+        <Pendencia itens={d.sem_autorizacao} aoNavegar={aoNavegar} tom="alerta"
+          titulo={(n) => `${n} ${n === 1 ? "empresa" : "empresas"} sem autorização no ISSNet`}
+          ajuda="Confira a procuração da empresa para a contabilidade ou cadastre o certificado dela. O sistema tenta de novo a cada 12 horas." />
+        <Pendencia itens={d.com_numeros_faltando} aoNavegar={aoNavegar} tom="alerta"
+          titulo={(n) => `${n} ${n === 1 ? "empresa" : "empresas"} com números pulados nas notas emitidas`}
+          ajuda="O ISSNet não devolveu estes números. Confira no site do ISSNet se as notas existem; se existirem, use Enviar XML em Serviços Prestados." />
+        <Pendencia itens={d.com_erro} aoNavegar={aoNavegar} tom="espera"
+          titulo={(n) => `${n} ${n === 1 ? "empresa" : "empresas"} com falha do ISSNet`}
+          ajuda="A falha é do ISSNet, e o sistema tenta de novo sozinho. Não é preciso fazer nada." />
       </div>
     </section>
+  );
+}
+
+/** Grupo de empresas com a mesma pendência: o que fazer e, na inscrição, o campo para resolver ali mesmo. */
+function Pendencia({ itens, titulo, ajuda, tom, comInscricao, aoNavegar }: {
+  itens: EmpresaIssnet[]; titulo: (n: number) => string; ajuda: string; tom: "alerta" | "espera"; comInscricao?: boolean; aoNavegar: () => void;
+}) {
+  const [aberto, setAberto] = useState(false);
+  if (!itens.length) return null;
+  const Icone = tom === "alerta" ? AlertTriangle : Clock;
+  return (
+    <div className="mt-3 border-t border-borda pt-3">
+      <button type="button" onClick={() => setAberto((a) => !a)} aria-expanded={aberto} className="flex w-full items-center gap-2 text-left">
+        <Icone className={cn("size-4 shrink-0", tom === "alerta" ? "text-rejeitada" : "text-texto-2")} aria-hidden />
+        <span className="flex-1">{titulo(itens.length)}</span>
+        <ChevronDown className={cn("size-4 shrink-0 text-texto-2 transition-transform", aberto && "rotate-180")} aria-hidden />
+      </button>
+      {aberto && (
+        <>
+          <p className="mt-2 text-xs leading-relaxed text-texto-2">{ajuda}</p>
+          <ul className="mt-2 max-h-72 overflow-auto rounded-lg border border-borda">
+            {itens.map((e) => (
+              <li key={e.empresa_id} className="border-b border-borda px-3 py-2 last:border-0">
+                <Link to={`/empresas/${e.empresa_id}?empresa=${e.empresa_id}#issnet`} onClick={aoNavegar} className="flex items-center justify-between gap-3 hover:text-destaque">
+                  <span className="min-w-0 truncate" title={e.nome}>{e.nome}</span>
+                  <span className="shrink-0 font-num text-xs text-texto-2">{formatarDoc(e.cnpj)}</span>
+                </Link>
+                {comInscricao && <InscricaoRapida e={e} />}
+                {e.numeros_faltando && !comInscricao && <p className="mt-0.5 break-words font-num text-xs text-texto-2">{e.numeros_faltando}</p>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+function InscricaoRapida({ e }: { e: EmpresaIssnet }) {
+  const [valor, setValor] = useState("");
+  const salvar = useSalvarInscricao(e.empresa_id);
+  return (
+    <form className="mt-1.5" onSubmit={(ev) => { ev.preventDefault(); if (valor.trim()) salvar.mutate(valor); }}>
+      <div className="flex items-center gap-2">
+        <Input value={valor} onChange={(ev) => setValor(ev.target.value)} inputMode="numeric" placeholder="07.000.000/001-00" autoComplete="off"
+          aria-label={`Inscrição no CF/DF de ${e.nome}`} aria-invalid={salvar.isError} className="h-8 min-w-0 flex-1 font-num" />
+        <Button type="submit" tamanho="pequeno" disabled={!valor.trim() || salvar.isPending}>
+          {salvar.isPending && <Loader2 className="animate-spin" />} Salvar
+        </Button>
+      </div>
+      {salvar.isError && <p role="alert" className="mt-1 text-xs text-cancelada">{(salvar.error as Error).message}</p>}
+    </form>
+  );
+}
+
+/** Aviso nas telas da empresa escolhida, quando há algo a resolver para as notas do ISSNet virem. */
+export function PendenciaEmpresa({ empresaId, className }: { empresaId: number; className?: string }) {
+  const { data: e } = useQuery({ queryKey: ["issnet", empresaId], queryFn: () => api<EmpresaIssnet>(`/api/empresas/${empresaId}/issnet`) });
+  if (!e?.do_df) return null;
+  const texto = e.falta_inscricao && !e.simples ? "Falta a inscrição no CF/DF desta empresa: sem ela, as notas emitidas no ISSNet não são buscadas."
+    : e.situacao === "sem_autorizacao" ? "O sistema está sem autorização para buscar as notas desta empresa no ISSNet do DF." : null;
+  if (!texto) return null;
+  return (
+    <div role="status" className={cn("flex items-start gap-2.5 rounded-xl border border-rejeitada/25 bg-rejeitada-suave px-3.5 py-2.5 text-sm leading-relaxed", className)}>
+      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rejeitada" aria-hidden />
+      <p>{texto} <Link className="font-medium text-destaque underline" to={`/empresas/${empresaId}?empresa=${empresaId}#issnet`}>Resolver</Link></p>
+    </div>
   );
 }

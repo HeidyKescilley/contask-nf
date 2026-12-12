@@ -9,6 +9,7 @@ import { Cabecalho, EstadoErro, Esqueleto } from "@/components/estados";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/tooltip";
 import { AvisosCaptura } from "@/features/issnet/AvisosCaptura";
+import { PendenciaEmpresa } from "@/features/issnet/Issnet";
 import { api, type Empresa } from "@/lib/api";
 import { useCentral } from "@/lib/buscas";
 import { nomeExibicao, useEmpresaSelecionada } from "@/lib/empresas";
@@ -78,6 +79,7 @@ export function Dashboard() {
     <>
       <Cabecalho titulo="Visão geral" descricao={`${nomeExibicao(empresa)} · mês por competência`} acoes={navegacao} />
       <AvisoEmpresa e={empresa} />
+      <PendenciaEmpresa empresaId={empresa.id} className="mb-4" />
       <AvisosCaptura className="mb-4" />
       {q.isError && <EstadoErro mensagem={(q.error as Error).message} tentarDeNovo={() => q.refetch()} />}
       {q.isLoading && <EsqueletoDashboard />}

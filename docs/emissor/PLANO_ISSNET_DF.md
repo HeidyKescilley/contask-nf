@@ -29,6 +29,8 @@ Sem homologação (decisão de 15/11/2026): empresa do ISSNet emite sempre em pr
 (`backend/app/jobs/issnet.py`), porque a maior parte das notas do ISSNet não chega ao ADN. O que a produção mostrou:
 - a procuração vale para consultar; sem autorização vem L090;
 - `ConsultarNfsePorFaixa` traz todas as notas emitidas, 50 por página, com os eventos (inscrição errada dá E043);
+- a inscrição (CF/DF) é obrigatória nos prestados (sem ela vem E160). O sistema usa a da nota emitida mais recente
+  (ISSNet ou ADN); sem nota, a informada, a do emissor, a inscrição estadual das NF-e e a das notas recebidas;
 - as consultas por período aceitam até um mês (E135) e devolvem **uma nota só**, mesmo com várias no período: é
   defeito do ISSNet. Nos tomados, o sistema divide o período até o dia, repete por prestador conhecido e testa os
   números vizinhos. Duas notas no mesmo dia, de prestadores que nunca apareceram, ainda podem deixar uma de fora;

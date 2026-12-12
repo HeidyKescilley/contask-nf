@@ -44,9 +44,11 @@ def painel(db: Session = Depends(sessao), esc: int = Depends(escritorio_atual)):
         "desde": issnet.INICIO, "empresas": len(itens), "notas_novas": sum(i["notas_novas"] for i in itens),
         "em_dia": conta(lambda i: i["situacao"] == "em_dia"), "buscando": conta(lambda i: i["situacao"] == "buscando"),
         "na_fila": conta(lambda i: i["pendente"] and i["situacao"] != "buscando"),
-        "com_erro": conta(lambda i: i["situacao"] == "erro"),
-        "sem_autorizacao": conta(lambda i: i["situacao"] == "sem_autorizacao"),
+        # Pendências só das empresas do DF: nas outras, o ISSNet é um complemento e nem sempre as reconhece
         "sem_inscricao": [i for i in itens if i["falta_inscricao"] and not i["simples"]],
+        "sem_autorizacao": [i for i in itens if i["do_df"] and i["situacao"] == "sem_autorizacao"],
+        "com_erro": [i for i in itens if i["do_df"] and i["situacao"] == "erro"],
+        "com_numeros_faltando": [i for i in itens if i["numeros_faltando"]],
     }
 
 

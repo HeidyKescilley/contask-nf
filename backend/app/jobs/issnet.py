@@ -44,7 +44,7 @@ from app.emissor.issnet import mensagens
 from app.emissor.issnet.soap import ClienteIssnet, ErroIssnet
 from app.fiscal.parser import DadosNfse, XmlInvalido, parse_evento, parse_nfse
 from app.fiscal.status import DESCRICOES
-from app.models import Certificado, EmissorEmpresa, Empresa, EventoNota, IssnetSync, Nota, SyncEstado
+from app.models import Certificado, EmissorEmpresa, Empresa, EventoNota, IssnetSync, NfeEntrada, Nota, SyncEstado
 from .barramento import barramento
 
 log = logging.getLogger("contask.issnet")
@@ -157,29 +157,42 @@ def normalizar_inscricao(v: str | None) -> str | None:
 
 
 def inscricoes_candidatas(db: Session, e: Empresa, sync: IssnetSync) -> list[str]:
-    """Inscrição informada, a do emissor ou as que aparecem nos XMLs (a mais frequente primeiro), dela ou de outra
-    empresa do escritório que tenha nota com ela."""
-    cfg = db.get(EmissorEmpresa, e.id)
-    saida = [x for x in (sync.inscricao, normalizar_inscricao(cfg.inscricao_municipal if cfg else None)) if x]
-    if saida:
-        return list(dict.fromkeys(saida))
-    achadas: Counter[str] = Counter()
-    notas = db.scalars(
-        select(Nota.xml_path).join(Empresa, Empresa.id == Nota.empresa_id)
-        .where(Empresa.escritorio_id == e.escritorio_id, Nota.xml_path.is_not(None), Nota.chave.like("5300108%"),
-               or_(Nota.prestador_doc == e.cnpj, Nota.emitente_doc == e.cnpj, Nota.tomador_doc == e.cnpj))
-        .order_by(Nota.id.desc()).limit(200)).all()
+    """Onde achar o CF/DF da empresa, na ordem em que se tenta:
+    1. a nota emitida mais recente, venha do ISSNet ou do Portal Nacional (padrão);
+    2. a que já funcionou ou foi informada na tela, e a do emissor;
+    3. a inscrição estadual nas NF-e (no DF é o mesmo número);
+    4. a que aparece nas notas recebidas, a mais repetida primeiro (quem preenche é o prestador, e às vezes erra).
+    Cada uma só vale se o ISSNet aceitar."""
     leitor = etree.XMLParser(resolve_entities=False, no_network=True)
-    for rel in notas:
-        try:
-            raiz = etree.fromstring((config().dados_dir / rel).read_bytes(), leitor)
-        except (OSError, etree.XMLSyntaxError):
-            continue
-        for g in raiz.iter("{*}prest", "{*}emit", "{*}toma"):
-            im = normalizar_inscricao(g.findtext("{*}IM"))
-            if im and g.findtext("{*}CNPJ") == e.cnpj:
-                achadas[im] += 1 if etree.QName(g).localname == "toma" else 5  # o prestador sabe a própria inscrição
-    return [im for im, _ in achadas.most_common(3)]
+
+    def lidas(caminhos, grupos: tuple[str, ...], campo: str):
+        for rel in caminhos:
+            try:
+                raiz = etree.fromstring((config().dados_dir / rel).read_bytes(), leitor)
+            except (OSError, etree.XMLSyntaxError):
+                continue
+            for g in raiz.iter(*(f"{{*}}{x}" for x in grupos)):
+                im = normalizar_inscricao(g.findtext(f"{{*}}{campo}"))
+                if im and g.findtext("{*}CNPJ") == e.cnpj:
+                    yield im
+                    break
+
+    notas = select(Nota.xml_path).join(Empresa, Empresa.id == Nota.empresa_id).where(
+        Empresa.escritorio_id == e.escritorio_id, Nota.xml_path.is_not(None), Nota.chave.like("5300108%"))
+    emitidas = db.scalars(notas.where(or_(Nota.prestador_doc == e.cnpj, Nota.emitente_doc == e.cnpj))
+                          .order_by(Nota.data_emissao.desc(), Nota.id.desc()).limit(20)).all()
+    recente = next(lidas(emitidas, ("prest", "emit"), "IM"), None)
+    cfg = db.get(EmissorEmpresa, e.id)
+    saida = [recente, sync.inscricao, normalizar_inscricao(cfg.inscricao_municipal if cfg else None)]
+    if not any(saida):
+        nfes = db.scalars(select(NfeEntrada.xml_path).join(Empresa, Empresa.id == NfeEntrada.empresa_id).where(
+            Empresa.escritorio_id == e.escritorio_id, NfeEntrada.xml_path.is_not(None),
+            or_(NfeEntrada.destinatario_doc == e.cnpj, NfeEntrada.emitente_doc == e.cnpj))
+            .order_by(NfeEntrada.data_emissao.desc()).limit(20)).all()
+        saida.append(next(lidas(nfes, ("dest", "emit"), "IE"), None))
+        recebidas = db.scalars(notas.where(Nota.tomador_doc == e.cnpj).order_by(Nota.id.desc()).limit(200)).all()
+        saida += [im for im, _ in Counter(lidas(recebidas, ("toma",), "IM")).most_common(3)]
+    return list(dict.fromkeys(x for x in saida if x))
 
 
 # ---------------------------------------------------------------------------
@@ -582,7 +595,9 @@ def buscar(db: Session, e: Empresa, fabrica: FabricaIssnet, *, pausa: float = 0.
                 achou = False
                 for im in inscricoes_candidatas(db, e, s):
                     try:
-                        s.ultimo_numero = b.prestados(im, s.ultimo_numero, limite, conferir)
+                        # Inscrição diferente tem outra numeração: lê desde o início
+                        ultimo = s.ultimo_numero if im == s.inscricao else None
+                        s.ultimo_numero = b.prestados(im, ultimo, limite, conferir)
                     except InscricaoInvalida:
                         continue
                     s.inscricao, achou = im, True

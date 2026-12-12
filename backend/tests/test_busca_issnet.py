@@ -13,7 +13,7 @@ from app.emissor.dps import validar_xsd_issnet
 from app.emissor.issnet.soap import NS_NFSE, ClienteIssnet
 from app.jobs import issnet
 from app.jobs.fila import enfileirar
-from app.models import Empresa, EventoNota, IssnetSync, Nota, SyncEstado
+from app.models import Empresa, EventoNota, IssnetSync, NfeEntrada, Nota, SyncEstado
 from tests.adn_simulado import ADNSimulado, evento_xml, nfse_xml
 from tests.test_busca import C1, C2, C3, _rodar, base  # noqa: F401
 from tests.test_emissor_issnet import _dados_do_pedido, _soap
@@ -425,3 +425,54 @@ def test_numero_que_ja_veio_pelo_adn_nao_aparece_como_faltando(pronto, cliente):
     _informar(cliente, pronto[C1], C1)
     s = _buscar(sim, pronto[C1])
     assert {"1", "2", "3"} <= set(_notas(pronto[C1])) and s.numeros_faltando is None
+
+
+def _guardar_nota(sim, dona, n):
+    """Nota já guardada no sistema, como se tivesse vindo do ISSNet ou do Portal Nacional."""
+    xml = sim._comp(n).encode()
+    raiz = etree.fromstring(xml)
+    nf = next(x for x in raiz.iter() if etree.QName(x).localname == "NFSe")
+    xml = etree.tostring(nf)
+    with nova_sessao() as db:
+        issnet._gravar_nota(db, db.get(Empresa, dona), issnet.parse_nfse(xml), xml)
+        db.commit()
+
+
+def test_inscricao_da_nota_emitida_mais_recente_e_o_padrao(pronto, cliente):
+    """Mesmo com outra inscrição salva, vale a da última nota emitida; a numeração recomeça do zero."""
+    sim = IssnetSimulado()
+    sim.nota(C1, FORA, 7, "2026-11-05", im=IM[C1])
+    _guardar_nota(sim, pronto[C1], sim.notas[0])
+    sim.nota(C1, FORA, 2, "2026-10-05", im=IM[C1])
+    with nova_sessao() as db:
+        s = issnet.marcar(db, pronto[C1])
+        s.inscricao, s.ultimo_numero = "0799999900100", 900
+        assert issnet.inscricoes_candidatas(db, db.get(Empresa, pronto[C1]), s) == [IM[C1], "0799999900100"]
+        db.commit()
+    s = _buscar(sim, pronto[C1])
+    assert (s.inscricao, s.ultimo_numero, s.falta_inscricao) == (IM[C1], 7, False)
+    assert set(_notas(pronto[C1])) == {"2", "7"}
+
+
+def test_inscricao_vem_da_nfe_de_entrada(pronto):
+    """No DF, a inscrição estadual do destinatário é o próprio CF/DF."""
+    rel = "nfe-teste.xml"
+    (issnet.config().dados_dir / rel).write_text(
+        f'<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe"><NFe><infNFe><dest><CNPJ>{C1}</CNPJ>'
+        f"<IE>{IM[C1]}</IE></dest></infNFe></NFe></nfeProc>", encoding="utf-8")
+    with nova_sessao() as db:
+        db.add(NfeEntrada(empresa_id=pronto[C1], chave="5" * 44, completa=True, destinatario_doc=C1, xml_path=rel))
+        db.commit()
+    sim = IssnetSimulado()
+    sim.nota(C1, FORA, 1, "2026-11-05")
+    s = _buscar(sim, pronto[C1])
+    assert s.inscricao == IM[C1] and "1" in _notas(pronto[C1])
+
+
+def test_pendencias_aparecem_na_central(pronto, cliente):
+    _buscar(IssnetSimulado(negadas={C1}), pronto[C1])
+    _buscar(IssnetSimulado(), pronto[C2])
+    d = cliente.get("/api/issnet").json()
+    assert [i["empresa_id"] for i in d["sem_autorizacao"]] == [pronto[C1]]
+    assert [i["empresa_id"] for i in d["sem_inscricao"]] == [pronto[C2]]
+    assert d["com_erro"] == [] and d["com_numeros_faltando"] == []
