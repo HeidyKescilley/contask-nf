@@ -305,3 +305,21 @@ def test_consulta_que_o_issnet_nao_aguenta_e_dividida(pronto, cliente):
     _informar(cliente, pronto[C1], C1)
     assert _buscar(sim, pronto[C1]).situacao == "em_dia"
     assert len(_notas(pronto[C1])) == 10
+
+
+def test_falha_fixa_nos_tomados_nao_impede_os_prestados(pronto, cliente):
+    sim = IssnetSimulado()
+    sim.nota(C1, FORA, 1, "2026-11-05")
+    original = sim.responder
+
+    def falho(req):
+        metodo, _ = _dados_do_pedido(req)
+        if metodo == "ConsultarNfseServicoTomado":
+            return httpx.Response(200, content=_soap(metodo, "<r><ListaMensagemRetorno><MensagemRetorno><Codigo>E232</Codigo>"
+                                                     "<Mensagem>erro</Mensagem></MensagemRetorno></ListaMensagemRetorno></r>"))
+        return original(req)
+    sim.responder = falho
+    _informar(cliente, pronto[C1], C1)
+    s = _buscar(sim, pronto[C1])
+    assert s.situacao == "erro" and "recebidas" in s.ultimo_erro and s.ultima_busca_em is None
+    assert "1" in _notas(pronto[C1])

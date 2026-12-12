@@ -217,6 +217,7 @@ class Busca:
         self.novas = 0
         self.chamadas = 0
         self.lidas: dict[str, DadosNfse] = {}
+        self.criadas: set[str] = set()  # chaves que esta empresa ainda não tinha
 
     # --- transporte ---------------------------------------------------------------
 
@@ -267,6 +268,7 @@ class Busca:
                 nova = _gravar_nota(self.db, dona, d, xml)
                 if nova and dona.id == self.e.id:
                     self.novas += 1
+                    self.criadas.add(d.chave)
                 elif nova:
                     s = self.db.get(IssnetSync, dona.id) or marcar(self.db, dona.id)
                     s.notas_novas += 1
@@ -356,9 +358,11 @@ class Busca:
         try:
             achadas = ler()
         except FalhaInterna:
-            if ini == fim:
-                raise
-            achadas = None
+            if ini < fim:
+                achadas = None
+            else:  # nem um dia só: pode ser passageiro
+                self.dormir(5)
+                achadas = ler()
         if achadas == [] or (achadas is not None and ini == fim and len(achadas) == 1):
             return
         if achadas and len(achadas) > 1:  # se o ISSNet corrigir a consulta: lista completa, com páginas
@@ -403,7 +407,7 @@ class Busca:
                         break
                     n += passo
 
-    def tomados(self, desde: date, *, conferir: bool, completa: bool) -> None:
+    def tomados(self, desde: date, *, conferir: bool, completa: bool, primeira: bool) -> None:
         for por in (("emissao", "competencia") if completa else ("emissao",)):
             for ini, fim in meses(desde, hoje()):
                 self._tomados(ini, fim, por, None)
@@ -426,6 +430,10 @@ class Busca:
                 vistos.add(alvo)
                 if self._numero_tomado(*alvo):
                     lidas.append(alvo)
+        if not primeira:  # as que já estavam aqui tiveram as vizinhas conferidas quando chegaram
+            novas = {(d.prestador_doc or d.emitente_doc, _numero(d)) for ch, d in self.lidas.items()
+                     if ch in self.criadas}
+            lidas = [x for x in lidas if x in novas]
         self._vizinhas(lidas, vistos)
 
 
@@ -482,7 +490,11 @@ def buscar(db: Session, e: Empresa, fabrica: FabricaIssnet, *, pausa: float = 0.
         with fabrica(pfx, senha) as cli:
             del pfx, senha
             b = Busca(db, e, cli, pausa=pausa, dormir=dormir, deve_parar=deve_parar)
-            b.tomados(desde, conferir=conferir, completa=completa)
+            falha = None
+            try:
+                b.tomados(desde, conferir=conferir, completa=completa, primeira=s.completa_em is None)
+            except FalhaInterna as ex:  # há empresa em que o ISSNet sempre falha nos tomados: os prestados seguem
+                falha = ex
             if eh_do_df(e):
                 # Depois dos tomados: a nota que a empresa recebeu pode ter trazido a inscrição dela
                 achou = False
@@ -494,6 +506,9 @@ def buscar(db: Session, e: Empresa, fabrica: FabricaIssnet, *, pausa: float = 0.
                     s.inscricao, achou = im, True
                     break
                 s.falta_inscricao = not achou
+        if falha is not None:
+            raise ErroIssnet("O ISSNet não conseguiu responder a consulta das notas recebidas desta empresa (E232). "
+                             "O sistema tenta de novo na próxima busca.")
         s.situacao, s.ultima_busca_em = "em_dia", momento
         if conferir:
             s.conferida_em = momento
