@@ -66,6 +66,9 @@ class Config(BaseSettings):
     # Notas de entrada (NF-e) pela SEFAZ: 1 produção, 2 homologação. Só roda nas empresas com captura_nfe.
     entradas_ambiente: int = 1
     entradas_intervalo_min: int = 10
+    # Busca das NFS-e direto no ISSNet do DF (só leitura), depois da busca no ADN
+    issnet_busca: bool = True
+    issnet_pausa: float = 0.4
     max_buscas: int = 2
     pausa_paginas: float = 1.5
     intervalo_busca_h: float = 6.0

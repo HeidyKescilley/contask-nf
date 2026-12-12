@@ -28,10 +28,10 @@ export function foraDoPadrao(tipo: Tipo, v: number, base: number | null): boolea
 
 const ROTULO: Record<Tipo, string> = { pis: "PIS", cofins: "COFINS", csll: "CSLL", crf: "CRF", iss: "ISS", irrf: "IRRF" };
 
-function Valor({ tipo, v, base, forte }: { tipo: Tipo; v: number; base: number | null; forte?: boolean }) {
+function Valor({ tipo, v, base }: { tipo: Tipo; v: number; base: number | null }) {
   const fora = foraDoPadrao(tipo, v, base);
   const conteudo = (
-    <span className={cn("whitespace-nowrap tabular-nums", forte && "font-medium", fora && "rounded bg-rejeitada-suave px-1 text-rejeitada")}>
+    <span className={cn("whitespace-nowrap tabular-nums", fora && "rounded bg-rejeitada-suave px-1 text-rejeitada")}>
       {num(v)}{base ? <> <span className={cn(!fora && "text-texto-2")}>({pct(aliquota(v, base))})</span></> : null}
     </span>
   );
@@ -43,21 +43,40 @@ const Nada = () => <span className="text-texto-2">—</span>;
 
 export interface ValoresRet { ret_pis: number | null; ret_cofins: number | null; ret_csll: number | null; ret_irrf: number | null; ret_iss: number | null }
 
-/** Coluna CRF: total (alíquota) e, abaixo, PIS, COFINS e CSLL separados. */
-export function CelulaCrf({ r, base }: { r: ValoresRet; base: number | null }) {
-  if (r.ret_pis === null && r.ret_cofins === null && r.ret_csll === null) return <Nada />;
-  const pis = Number(r.ret_pis ?? 0), cof = Number(r.ret_cofins ?? 0), csll = Number(r.ret_csll ?? 0);
-  const total = pis + cof + csll;
+/** Coluna CRF: só o total (alíquota). PIS, COFINS e CSLL aparecem ao passar o mouse (na linha de totais, também ao focar ou tocar).
+ *  Na nota, o painel de detalhes mostra tudo.
+ *  `soma`: linha de totais, com a alíquota média sobre o valor das notas autorizadas do filtro. */
+export function CelulaCrf({ r, base, soma = false }: { r: ValoresRet; base: number | null; soma?: boolean }) {
+  const partes = ([["pis", r.ret_pis], ["cofins", r.ret_cofins], ["csll", r.ret_csll]] as const).map(([t, v]) => ({ t, v: Number(v ?? 0) }));
+  const total = partes.reduce((a, x) => a + x.v, 0);
   if (!total) return <Nada />;
-  return (
-    <div className="space-y-0.5">
-      <Valor tipo="crf" v={total} base={base} forte />
-      <div className="flex flex-col text-[11px] leading-4 text-texto-2">
-        {([["pis", pis], ["cofins", cof], ["csll", csll]] as const).map(([t, v]) => (
-          <span key={t} className="whitespace-nowrap"><span className="inline-block w-12">{ROTULO[t]}</span>{v ? <Valor tipo={t} v={v} base={base} /> : "—"}</span>
-        ))}
-      </div>
+  // Com o detalhe escondido, o destaque do total também avisa quando só um dos impostos está fora do padrão
+  const fora = soma ? [] : partes.filter((x) => foraDoPadrao(x.t, x.v, base));
+  const alerta = !soma && (fora.length > 0 || foraDoPadrao("crf", total, base));
+  const detalhe = (
+    <div className="min-w-44">
+      <table className="w-full font-num text-xs tabular-nums">
+        <tbody>
+          {partes.map(({ t, v }) => (
+            <tr key={t} className={cn(fora.some((x) => x.t === t) && "font-semibold")}>
+              <th scope="row" className="pr-4 text-left font-sans font-normal">{ROTULO[t]}</th>
+              <td className="text-right">{v ? num(v) : "—"}</td>
+              <td className="pl-2 text-right opacity-75">{v && base ? pct(aliquota(v, base)) : ""}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {soma && base ? <p className="mt-1 border-t border-current/20 pt-1">Percentual sobre R$ {num(base)}, o total das notas autorizadas do filtro.</p> : null}
+      {alerta && <p className="mt-1 border-t border-current/20 pt-1">Fora do padrão: {fora.length ? fora.map((x) => `${ROTULO[x.t]} (o usual é ${PADRAO[x.t].texto})`).join(", ") : `o usual é ${PADRAO.crf.texto}`}. Confira o preenchimento.</p>}
     </div>
+  );
+  return (
+    <Dica texto={detalhe} lado="top" toque={soma}>
+      <span tabIndex={soma ? 0 : undefined} className={cn("cursor-help rounded font-medium tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-destaque",
+        !soma && "whitespace-nowrap", alerta && "bg-rejeitada-suave px-1 text-rejeitada")}>
+        {num(total)}{base ? <> <span className={cn("font-normal", !alerta && "text-texto-2")}>({pct(aliquota(total, base))})</span></> : null}
+      </span>
+    </Dica>
   );
 }
 

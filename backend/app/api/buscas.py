@@ -16,6 +16,7 @@ from app.core.db import sessao
 from app.jobs import acordar_fila, gerenciador
 from app.jobs.barramento import barramento
 from app.jobs.fila import JobEmAndamento, enfileirar
+from app.jobs.issnet import marcar
 from app.jobs.sincronizador import certificado_da_empresa
 from app.models import BuscaJob, BuscaLog, Empresa, SyncEstado
 
@@ -89,6 +90,7 @@ def nova_busca(empresa_id: int, dados: NovaBusca, db: Session = Depends(sessao),
         job = enfileirar(db, empresa_id, dados.tipo)
     except JobEmAndamento as ex:
         raise HTTPException(409, str(ex)) from None
+    marcar(db, empresa_id, prioridade=1)
     db.commit()
     acordar_fila()
     _publicar_job(db, job)

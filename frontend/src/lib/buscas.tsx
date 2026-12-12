@@ -84,6 +84,7 @@ export function useEventosTempoReal() {
     fonte.onmessage = (m) => {
       try {
         const ev = JSON.parse(m.data);
+        if (ev.tipo === "issnet") qc.invalidateQueries({ queryKey: ["issnet"] });
         if (ev.tipo === "job" && ev.status !== "rodando") terminais.current = true;
         if (ev.tipo === "job" && ev.status === "rodando" && ev.paginas === 0) terminais.current = true;
       } catch {

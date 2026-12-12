@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api import (
     acessos, admin, consulta, termos, admin_assistente, admin_erros, assistente, auth, buscas, dashboard, desenvolvedor, emissor,
-    emissor_notas, empresas, entradas, exportacoes, importacao, importacao_xml, leads, mcp, monitoramento, notas, publica, sistema, uso,
+    emissor_notas, empresas, entradas, exportacoes, importacao, importacao_xml, issnet, leads, mcp, monitoramento, notas, publica, sistema, uso,
 )
 from app.core import cripto
 from app.core.config import config
@@ -83,6 +83,13 @@ async def lifespan(_app: FastAPI):
         ent = captura_entradas.Agendador(nova_sessao, captura_entradas.fabrica_padrao(cfg.entradas_ambiente),
                                  intervalo_min=cfg.entradas_intervalo_min)
         ent.iniciar()
+    iss = None
+    if cfg.fila_ativa and cfg.issnet_busca:
+        from app.core.db import nova_sessao
+        from app.jobs import issnet as busca_issnet
+
+        iss = busca_issnet.Agendador(nova_sessao, pausa=cfg.issnet_pausa)
+        iss.iniciar()
     mon = None
     if cfg.fila_ativa and cfg.status_nfse:
         from app.core.status_nfse import Monitor
@@ -94,6 +101,8 @@ async def lifespan(_app: FastAPI):
     finally:
         if ent is not None:
             ent.parar()
+        if iss is not None:
+            iss.parar()
         if mon is not None:
             mon.parar()
         if rec is not None:
@@ -124,6 +133,7 @@ def criar_app() -> FastAPI:
     app.include_router(empresas.router)
     app.include_router(entradas.router)
     app.include_router(buscas.router)
+    app.include_router(issnet.router)
     app.include_router(importacao_xml.router)
     app.include_router(notas.router)
     app.include_router(dashboard.router)

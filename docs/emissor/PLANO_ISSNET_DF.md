@@ -25,8 +25,14 @@ Procuração (testada em 15/11/2026): o ISSNet de produção aceitou a DPS e o c
 certificado do procurador (CONTOUCH pela VCS, NFS-e 180, emitida e cancelada; CNPJAutor = prestador), embora o
 manual peça o certificado da própria empresa. O Contask aceita a procuração nas empresas do ISSNet.
 
-Sem homologação (decisão de 15/11/2026): empresa do ISSNet emite sempre em produção. Pendente: confirmar se as notas do ISSNet
-chegam ao ADN (fase 6).
+Sem homologação (decisão de 15/11/2026): empresa do ISSNet emite sempre em produção. Fase 6 feita em 12/12/2026
+(`backend/app/jobs/issnet.py`), porque a maior parte das notas do ISSNet não chega ao ADN. O que a produção mostrou:
+- a procuração vale para consultar; sem autorização vem L090;
+- `ConsultarNfsePorFaixa` traz todas as notas emitidas, 50 por página, com os eventos (inscrição errada dá E043);
+- as consultas por período aceitam até um mês (E135) e devolvem **uma nota só**, mesmo com várias no período: é
+  defeito do ISSNet. Nos tomados, o sistema divide o período até o dia, repete por prestador conhecido e testa os
+  números vizinhos. Duas notas no mesmo dia, de prestadores que nunca apareceram, ainda podem deixar uma de fora;
+- E212 = nada encontrado, E319 = fim das páginas, E232 = consulta grande demais.
 
 A emissão continua barrada (E0084) até a fase 3 ser testada na homologação.
 
@@ -200,5 +206,5 @@ Cada fase fecha com testes automáticos (XMLs de exemplo, SOAP simulado, assinat
 - **Procuração:** é provável que o ISSNet exija a assinatura com o certificado da própria empresa. Se for assim, a empresa do Presumido ou Real precisa enviar o A1 dela.
 - **IBS/CBS:** o manual diz que é obrigatório desde 01/10/2026, mas um relato de fórum fala em 2027. Vamos montar o grupo de qualquer forma e testar com e sem ele.
 - **Homologação instável**, com suporte lento, segundo os relatos. Pode atrasar as fases 1 a 3.
-- **Notas no ADN:** ainda não sei se as notas emitidas no ISSNet DF são compartilhadas com o ADN. Isso define se a fase 6 é necessária.
+- **Notas no ADN:** só uma parte das notas emitidas no ISSNet DF chega ao ADN (conferido em 12/12/2026); a fase 6 completa o resto.
 - **Limites de uso** do webservice não constam no manual. Vamos seguir as mesmas pausas e novas tentativas da Sefin.

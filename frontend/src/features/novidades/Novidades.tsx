@@ -1,6 +1,6 @@
 import * as D from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, ArrowUpFromLine, Bot, Calculator, Check, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, KeyRound, MessagesSquare, Plug, Scale, Search, Sparkles, X } from "lucide-react";
+import { ArrowRight, ArrowUpFromLine, Bot, Calculator, Check, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, KeyRound, Landmark, MessagesSquare, Plug, Scale, Search, Sparkles, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { cn, gravarLocal, lerLocal } from "@/lib/utils";
  * Novidades: janela que apresenta as funções novas (abre sozinha uma vez por versão e pelo botão Novidades).
  * Os exemplos são animações com dados fictícios, nunca dados de cliente.
  */
-export const VERSAO_NOVIDADES = "2026-12-consulta-tributaria";
+export const VERSAO_NOVIDADES = "2026-12-issnet";
 const CHAVE_VISTO = "contask-novidades-visto";
 const EVENTO_ABRIR = "contask:novidades";
 export const EVENTO_ABRIR_ASSISTENTE = "contask:abrir-assistente";
@@ -77,6 +77,23 @@ function Conteudo({ fechar }: { fechar: () => void }) {
 
   // Mais nova primeiro. Os exemplos usam dados fictícios.
   const paginas: Pagina[] = [
+    {
+      id: "issnet", quando: "dezembro de 2026", titulo: "Notas do ISSNet (DF) sem buracos",
+      descricao: "Muitas notas emitidas no ISSNet do Distrito Federal não aparecem no Portal Nacional. Agora o Contask NF busca direto no ISSNet.",
+      rodape: "Vale para as notas emitidas desde outubro de 2026.",
+      conteudo: (
+        <div className="grid gap-px bg-borda md:grid-cols-2">
+          <Bloco icone={<Landmark className="size-4" />} selo="ISSNet DF" titulo="As notas que faltavam"
+            texto="A cada busca, o sistema também consulta o ISSNet e traz as notas emitidas e recebidas que o Portal Nacional não mostrou. Usa o mesmo certificado ou a mesma procuração que você já tem."
+            exemplo={<ExemploIssnet />}
+            acao={<Button variante="primario" onClick={() => ir("/prestados")}>Ver Serviços Prestados <ArrowRight /></Button>} />
+          <Bloco icone={<Search className="size-4" />} selo="Listas de notas" titulo="Retenções mais fáceis de ler"
+            texto="A coluna CRF mostra só o total retido e a alíquota. Passe o mouse no valor para ver PIS, COFINS e CSLL separados, também na linha de totais."
+            exemplo={<ExemploCrf />}
+            acao={<Button onClick={() => ir("/tomados")}>Ver Serviços Tomados</Button>} />
+        </div>
+      ),
+    },
     {
       id: "consulta", quando: "dezembro de 2026", titulo: "Consulta tributária",
       descricao: "Digite o serviço, o item da LC 116 ou a NBS e veja os códigos da reforma e as retenções, com a base legal.",
@@ -175,6 +192,43 @@ function Conteudo({ fechar }: { fechar: () => void }) {
         <Button variante="fantasma" tamanho="pequeno" onClick={fechar}>Agora não</Button>
       </div>
     </>
+  );
+}
+
+/** Exemplo da busca no ISSNet (dados fictícios). */
+function ExemploIssnet() {
+  const p = usePasso(3);
+  const linhas = [["128", "Padaria Exemplo Ltda", false], ["129", "Clínica Modelo Ltda", true], ["130", "Escola Exemplo Ltda", true], ["131", "Padaria Exemplo Ltda", false]] as const;
+  return (
+    <div className="flex h-[250px] flex-col gap-2 overflow-hidden rounded-xl bg-superficie-2 p-3" role="img"
+      aria-label="Exemplo: as notas 129 e 130, que faltavam no Portal Nacional, entram na lista vindas do ISSNet.">
+      {linhas.map(([n, nome, issnet]) => (
+        <div key={n} className={cn("flex items-center gap-3 rounded-lg bg-superficie px-3 py-2 text-xs ring-1 ring-borda", aparece(!issnet || p >= 2))}>
+          <span className="w-8 shrink-0 font-num font-semibold">{n}</span>
+          <span className="min-w-0 flex-1 truncate">{nome}</span>
+          <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px]", issnet ? "bg-destaque-suave font-medium text-destaque" : "text-texto-2")}>{issnet ? "ISSNet DF" : "Portal Nacional"}</span>
+        </div>
+      ))}
+      <p className={cn("mt-auto flex items-center gap-1.5 text-xs text-texto-2", aparece(p >= 3))}><Check className="size-3.5 text-[var(--autorizada)]" aria-hidden /> Numeração completa</p>
+    </div>
+  );
+}
+
+/** Exemplo da coluna CRF com o detalhe por imposto (dados fictícios). */
+function ExemploCrf() {
+  const p = usePasso(2);
+  return (
+    <div className="flex h-[250px] flex-col items-center justify-center gap-3 overflow-hidden rounded-xl bg-superficie-2 p-3" role="img"
+      aria-label="Exemplo: CRF de 465,00 reais, 4,65%, com PIS 65,00, COFINS 300,00 e CSLL 100,00 no detalhe.">
+      <dl className={cn("grid grid-cols-[auto_auto_auto] gap-x-4 gap-y-0.5 rounded-lg bg-[#0e1621] px-3 py-2 text-xs text-white dark:bg-[#e7ecf2] dark:text-[#0e1621]", aparece(p >= 2))}>
+        {[["PIS", "65,00", "0,65%"], ["COFINS", "300,00", "3,00%"], ["CSLL", "100,00", "1,00%"]].map(([t, v, a]) => (
+          <div key={t} className="contents"><dt>{t}</dt><dd className="text-right font-num">{v}</dd><dd className="text-right font-num opacity-75">{a}</dd></div>
+        ))}
+      </dl>
+      <div className="rounded-lg bg-superficie px-4 py-2.5 text-sm ring-1 ring-borda">
+        <span className="mr-4 text-xs text-texto-2">CRF</span><span className="font-num font-medium">465,00</span> <span className="font-num text-texto-2">(4,65%)</span>
+      </div>
+    </div>
   );
 }
 

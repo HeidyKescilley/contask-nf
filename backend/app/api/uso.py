@@ -81,6 +81,7 @@ ACOES = [
     ("PUT", re.compile(r"^/api/emissor/servicos/\d+$"), "servico_salvo"),
     ("POST", re.compile(r"^/api/emissor/tomadores$"), "tomador_salvo"),
     ("PUT", re.compile(r"^/api/emissor/tomadores/\d+$"), "tomador_salvo"),
+    ("PUT", re.compile(r"^/api/empresas/\d+/issnet$"), "issnet_inscricao"),
     ("GET", re.compile(r"^/api/consulta/tributaria$"), "consulta_reforma"),
     ("GET", re.compile(r"^/api/consulta/retencoes$"), "consulta_retencoes"),
     ("POST", re.compile(r"^/api/perfil/mcp/tokens$"), "mcp_token"),

@@ -128,7 +128,7 @@ export function PaginaNotas({ papel }: { papel: Papel }) {
           {temFiltro ? "Tente outro período, status ou termo de busca."
             : empresa.busca.situacao === "buscando" || empresa.busca.job_pendente
               ? "A busca está em andamento: as notas aparecem aqui conforme chegam."
-              : `Nenhuma nota ${papel === "prestada" ? "emitida" : "recebida"} encontrada no ADN para esta empresa.`}
+              : `Nenhuma nota ${papel === "prestada" ? "emitida" : "recebida"} encontrada para esta empresa.`}
         </EstadoVazio>
       )}
       {d && d.total > 0 && (
@@ -174,7 +174,7 @@ function Tabela({ itens, totais, papel, ordem, aoOrdenar, carregando, abrir }: {
       <table className="w-full min-w-[1150px] table-fixed text-sm">
         <colgroup>
           <col /><col className="w-12" /><col className="w-[100px]" /><col className="w-[115px]" />
-          <col className="w-[215px]" /><col className="w-[110px]" /><col className="w-[110px]" />
+          <col className="w-[155px]" /><col className="w-[110px]" /><col className="w-[110px]" />
           <col className="w-[140px]" /><col className="w-[130px]" /><col className="w-0" />
         </colgroup>
         <thead className="whitespace-nowrap border-b border-borda bg-superficie-2/50 text-left text-xs text-texto-2">
@@ -184,8 +184,8 @@ function Tabela({ itens, totais, papel, ordem, aoOrdenar, carregando, abrir }: {
             <CabecalhoOrdenavel rotulo="Número / Série" campo="numero" ordem={ordem} aoOrdenar={aoOrdenar} />
             <CabecalhoOrdenavel rotulo="Valor" campo="valor" ordem={ordem} aoOrdenar={aoOrdenar} className="text-right [&_button]:justify-end" />
             <th className="px-3 py-2.5 font-medium">
-              <Dica texto="Valor retido e, entre parênteses, a alíquota calculada sobre o valor do serviço. Em destaque: alíquota fora do padrão." lado="top">
-                <span className="cursor-help underline decoration-dotted underline-offset-2">CRF (PIS · COFINS · CSLL)</span>
+              <Dica texto="Soma de PIS, COFINS e CSLL retidos e, entre parênteses, a alíquota sobre o valor do serviço. Passe o mouse no valor para ver cada imposto. Em destaque: alíquota fora do padrão." lado="top">
+                <span className="cursor-help underline decoration-dotted underline-offset-2">CRF</span>
               </Dica>
             </th>
             <th className="px-3 py-2.5 font-medium">ISS retido</th>
@@ -205,7 +205,7 @@ function Tabela({ itens, totais, papel, ordem, aoOrdenar, carregando, abrir }: {
               <span className="block text-xs text-texto-2">{totais.autorizadas.toLocaleString("pt-BR")} autorizada{totais.autorizadas === 1 ? "" : "s"}, em todas as páginas</span>
             </td>
             <td className="px-3 py-2.5 text-right font-num font-medium tabular-nums">{moeda(totais.valor_autorizado)}</td>
-            <td className="px-3 py-2.5 font-num text-[13px]"><CelulaCrf r={totais} base={null} /></td>
+            <td className="px-3 py-2.5 font-num text-[13px]"><CelulaCrf r={totais} base={Number(totais.valor_autorizado) || null} soma /></td>
             <td className="px-3 py-2.5 font-num text-[13px]"><CelulaRet tipo="iss" v={totais.ret_iss} base={null} /></td>
             <td className="px-3 py-2.5 font-num text-[13px]"><CelulaRet tipo="irrf" v={totais.ret_irrf} base={null} /></td>
             <td colSpan={3} className="px-3 py-2.5 text-xs text-texto-2">Canceladas e rejeitadas não entram na soma.</td>
@@ -236,8 +236,8 @@ function LinhaNota({ n, papel, abrir }: { n: Nota; papel: Papel; abrir: (m: Modo
       <td className="px-3 py-2 text-texto-2">{n.emitente_uf ?? "—"}</td>
       <td className="truncate px-3 py-2 font-num text-[13px] tabular-nums">{n.numero ?? "—"}<span className="text-texto-2"> / {n.serie ?? "—"}</span>
         {n.origem && (
-          <Dica texto={n.origem === "emitida" ? "Emitida pelo Contask: entrou na hora, sem esperar a busca no Ambiente Nacional." : n.origem === "importada_abrasf" ? "Enviada por XML (padrão municipal ABRASF): não está no Portal Nacional e não tem DANFSe nacional." : "Enviada por XML (padrão nacional)."} lado="top">
-            <span className="block font-sans text-[11px] text-texto-2">{n.origem === "emitida" ? "Emitida no Contask" : n.origem === "importada_abrasf" ? "XML municipal" : "XML enviado"}</span>
+          <Dica texto={n.origem === "emitida" ? "Emitida pelo Contask: entrou na hora, sem esperar a busca no Ambiente Nacional." : n.origem === "issnet" ? "Buscada direto no ISSNet do DF: ainda não apareceu no Portal Nacional." : n.origem === "importada_abrasf" ? "Enviada por XML (padrão municipal ABRASF): não está no Portal Nacional e não tem DANFSe nacional." : "Enviada por XML (padrão nacional)."} lado="top">
+            <span className="block font-sans text-[11px] text-texto-2">{n.origem === "emitida" ? "Emitida no Contask" : n.origem === "issnet" ? "ISSNet DF" : n.origem === "importada_abrasf" ? "XML municipal" : "XML enviado"}</span>
           </Dica>
         )}</td>
       <td className={cn("px-3 py-2 text-right font-num text-[13px] tabular-nums", cancelada && "text-texto-2 line-through")}>{moeda(n.valor_servico)}</td>

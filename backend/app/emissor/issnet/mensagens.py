@@ -9,6 +9,7 @@ Estruturas conferidas no schema_v101.xsd da Nota Control:
 """
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass
 
 from lxml import etree
@@ -79,6 +80,55 @@ def consultar_dados_cadastrais(cnpj: str, im: str) -> str:
     return _texto(raiz)
 
 
+# --- consulta de notas (só leitura) ---
+# Visto na produção em 12/12/2026: as consultas por período aceitam no máximo um mês e devolvem SÓ UMA nota,
+# mesmo com várias no período (a página 2 responde E212). A consulta por faixa de números devolve todas.
+
+def _doc(pai, tag: str, doc: str) -> None:
+    _e(_e(pai, tag), "CNPJ" if len(doc) == 14 else "CPF", doc)
+
+
+def _periodo(pai, inicio, fim, por: str) -> None:
+    p = _e(pai, {"emissao": "PeriodoEmissao", "competencia": "PeriodoCompetencia"}[por])
+    _e(p, "DataInicial", inicio.isoformat())
+    _e(p, "DataFinal", fim.isoformat())
+
+
+def consultar_faixa(cnpj: str, im: str, de: int, ate: int, pagina: int = 1) -> str:
+    """ConsultarNfsePorFaixa: notas emitidas pelo prestador, 50 por página, com os eventos de cada uma."""
+    raiz = _raiz("ConsultarNfseFaixaEnvio")
+    _prestador(raiz, cnpj, im)
+    f = _e(raiz, "Faixa")
+    _e(f, "NumeroNfseInicial", de)
+    _e(f, "NumeroNfseFinal", ate)
+    _e(raiz, "Pagina", pagina)
+    return _texto(raiz)
+
+
+def consultar_prestados(cnpj: str, im: str, inicio, fim, pagina: int = 1) -> str:
+    raiz = _raiz("ConsultarNfseServicoPrestadoEnvio")
+    _prestador(raiz, cnpj, im)
+    _periodo(raiz, inicio, fim, "emissao")
+    _e(raiz, "Pagina", pagina)
+    return _texto(raiz)
+
+
+def consultar_tomados(doc: str, *, inicio=None, fim=None, por: str = "emissao", numero: int | None = None,
+                      prestador: str | None = None, pagina: int = 1) -> str:
+    """Notas em que `doc` é o tomador, por período ou pelo número da nota. Não exige inscrição municipal."""
+    raiz = _raiz("ConsultarNfseServicoTomadoEnvio")
+    _doc(raiz, "Consulente", doc)
+    if numero is not None:
+        _e(raiz, "NumeroNfse", numero)
+    else:
+        _periodo(raiz, inicio, fim, por)
+    if prestador:
+        _doc(raiz, "Prestador", prestador)
+    _doc(raiz, "Tomador", doc)
+    _e(raiz, "Pagina", pagina)
+    return _texto(raiz)
+
+
 # ---------------------------------------------------------------------------
 # Leitura
 # ---------------------------------------------------------------------------
@@ -121,6 +171,24 @@ def nfses(r: Retorno) -> list[bytes]:
         nf = _filho(comp, "NFSe")
         if nf is not None:
             saida.append(etree.tostring(nf, xml_declaration=True, encoding="UTF-8"))
+    return saida
+
+
+def _solto(el) -> bytes:
+    """XML do elemento sozinho, sem os namespaces do envelope SOAP."""
+    el = copy.deepcopy(el)
+    el.tail = None
+    etree.cleanup_namespaces(el)
+    return etree.tostring(el, xml_declaration=True, encoding="UTF-8")
+
+
+def notas_com_eventos(r: Retorno) -> list[tuple[bytes, list[bytes]]]:
+    """Cada CompNfse da resposta: (XML da NFS-e, [XML dos eventos dela])."""
+    saida = []
+    for comp in (e for e in r.xml.iter() if local(e) == "CompNfse"):
+        nf, lista = _filho(comp, "NFSe"), _filho(comp, "ListaEvento")
+        if nf is not None:
+            saida.append((_solto(nf), [_solto(ev) for ev in filhos(lista)] if lista is not None else []))
     return saida
 
 

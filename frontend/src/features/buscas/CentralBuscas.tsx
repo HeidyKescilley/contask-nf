@@ -9,6 +9,7 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Selo } from "@/components/selos";
 import { Button } from "@/components/ui/button";
+import { ResumoIssnet } from "@/features/issnet/Issnet";
 import { acaoBusca, novaBusca, rotuloAcesso, useBuscas, useCentral, useLogBusca, type Job } from "@/lib/buscas";
 import { nomeExibicao } from "@/lib/empresas";
 import { formatarDataHora, formatarDoc } from "@/lib/formato";
@@ -191,6 +192,7 @@ export function CentralBuscas() {
                 )}
               </section>
             )}
+            <ResumoIssnet aoNavegar={fechar} />
             {recentes.length > 0 && (
               <section>
                 <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-texto-2">Últimas 24 horas</h3>

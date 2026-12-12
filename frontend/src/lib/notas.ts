@@ -24,7 +24,7 @@ export interface Nota {
   ret_csll: number | null;
   ret_irrf: number | null;
   ret_iss: number | null;
-  origem: "importada_nacional" | "importada_abrasf" | "emitida" | null;
+  origem: "importada_nacional" | "importada_abrasf" | "emitida" | "issnet" | null;
   data_emissao: string | null;
   competencia: string | null;
   municipio: string | null;

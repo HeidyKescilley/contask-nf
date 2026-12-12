@@ -10,6 +10,7 @@ import { SeloAcesso, SeloBusca, SeloCertificado } from "@/components/selos";
 import { Button } from "@/components/ui/button";
 import { Aviso, Campo, Input, Select } from "@/components/ui/campos";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { PainelIssnet } from "@/features/issnet/Issnet";
 import { InterruptorCaptura } from "@/features/entradas/InterruptorCaptura";
 import { api, apiForm, type Empresa, type EmpresaCriada } from "@/lib/api";
 import { nomeExibicao, useAtualizarEmpresas, useContabilidade } from "@/lib/empresas";
@@ -68,6 +69,8 @@ function Detalhe({ e }: { e: Empresa }) {
         </dl>
         <div className="mt-4"><AcoesBuscaEmpresa empresaId={e.id} ativa={e.ativa} /></div>
       </Painel>
+
+      {e.ativa && <PainelIssnet empresaId={e.id} />}
 
       <FormDados e={e} aoSalvar={atualizar} />
       <PainelCapturaNfe e={e} />

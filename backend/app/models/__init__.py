@@ -484,8 +484,28 @@ class Nota(Base):
     xml_path: Mapped[str | None] = mapped_column(String(500))
     pdf_path: Mapped[str | None] = mapped_column(String(500))
     nsu: Mapped[int | None] = mapped_column(Integer)
-    # None: veio do ADN; importada_nacional / importada_abrasf: XML enviado pelo usuário
+    # None: veio do ADN; importada_nacional / importada_abrasf: XML enviado pelo usuário;
+    # emitida: pelo Contask; issnet: buscada direto no ISSNet do DF
     origem: Mapped[str | None] = mapped_column(String(20))
+
+
+class IssnetSync(Base):
+    """Busca das NFS-e direto no ISSNet do DF (app.jobs.issnet): completa o que o ADN não traz."""
+    __tablename__ = "issnet_sync"
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"), primary_key=True)
+    pendente: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    prioridade: Mapped[int] = mapped_column(Integer, default=0)  # 1: pedida pela pessoa
+    # nunca|buscando|em_dia|sem_autorizacao|erro
+    situacao: Mapped[str] = mapped_column(String(20), default="nunca")
+    # CF/DF da empresa, só para consultar os prestados. Não vai para a DPS da Sefin (lá a IM do DF dá E0120).
+    inscricao: Mapped[str | None] = mapped_column(String(15))
+    falta_inscricao: Mapped[bool] = mapped_column(Boolean, default=False)
+    ultimo_numero: Mapped[int | None] = mapped_column(Integer)  # maior NFS-e prestada já lida
+    ultima_busca_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    conferida_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # releitura diária
+    completa_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # releitura semanal dos tomados
+    notas_novas: Mapped[int] = mapped_column(Integer, default=0)  # total trazido só por aqui
+    ultimo_erro: Mapped[str | None] = mapped_column(Text)
 
 
 class EventoNota(Base):
