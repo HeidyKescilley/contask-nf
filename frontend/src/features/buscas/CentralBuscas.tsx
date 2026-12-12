@@ -9,6 +9,7 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Selo } from "@/components/selos";
 import { Button } from "@/components/ui/button";
+import { AvisosCaptura } from "@/features/issnet/AvisosCaptura";
 import { ResumoIssnet } from "@/features/issnet/Issnet";
 import { acaoBusca, novaBusca, rotuloAcesso, useBuscas, useCentral, useLogBusca, type Job } from "@/lib/buscas";
 import { nomeExibicao } from "@/lib/empresas";
@@ -192,6 +193,7 @@ export function CentralBuscas() {
                 )}
               </section>
             )}
+            <AvisosCaptura fixo />
             <ResumoIssnet aoNavegar={fechar} />
             {recentes.length > 0 && (
               <section>

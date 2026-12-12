@@ -504,6 +504,9 @@ class IssnetSync(Base):
     ultima_busca_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     conferida_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # releitura diária
     completa_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # releitura semanal dos tomados
+    proxima_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # agenda própria; vazio: já
+    tentativas: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # erros seguidos
+    numeros_faltando: Mapped[str | None] = mapped_column(Text)  # pulados na sequência e sem resposta do ISSNet
     notas_novas: Mapped[int] = mapped_column(Integer, default=0)  # total trazido só por aqui
     ultimo_erro: Mapped[str | None] = mapped_column(Text)
 

@@ -123,7 +123,7 @@ São usados dois certificados ICP-Brasil, A1 ou A3, e o tipo S não é aceito:
 
 ### 2.6 Homologação
 
-- O acesso é **pedido ao suporte da Nota Control**: (67) 3041-2075 ou suporte@notaeletronica.com.br, de segunda a sexta, das 8h30 às 18h30.
+- O acesso é **pedido ao suporte da Nota Control**: (67) 3041-2075 ou suporte.df@notacontrol.com.br (o endereço publicado pela SEEC e na página do ISSNet), de segunda a sexta, das 8h30 às 18h30.
 - Pelos relatos de outros integradores, o ambiente é único para todos os municípios, e o cadastro de teste às vezes aparece com outro município (houve casos com Campo Grande/MS). O cancelamento ficou um tempo indisponível ali.
 - Sem certificado, o WSDL responde 403, igual ao swagger da Sefin.
 

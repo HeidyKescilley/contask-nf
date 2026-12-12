@@ -12,6 +12,7 @@ from app.core.db import nova_sessao
 from app.emissor.dps import validar_xsd_issnet
 from app.emissor.issnet.soap import NS_NFSE, ClienteIssnet
 from app.jobs import issnet
+from app.jobs.fila import enfileirar
 from app.models import Empresa, EventoNota, IssnetSync, Nota, SyncEstado
 from tests.adn_simulado import ADNSimulado, evento_xml, nfse_xml
 from tests.test_busca import C1, C2, C3, _rodar, base  # noqa: F401
@@ -274,16 +275,15 @@ def test_inscricao_validada_e_so_da_propria_conta(pronto, cliente):
     assert cliente.put(f"/api/empresas/{pronto[C2]}/issnet", json={"inscricao": IM[C2]}).status_code == 409
 
 
-def test_agendador_so_atende_quem_tem_resposta_do_adn(pronto, monkeypatch):
+def test_agendador_atende_na_propria_agenda(pronto, monkeypatch):
     atendidas = []
     monkeypatch.setattr(issnet, "buscar", lambda db, e, *a, **k: atendidas.append(e.id))
     ag = issnet.Agendador(nova_sessao, lambda p, s: None, pausa=0)
     ag.iniciar()
-    assert ag.despachar() == 2  # a C3 nunca foi buscada no ADN: espera a resposta dele
+    # A C3 tem certificado próprio: não espera o ADN. A contabilidade também.
+    assert ag.despachar() == 3
     ag.parar()
-    assert sorted(atendidas) == sorted([pronto[C1], pronto[C2]])
-    with nova_sessao() as db:
-        assert db.get(IssnetSync, pronto[C3]).pendente
+    assert {pronto[C1], pronto[C2], pronto[C3]} - set(atendidas) <= {pronto[C3]}
 
 
 def test_consulta_que_o_issnet_nao_aguenta_e_dividida(pronto, cliente):
@@ -323,3 +323,89 @@ def test_falha_fixa_nos_tomados_nao_impede_os_prestados(pronto, cliente):
     s = _buscar(sim, pronto[C1])
     assert s.situacao == "erro" and "recebidas" in s.ultimo_erro and s.ultima_busca_em is None
     assert "1" in _notas(pronto[C1])
+
+
+def test_issnet_e_adn_nao_se_travam(pronto):
+    """Erro de um não mexe no outro: cada busca tem a própria fila, agenda e situação."""
+    with nova_sessao() as db:
+        sy = db.get(SyncEstado, pronto[C1])
+        sy.situacao = "erro_certificado"  # ex.: falha de TLS no ADN
+        enfileirar(db, pronto[C1], "incremental")
+        assert db.get(IssnetSync, pronto[C1]) is None  # a fila do ADN não mexe na do ISSNet
+        db.commit()
+    sim = IssnetSimulado()
+    sim.nota(FORA, C1, 3, "2026-11-05")
+    assert _buscar(sim, pronto[C1]).situacao == "em_dia" and "3" in _notas(pronto[C1], "tomada")
+    sim.responder = lambda req: (_ for _ in ()).throw(httpx.ConnectTimeout("fora"))
+    s = _buscar(sim, pronto[C1])
+    assert s.situacao == "erro" and s.tentativas == 1
+    adn = ADNSimulado()
+    adn.adicionar_nota(C1, _chave(C1, 900), numero=900)
+    assert _rodar(adn, pronto[C1]) == "concluido"
+    assert "900" in _notas(pronto[C1])
+
+
+def test_erro_tenta_de_novo_sozinho_cada_vez_mais_espacado(pronto):
+    sim = IssnetSimulado()
+    sim.responder = lambda req: httpx.Response(503, content=b"fora")
+    esperas = []
+    for _ in range(6):
+        s = _buscar(sim, pronto[C1])
+        esperas.append(round((issnet._utc(s.proxima_em) - issnet.agora()).total_seconds() / 60))
+    assert esperas == [30, 60, 120, 240, 360, 360]
+    sim.responder = IssnetSimulado().responder
+    s = _buscar(sim, pronto[C1])
+    assert s.situacao == "em_dia" and s.tentativas == 0
+
+
+def test_fila_descansa_com_o_issnet_fora_do_ar(pronto):
+    ag = issnet.Agendador(nova_sessao, lambda p, s: None, pausa=0)
+    for _ in range(issnet.FALHAS_SEGUIDAS):
+        ag._anotar(True)
+    assert ag.despachar() == 0
+    ag._descanso_ate = issnet.agora() - timedelta(seconds=1)
+    ag._fabrica = IssnetSimulado().fabrica
+    assert ag.despachar() > 0
+    ag.parar()
+
+
+def test_numero_pulado_e_pedido_de_novo(pronto, cliente):
+    """A faixa deixou uma nota de fora: a conferência da sequência pede o número sozinho."""
+    sim = IssnetSimulado()
+    for i in range(1, 9):
+        sim.nota(C1, FORA, i, "2026-11-05")
+    original, sumidas = sim.responder, {4, 6}
+
+    def falho(req):
+        metodo, dados = _dados_do_pedido(req)
+        de, ate = dados.findtext(f".//{N}NumeroNfseInicial"), dados.findtext(f".//{N}NumeroNfseFinal")
+        todas = sim.notas
+        if de:
+            sim.notas = [n for n in todas if n["numero"] != 6 and (de == ate or n["numero"] not in sumidas)]
+        try:
+            return original(req)
+        finally:
+            sim.notas = todas
+    sim.responder = falho
+    _informar(cliente, pronto[C1], C1)
+    s = _buscar(sim, pronto[C1])
+    assert set(_notas(pronto[C1])) == {"1", "2", "3", "4", "5", "7", "8"}
+    assert s.numeros_faltando == "6"
+    assert cliente.get(f"/api/empresas/{pronto[C1]}/issnet").json()["numeros_faltando"] == "6"
+    sim.responder = original
+    s = _buscar(sim, pronto[C1])  # rodada comum: relê os últimos 50 e completa
+    assert s.numeros_faltando is None and "6" in _notas(pronto[C1])
+
+
+def test_contraprova_com_a_ultima_nota_informada(pronto, cliente):
+    """Salto maior que 50 na numeração: a última nota informada pelo ISSNet mostra que ainda há o que ler."""
+    sim = IssnetSimulado()
+    sim.nota(C1, FORA, 10, "2026-11-05")
+    _informar(cliente, pronto[C1], C1)
+    _buscar(sim, pronto[C1])
+    sim.nota(C1, FORA, 90, "2026-12-11")
+    with nova_sessao() as db:
+        db.get(IssnetSync, pronto[C1]).conferida_em = None
+        db.commit()
+    s = _buscar(sim, pronto[C1])
+    assert s.ultimo_numero == 90 and set(_notas(pronto[C1])) == {"10", "90"}

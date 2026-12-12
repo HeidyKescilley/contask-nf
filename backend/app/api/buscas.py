@@ -90,7 +90,7 @@ def nova_busca(empresa_id: int, dados: NovaBusca, db: Session = Depends(sessao),
         job = enfileirar(db, empresa_id, dados.tipo)
     except JobEmAndamento as ex:
         raise HTTPException(409, str(ex)) from None
-    marcar(db, empresa_id, prioridade=1)
+    marcar(db, empresa_id, prioridade=1)  # o ISSNet tem fila própria: o pedido vale para as duas
     db.commit()
     acordar_fila()
     _publicar_job(db, job)

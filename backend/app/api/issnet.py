@@ -28,6 +28,7 @@ def _item(e: Empresa, s: IssnetSync | None) -> dict:
         "falta_inscricao": bool(df and s and s.falta_inscricao), "simples": issnet.eh_simples(e),
         "ultima_busca_em": s.ultima_busca_em if s else None, "notas_novas": s.notas_novas if s else 0,
         "ultimo_erro": s.ultimo_erro if s else None,
+        "proxima_em": s.proxima_em if s else None, "numeros_faltando": s.numeros_faltando if s else None,
     }
 
 

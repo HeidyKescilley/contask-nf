@@ -25,6 +25,8 @@ interface EmpresaIssnet {
   ultima_busca_em: string | null;
   notas_novas: number;
   ultimo_erro: string | null;
+  proxima_em: string | null;
+  numeros_faltando: string | null;
 }
 
 interface PainelGeral {
@@ -60,7 +62,7 @@ export function PainelIssnet({ empresaId }: { empresaId: number }) {
   const e = q.data;
   return (
     <Painel titulo="Notas do ISSNet (DF)"
-      descricao="Completa as notas do Distrito Federal, desde 10/2026, que não aparecem no Portal Nacional. Roda junto com cada busca.">
+      descricao="Em fase de teste. Completa as notas do Distrito Federal, desde 10/2026, que não aparecem no Portal Nacional. É uma busca separada: uma não trava a outra.">
       {q.isLoading && <div className="h-24 animate-pulse rounded-lg bg-superficie-2" aria-label="Carregando" />}
       {q.isError && (
         <p className="text-sm">{(q.error as Error).message}{" "}
@@ -71,8 +73,15 @@ export function PainelIssnet({ empresaId }: { empresaId: number }) {
           <dl>
             <LinhaResumo rotulo="Situação"><SeloIssnet e={e} /></LinhaResumo>
             <LinhaResumo rotulo="Última busca">{formatarDataHora(e.ultima_busca_em)}</LinhaResumo>
+            {e.situacao === "erro" && !e.pendente && e.proxima_em && <LinhaResumo rotulo="Nova tentativa">{formatarDataHora(e.proxima_em)}, sozinha</LinhaResumo>}
             <LinhaResumo rotulo="Trazidas só por aqui"><span className="font-num">{notas(e.notas_novas)}</span></LinhaResumo>
             {e.do_df && e.inscricao && <LinhaResumo rotulo="Inscrição (CF/DF)"><span className="font-num">{formatarInscricao(e.inscricao)}</span></LinhaResumo>}
+            {e.numeros_faltando && (
+              <LinhaResumo rotulo="Números sem resposta">
+                <span className="font-num">{e.numeros_faltando}</span>
+                <span className="block text-xs text-texto-2">Faltam na sequência das notas emitidas e o ISSNet não devolveu. O sistema pede de novo; confira no site do ISSNet.</span>
+              </LinhaResumo>
+            )}
             {e.ultimo_erro && <LinhaResumo rotulo="Aviso"><span className="text-cancelada">{e.ultimo_erro}</span></LinhaResumo>}
           </dl>
           {e.do_df && <FormInscricao key={e.inscricao ?? ""} e={e} />}
@@ -132,7 +141,7 @@ export function ResumoIssnet({ aoNavegar }: { aoNavegar: () => void }) {
   const falta = d.sem_inscricao;
   return (
     <section>
-      <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-texto-2">ISSNet do Distrito Federal</h3>
+      <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-texto-2">ISSNet do Distrito Federal · em teste</h3>
       <div className="rounded-xl border border-borda bg-superficie p-3.5 text-sm">
         <p><strong className="font-num font-semibold">{notas(d.notas_novas)}</strong> {d.notas_novas === 1 ? "trazida" : "trazidas"} direto do ISSNet desde 10/2026, sem esperar o Portal Nacional.</p>
         <p className="mt-1 text-xs text-texto-2">

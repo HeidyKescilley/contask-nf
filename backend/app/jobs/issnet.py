@@ -12,7 +12,14 @@ Como o ISSNet responde (conferido na produção em 12/12/2026):
   consulta por faixa: o período é dividido até o dia, repetido por prestador conhecido e pelos números vizinhos.
   Limite conhecido: duas notas do mesmo dia, de prestadores que nunca apareceram, podem deixar uma de fora.
 
-Acesso: só empresa ativa do cadastro com o acesso confirmado pela busca no ADN (certificado próprio ou procuração).
+Independência: o ISSNet é bem mais instável que o ADN, então esta busca tem agenda, fila e threads próprias. Uma não
+espera nem trava a outra. Com erro, a empresa volta sozinha (30 min, 1 h, 2 h... até 6 h); com o ISSNet fora do ar,
+a fila inteira descansa 15 minutos.
+
+Conferência: cada rodada relê os últimos 50 números e procura 50 à frente do último; uma vez por dia, compara com a
+última nota informada pelo próprio ISSNet e pede de novo, um a um, os números que faltarem na sequência.
+
+Acesso: só empresa ativa do cadastro, com o certificado próprio ou com a procuração já confirmada pelo ADN alguma vez.
 """
 from __future__ import annotations
 
@@ -49,6 +56,12 @@ BRASILIA = timezone(timedelta(hours=-3))
 FAIXA = 50                      # notas por página na consulta por faixa
 RELER_DIAS = 90                 # cancelamentos e notas atrasadas: até onde a releitura volta
 FOLGA_DIAS = 5                  # a busca normal dos tomados volta estes dias
+INTERVALO = timedelta(hours=6)    # agenda própria de cada empresa
+ESPERA_ERRO, ESPERA_MAXIMA, ESPERA_SEM_ACESSO = timedelta(minutes=30), timedelta(hours=6), timedelta(hours=12)
+DESCANSO = timedelta(minutes=15)  # ISSNet fora do ar
+FALHAS_SEGUIDAS = 3               # empresas seguidas sem resposta até a fila descansar
+MAX_FALTANTES = 100
+MAX_FALHAS_INTERNAS = 3           # consultas com E232 toleradas na mesma etapa
 DIARIA, SEMANAL = timedelta(hours=20), timedelta(days=7)
 MAX_PRESTADORES, MAX_PRESTADORES_DIA = 80, 30
 MAX_VIZINHAS = 30
@@ -75,6 +88,13 @@ class Interrompida(Exception):
 
 class FalhaInterna(ErroIssnet):
     """E232: o ISSNet não conseguiu responder (em geral, consulta grande demais)."""
+
+
+class ForaDoAr(ErroIssnet):
+    """Sem resposta útil depois das novas tentativas: o problema é do serviço, não da empresa."""
+
+
+_ESCRITA = threading.Lock()  # duas buscas podem gravar a mesma nota (empresas do mesmo escritório)
 
 
 def agora() -> datetime:
@@ -105,13 +125,14 @@ def marcar(db: Session, empresa_id: int, prioridade: int = 0) -> IssnetSync:
 
 
 def acesso(db: Session, e: Empresa) -> bool | None:
-    """True: o ADN já confirmou o certificado ou a procuração. False: negou. None: ainda não se sabe."""
+    """True: certificado próprio, ou procuração que o ADN já confirmou alguma vez. False: procuração negada.
+    None: procuração ainda sem resposta. Erro passageiro do ADN não muda o acesso aqui."""
+    if not procuracao.por_procuracao(e):
+        return e.certificado_id is not None
     s = db.get(SyncEstado, e.id)
-    if s is None:
-        return None
-    if s.situacao in ("sem_procuracao", "erro_certificado"):
+    if s is not None and s.situacao == "sem_procuracao":
         return False
-    return True if s.ultima_busca_em is not None else None
+    return True if s is not None and s.ultima_busca_em is not None else None
 
 
 def certificado_para(db: Session, e: Empresa) -> Certificado | None:
@@ -218,6 +239,8 @@ class Busca:
         self.chamadas = 0
         self.lidas: dict[str, DadosNfse] = {}
         self.criadas: set[str] = set()  # chaves que esta empresa ainda não tinha
+        self.falhas = 0                 # consultas que o ISSNet não conseguiu responder (E232)
+        self.faltando: set[int] = set()  # números da sequência que o ISSNet não devolveu
 
     # --- transporte ---------------------------------------------------------------
 
@@ -231,9 +254,11 @@ class Busca:
             try:
                 r = self.cli.chamar(metodo, dados)
                 break
-            except ErroIssnet:
-                if tentativa == 2:
+            except ErroIssnet as ex:
+                if "HTTP 403" in str(ex):
                     raise
+                if tentativa == 2:
+                    raise ForaDoAr(str(ex)) from None
                 self.dormir(5 * (tentativa + 1))
         self.dormir(self.pausa)
         if r.erros:
@@ -251,6 +276,16 @@ class Busca:
         return self.gravar(mensagens.notas_com_eventos(r))
 
     def gravar(self, itens: list[tuple[bytes, list[bytes]]]) -> list[DadosNfse]:
+        with _ESCRITA:
+            return self._gravar(itens)
+
+    def _falhou(self, ex: FalhaInterna) -> None:
+        """Uma consulta isolada com E232 não derruba a etapa; muitas, sim."""
+        self.falhas += 1
+        if self.falhas >= MAX_FALHAS_INTERNAS:
+            raise ex
+
+    def _gravar(self, itens: list[tuple[bytes, list[bytes]]]) -> list[DadosNfse]:
         from .sincronizador import recalcular_status
         saida: list[DadosNfse] = []
         tocadas: dict[int, set[str]] = {}
@@ -301,17 +336,19 @@ class Busca:
             try:
                 lote = self.consultar("ConsultarNfsePorFaixa",
                                       mensagens.consultar_faixa(self.e.cnpj, im, de, ate, pagina))
-            except FalhaInterna:
+            except FalhaInterna as ex:
                 if de == ate:
-                    raise
+                    self._falhou(ex)
+                    return saida
                 meio = (de + ate) // 2
                 return self._faixa(im, de, meio) + self._faixa(im, meio + 1, ate)
             saida += lote
-            if len(lote) < FAIXA:
+            if len(lote) < FAIXA or len(saida) > ate - de:  # fim, ou a faixa inteira já veio
                 return saida
             pagina += 1
 
-    def _maior_numero(self, im: str) -> int | None:
+    def _maior_numero(self, im: str, desde: date) -> int | None:
+        """Última nota do período, informada pelo próprio ISSNet (a consulta por período só devolve essa)."""
         def ler(a: date, b: date) -> list[DadosNfse]:
             try:
                 return self.consultar("ConsultarNfseServicoPrestado",
@@ -321,28 +358,59 @@ class Busca:
                     raise
                 meio = a + (b - a) // 2
                 return ler(a, meio) + ler(meio + timedelta(1), b)
-        numeros = [n for a, b in meses(INICIO, hoje()) for d in ler(a, b) if (n := _numero(d)) is not None]
+        numeros = [n for a, b in meses(desde, hoje()) for d in ler(a, b) if (n := _numero(d)) is not None]
         return max(numeros, default=None)
 
     def prestados(self, im: str, ultimo: int | None, desde: date, reler: bool) -> int | None:
         """Lê as notas emitidas por faixa de números. Devolve o maior número lido."""
         topo = ultimo
         if topo is None:
-            topo, reler, desde = self._maior_numero(im), True, INICIO
+            topo, reler, desde = self._maior_numero(im, INICIO), True, INICIO
             if topo is None:
                 return None
-        base = topo
-        de = topo + 1
-        while lote := self._faixa(im, de, de + FAIXA - 1):  # para cima: notas novas
-            topo = max([topo] + [n for d in lote if (n := _numero(d)) is not None])
-            de += FAIXA
+        base, lidos = topo, set()
+
+        def ler(de: int, ate: int) -> list[DadosNfse]:
+            lote = self._faixa(im, de, ate)
+            lidos.update(n for d in lote if (n := _numero(d)) is not None)
+            return lote
+
+        def subir(de: int, obrigatorio: int = 0) -> None:
+            """Blocos de 50 até achar um vazio depois do último número (e nunca antes de `obrigatorio`)."""
+            while ler(de, de + FAIXA - 1) or de + FAIXA - 1 < obrigatorio:
+                de += FAIXA
+
+        subir(topo + 1)
+        topo = max(lidos, default=topo)
+        if reler and ultimo is not None:  # contraprova: a última nota que o ISSNet informa não pode passar do topo
+            try:
+                ultima = self._maior_numero(im, (hoje().replace(day=1) - timedelta(1)).replace(day=1))
+            except FalhaInterna:
+                ultima = None
+            if ultima is not None and topo < ultima <= topo + 20 * FAIXA:
+                subir(topo + 1, ultima)
+                topo = max(lidos, default=topo)
         ate, vazias = base, 0
-        while reler and ate > 0 and vazias < 2:  # para baixo: notas do período e cancelamentos
-            lote = self._faixa(im, max(1, ate - FAIXA + 1), ate)
+        while ate > 0 and vazias < 2:  # para baixo: notas do período e cancelamentos
+            lote = ler(max(1, ate - FAIXA + 1), ate)
             no_periodo = any(d.data_emissao and d.data_emissao.date() >= desde for d in lote)
             vazias = 0 if no_periodo else vazias + 1
             ate -= FAIXA
+            if not reler:
+                break  # rodada comum: só os últimos 50
+        self._conferir_sequencia(im, lidos)
         return topo
+
+    def _conferir_sequencia(self, im: str, lidos: set[int]) -> None:
+        """Número pulado entre o menor e o maior lidos: pede um a um, e guarda os que continuarem sem resposta."""
+        if not lidos:
+            return
+        faltam = [n for n in range(min(lidos), max(lidos)) if n not in lidos]
+        if not faltam or len(faltam) > MAX_FALTANTES:
+            return  # numeração que não é sequencial
+        for n in faltam:
+            if not any(_numero(d) == n for d in self._faixa(im, n, n)):
+                self.faltando.add(n)
 
     # --- tomados ------------------------------------------------------------------
 
@@ -362,7 +430,11 @@ class Busca:
                 achadas = None
             else:  # nem um dia só: pode ser passageiro
                 self.dormir(5)
-                achadas = ler()
+                try:
+                    achadas = ler()
+                except FalhaInterna as ex:
+                    self._falhou(ex)
+                    return
         if achadas == [] or (achadas is not None and ini == fim and len(achadas) == 1):
             return
         if achadas and len(achadas) > 1:  # se o ISSNet corrigir a consulta: lista completa, com páginas
@@ -391,8 +463,12 @@ class Busca:
         return list(docs)[:maximo]
 
     def _numero_tomado(self, prestador: str, numero: int) -> bool:
-        return bool(self.consultar("ConsultarNfseServicoTomado", mensagens.consultar_tomados(
-            self.e.cnpj, numero=numero, prestador=prestador)))
+        try:
+            return bool(self.consultar("ConsultarNfseServicoTomado", mensagens.consultar_tomados(
+                self.e.cnpj, numero=numero, prestador=prestador)))
+        except FalhaInterna as ex:
+            self._falhou(ex)
+            return False
 
     def _vizinhas(self, notas: list[tuple[str, int]], vistos: set[tuple[str, int]]) -> None:
         """Notas seguidas do mesmo prestador (duas faturas no mesmo dia): número anterior e seguinte."""
@@ -467,7 +543,8 @@ def buscar(db: Session, e: Empresa, fabrica: FabricaIssnet, *, pausa: float = 0.
     if not ok or cert is None or not e.ativa:
         s.situacao = "sem_autorizacao"
         s.ultimo_erro = ("Sem certificado válido para consultar o ISSNet do DF." if ok else
-                         "O acesso desta empresa não está confirmado na busca do Ambiente Nacional.")
+                         "A procuração desta empresa ainda não foi confirmada.")
+        s.proxima_em = agora() + ESPERA_SEM_ACESSO
         db.commit()
         return s
     momento = agora()
@@ -484,17 +561,18 @@ def buscar(db: Session, e: Empresa, fabrica: FabricaIssnet, *, pausa: float = 0.
         desde = limite
     else:
         desde = max(INICIO, _utc(s.ultima_busca_em).astimezone(BRASILIA).date() - timedelta(days=FOLGA_DIAS))
-    b = None
+    b, fora = None, False
     try:
         pfx, senha = carregar_pfx(cert)
         with fabrica(pfx, senha) as cli:
             del pfx, senha
             b = Busca(db, e, cli, pausa=pausa, dormir=dormir, deve_parar=deve_parar)
-            falha = None
+            falha, fim_tomados = None, 0
             try:
                 b.tomados(desde, conferir=conferir, completa=completa, primeira=s.completa_em is None)
             except FalhaInterna as ex:  # há empresa em que o ISSNet sempre falha nos tomados: os prestados seguem
                 falha = ex
+            fim_tomados, b.falhas = b.falhas, 0
             if eh_do_df(e):
                 # Depois dos tomados: a nota que a empresa recebeu pode ter trazido a inscrição dela
                 achou = False
@@ -506,10 +584,13 @@ def buscar(db: Session, e: Empresa, fabrica: FabricaIssnet, *, pausa: float = 0.
                     s.inscricao, achou = im, True
                     break
                 s.falta_inscricao = not achou
-        if falha is not None:
-            raise ErroIssnet("O ISSNet não conseguiu responder a consulta das notas recebidas desta empresa (E232). "
-                             "O sistema tenta de novo na próxima busca.")
-        s.situacao, s.ultima_busca_em = "em_dia", momento
+                s.numeros_faltando = ", ".join(map(str, sorted(b.faltando)))[:500] or None
+        if falha is not None or fim_tomados or b.falhas:
+            partes = (("recebidas", falha is not None or fim_tomados), ("emitidas", b.falhas))
+            quais = " e ".join(nome for nome, falhou in partes if falhou)
+            raise ErroIssnet(f"O ISSNet não conseguiu responder parte da consulta das notas {quais} desta empresa "
+                             "(E232). O sistema tenta de novo sozinho.")
+        s.situacao, s.ultima_busca_em, s.tentativas, s.proxima_em = "em_dia", momento, 0, momento + INTERVALO
         if conferir:
             s.conferida_em = momento
         if completa:
@@ -518,15 +599,25 @@ def buscar(db: Session, e: Empresa, fabrica: FabricaIssnet, *, pausa: float = 0.
         s.pendente, s.situacao = True, "nunca" if s.ultima_busca_em is None else "em_dia"
     except SemAutorizacao:
         s.situacao, s.ultimo_erro = "sem_autorizacao", _mensagem_sem_autorizacao(e)
+        s.proxima_em = agora() + ESPERA_SEM_ACESSO
     except ErroIssnet as ex:
-        s.situacao, s.ultimo_erro = "erro", str(ex)
+        _anotar_erro(s, str(ex))
+        fora = isinstance(ex, ForaDoAr)
     if b is not None:
         s.notas_novas = (s.notas_novas or 0) + b.novas
     db.commit()
     barramento.publicar({"tipo": "issnet", "empresa_id": e.id, "escritorio_id": e.escritorio_id})  # atualiza as telas
     log.info("ISSNet, empresa %s: %s, %s nota(s) nova(s) em %s consulta(s)", e.id, s.situacao,
              b.novas if b else 0, b.chamadas if b else 0)
+    s.fora_do_ar = fora  # só em memória: o agendador usa para descansar a fila
     return s
+
+
+def _anotar_erro(s: IssnetSync, texto: str) -> None:
+    """Nova tentativa sozinha, cada vez mais espaçada."""
+    s.situacao, s.ultimo_erro = "erro", texto
+    s.tentativas = (s.tentativas or 0) + 1
+    s.proxima_em = agora() + min(ESPERA_ERRO * 2 ** min(s.tentativas - 1, 10), ESPERA_MAXIMA)
 
 
 # ---------------------------------------------------------------------------
@@ -534,8 +625,8 @@ def buscar(db: Session, e: Empresa, fabrica: FabricaIssnet, *, pausa: float = 0.
 # ---------------------------------------------------------------------------
 
 class Agendador:
-    """Atende as empresas pendentes, até `trabalhadores` ao mesmo tempo. Quem marca a empresa como pendente é a
-    fila do ADN (a cada busca, automática ou pedida); ao subir, entram as que nunca passaram por aqui."""
+    """Agenda própria, sem depender da fila do ADN: atende até `trabalhadores` empresas ao mesmo tempo, cada uma na
+    sua hora (`proxima_em`) ou quando a pessoa pede."""
 
     def __init__(self, fabrica_sessao: Callable[[], Session], fabrica: FabricaIssnet | None = None, *,
                  pausa: float = 0.4, trabalhadores: int = 3, tick: float = 5.0):
@@ -543,6 +634,8 @@ class Agendador:
         self._max, self._tick = trabalhadores, tick
         self._lock = threading.Lock()
         self._rodando: set[int] = set()
+        self._fora_seguidas = 0
+        self._descanso_ate: datetime | None = None
         self._parar = threading.Event()
         self._pool = ThreadPoolExecutor(max_workers=trabalhadores, thread_name_prefix="issnet")
         self._thread: threading.Thread | None = None
@@ -551,9 +644,6 @@ class Agendador:
         with self._sf() as db:  # interrompidas por um desligamento brusco
             for s in db.scalars(select(IssnetSync).where(IssnetSync.situacao == "buscando")):
                 s.situacao, s.pendente = "nunca" if s.ultima_busca_em is None else "em_dia", True
-            for empresa_id in db.scalars(select(Empresa.id).where(
-                    Empresa.ativa, Empresa.id.not_in(select(IssnetSync.empresa_id)))).all():
-                marcar(db, empresa_id)
             db.commit()
         self._thread = threading.Thread(target=self._laco, name="issnet", daemon=True)
         self._thread.start()
@@ -575,13 +665,18 @@ class Agendador:
         from app.core.escritorios import ids_bloqueados
         novas = 0
         with self._lock, self._sf() as db:
-            if len(self._rodando) >= self._max:
+            if len(self._rodando) >= self._max or (self._descanso_ate and agora() < self._descanso_ate):
                 return 0
+            for empresa_id in db.scalars(select(Empresa.id).where(  # empresas novas
+                    Empresa.ativa, Empresa.id.not_in(select(IssnetSync.empresa_id)))).all():
+                marcar(db, empresa_id)
+            db.commit()
             bloqueados = ids_bloqueados(db)
             no_limite: dict[int, bool] = {}
             pendentes = db.execute(
                 select(IssnetSync, Empresa).join(Empresa, Empresa.id == IssnetSync.empresa_id)
-                .where(IssnetSync.pendente, Empresa.ativa)
+                .where(Empresa.ativa, or_(IssnetSync.pendente, IssnetSync.proxima_em.is_(None),
+                                          IssnetSync.proxima_em <= agora()))
                 .order_by(IssnetSync.prioridade.desc(), IssnetSync.ultima_busca_em.is_not(None),
                           IssnetSync.ultima_busca_em, Empresa.id)).all()
             # Primeira carga: antes as do DF fora do Simples, que só emitem pelo ISSNet
@@ -591,7 +686,7 @@ class Agendador:
                 if len(self._rodando) >= self._max:
                     break
                 if e.id in self._rodando or e.escritorio_id in bloqueados or acesso(db, e) is None:
-                    continue  # sem resposta do ADN ainda: espera a busca dele terminar
+                    continue  # procuração que o ADN ainda não confirmou nenhuma vez
                 if e.escritorio_id not in no_limite:
                     no_limite[e.escritorio_id] = limite_atingido(db, e.escritorio_id)
                 if no_limite[e.escritorio_id]:
@@ -601,19 +696,28 @@ class Agendador:
                 self._pool.submit(self._executar, e.id)
         return novas
 
+    def _anotar(self, fora_do_ar: bool) -> None:
+        """ISSNet fora do ar: a fila descansa em vez de falhar empresa por empresa."""
+        with self._lock:
+            self._fora_seguidas = self._fora_seguidas + 1 if fora_do_ar else 0
+            if self._fora_seguidas >= FALHAS_SEGUIDAS:
+                self._fora_seguidas, self._descanso_ate = 0, agora() + DESCANSO
+                log.warning("ISSNet fora do ar: a fila volta às %s", self._descanso_ate.astimezone(BRASILIA))
+
     def _executar(self, empresa_id: int) -> None:
         try:
             with self._sf() as db:
                 e = db.get(Empresa, empresa_id)
                 if e is not None:
-                    buscar(db, e, self._fabrica, pausa=self._pausa, dormir=lambda t: self._parar.wait(t),
-                           deve_parar=self._parar.is_set)
+                    s = buscar(db, e, self._fabrica, pausa=self._pausa, dormir=lambda t: self._parar.wait(t),
+                               deve_parar=self._parar.is_set)
+                    self._anotar(bool(getattr(s, "fora_do_ar", False)))
         except Exception:  # noqa: BLE001
             log.exception("Falha na busca do ISSNet da empresa %s", empresa_id)
             with self._sf() as db:
                 s = db.get(IssnetSync, empresa_id)
                 if s is not None:
-                    s.situacao, s.ultimo_erro = "erro", "Falha inesperada. A próxima busca tenta de novo."
+                    _anotar_erro(s, "Falha inesperada. O sistema tenta de novo sozinho.")
                     db.commit()
         finally:
             with self._lock:

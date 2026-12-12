@@ -34,8 +34,6 @@ class JobEmAndamento(Exception):
 
 def enfileirar(db: Session, empresa_id: int, tipo: str) -> BuscaJob:
     """Cria um job ou reaproveita o pendente. Não faz commit."""
-    from .issnet import marcar
-    marcar(db, empresa_id)  # o ISSNet do DF é consultado em seguida, com o acesso já confirmado pelo ADN
     pend = db.scalar(select(BuscaJob).where(BuscaJob.empresa_id == empresa_id, BuscaJob.status.in_(PENDENTES))
                      .order_by(BuscaJob.id.desc()))
     if pend is not None:

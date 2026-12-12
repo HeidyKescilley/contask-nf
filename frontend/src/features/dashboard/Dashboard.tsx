@@ -8,6 +8,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Cabecalho, EstadoErro, Esqueleto } from "@/components/estados";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/tooltip";
+import { AvisosCaptura } from "@/features/issnet/AvisosCaptura";
 import { api, type Empresa } from "@/lib/api";
 import { useCentral } from "@/lib/buscas";
 import { nomeExibicao, useEmpresaSelecionada } from "@/lib/empresas";
@@ -77,6 +78,7 @@ export function Dashboard() {
     <>
       <Cabecalho titulo="Visão geral" descricao={`${nomeExibicao(empresa)} · mês por competência`} acoes={navegacao} />
       <AvisoEmpresa e={empresa} />
+      <AvisosCaptura className="mb-4" />
       {q.isError && <EstadoErro mensagem={(q.error as Error).message} tentarDeNovo={() => q.refetch()} />}
       {q.isLoading && <EsqueletoDashboard />}
       {d && (
@@ -90,7 +92,7 @@ export function Dashboard() {
                 <h2 className="text-[15px] font-semibold tracking-tight">Nenhuma nota com competência em {nomeMes(mes).toLowerCase()}</h2>
                 <p className="mt-0.5 text-sm text-texto-2">
                   {d.ultimo_mes_com_notas ? `O mês mais recente com notas é ${nomeMes(d.ultimo_mes_com_notas).toLowerCase()}.`
-                    : empresa.busca.situacao === "em_dia" ? "O ADN não tem notas desta empresa." : "A busca ainda não trouxe notas desta empresa."}
+                    : empresa.busca.situacao === "em_dia" ? "Nenhuma nota encontrada para esta empresa." : "A busca ainda não trouxe notas desta empresa."}
                 </p>
               </div>
               {d.ultimo_mes_com_notas && d.ultimo_mes_com_notas !== mes && (

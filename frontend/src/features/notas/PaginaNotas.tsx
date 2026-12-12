@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { EstadoSemEmpresa } from "@/pages/paginas";
 import { PainelNota, type ModoPainel } from "./PainelNota";
 import { SeloNota } from "./SeloNota";
+import { AvisosCaptura } from "@/features/issnet/AvisosCaptura";
 import { CelulaCrf, CelulaRet } from "./Retencoes";
 import { ImportarXml } from "./ImportarXml";
 
@@ -76,6 +77,7 @@ export function PaginaNotas({ papel }: { papel: Papel }) {
   return (
     <>
       <Cabecalho titulo={titulo} descricao={descricao} acoes={<ImportarXml />} />
+      <AvisosCaptura className="mb-4" />
 
       <div className="mb-4 space-y-3 md:sticky md:top-14 md:z-20 md:-mx-6 md:border-b md:border-borda md:bg-fundo/90 md:px-6 md:pb-3 md:pt-1 md:backdrop-blur-md">
         <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">

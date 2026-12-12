@@ -6,6 +6,7 @@ import { Cabecalho, EstadoErro, Esqueleto } from "@/components/estados";
 import { Selo } from "@/components/selos";
 import { Button } from "@/components/ui/button";
 import { Aviso, Input, estiloCampo, estiloSelect } from "@/components/ui/campos";
+import { AvisosCaptura } from "@/features/issnet/AvisosCaptura";
 import { api } from "@/lib/api";
 import { nomeExibicao, useEmpresaSelecionada } from "@/lib/empresas";
 import { CONTRATE, useTesteGratis } from "@/lib/sessao";
@@ -118,6 +119,7 @@ export function Exportacoes() {
   return (
     <>
       <Cabecalho titulo="Exportações" descricao="Gere um ZIP com os XMLs, os PDFs das notas e um relatório em PDF ou XLSX." />
+      <AvisosCaptura className="mb-5" />
       {teste.emTeste && (
         <div className="mb-5">
           <Aviso tom={semExportacao ? "alerta" : "info"}>

@@ -78,13 +78,13 @@ function Conteudo({ fechar }: { fechar: () => void }) {
   // Mais nova primeiro. Os exemplos usam dados fictícios.
   const paginas: Pagina[] = [
     {
-      id: "issnet", quando: "dezembro de 2026", titulo: "Notas do ISSNet (DF) sem buracos",
+      id: "issnet", quando: "dezembro de 2026", titulo: "Notas direto do ISSNet (DF), em teste",
       descricao: "Muitas notas emitidas no ISSNet do Distrito Federal não aparecem no Portal Nacional. Agora o Contask NF busca direto no ISSNet.",
-      rodape: "Vale para as notas emitidas desde outubro de 2026.",
+      rodape: "Vale para as notas emitidas desde outubro de 2026. Em fase de teste: ainda pode faltar alguma nota.",
       conteudo: (
         <div className="grid gap-px bg-borda md:grid-cols-2">
           <Bloco icone={<Landmark className="size-4" />} selo="ISSNet DF" titulo="As notas que faltavam"
-            texto="A cada busca, o sistema também consulta o ISSNet e traz as notas emitidas e recebidas que o Portal Nacional não mostrou. Usa o mesmo certificado ou a mesma procuração que você já tem."
+            texto="Além do Portal Nacional, o sistema consulta o ISSNet e traz as notas emitidas e recebidas que o portal não mostrou. Usa o mesmo certificado ou a mesma procuração que você já tem."
             exemplo={<ExemploIssnet />}
             acao={<Button variante="primario" onClick={() => ir("/prestados")}>Ver Serviços Prestados <ArrowRight /></Button>} />
           <Bloco icone={<Search className="size-4" />} selo="Listas de notas" titulo="Retenções mais fáceis de ler"
