@@ -148,7 +148,7 @@ function Lote({ empresa }: { empresa: EmpresaEmissora }) {
       setResultados((r) => ({ ...r, [l.linha]: { estado: "enviando" } }));
       let res: Resultado;
       try {
-        const n = await api<NotaEmitida>("/api/emissor/notas", { method: "POST", body: JSON.stringify(l.corpo) });
+        const n = await api<NotaEmitida>("/api/emissor/notas", { method: "POST", body: JSON.stringify(l.corpo), headers: { "X-Contask-Origem": "lote" } });
         const estado = n.situacao === "autorizada" ? "autorizada" : n.situacao === "rejeitada" ? "rejeitada" : "pendente";
         res = { estado, nota: n, mensagem: estado === "rejeitada" ? n.mensagem ?? "A Sefin recusou a nota." : undefined };
       } catch (e) {

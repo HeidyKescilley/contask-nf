@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity, AlertTriangle, BadgeCheck, CheckCircle2, CirclePlay, Download, Film, Gauge, LifeBuoy, Loader2, MessageSquareHeart, MousePointerClick,
-  Pause, Play, Route, ShieldAlert, Target, Users, X,
+  Pause, Play, Rocket, Route, ShieldAlert, Target, Users, X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
@@ -38,6 +38,12 @@ interface Resumo {
     totais: Record<string, { rotulo: string; usos: number; usuarios: number }>;
     sem_uso: string[];
     notas_por_mes: { meses: string[]; escritorios: { escritorio: string; meses: number[] }[] };
+  };
+  adocao: {
+    escritorios_ativos: number; escritorios: number;
+    funcoes: { id: string; rotulo: string; desde: string | null; nova: boolean; escritorios: number; pct: number | null; so_abriram: number; voltaram: number;
+      pessoas: number; usos: number; usos_antes: number | null; ultimo_uso: string | null;
+      quem: { escritorio: string; usos: number; dias: number; usou: boolean; ultimo_uso: string }[] }[];
   };
   frequencia: {
     dias_periodo: number; media_dias_acesso: number | null; usuarios: { nome: string; escritorio: string; dias: number }[];
@@ -82,6 +88,7 @@ const ABAS = [
   { id: "geral", rotulo: "Visão geral", icone: Gauge },
   { id: "ativacao", rotulo: "Ativação", icone: Target },
   { id: "uso", rotulo: "Uso", icone: Activity },
+  { id: "adocao", rotulo: "Adoção", icone: Rocket },
   { id: "frequencia", rotulo: "Frequência e retenção", icone: Users },
   { id: "pesquisa", rotulo: "Pesquisa", icone: MessageSquareHeart },
   { id: "experiencia", rotulo: "Experiência", icone: MousePointerClick },
@@ -223,6 +230,7 @@ export function Monitoramento() {
           aba === "geral" ? <AbaGeral r={resumo.data} />
           : aba === "ativacao" ? <AbaAtivacao r={resumo.data} />
           : aba === "uso" ? <AbaUso r={resumo.data} />
+          : aba === "adocao" ? <AbaAdocao r={resumo.data} />
           : aba === "frequencia" ? <AbaFrequencia r={resumo.data} />
           : aba === "pesquisa" ? <AbaPesquisa r={resumo.data} />
           : aba === "erros" ? <AbaErros r={resumo.data} />
@@ -317,6 +325,52 @@ function AbaUso({ r }: { r: Resumo }) {
             linhas={u.notas_por_mes.escritorios.map((e) => [e.escritorio, ...e.meses.map((v) => <span className="font-num tabular-nums">{num(v)}</span>)])} />
         </div>
       </Painel>
+    </div>
+  );
+}
+
+type FuncaoAdotada = Resumo["adocao"]["funcoes"][number];
+
+/** Aceitação de cada função por escritório: quem usou, quem só abriu e quem voltou. As novas vêm primeiro. */
+function AbaAdocao({ r }: { r: Resumo }) {
+  const a = r.adocao;
+  const [id, setId] = useState(a.funcoes[0]?.id ?? "");
+  const atual = a.funcoes.find((f) => f.id === id) ?? a.funcoes[0];
+  const tabela = (fs: FuncaoAdotada[]) => (
+    <div className="mt-3">
+      <Tabela cabecalho={["Função", "Usaram", "Só abriram", "Voltaram outro dia", "Pessoas", "Usos", "Período anterior", "Último uso"]}
+        linhas={fs.map((f) => [
+          <div><p className="font-medium">{f.rotulo}</p>{f.desde && <p className="text-xs text-texto-2">desde {f.desde.split("-").reverse().join("/")}</p>}</div>,
+          <span className="whitespace-nowrap font-num tabular-nums">{f.escritorios}{f.pct !== null && <span className="text-texto-2"> ({num(f.pct, "%")})</span>}</span>,
+          <span className="font-num tabular-nums">{f.so_abriram || "—"}</span>, <span className="font-num tabular-nums">{f.voltaram || "—"}</span>,
+          <span className="font-num tabular-nums">{f.pessoas || "—"}</span>, <span className="font-num tabular-nums">{num(f.usos)}</span>,
+          <span className="font-num tabular-nums text-texto-2">{num(f.usos_antes)}</span>,
+          <span className="whitespace-nowrap">{f.ultimo_uso ? formatarDataHora(f.ultimo_uso) : "Ninguém usou"}</span>,
+        ])} />
+    </div>
+  );
+  return (
+    <div className="space-y-5">
+      <Painel titulo="Funções novas" descricao={`Escritórios que usaram cada função, entre os ${a.escritorios_ativos} ativos no período. Só abriram = viram a tela e não usaram.`}>
+        {tabela(a.funcoes.filter((f) => f.nova))}
+      </Painel>
+      <Painel titulo="Demais funções">{tabela(a.funcoes.filter((f) => !f.nova))}</Painel>
+      {atual && (
+        <Painel titulo="Quem usou">
+          <Select aria-label="Função" value={atual.id} onChange={(e) => setId(e.target.value)} className="mt-3 w-full sm:w-72">
+            {a.funcoes.map((f) => <option key={f.id} value={f.id}>{f.rotulo}</option>)}
+          </Select>
+          <div className="mt-3">
+            <Tabela cabecalho={["Escritório", "Situação", "Usos", "Dias", "Último uso"]} vazio="Nenhum escritório usou no período."
+              linhas={atual.quem.map((q) => [
+                <span className="font-medium">{q.escritorio}</span>,
+                q.usou ? <Selo tom="ok" icone={CheckCircle2}>Usou</Selo> : <Selo tom="alerta" icone={AlertTriangle}>Só abriu</Selo>,
+                <span className="font-num tabular-nums">{num(q.usos)}</span>, <span className="font-num tabular-nums">{q.dias}</span>, formatarDataHora(q.ultimo_uso),
+              ])} />
+          </div>
+        </Painel>
+      )}
+      <p className="text-xs text-texto-2">Traço no período anterior = a função ou a coleta ainda não existia. MCP, API e e-mail contam chamadas e envios feitos com sucesso. As chamadas da API ficam guardadas por 30 dias; antes disso, contam só as notas emitidas por ela.</p>
     </div>
   );
 }

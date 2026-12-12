@@ -17,7 +17,10 @@ Tudo fica no próprio servidor (tabelas `uso_evento`, `gravacao`, `pesquisa_resp
   - busca, exportação e download;
   - emissão, cancelamento e recorrência;
   - cadastro de empresa e de contabilidade;
-  - abertura de DANFSe e de XML.
+  - abertura de DANFSe e de XML; importação de XML;
+  - NF-e de entrada, emissão em lote (a tela manda o cabeçalho `X-Contask-Origem: lote`), Consulta tributária;
+  - serviço e tomador salvos, token do MCP, chave e padrões da API.
+- **Funções fora da tela**, lidas dos registros que já existem: assistente (`ia_uso`), MCP (`ia_auditoria`), API pública (`api_requisicao`, 30 dias, e notas emitidas por ela) e envio manual de nota por e-mail (`nota_envio`).
 - **Gravação da sessão** (rrweb 2.2.0):
   - todo campo é mascarado no navegador; o texto que pode ser dado do cliente vira asterisco (células de tabela, áreas `data-privado`, textos com 3 ou mais dígitos, e-mails, razão social, nomes em maiúsculas e nomes próprios fora do vocabulário da interface, ver `textoSensivel` em `frontend/src/lib/monitoramento.ts`); menus, botões, títulos e rótulos ficam legíveis (gravações até 03/12/2026 têm todo texto mascarado);
   - imagens, canvas e iframes ficam bloqueados;
@@ -36,7 +39,8 @@ As regras estão em `backend/app/monitoramento.py`.
 | | Empresas conectadas | Empresa ativa com pelo menos uma busca concluída. |
 | | Tempo até a 1ª busca, emissão e exportação | Contado da criação do primeiro login do escritório. Usa o histórico (vale também para quem entrou antes do monitoramento). |
 | | Funil | Conta criada → primeiro acesso → certificado → empresa → busca concluída → exportou ou emitiu. "Parou em" é a primeira etapa que falta. |
-| Uso | Por função e por usuário | Acessos às telas e ações do servidor. Funções: Dashboard, Notas, Busca, Exportação e relatórios, Emissor, Recorrentes, Empresas. |
+| Uso | Por função e por usuário | Acessos às telas e ações do servidor. Funções: lista `FUNCOES` em `backend/app/monitoramento.py`. |
+| Adoção | Aceitação de cada função por escritório | Usaram (fez uma ação, não só abriu), só abriram, voltaram (2+ dias diferentes), pessoas, usos e período anterior. Nova = lançada há até 60 dias (`LANCADAS_EM`). Mostra quem usou. |
 | | Notas baixadas por mês | Soma dos documentos recebidos do ADN nas buscas. |
 | Frequência | Dias de acesso | Dias distintos com página aberta, no horário de Brasília. |
 | | Período do dia | Por hora e por período (madrugada, manhã, tarde, noite). |
@@ -48,6 +52,13 @@ As regras estão em `backend/app/monitoramento.py`.
 | Experiência | Calor, rolagem, cliques sem resposta, caminhos e abandono | O mapa de calor abre a tela num iframe com a conta do suporte (por isso `X-Frame-Options: SAMEORIGIN`) e desenha os cliques da largura de janela mais comum. |
 | Erros | Falhas | Buscas com erro, por causa (procuração, certificado, comunicação); certificados vencidos; notas rejeitadas; erros na tela. |
 | Suporte | Pedidos | Pedidos do botão **Ajuda** do topo, por assunto, com marcar como resolvido. |
+
+## Função nova: o que cadastrar
+
+1. `FUNCOES` e `LANCADAS_EM` em `backend/app/monitoramento.py`.
+2. A ação própria dela em `ACOES` (`backend/app/api/uso.py`).
+
+O teste `test_toda_tela_e_acao_tem_funcao` falha se uma tela ou ação ficar sem função.
 
 ## Pesquisa no app
 

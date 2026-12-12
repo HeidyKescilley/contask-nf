@@ -115,6 +115,19 @@ class Visita(Base):
     visitante: Mapped[str] = mapped_column(String(16))
 
 
+class SiteEvento(Base):
+    """Clique importante no site de vendas (planos, teste grátis, WhatsApp). Mesmas regras da Visita:
+    sem cookie, sem IP e sem dado pessoal."""
+    __tablename__ = "site_evento"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    dia: Mapped[date] = mapped_column(Date, index=True)
+    nome: Mapped[str] = mapped_column(String(30))  # ver_planos | clique_plano | clique_cta | contato_whatsapp
+    detalhe: Mapped[str | None] = mapped_column(String(60))  # plano, aba ou texto do botão
+    pagina: Mapped[str] = mapped_column(String(120))
+    visitante: Mapped[str] = mapped_column(String(16))
+
+
 class Certificado(Base):
     __tablename__ = "certificado"
     __table_args__ = (

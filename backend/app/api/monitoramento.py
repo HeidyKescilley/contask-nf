@@ -20,7 +20,7 @@ from app.models import Gravacao, PedidoSuporte, Usuario
 router = APIRouter(prefix="/api/admin/monitoramento", tags=["monitoramento"], dependencies=[Depends(exigir_admin)])
 
 SECOES = {
-    "ativacao": m.ativacao, "uso": m.uso, "frequencia": m.frequencia, "retencao": m.retencao,
+    "ativacao": m.ativacao, "uso": m.uso, "adocao": m.adocao, "frequencia": m.frequencia, "retencao": m.retencao,
     "pesquisa": m.pesquisa, "erros": m.erros, "suporte": m.suporte,
 }
 

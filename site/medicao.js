@@ -5,7 +5,8 @@
  * 2. Google Analytics 4 (só com consentimento, LGPD): o aviso aparece na primeira visita e o GA só carrega
  *    depois de "Aceitar". Preencha GA_ID com o ID da métrica (G-XXXXXXXXXX) para ligar.
  * 3. Eventos: window.contaskEvento(nome, dados) manda para o GA quando ele está ativo. Os formulários
- *    chamam "generate_lead"; cliques em WhatsApp e nos botões principais são contados aqui.
+ *    chamam "generate_lead". Aba dos planos, botão de cada plano, teste grátis e WhatsApp são contados aqui,
+ *    no GA (com consentimento) e em /api/publico/evento (sempre, com as regras do item 1).
  */
 (() => {
   const GA_ID = "G-3CKFNT2T9D"; // propriedade GA4, fluxo Web contasknf.com.br
@@ -52,6 +53,17 @@
 
   window.contaskEvento = (nome, dados) => { if (gaAtivo && window.gtag) window.gtag("event", nome, dados || {}); };
 
+  // Cliques importantes: contagem própria (sempre, sem cookie e sem dado pessoal) e GA (com consentimento)
+  function clique(nome, detalhe, dados) {
+    window.contaskEvento(nome, { local: location.pathname, ...dados });
+    try {
+      fetch("/api/publico/evento", {
+        method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nome, detalhe: (detalhe || "").slice(0, 200), pagina: location.pathname.slice(0, 300) }),
+      }).catch(() => {});
+    } catch (_) { /* sem rede: o link segue normal */ }
+  }
+
   function aviso() {
     const caixa = document.createElement("div");
     caixa.className = "contask-cookies";
@@ -88,12 +100,18 @@
 
   // --- 3. cliques que importam ---
   document.addEventListener("click", (e) => {
-    const a = e.target.closest && e.target.closest("a");
+    if (!e.target.closest) return;
+    const aba = e.target.closest(".planos-abas [role=tab]");
+    if (aba) { clique("ver_planos", aba.textContent.trim(), { grupo: aba.dataset.grupo }); return; }
+    const a = e.target.closest("a");
     if (!a) return;
     const href = a.getAttribute("href") || "";
-    if (href.includes("wa.me/")) window.contaskEvento("contato_whatsapp", { local: location.pathname });
-    else if (/#(teste|oferta)$/.test(href) || href.includes("30-dias-gratis")) {
-      window.contaskEvento("clique_cta", { texto: (a.textContent || "").trim().slice(0, 60), local: location.pathname });
-    }
+    const texto = (a.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60);
+    const plano = a.closest(".plano");
+    if (href.includes("wa.me/")) clique("contato_whatsapp", texto, {});
+    else if (plano) {
+      const nome = (plano.getAttribute("aria-label") || "").replace(/^Plano /, "");
+      clique("clique_plano", nome, { plano: nome });
+    } else if (/#(teste|oferta)$/.test(href) || href.includes("30-dias-gratis")) clique("clique_cta", texto, { texto });
   });
 })();

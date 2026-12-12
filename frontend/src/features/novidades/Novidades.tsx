@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
+import { monitor } from "@/lib/monitoramento";
 import { useSessao } from "@/lib/sessao";
 import { cn, gravarLocal, lerLocal } from "@/lib/utils";
 
@@ -70,8 +71,8 @@ function Conteudo({ fechar }: { fechar: () => void }) {
   const navegar = useNavigate();
   const perfil = useQuery({ queryKey: ["perfil-assistente"], queryFn: () => api<PerfilIA>("/api/perfil/assistente"), retry: false, staleTime: 60_000 });
   const chat = perfil.data?.chat, mcp = perfil.data?.mcp;
-  const ir = (rota: string) => { fechar(); navegar(rota); };
-  const abrirAssistente = () => { fechar(); window.setTimeout(() => window.dispatchEvent(new Event(EVENTO_ABRIR_ASSISTENTE)), 50); };
+  const ir = (rota: string) => { experimentou(rota); fechar(); navegar(rota); };
+  const abrirAssistente = () => { experimentou("assistente"); fechar(); window.setTimeout(() => window.dispatchEvent(new Event(EVENTO_ABRIR_ASSISTENTE)), 50); };
   const [pagina, setPagina] = useState(0);
 
   // Mais nova primeiro. Os exemplos usam dados fictícios.
@@ -133,6 +134,9 @@ function Conteudo({ fechar }: { fechar: () => void }) {
   ];
   const p = paginas[pagina];
   const total = paginas.length;
+  // Aceitação das funções novas (Monitoramento > Adoção): página vista e botão usado
+  const experimentou = (destino: string) => monitor.acao("novidade_experimentou", { pagina: p.id, destino });
+  useEffect(() => { monitor.acao("novidades", { pagina: p.id }); }, [p.id]);
 
   return (
     <>

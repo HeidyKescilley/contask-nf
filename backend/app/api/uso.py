@@ -67,17 +67,33 @@ ACOES = [
     ("POST", re.compile(r"^/api/emissor/notas/\d+/cancelar$"), "cancelamento"),
     ("POST", re.compile(r"^/api/emissor/recorrentes$"), "recorrente"),
     ("POST", re.compile(r"^/api/empresas$"), "empresa_cadastrada"),
-    ("POST", re.compile(r"^/api/empresas/importar"), "empresa_cadastrada"),
+    ("POST", re.compile(r"^/api/importacao/empresas$"), "empresas_importadas"),
     ("POST", re.compile(r"^/api/contabilidade$"), "contabilidade_cadastrada"),
     ("GET", re.compile(r"^/api/(emissor/)?notas/\d+/(pdf|danfse)$"), "danfse"),
     ("GET", re.compile(r"^/api/(emissor/)?notas/\d+/xml$"), "xml"),
+    ("POST", re.compile(r"^/api/notas/importar$"), "xml_importado"),
+    ("PUT", re.compile(r"^/api/empresas/\d+/entradas/captura$"), "entrada_captura"),
+    ("GET", re.compile(r"^/api/entradas/\d+$"), "entrada_detalhe"),
+    ("GET", re.compile(r"^/api/entradas/\d+/xml$"), "entrada_xml"),
+    ("GET", re.compile(r"^/api/emissor/empresas/\d+/lote/modelo$"), "lote_modelo"),
+    ("POST", re.compile(r"^/api/emissor/empresas/\d+/lote/analisar$"), "lote_planilha"),
+    ("POST", re.compile(r"^/api/emissor/empresas/\d+/servicos$"), "servico_salvo"),
+    ("PUT", re.compile(r"^/api/emissor/servicos/\d+$"), "servico_salvo"),
+    ("POST", re.compile(r"^/api/emissor/tomadores$"), "tomador_salvo"),
+    ("PUT", re.compile(r"^/api/emissor/tomadores/\d+$"), "tomador_salvo"),
+    ("GET", re.compile(r"^/api/consulta/tributaria$"), "consulta_reforma"),
+    ("GET", re.compile(r"^/api/consulta/retencoes$"), "consulta_retencoes"),
+    ("POST", re.compile(r"^/api/perfil/mcp/tokens$"), "mcp_token"),
+    ("POST", re.compile(r"^/api/desenvolvedor/chaves$"), "api_chave"),
+    ("PUT", re.compile(r"^/api/desenvolvedor/empresas/\d+/(padroes|envio-mensal|certificado)$"), "api_configurada"),
 ]
 
 
-def acao_da_rota(metodo: str, caminho: str) -> str | None:
+def acao_da_rota(metodo: str, caminho: str, origem: str | None = None) -> str | None:
     for m, rx, nome in ACOES:
         if m == metodo and rx.match(caminho):
-            return nome
+            # A emissão em lote usa a rota de emissão nota a nota; a tela avisa a origem no cabeçalho
+            return "emissao_lote" if nome == "emissao" and origem == "lote" else nome
     return None
 
 

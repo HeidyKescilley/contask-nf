@@ -79,3 +79,20 @@ def test_painel_cruza_visitas_e_leads_por_canal(site, cliente, monkeypatch):
     assert (linkedin["pessoas"], linkedin["leads"], linkedin["taxa"]) == (2, 1, 50.0)
     assert len(dados["por_dia"]) == 7 and dados["por_dia"][-1]["visitas"] == 3
     assert dados["paginas"][0] == {"pagina": "/black-friday/", "visitas": 2, "pessoas": 2, "leads": 1, "taxa": 50.0}
+
+
+def test_cliques_do_site(site, cliente):
+    from app.models import SiteEvento
+    cliente.cookies.clear()
+    h = {"Origin": SITE, "User-Agent": NAVEGADOR, "X-Forwarded-For": "10.1.1.9"}
+    for _ in range(2):
+        assert cliente.post("/api/publico/evento", headers=h, json={"nome": "clique_plano", "detalhe": "Contador Plus", "pagina": "/?utm_source=x"}).status_code == 204
+    assert cliente.post("/api/publico/evento", headers=h, json={"nome": "outro", "pagina": "/"}).status_code == 422
+    assert cliente.post("/api/publico/evento", headers={**h, "Origin": "https://outro.com"}, json={"nome": "clique_cta", "pagina": "/"}).status_code == 403
+    cliente.post("/api/publico/evento", headers={**h, "User-Agent": "Googlebot/2.1"}, json={"nome": "clique_cta", "pagina": "/"})
+    with nova_sessao() as db:
+        v = db.query(SiteEvento).all()
+        assert [(x.nome, x.detalhe, x.pagina) for x in v] == [("clique_plano", "Contador Plus", "/")] * 2
+    _admin(cliente)
+    r = cliente.get("/api/admin/acessos").json()
+    assert r["cliques"] == [{"nome": "clique_plano", "detalhe": "Contador Plus", "cliques": 2, "pessoas": 1}]

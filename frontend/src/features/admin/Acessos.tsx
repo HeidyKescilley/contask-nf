@@ -15,6 +15,7 @@ interface Resumo {
   canais: (Linha & { canal: string; black_friday: number })[];
   paginas: (Linha & { pagina: string })[];
   dispositivos: { celular: number; computador: number };
+  cliques: { nome: string; detalhe: string | null; cliques: number; pessoas: number }[];
 }
 
 const dataBR = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
@@ -22,7 +23,8 @@ const diaCurto = (iso: string) => iso.slice(8, 10) + "/" + iso.slice(5, 7);
 const n = (v: number) => v.toLocaleString("pt-BR");
 const pct = (v: number | null) => (v === null ? "—" : `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`);
 const NOME_CANAL: Record<string, string> = { direto: "Direto" };
-const NOME_PAGINA: Record<string, string> = { "/": "Página inicial", "/emissor/": "Emissor", "/30-dias-gratis/": "30 dias grátis", "/black-friday/": "Black Friday" };
+const NOME_PAGINA: Record<string, string> = { "/": "Página inicial", "/emissor/": "Emissor", "/30-dias-gratis/": "30 dias grátis", "/black-friday/": "Black Friday", "/desenvolvedores": "Documentação da API" };
+const NOME_CLIQUE: Record<string, string> = { ver_planos: "Aba dos planos", clique_plano: "Botão do plano", clique_cta: "Teste grátis", contato_whatsapp: "WhatsApp" };
 
 export function Acessos() {
   const sessao = useSessaoAdmin();
@@ -64,12 +66,40 @@ export function Acessos() {
               rodape="Canal = utm_source do link (use um link diferente por canal) ou o site de onde a pessoa veio. Direto = digitou o endereço ou abriu um link sem origem." />
             <Tabela titulo="Páginas" colunaNome="Página" linhas={r.paginas.map((p) => ({ chave: p.pagina, nome: NOME_PAGINA[p.pagina] ?? p.pagina, ...p }))} />
           </div>
+          <Cliques linhas={r.cliques} />
           <a href="https://analytics.google.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-texto-2 hover:text-texto hover:underline">
             Abrir o Google Analytics <ExternalLink className="size-3.5" aria-hidden />
           </a>
         </div>
       )}
     </>
+  );
+}
+
+/** Planos, teste grátis e WhatsApp: o que chama atenção no site. */
+function Cliques({ linhas }: { linhas: Resumo["cliques"] }) {
+  return (
+    <section className="overflow-hidden rounded-xl border border-borda bg-superficie shadow-1">
+      <h2 className="border-b border-borda px-4 py-3 text-sm font-semibold">Cliques no site</h2>
+      {linhas.length === 0 ? <p className="px-4 py-6 text-sm text-texto-2">Nenhum clique no período. A contagem começou em 12/12/2026.</p> : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-xs text-texto-2">
+              <tr><th className="px-4 py-2 text-left font-medium">Onde</th><th className="px-3 py-2 text-left font-medium">Botão ou plano</th>
+                <th className="px-3 py-2 text-right font-medium">Pessoas</th><th className="px-4 py-2 text-right font-medium">Cliques</th></tr>
+            </thead>
+            <tbody>
+              {linhas.map((l) => (
+                <tr key={`${l.nome}|${l.detalhe}`} className="border-t border-borda">
+                  <td className="px-4 py-2">{NOME_CLIQUE[l.nome] ?? l.nome}</td><td className="px-3 py-2">{l.detalhe ?? "—"}</td>
+                  <td className="px-3 py-2 text-right font-num tabular-nums">{n(l.pessoas)}</td><td className="px-4 py-2 text-right font-num tabular-nums">{n(l.cliques)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 

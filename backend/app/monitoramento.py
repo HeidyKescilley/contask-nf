@@ -4,7 +4,9 @@ Fontes:
 - tabelas que já existiam (usuário, empresa, busca, exportação, nota emitida, certificado): servem para a
   ativação e valem desde o primeiro cliente;
 - uso_evento (páginas, tempo ativo, cliques, rolagem, erros e ações), que só existe a partir da
-  implantação do monitoramento (19/11/2026).
+  implantação do monitoramento (19/11/2026);
+- registros próprios das funções que não passam pela tela: assistente (ia_uso), MCP (ia_auditoria),
+  API pública (api_requisicao, 30 dias, e as notas emitidas por ela) e envio de nota por e-mail (nota_envio).
 O usuário administrador do sistema (suporte do Contask) fica fora de todas as contas.
 Datas e horas em Brasília.
 """
@@ -13,29 +15,55 @@ from __future__ import annotations
 import statistics
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
+from functools import cached_property
+from typing import NamedTuple
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import (
-    BuscaJob, Certificado, Empresa, Escritorio, Exportacao, Gravacao, NotaEmitida, PedidoSuporte, PesquisaResposta,
-    UsoEvento, Usuario,
+    ApiRequisicao, BuscaJob, Certificado, ChaveApi, Empresa, Escritorio, Exportacao, Gravacao, IaAuditoria, IaUso,
+    NotaEmitida, NotaEnvio, PedidoSuporte, PesquisaResposta, ServicoEmissor, UsoEvento, Usuario,
 )
 
 BRASILIA = timezone(timedelta(hours=-3))
 META_ATIVACAO, META_RETORNO, META_DECEPCAO = 80, 70, 40
 
-# id, rótulo, rotas (prefixo exato ou com /...), ações do servidor
+# id, rótulo, rotas (prefixo exato ou com /...), ações do servidor ou da tela.
+# Função nova: entra aqui, em LANCADAS_EM e, se tiver ação própria, em ACOES (api/uso.py). O teste
+# tests/test_monitoramento.py::test_toda_tela_e_acao_tem_funcao falha se uma tela ou ação ficar de fora.
 FUNCOES = [
     ("dashboard", "Dashboard", ["/dashboard"], []),
     ("notas", "Notas tomadas e prestadas", ["/tomados", "/prestados"], ["danfse", "xml"]),
+    ("entradas", "NF-e de entrada", ["/entradas"], ["entrada_captura", "entrada_detalhe", "entrada_xml"]),
     ("busca", "Busca de notas", [], ["busca"]),
+    ("importacao_xml", "Importação de XML", [], ["xml_importado"]),
     ("exportacao", "Exportação e relatórios", ["/exportacoes"], ["exportacao", "exportacao_baixada"]),
-    ("emissor", "Emissor de notas", ["/emissor", "/emissor/emitir", "/emissor/empresas", "/emissor/tomadores"],
-     ["emissao", "cancelamento"]),
+    ("emissor", "Emissor de notas", ["/emissor"], ["emissao", "cancelamento", "servico_salvo", "tomador_salvo"]),
+    ("lote", "Emissão em lote", ["/emissor/lote"], ["lote_modelo", "lote_planilha", "emissao_lote"]),
     ("recorrentes", "Notas recorrentes", ["/emissor/recorrentes"], ["recorrente"]),
-    ("empresas", "Empresas", ["/empresas", "/contabilidade", "/minha-empresa"], ["empresa_cadastrada", "contabilidade_cadastrada"]),
+    ("email", "Envio da nota por e-mail", [], []),
+    ("consulta", "Consulta tributária", ["/consulta"], ["consulta_reforma", "consulta_retencoes"]),
+    ("assistente", "Assistente de IA", ["/assistente"], []),
+    ("mcp", "Conexão MCP", [], ["mcp_token"]),
+    ("api", "API e área do desenvolvedor", ["/desenvolvedor"], ["api_chave", "api_configurada"]),
+    ("empresas", "Empresas", ["/empresas", "/contabilidade", "/minha-empresa"],
+     ["empresa_cadastrada", "empresas_importadas", "contabilidade_cadastrada"]),
+    ("conta", "Configurações e perfil", ["/configuracoes", "/perfil"], []),
+    ("novidades", "Janela de novidades", [], ["novidades", "novidade_experimentou"]),
 ]
+# Só na adoção: é medida pelo cadastro do escritório, sem a pessoa que preencheu
+FUNCOES_DO_CADASTRO = [("servico_nome", "Nome curto do serviço")]
+# Ações que são só abrir (não contam como uso de verdade na adoção)
+ACOES_DE_ABRIR = {"novidades"}
+LANCADAS_EM = {
+    "recorrentes": date(2026, 11, 9), "email": date(2026, 11, 25), "api": date(2026, 11, 30),
+    "assistente": date(2026, 12, 2), "mcp": date(2026, 12, 2), "entradas": date(2026, 12, 6),
+    "importacao_xml": date(2026, 12, 6), "novidades": date(2026, 12, 8), "lote": date(2026, 12, 11),
+    "consulta": date(2026, 12, 11), "servico_nome": date(2026, 12, 11),
+}
+DIAS_NOVA = 60  # até quando a função aparece como nova na adoção
+DIAS_REGISTRO_API = 30  # api_requisicao guarda 30 dias; antes disso valem as notas emitidas pela API
 
 
 def _utc(dt: datetime | None) -> datetime | None:
@@ -49,12 +77,9 @@ def _br(dt: datetime) -> datetime:
 
 
 def funcao_da_rota(rota: str) -> str | None:
-    # recorrentes antes do emissor (mais específico)
-    for fid, _, rotas, _ in sorted(FUNCOES, key=lambda f: -max((len(r) for r in f[2]), default=0)):
-        for r in rotas:
-            if rota == r or rota.startswith(r + "/"):
-                return fid
-    return None
+    """A rota mais específica vence: /emissor/lote é da emissão em lote, não do emissor."""
+    achadas = [(len(r), fid) for fid, _, rotas, _ in FUNCOES for r in rotas if rota == r or rota.startswith(r + "/")]
+    return max(achadas)[1] if achadas else None
 
 
 def funcao_da_acao(acao: str) -> str | None:
@@ -76,6 +101,14 @@ def _mediana(v: list[float]) -> float | None:
 
 def _pct(a: int, b: int) -> float | None:
     return round(100 * a / b, 1) if b else None
+
+
+class Registro(NamedTuple):
+    escritorio_id: int
+    usuario_id: int | None
+    funcao: str
+    momento: datetime
+    usou: bool  # False = só abriu a tela
 
 
 class Base:
@@ -100,6 +133,57 @@ class Base:
     def nome_esc(self, eid: int) -> str:
         e = self.escritorios.get(eid)
         return e.nome if e else f"Escritório {eid}"
+
+    @cached_property
+    def registros(self) -> list[Registro]:
+        """Cada uso de função, de todas as fontes (todo o histórico)."""
+        saida = []
+        for e in self.eventos:
+            if e.tipo == "pagina":
+                fid, usou = funcao_da_rota(e.nome), False
+            elif e.tipo == "acao":
+                fid, usou = funcao_da_acao(e.nome), e.nome not in ACOES_DE_ABRIR
+            else:
+                continue
+            if fid:
+                saida.append(Registro(e.escritorio_id, e.usuario_id, fid, _utc(e.momento), usou))
+        return saida + self._fora_da_tela()
+
+    def _fora_da_tela(self) -> list[Registro]:
+        db, escs = self.db, set(self.escritorios)
+        saida = []
+
+        def por(eid, uid, fid, momento):
+            # ações do suporte (administrador) ficam de fora, como no resto do painel
+            if eid in escs and (uid is None or uid in self.ids):
+                saida.append(Registro(eid, uid, fid, _utc(momento), True))
+
+        for eid, uid, m in db.execute(select(IaUso.escritorio_id, IaUso.usuario_id, IaUso.criado_em)
+                                      .where(IaUso.canal == "chat", IaUso.erro.is_(None))):
+            por(eid, uid, "assistente", m)
+        for eid, uid, m in db.execute(select(IaAuditoria.escritorio_id, IaAuditoria.usuario_id, IaAuditoria.criado_em)
+                                      .where(IaAuditoria.canal == "mcp")):
+            por(eid, uid, "mcp", m)
+        dono = dict(db.execute(select(ChaveApi.id, ChaveApi.criado_por_id)).all())
+        corte = self.agora - timedelta(days=DIAS_REGISTRO_API)
+        for eid, cid, m in db.execute(select(ApiRequisicao.escritorio_id, ApiRequisicao.chave_id, ApiRequisicao.criado_em)
+                                      .where(ApiRequisicao.status < 400, ApiRequisicao.criado_em >= corte)):
+            por(eid, dono.get(cid), "api", m)
+        for eid, cid, m in db.execute(select(NotaEmitida.escritorio_id, NotaEmitida.chave_api_id, NotaEmitida.criado_em)
+                                      .where(NotaEmitida.chave_api_id.is_not(None), NotaEmitida.criado_em < corte)):
+            por(eid, dono.get(cid), "api", m)
+        for eid, uid, m in db.execute(select(NotaEnvio.escritorio_id, NotaEnvio.usuario_id, NotaEnvio.criado_em)
+                                      .where(NotaEnvio.automatico.is_(False), NotaEnvio.situacao == "enviado")):
+            por(eid, uid, "email", m)
+        for eid, m in db.execute(select(Empresa.escritorio_id, ServicoEmissor.atualizado_em)
+                                 .join(Empresa, Empresa.id == ServicoEmissor.empresa_id)
+                                 .where(ServicoEmissor.nome.is_not(None))):
+            por(eid, None, "servico_nome", m)
+        return saida
+
+    @property
+    def registros_periodo(self) -> list[Registro]:
+        return [r for r in self.registros if r.momento >= self.inicio]
 
 
 # ---------------------------------------------------------------------------
@@ -216,17 +300,58 @@ def ativacao(b: Base) -> dict:
 # Uso das funcionalidades
 # ---------------------------------------------------------------------------
 
-def _uso_por_usuario(eventos: list[UsoEvento]) -> dict[int, Counter]:
+def _uso_por_usuario(registros: list[Registro]) -> dict[int, Counter]:
     uso: dict[int, Counter] = defaultdict(Counter)
-    for e in eventos:
-        f = funcao_da_rota(e.nome) if e.tipo == "pagina" else funcao_da_acao(e.nome) if e.tipo == "acao" else None
-        if f:
-            uso[e.usuario_id][f] += 1
+    ids = {fid for fid, *_ in FUNCOES}
+    for r in registros:
+        if r.usuario_id is not None and r.funcao in ids:
+            uso[r.usuario_id][r.funcao] += 1
     return uso
 
 
+def adocao(b: Base) -> dict:
+    """Aceitação de cada função, por escritório: quem só abriu, quem usou e quem voltou em outro dia."""
+    anterior_de = b.inicio - timedelta(days=b.dias)
+    coleta = _utc(b.eventos[0].momento) if b.eventos else None
+    periodo = b.registros_periodo
+    ativos = {e.escritorio_id for e in b.periodo if e.tipo in ("pagina", "login")} | {r.escritorio_id for r in periodo}
+    por_funcao: dict[str, list[Registro]] = defaultdict(list)
+    for r in periodo:
+        por_funcao[r.funcao].append(r)
+    antes = Counter(r.funcao for r in b.registros if anterior_de <= r.momento < b.inicio)
+    # Nas listas de notas, ver já é usar; nas demais com ação própria, abrir a tela é só curiosidade
+    com_acao = ({fid for fid, _, _, acoes in FUNCOES if acoes} | {"email", "assistente", "servico_nome"}) - {"notas"}
+    linhas = []
+    for fid, rot in [(f[0], f[1]) for f in FUNCOES] + FUNCOES_DO_CADASTRO:
+        rs = por_funcao[fid]
+        por_esc: dict[int, list[Registro]] = defaultdict(list)
+        for r in rs:
+            por_esc[r.escritorio_id].append(r)
+        # tela sem ação própria (Dashboard, Configurações): abrir já é usar
+        usaram = {eid for eid, v in por_esc.items() if fid not in com_acao or any(r.usou for r in v)}
+        dias = {eid: len({_br(r.momento).date() for r in v}) for eid, v in por_esc.items()}
+        desde = LANCADAS_EM.get(fid)
+        # Só compara com o período anterior se a função e a coleta já existiam nele
+        comparavel = coleta is not None and coleta <= anterior_de and (desde is None or desde <= _br(anterior_de).date())
+        linhas.append({
+            "id": fid, "rotulo": rot, "desde": desde,
+            "nova": bool(desde and (_br(b.agora).date() - desde).days <= DIAS_NOVA),
+            "escritorios": len(usaram), "pct": _pct(len(usaram), len(ativos)),
+            "so_abriram": len(por_esc) - len(usaram),
+            "voltaram": sum(1 for eid in usaram if dias[eid] >= 2),
+            "pessoas": len({r.usuario_id for r in rs if r.usuario_id is not None}),
+            "usos": len(rs), "usos_antes": antes[fid] if comparavel else None,
+            "ultimo_uso": max((r.momento for r in rs), default=None),
+            "quem": sorted(({"escritorio": b.nome_esc(eid), "usos": len(v), "dias": dias[eid], "usou": eid in usaram,
+                             "ultimo_uso": max(r.momento for r in v)} for eid, v in por_esc.items()),
+                           key=lambda x: (not x["usou"], -x["usos"])),
+        })
+    linhas.sort(key=lambda x: (not x["nova"], -x["escritorios"], -x["usos"]))
+    return {"escritorios_ativos": len(ativos), "escritorios": len(b.escritorios), "funcoes": linhas}
+
+
 def uso(b: Base) -> dict:
-    por_usuario = _uso_por_usuario(b.periodo)
+    por_usuario = _uso_por_usuario(b.registros_periodo)
     linhas = []
     for uid, c in por_usuario.items():
         u = b.usuario(uid)
@@ -320,7 +445,7 @@ def retencao(b: Base) -> dict:
     voltaram = [uid for uid in usaram if len(dias[uid]) >= 2]
     logaram = {u.id for u in b.usuarios if u.ultimo_acesso_em or u.id in dias}
     ativos = {e.usuario_id for e in b.periodo if e.tipo in ("pagina", "login")}
-    uso_ativos = _uso_por_usuario([e for e in b.periodo if e.usuario_id in ativos])
+    uso_ativos = _uso_por_usuario([r for r in b.registros_periodo if r.usuario_id in ativos])
     return {
         "pct_voltaram": _pct(len(voltaram), len(usaram)), "meta_retorno": META_RETORNO,
         "usaram": len(usaram), "voltaram": len(voltaram),

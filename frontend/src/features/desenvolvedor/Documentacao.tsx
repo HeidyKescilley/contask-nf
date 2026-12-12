@@ -243,6 +243,12 @@ export function AcoesDocumentacao({ publico, className }: { publico?: boolean; c
 export function PortalDesenvolvedor() {
   // /desenvolvedores?imprimir=1 (botão da área logada): abre já na impressão, para salvar em PDF
   useEffect(() => {
+    // Página pública: conta a visita como as do site (sem cookie e sem dado pessoal), em Acessos do site
+    void fetch("/api/publico/visita", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pagina: (location.pathname + location.search).slice(0, 300), referencia: document.referrer.slice(0, 500) || null, largura: innerWidth }),
+    }).catch(() => undefined);
+  }, []);
+  useEffect(() => {
     // Link direto para uma seção (/desenvolvedores#emitir)
     if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
     if (new URLSearchParams(window.location.search).get("imprimir") !== "1") return;

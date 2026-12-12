@@ -19,9 +19,9 @@ METODOS_ESCRITA = {"POST", "PUT", "PATCH", "DELETE"}
 ROTAS_PUBLICAS = {
     "/api/auth/eu", "/api/auth/entrar", "/api/auth/sair", "/api/auth/cadastrar", "/api/ping", "/api/saude",
     "/api/status-nfse", "/api/termos/vigente",
-    "/api/publico/teste", "/api/publico/black-friday", "/api/publico/visita",
+    "/api/publico/teste", "/api/publico/black-friday", "/api/publico/visita", "/api/publico/evento",
 }
-ROTAS_SITE = {"/api/publico/teste", "/api/publico/black-friday", "/api/publico/visita"}
+ROTAS_SITE = {"/api/publico/teste", "/api/publico/black-friday", "/api/publico/visita", "/api/publico/evento"}
 ROTAS_TROCA_SENHA = ROTAS_PUBLICAS | {"/api/auth/senha"}
 # Administração: área separada, com login e cookie próprios (core/autenticacao.COOKIE_ADMIN)
 PREFIXO_ADMIN = "/api/admin/"
@@ -124,7 +124,7 @@ class ProtecaoLocalMiddleware(BaseHTTPMiddleware):
         u = getattr(request.state, "usuario", None)
         if u is not None and resposta.status_code < 400 and getattr(request.state, "area", "cliente") == "cliente":
             from app.api.uso import acao_da_rota, gravar_acao
-            acao = acao_da_rota(request.method, caminho)
+            acao = acao_da_rota(request.method, caminho, request.headers.get("x-contask-origem"))
             if acao:
                 await run_in_threadpool(gravar_acao, u, acao)
         resposta.headers.setdefault("X-Content-Type-Options", "nosniff")

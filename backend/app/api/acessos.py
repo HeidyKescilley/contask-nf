@@ -3,6 +3,7 @@
 - POST /api/publico/visita é público (ROTAS_PUBLICAS) e só aceita a origem do site (ROTAS_SITE).
   Não usa cookie e não guarda IP: o visitante vira um HMAC de IP + navegador + dia, que não deixa
   seguir a pessoa de um dia para o outro. Robôs conhecidos são ignorados.
+- POST /api/publico/evento: cliques importantes do site (planos, teste grátis, WhatsApp), com as mesmas regras.
 - GET /api/admin/acessos (admin do sistema): visitas por dia, canal, página e dispositivo, cruzadas
   com os leads dos formulários (canal tirado do utm_source ou do site de onde a pessoa veio).
 """
@@ -13,6 +14,7 @@ import hmac
 import re
 from collections import Counter, defaultdict
 from datetime import datetime, time, timedelta, timezone  # noqa: F401
+from typing import Literal
 from urllib.parse import parse_qs, urlsplit
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -26,13 +28,14 @@ from app.core import autenticacao as auth
 from app.core import escritorios as regras
 from app.core.config import config
 from app.core.db import sessao
-from app.models import Lead, Usuario, Visita
+from app.models import Lead, SiteEvento, Usuario, Visita
 
 publico = APIRouter(prefix="/api/publico", tags=["site"])
 painel = APIRouter(prefix="/api/admin/acessos", tags=["admin"])
 
 # Uma página aberta várias vezes seguidas não deve inflar os números: até 120 registros por IP por hora
 limitador_visitas = auth.Limitador(maximo=120, janela=60 * 60)
+limitador_eventos = auth.Limitador(maximo=120, janela=60 * 60)
 ROBOS = re.compile(r"bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|whatsapp|curl|python|wget", re.I)
 # Domínios conhecidos viram nomes curtos de canal
 APELIDOS = {"t.co": "twitter", "x.com": "twitter", "wa.me": "whatsapp", "chat.whatsapp.com": "whatsapp",
@@ -94,6 +97,36 @@ def registrar(d: NovaVisita, request: Request, db: Session = Depends(sessao)):
     return Response(status_code=204)
 
 
+class NovoEvento(BaseModel):
+    nome: Literal["ver_planos", "clique_plano", "clique_cta", "contato_whatsapp"]
+    detalhe: str | None = Field(None, max_length=200)
+    pagina: str = Field(max_length=300)
+
+
+@publico.post("/evento", status_code=204)
+def registrar_evento(d: NovoEvento, request: Request, db: Session = Depends(sessao)):
+    navegador = request.headers.get("user-agent", "")
+    ip = ip_cliente(request)
+    if not navegador or ROBOS.search(navegador) or limitador_eventos.bloqueado(ip):
+        return Response(status_code=204)
+    limitador_eventos.falhou(ip)
+    hoje = regras.hoje()
+    detalhe = re.sub(r"[^\w .,/\-]", "", d.detalhe or "").strip()[:60] or None
+    db.add(SiteEvento(dia=hoje, nome=d.nome, detalhe=detalhe, visitante=_visitante(ip, navegador, hoje),
+                      pagina=(urlsplit(d.pagina if d.pagina.startswith("/") else "/").path or "/")[:120]))
+    db.commit()
+    return Response(status_code=204)
+
+
+def _cliques(db: Session, inicio, fim) -> list[dict]:
+    vezes, pessoas = Counter(), defaultdict(set)
+    for dia, nome, detalhe, vis in db.execute(select(SiteEvento.dia, SiteEvento.nome, SiteEvento.detalhe, SiteEvento.visitante)
+                                              .where(SiteEvento.dia >= inicio, SiteEvento.dia <= fim)):
+        vezes[(nome, detalhe)] += 1
+        pessoas[(nome, detalhe)].add((dia, vis))
+    return [{"nome": k[0], "detalhe": k[1], "cliques": n, "pessoas": len(pessoas[k])} for k, n in vezes.most_common(40)]
+
+
 def canal_do_lead(origem: str | None) -> str:
     """Lead.origem é "caminho?utm... (de dominio)", gravado pelos formulários."""
     if not origem:
@@ -117,7 +150,7 @@ def resumo(dias: int = 30, db: Session = Depends(sessao), _adm: Usuario = Depend
     # Tabela pequena: o recorte por dia (horário de Brasília) é feito em _montar
     desde = datetime.combine(inicio - timedelta(days=1), time.min)
     leads = list(db.scalars(select(Lead).where(Lead.criado_em >= desde)))
-    return _montar(visitas, leads, inicio, fim)
+    return {**_montar(visitas, leads, inicio, fim), "cliques": _cliques(db, inicio, fim)}
 
 
 def _dia_lead(l: Lead):

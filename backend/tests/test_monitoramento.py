@@ -176,3 +176,66 @@ def test_volume_por_escritorio_e_empresa(app_teste, cliente):
     assert esc["xmls"] == 3 and esc["emitidas"] == 2 and esc["emitidas_mes"] == 2
     assert esc["empresas"] == 1  # só a quantidade: nome e CNPJ das empresas não aparecem
     assert "Cliente Um" not in str(d) and "11222333000181" not in str(d)
+
+
+def test_toda_tela_e_acao_tem_funcao():
+    """Tela ou ação nova sem função no painel some das métricas: este teste obriga a cadastrar."""
+    import re
+    from pathlib import Path
+    from app.api.uso import ACOES
+    from app.monitoramento import FUNCOES, FUNCOES_DO_CADASTRO, LANCADAS_EM, funcao_da_acao, funcao_da_rota
+    main = (Path(__file__).resolve().parents[2] / "frontend/src/main.tsx").read_text(encoding="utf-8")
+    telas = re.findall(r'path: "([^"]+)"', main[main.index('path: "dashboard"'):])
+    assert "consulta" in telas and len(telas) > 20
+    assert [t for t in telas if t != "*" and not funcao_da_rota("/" + t)] == []
+    assert [a for *_, a in ACOES if not funcao_da_acao(a)] == []
+    assert set(LANCADAS_EM) <= {f[0] for f in FUNCOES + FUNCOES_DO_CADASTRO}
+    assert funcao_da_rota("/emissor/lote") == "lote" and funcao_da_rota("/emissor/empresas/:id") == "emissor"
+
+
+def test_acoes_apontam_para_rotas_que_existem(app_teste):
+    """A importação de empresas ficou sem contar por apontar para um endereço que não existe."""
+    import re
+    from app.api.uso import ACOES
+    rotas = [(m.upper(), re.sub(r"{[^}]+}", "1", c)) for c, ms in app_teste.openapi()["paths"].items() for m in ms]
+    assert [n for m, rx, n in ACOES if not any(m == mr and rx.match(c) for mr, c in rotas)] == []
+
+
+def test_lote_separado_da_emissao():
+    from app.api.uso import acao_da_rota
+    assert acao_da_rota("POST", "/api/emissor/notas") == "emissao"
+    assert acao_da_rota("POST", "/api/emissor/notas", "lote") == "emissao_lote"
+
+
+def test_adocao_por_escritorio(app_teste, cliente):
+    from app.models import ApiRequisicao, IaAuditoria, IaUso
+    ana = _cliente_ana(app_teste, cliente)
+    ana.post("/api/uso/eventos", json=_lote({"tipo": "pagina", "nome": "/consulta"}, {"tipo": "pagina", "nome": "/entradas"},
+                                             {"tipo": "acao", "nome": "novidades", "dados": {"pagina": "consulta"}}))
+    assert ana.get("/api/consulta/tributaria", params={"q": "17.19"}).status_code == 200
+    with nova_sessao() as db:
+        u = db.scalar(select(Usuario).where(Usuario.email == "ana@silva.com"))
+        adm = db.scalar(select(Usuario).where(Usuario.admin_sistema.is_(True)))
+        agora = datetime.now(timezone.utc)
+        base = {"escritorio_id": u.escritorio_id}
+        db.add_all([
+            IaUso(**base, usuario_id=u.id, canal="chat"), IaUso(**base, usuario_id=u.id, canal="chat", criado_em=agora - timedelta(days=2)),
+            IaUso(**base, usuario_id=u.id, canal="chat", erro="falhou"),
+            IaAuditoria(**base, usuario_id=u.id, canal="mcp", ferramenta="listar_servicos", resultado="ok"),
+            IaAuditoria(escritorio_id=adm.escritorio_id, usuario_id=adm.id, canal="mcp", ferramenta="listar_servicos", resultado="ok"),
+            ApiRequisicao(**base, metodo="GET", caminho="/servicos", status=200, duracao_ms=5),
+            ApiRequisicao(**base, metodo="GET", caminho="/servicos", status=401, duracao_ms=5),
+        ])
+        db.commit()
+    d = cliente.get("/api/admin/monitoramento/resumo", params={"dias": 30}).json()
+    f = {x["id"]: x for x in d["adocao"]["funcoes"]}
+    assert d["adocao"]["escritorios_ativos"] == 1
+    assert f["consulta"]["nova"] and (f["consulta"]["escritorios"], f["consulta"]["so_abriram"], f["consulta"]["usos"]) == (1, 0, 2)
+    assert (f["entradas"]["escritorios"], f["entradas"]["so_abriram"]) == (0, 1)  # abriu e não usou
+    assert (f["novidades"]["escritorios"], f["novidades"]["so_abriram"]) == (0, 1)
+    assert (f["assistente"]["usos"], f["assistente"]["voltaram"], f["assistente"]["pct"]) == (2, 1, 100)
+    assert f["mcp"]["usos"] == 1 and f["api"]["usos"] == 1 and f["api"]["pessoas"] == 0
+    assert f["lote"]["escritorios"] == 0 and f["lote"]["ultimo_uso"] is None and f["lote"]["usos_antes"] is None
+    assert f["consulta"]["quem"][0]["escritorio"] == "Contábil Silva"
+    linha = d["uso"]["por_usuario"][0]
+    assert linha["funcoes"]["assistente"] == 2 and linha["funcoes"]["mcp"] == 1
