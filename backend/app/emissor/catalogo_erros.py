@@ -98,6 +98,53 @@ CATALOGO: dict[str, dict] = {
         "solucao": "Confira o município da empresa nos dados do prestador.",
         "quem": "cliente", "previne": False,
     },
+    "E0120": {
+        "titulo": "Inscrição municipal do prestador não deve ir na nota",
+        "causa": "O município não registrou a inscrição da empresa no cadastro nacional (CNC). Quando é assim, a Sefin recusa a "
+                 "nota que informa a inscrição.",
+        "solucao": "Apague a inscrição municipal em Emissor > Empresas > Dados do prestador, salve e reenvie a nota.",
+        "quem": "cliente", "previne": False,
+    },
+    "EM028": {
+        "titulo": "Inscrição municipal do tomador incorreta",
+        "causa": "A inscrição do tomador informada na nota não confere com o cadastro do ISSNet do DF.",
+        "solucao": "No campo Inscrição municipal do tomador, corrija o número (CF/DF) ou apague, se ele não tiver inscrição no "
+                   "DF. Com ISS retido, a inscrição é necessária.",
+        "quem": "cliente", "previne": False,
+    },
+    "EM057": {
+        "titulo": "O tomador não pode reter o ISS",
+        "causa": "No ISSNet do DF só retém o ISS quem é substituto tributário e tem a inscrição (CF/DF) informada na nota.",
+        "solucao": "Se o tomador for substituto tributário, preencha a inscrição municipal dele. Se não for, desmarque ISS retido "
+                   "pelo tomador e reenvie.",
+        "quem": "cliente", "previne": False,
+    },
+    "EM059": {
+        "titulo": "Este tomador é obrigado a reter o ISS",
+        "causa": "O tomador é substituto tributário no DF e, para este serviço, a retenção do ISS é obrigatória.",
+        "solucao": "Marque ISS retido pelo tomador, confira o endereço e a inscrição municipal dele e reenvie.",
+        "quem": "cliente", "previne": False,
+    },
+    "EM068": {
+        "titulo": "CEP do imóvel não confere com o local da prestação",
+        "causa": "O CEP informado para o imóvel ou a obra não existe ou é de outro município.",
+        "solucao": "Em Serviço, corrija o CEP do imóvel ou o local da prestação: os dois precisam ser do mesmo município.",
+        "quem": "cliente", "previne": False,
+    },
+    "E0903": {
+        "titulo": "Falta o tipo da operação (tpOper)",
+        "causa": "Os serviços 10.05, 15.09, 17.12 e 25.05 e as compras de governo exigem o tipo da operação no grupo IBS/CBS, "
+                 "e o Contask ainda não envia esse campo.",
+        "solucao": "Avise o suporte do Contask. Enquanto isso, emita esta nota pelo emissor do Portal Nacional.",
+        "quem": "contask", "previne": False,
+    },
+    "E0932": {
+        "titulo": "Faltam os dados do imóvel",
+        "causa": "O cIndOp escolhido é de operação com imóvel, e a nota precisa identificar o imóvel (CIB ou endereço).",
+        "solucao": "Em Serviço, preencha os dados do imóvel. Se o serviço não for sobre um imóvel, escolha outro cIndOp com o "
+                   "contador responsável.",
+        "quem": "cliente", "previne": True,
+    },
     "PENDENTE": {
         "titulo": "Sem resposta da Sefin ou do ISSNet",
         "causa": "O envio ficou sem resposta (rede ou instabilidade do fisco). O Contask confere antes de reenviar.",

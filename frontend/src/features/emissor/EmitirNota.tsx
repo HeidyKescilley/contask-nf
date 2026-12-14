@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
-  AlertTriangle, Building2, CheckCircle2, Download, FileSearch, FileText, Loader2, Pencil, Plus, ShieldCheck, ReceiptText, Repeat, RotateCcw, Save, Search, Send,
+  AlertTriangle, Building2, CheckCircle2, ChevronDown, Download, FileSearch, FileText, Loader2, Pencil, Plus, ShieldCheck, ReceiptText, Repeat, RotateCcw, Save, Search, Send,
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -251,9 +251,62 @@ function SemEmpresa({ id }: { id: number | null }) {
   );
 }
 
-function Secao({ n, titulo, children, acao }: { n: number; titulo: string; children: ReactNode; acao?: ReactNode }) {
+type SecaoId = "substituicao" | "prestador" | "recorrencia" | "tomador" | "servico" | "valores";
+interface Problema { secao: SecaoId | null; texto: string }
+
+/** Rola até a seção e põe o foco no primeiro campo dela (o obrigatório vazio, se houver). */
+function irParaSecao(id: SecaoId) {
+  const el = document.getElementById(`emissao-${id}`);
+  if (!el) return;
+  el.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  const campos = [...el.querySelectorAll<HTMLInputElement>("input:not([type=checkbox]):not(:disabled), select:not(:disabled), textarea")].filter((c) => c.offsetParent);
+  (campos.find((c) => !c.value) ?? campos[0])?.focus({ preventScroll: true });
+}
+
+/** Lista do que falta, com atalho para a seção onde se resolve. */
+function ListaProblemas({ itens, aoIr }: { itens: Problema[]; aoIr?: () => void }) {
   return (
-    <section className="rounded-xl border border-borda bg-superficie shadow-1 p-5">
+    <ul className="space-y-1">
+      {itens.map((x) => (
+        <li key={x.texto} className="flex gap-1.5">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-rejeitada" aria-hidden />
+          {x.secao
+            ? <button type="button" className="text-left hover:text-destaque hover:underline" onClick={() => { aoIr?.(); window.setTimeout(() => irParaSecao(x.secao!), aoIr ? 80 : 0); }}>{x.texto}</button>
+            : <span>{x.texto}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Parte opcional do formulário: fechada, mostra em uma linha o que há dentro. `forcar` abre sozinho (falta algo,
+ * é obrigatório nesta nota ou já tem valor), e nunca fecha sozinho: nenhum campo some enquanto a pessoa preenche.
+ */
+function Recolhivel({ titulo, resumo, forcar, children, className }: {
+  titulo: string; resumo: ReactNode; forcar: boolean; children: ReactNode; className?: string;
+}) {
+  const [aberto, setAberto] = useState(forcar);
+  useEffect(() => { if (forcar) setAberto(true); }, [forcar]);
+  return (
+    <div className={cn("rounded-xl border border-borda", className)}>
+      <button type="button" aria-expanded={aberto} onClick={() => setAberto(!aberto)}
+        className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left transition-colors duration-150 hover:bg-superficie-2/60">
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium">{titulo}</span>
+          {!aberto && <span className="block text-[13px] text-texto-2">{resumo}</span>}
+        </span>
+        <span className="shrink-0 text-[13px] font-medium text-destaque">{aberto ? "Fechar" : "Preencher ou ver"}</span>
+        <ChevronDown className={cn("size-4 shrink-0 text-texto-2 transition-transform", aberto && "rotate-180")} aria-hidden />
+      </button>
+      {aberto && <div className="px-4 pb-4 pt-1">{children}</div>}
+    </div>
+  );
+}
+
+function Secao({ n, titulo, children, acao, id }: { n: number; titulo: string; children: ReactNode; acao?: ReactNode; id?: SecaoId }) {
+  return (
+    <section id={id ? `emissao-${id}` : undefined} className="scroll-mt-20 rounded-xl border border-borda bg-superficie shadow-1 p-5">
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2.5 text-[15px] font-semibold">
           <span className="flex size-6 items-center justify-center rounded-full bg-destaque-suave text-xs font-semibold text-destaque">{n}</span>
@@ -356,43 +409,44 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
   const proxima = modoRec && diaRec >= 1 && diaRec <= 31 ? proximaData(diaRec) : null;
   const desconhecidas = modoRec ? variaveisDesconhecidas(`${f.descricao} ${f.info}`) : [];
 
-  const problemas: string[] = [];
-  if (empresa.pendencias.length) problemas.push(...empresa.pendencias);
-  if (semEmissao) problemas.push(`A emissão do teste grátis já foi usada. ${CONTRATE}`);
-  if (modoRec && teste.emTeste) problemas.push(`As notas recorrentes não fazem parte do teste grátis. ${CONTRATE}`);
+  const problemas: Problema[] = [];
+  const falta = (secao: SecaoId | null, ...textos: string[]) => { for (const texto of textos) problemas.push({ secao, texto }); };
+  if (empresa.pendencias.length) falta("prestador", ...empresa.pendencias);
+  if (semEmissao) falta(null, `A emissão do teste grátis já foi usada. ${CONTRATE}`);
+  if (modoRec && teste.emTeste) falta(null, `As notas recorrentes não fazem parte do teste grátis. ${CONTRATE}`);
   if (modoRec) {
-    if (!rec?.nome.trim()) problemas.push("Dê um nome à recorrência.");
-    if (!proxima) problemas.push("Informe o dia da emissão (1 a 31).");
-    if (desconhecidas.length) problemas.push(`Variável desconhecida: ${desconhecidas.map((x) => `{${x}}`).join(", ")}.`);
+    if (!rec?.nome.trim()) falta("recorrencia", "Dê um nome à recorrência.");
+    if (!proxima) falta("recorrencia", "Informe o dia da emissão (1 a 31).");
+    if (desconhecidas.length) falta("servico", `Variável desconhecida: ${desconhecidas.map((x) => `{${x}}`).join(", ")}.`);
   }
-  if (!f.servicoId && !f.servicoNota) problemas.push("Escolha o serviço.");
-  else if (mostraIbs && (!cindopFinal || !cclasstribFinal)) problemas.push("Escolha o cIndOp e o cClassTrib (IBS/CBS) da nota.");
-  if (issnet && usaNota && !f.servicoNota?.ctribmun) problemas.push("Informe o código municipal do DF (cTribMun) do serviço.");
-  if (f.localPrestacao && apenasDigitos(f.localPrestacao).length !== 7) problemas.push("O local da prestação deve ter o código IBGE de 7 dígitos.");
-  problemas.push(...problemasEspeciais(f.especiais, grupos, issnet, f.localPrestacao));
-  if (!f.descricao.trim()) problemas.push("Informe a descrição do serviço.");
-  if (!(valor > 0)) problemas.push("Informe o valor do serviço.");
-  if (f.valor && isNaN(lerValor(f.valor))) problemas.push("Valor do serviço inválido. Use o formato 1.234,56.");
-  if (desconto >= valor && desconto > 0) problemas.push("O desconto deve ser menor que o valor.");
+  if (!f.servicoId && !f.servicoNota) falta("servico", "Escolha o serviço.");
+  else if (mostraIbs && (!cindopFinal || !cclasstribFinal)) falta("servico", "Escolha o cIndOp e o cClassTrib (IBS/CBS) da nota.");
+  if (issnet && usaNota && !f.servicoNota?.ctribmun) falta("servico", "Informe o código municipal do DF (cTribMun) do serviço.");
+  if (f.localPrestacao && apenasDigitos(f.localPrestacao).length !== 7) falta("servico", "O local da prestação deve ter o código IBGE de 7 dígitos.");
+  falta("servico", ...problemasEspeciais(f.especiais, grupos, issnet, f.localPrestacao));
+  if (!f.descricao.trim()) falta("servico", "Informe a descrição do serviço.");
+  if (!(valor > 0)) falta("valores", "Informe o valor do serviço.");
+  if (f.valor && isNaN(lerValor(f.valor))) falta("valores", "Valor do serviço inválido. Use o formato 1.234,56.");
+  if (desconto >= valor && desconto > 0) falta("valores", "O desconto deve ser menor que o valor.");
   const exterior = !f.semTomador && f.exterior;
   if (exterior) {
-    problemas.push(...problemasExterior(t), ...problemasComex(f.comex));
-    if (f.issRetido) problemas.push("Tomador no exterior não retém ISS: desmarque o ISS retido.");
+    falta("tomador", ...problemasExterior(t), ...problemasComex(f.comex));
+    if (f.issRetido) falta("valores", "Tomador no exterior não retém ISS: desmarque o ISS retido.");
   } else if (!f.semTomador) {
-    if (![11, 14].includes(doc.length)) problemas.push("Informe o CNPJ ou CPF do tomador.");
-    if (!t.nome.trim()) problemas.push("Informe o nome do tomador.");
-    if (enderecoParcial) problemas.push("Complete o endereço do tomador (CEP, município, logradouro, número e bairro) ou deixe em branco.");
+    if (![11, 14].includes(doc.length)) falta("tomador", "Informe o CNPJ ou CPF do tomador.");
+    if (!t.nome.trim()) falta("tomador", "Informe o nome do tomador.");
+    if (enderecoParcial) falta("tomador", "Complete o endereço do tomador (CEP, município, logradouro, número e bairro) ou deixe em branco.");
   }
-  if (issRetidoFinal && !exterior && (f.semTomador || !enderecoCompleto)) problemas.push("Com ISS retido, o endereço do tomador é obrigatório.");
-  if (tribEfetiva === "2" && !f.tipoImunidade) problemas.push("Escolha o tipo de imunidade do ISSQN.");
-  if (precisaAliquota && tribEfetiva === "1" && !(num(f.aliquota) > 0 && num(f.aliquota) <= 5)) problemas.push("Informe a alíquota efetiva de ISS do Simples (até 5%).");
-  if (federais + desconto >= valor && valor > 0) problemas.push("As retenções não podem chegar ao valor do serviço.");
-  if (!modoRec && f.competencia > hoje()) problemas.push("A competência não pode ser futura.");
+  if (issRetidoFinal && !exterior && (f.semTomador || !enderecoCompleto)) falta("tomador", "Com ISS retido, o endereço do tomador é obrigatório.");
+  if (tribEfetiva === "2" && !f.tipoImunidade) falta("valores", "Escolha o tipo de imunidade do ISSQN.");
+  if (precisaAliquota && tribEfetiva === "1" && !(num(f.aliquota) > 0 && num(f.aliquota) <= 5)) falta("valores", "Informe a alíquota efetiva de ISS do Simples (até 5%).");
+  if (federais + desconto >= valor && valor > 0) falta("valores", "As retenções não podem chegar ao valor do serviço.");
+  if (!modoRec && f.competencia > hoje()) falta("valores", "A competência não pode ser futura.");
   const chaveOriginal = substituir?.chave ?? nota?.subst_chave ?? null;
   const justificativa = sub.justificativa.trim().replace(/\s+/g, " ");
   if (substituir && !nota) {
-    if (substituir.situacao && substituir.situacao !== "autorizada") problemas.push("A nota a substituir não está autorizada.");
-    if (justificativa.length < 15) problemas.push("Explique o motivo da substituição (mínimo de 15 caracteres).");
+    if (substituir.situacao && substituir.situacao !== "autorizada") falta("substituicao", "A nota a substituir não está autorizada.");
+    if (justificativa.length < 15) falta("substituicao", "Explique o motivo da substituição (mínimo de 15 caracteres).");
   }
 
   const fixo = (s: string) => { const n = lerValor(s); return isNaN(n) ? "" : n.toFixed(2); };
@@ -527,32 +581,41 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
   }
 
   let n = 0;
+  const explicados = new Set(nota?.ajuda?.map((a) => a.codigo));
+  const semExplicacao = nota?.erros.filter((e) => !explicados.has((e.codigo ?? "").toUpperCase())) ?? [];
+  const recusa = (...codigos: string[]) => !!nota?.erros.some((e) => codigos.includes((e.codigo ?? "").toUpperCase()));
+  const enderecoTxt = [[t.logradouro, t.numero].filter(Boolean).join(", "), t.bairro, t.municipio && `${t.municipio}${t.uf ? `/${t.uf}` : ""}`].filter(Boolean).join(" · ");
+  const textosDaNota = [cfg?.texto_fixo && f.textoFixo && "texto fixo da empresa", simples && f.textoSimples && "texto do Simples Nacional",
+    f.textoProcon && "informações do PROCON-DF"].filter(Boolean).join(", ");
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="space-y-5">
         {nota && (
           <Aviso tom={nota.situacao === "pendente" ? "alerta" : "erro"}>
             <p className="font-medium">
-              {nota.situacao === "pendente" ? "Resultado pendente" : "A Sefin recusou a nota"} (DPS nº {nota.numero})
+              {nota.situacao === "pendente" ? "Resultado pendente" : issnet ? "O ISSNet recusou a nota" : "A Sefin recusou a nota"} (DPS nº {nota.numero})
             </p>
-            {nota.erros.length > 0 ? (
-              <ul className="mt-1 list-disc space-y-0.5 pl-5">
-                {nota.erros.map((e, i) => <li key={i}><span className="font-num">{e.codigo}</span>: {e.descricao}{e.complemento && ` (${e.complemento})`}</li>)}
-              </ul>
-            ) : <p className="mt-1">{nota.mensagem}</p>}
             {nota.ajuda?.map((a) => (
               <div key={a.codigo} className="mt-2 rounded-lg bg-superficie/70 px-3 py-2">
-                <p className="font-medium">Como resolver ({a.codigo}): {a.titulo}</p>
-                <p className="mt-0.5 text-texto-2">{a.causa}</p>
+                <p className="font-medium">{a.titulo}</p>
                 <p className="mt-0.5">{a.solucao}</p>
+                <p className="mt-0.5 text-texto-2">Por que aconteceu: {a.causa}</p>
               </div>
             ))}
+            {semExplicacao.length > 0 && <ListaErros erros={semExplicacao} />}
+            {nota.erros.length === 0 && !nota.ajuda?.length && <p className="mt-1">{nota.mensagem}</p>}
+            {(nota.ajuda?.length ?? 0) > 0 && (nota.erros.length > 0 || nota.mensagem) && (
+              <details className="mt-2 text-[13px]">
+                <summary className="cursor-pointer text-texto-2">Mensagem original do fisco</summary>
+                {nota.erros.length > 0 ? <ListaErros erros={nota.erros} /> : <p className="mt-1">{nota.mensagem}</p>}
+              </details>
+            )}
             <p className="mt-2 text-texto-2">Corrija abaixo e envie de novo: a nota usa o mesmo número da DPS.</p>
           </Aviso>
         )}
 
         {(substituir || nota?.subst_chave) && (
-          <Secao n={++n} titulo="Substituição">
+          <Secao n={++n} id="substituicao" titulo="Substituição">
             <p className="text-sm text-texto-2">
               Esta nota substitui a NFS-e{" "}
               <strong className="text-texto">nº {(substituir?.numero_nfse ?? nota?.substitui?.numero_nfse) || "-"}</strong>.
@@ -594,15 +657,16 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
           </Aviso>
         )}
 
-        <Secao n={++n} titulo="Prestador">
-          <div className="flex items-start gap-3">
+        <section id="emissao-prestador" aria-label="Prestador" className="scroll-mt-20 rounded-xl border border-borda bg-superficie px-5 py-3.5 shadow-1">
+          <div className="flex items-center gap-3">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-superficie-2 text-texto-2"><Building2 className="size-4" aria-hidden /></span>
-            <div className="min-w-0">
-              <p className="font-medium">{empresa.razao_social}</p>
-              <p className="text-sm text-texto-2"><span className="font-num">{formatarDoc(empresa.cnpj)}</span>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-texto-2">Prestador</p>
+              <p className="truncate text-sm font-medium" title={empresa.razao_social}>{empresa.razao_social}</p>
+              <p className="text-[13px] text-texto-2"><span className="font-num">{formatarDoc(empresa.cnpj)}</span>
                 {nomeExibicao(empresa) !== empresa.razao_social && <> · {nomeExibicao(empresa)}</>}</p>
-              <p className="mt-1 text-xs text-texto-2">Para emitir por outra empresa, troque a empresa no topo da página.</p>
             </div>
+            <p className="hidden max-w-[11rem] text-right text-xs text-texto-2 sm:block">Para emitir por outra empresa, troque no topo da página.</p>
           </div>
           {empresa.pendencias.length > 0 && (
             <div className="mt-3">
@@ -612,10 +676,10 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
               </Aviso>
             </div>
           )}
-        </Secao>
+        </section>
 
         {modoRec && rec && (
-          <Secao n={++n} titulo="Recorrência">
+          <Secao n={++n} id="recorrencia" titulo="Recorrência">
             <div className="grid grid-cols-6 gap-3">
               <Campo rotulo="Nome" obrigatorio className="col-span-6 sm:col-span-3" ajuda="Para você reconhecer na lista. Não vai na nota.">
                 {(p) => <Input {...p} value={rec.nome} maxLength={120} placeholder="Ex.: Honorários mensais" onChange={(ev) => setRec({ ...rec, nome: ev.target.value })} />}
@@ -664,7 +728,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
           </Secao>
         )}
 
-        <Secao n={++n} titulo="Tomador do serviço"
+        <Secao n={++n} id="tomador" titulo="Tomador do serviço"
           acao={<label className="flex items-center gap-2 text-sm text-texto-2">
             <input type="checkbox" className="size-4 accent-destaque" checked={f.semTomador} onChange={(ev) => setF({ ...f, semTomador: ev.target.checked })} />
             Nota sem tomador
@@ -728,29 +792,36 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
               <Campo rotulo="Nome ou razão social" obrigatorio className="col-span-6">
                 {(p) => <Input {...p} value={t.nome} maxLength={300} onChange={setT("nome")} />}
               </Campo>
-              <Campo rotulo="CEP" className="col-span-3 sm:col-span-2" ajuda={f.issRetido ? "Endereço obrigatório com ISS retido." : "Endereço opcional."}>
-                {(p) => <Input {...p} value={mascararCep(t.cep)} inputMode="numeric" onChange={(ev) => setF({ ...f, tomador: { ...t, cep: apenasDigitos(ev.target.value) } })} />}
-              </Campo>
-              <CamposMunicipio codigo={t.cod_municipio ?? ""} uf={t.uf} nome={t.municipio} classeUf="col-span-3 sm:col-span-1" classeMunicipio="col-span-6 sm:col-span-3"
-                aoMudar={(m) => setF((a) => ({ ...a, tomador: { ...a.tomador, cod_municipio: m.codigo, municipio: m.nome, uf: m.uf } }))} />
-              <Campo rotulo="Logradouro" className="col-span-6 sm:col-span-4">
-                {(p) => <Input {...p} value={t.logradouro ?? ""} maxLength={255} onChange={setT("logradouro")} />}
-              </Campo>
-              <Campo rotulo="Número" className="col-span-6 sm:col-span-2">
-                {(p) => <Input {...p} value={t.numero ?? ""} maxLength={60} onChange={setT("numero")} />}
-              </Campo>
-              <Campo rotulo="Complemento" className="col-span-6 sm:col-span-3">
-                {(p) => <Input {...p} value={t.complemento ?? ""} maxLength={156} onChange={setT("complemento")} />}
-              </Campo>
-              <Campo rotulo="Bairro" className="col-span-6 sm:col-span-3">
-                {(p) => <Input {...p} value={t.bairro ?? ""} maxLength={60} onChange={setT("bairro")} />}
-              </Campo>
-              <Campo rotulo="E-mail" className="col-span-6 sm:col-span-4">
-                {(p) => <Input {...p} type="email" value={t.email ?? ""} maxLength={80} onChange={setT("email")} />}
-              </Campo>
-              <Campo rotulo="Telefone" className="col-span-6 sm:col-span-2">
-                {(p) => <Input {...p} value={t.telefone ?? ""} inputMode="tel" onChange={(ev) => setF({ ...f, tomador: { ...t, telefone: apenasDigitos(ev.target.value) } })} />}
-              </Campo>
+              <Recolhivel titulo={f.issRetido ? "Endereço (obrigatório) e contato" : "Endereço e contato"} className="col-span-6"
+                forcar={enderecoParcial || (issRetidoFinal && !enderecoCompleto) || recusa("E0235")}
+                resumo={enderecoCompleto || t.email || t.telefone
+                  ? [enderecoTxt, t.email, t.telefone].filter(Boolean).join(" · ") : "Opcional. Nada informado."}>
+                <div className="grid grid-cols-6 gap-3">
+                  <Campo rotulo="CEP" className="col-span-3 sm:col-span-2" ajuda={f.issRetido ? "Endereço obrigatório com ISS retido." : "Endereço opcional."}>
+                    {(p) => <Input {...p} value={mascararCep(t.cep)} inputMode="numeric" onChange={(ev) => setF({ ...f, tomador: { ...t, cep: apenasDigitos(ev.target.value) } })} />}
+                  </Campo>
+                  <CamposMunicipio codigo={t.cod_municipio ?? ""} uf={t.uf} nome={t.municipio} classeUf="col-span-3 sm:col-span-1" classeMunicipio="col-span-6 sm:col-span-3"
+                    aoMudar={(m) => setF((a) => ({ ...a, tomador: { ...a.tomador, cod_municipio: m.codigo, municipio: m.nome, uf: m.uf } }))} />
+                  <Campo rotulo="Logradouro" className="col-span-6 sm:col-span-4">
+                    {(p) => <Input {...p} value={t.logradouro ?? ""} maxLength={255} onChange={setT("logradouro")} />}
+                  </Campo>
+                  <Campo rotulo="Número" className="col-span-6 sm:col-span-2">
+                    {(p) => <Input {...p} value={t.numero ?? ""} maxLength={60} onChange={setT("numero")} />}
+                  </Campo>
+                  <Campo rotulo="Complemento" className="col-span-6 sm:col-span-3">
+                    {(p) => <Input {...p} value={t.complemento ?? ""} maxLength={156} onChange={setT("complemento")} />}
+                  </Campo>
+                  <Campo rotulo="Bairro" className="col-span-6 sm:col-span-3">
+                    {(p) => <Input {...p} value={t.bairro ?? ""} maxLength={60} onChange={setT("bairro")} />}
+                  </Campo>
+                  <Campo rotulo="E-mail" className="col-span-6 sm:col-span-4">
+                    {(p) => <Input {...p} type="email" value={t.email ?? ""} maxLength={80} onChange={setT("email")} />}
+                  </Campo>
+                  <Campo rotulo="Telefone" className="col-span-6 sm:col-span-2">
+                    {(p) => <Input {...p} value={t.telefone ?? ""} inputMode="tel" onChange={(ev) => setF({ ...f, tomador: { ...t, telefone: apenasDigitos(ev.target.value) } })} />}
+                  </Campo>
+                </div>
+              </Recolhivel>
               {!modoRec && (
                 <label className="col-span-6 flex items-center gap-2 text-sm text-texto-2">
                   <input type="checkbox" className="size-4 accent-destaque" checked={f.salvarTomador} onChange={(ev) => setF({ ...f, salvarTomador: ev.target.checked })} />
@@ -761,7 +832,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
           )}
         </Secao>
 
-        <Secao n={++n} titulo="Serviço"
+        <Secao n={++n} id="servico" titulo="Serviço"
           acao={<Button tamanho="pequeno" variante="fantasma" onClick={() => setNovoServico(true)}><Plus /> Novo serviço</Button>}>
           {servicos.isLoading ? <Esqueleto className="h-9 w-full" />
             : servicos.isError ? <EstadoErro mensagem={(servicos.error as Error).message} tentarDeNovo={() => servicos.refetch()} />
@@ -860,7 +931,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
             )}
         </Secao>
 
-        <Secao n={++n} titulo="Valores e retenções">
+        <Secao n={++n} id="valores" titulo="Valores e retenções">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {!modoRec && (
               <Campo rotulo="Competência" obrigatorio ajuda="Data em que o serviço foi prestado.">
@@ -922,7 +993,8 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
 
           {!mei && (
             <div className="mt-4">
-              <p className="mb-2 text-sm font-medium">Retenções federais <span className="font-normal text-texto-2">(deixe em branco se não houver)</span></p>
+              <p className="mb-2 text-sm font-medium">Retenções federais <span className="font-normal text-texto-2">(deixe em branco se não houver)</span>{" "}
+                <Link to="/consulta?aba=retencoes" target="_blank" className="text-[13px] font-normal text-destaque hover:underline">Consultar o que reter</Link></p>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                 {RETENCOES.map((r) => (
                   <Campo key={r.id} rotulo={`${r.rotulo} (R$)`}>
@@ -943,8 +1015,8 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
           )}
 
           {!simples && !mei && (
-            <div className="mt-4 rounded-xl border border-borda p-4">
-              <p className="mb-2 text-sm font-medium">PIS/COFINS da empresa <span className="font-normal text-texto-2">(apuração própria, fora do Simples)</span></p>
+            <Recolhivel titulo="PIS/COFINS da empresa (apuração própria)" className="mt-4" forcar={!!f.pcCst}
+              resumo={f.pcCst ? `CST ${f.pcCst}${f.pcAliqPis || f.pcAliqCofins ? ` · ${f.pcAliqPis || "0"}% e ${f.pcAliqCofins || "0"}%` : ""}` : "Não informado: a nota sai com o CST 00."}>
               <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_1fr_1fr]">
                 <Campo rotulo="Situação tributária (CST)" ajuda={f.pcCst ? undefined : "Em branco, a nota sai com o CST 00 (nenhum)."}>
                   {(p) => (
@@ -965,28 +1037,31 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
                 </Campo>
               </div>
               <p className="mt-2 text-xs text-texto-2">Com as alíquotas, a nota informa a base (valor do serviço) e os valores de PIS e COFINS apurados. Não muda as retenções acima.</p>
-            </div>
+            </Recolhivel>
           )}
         </Secao>
 
         <Secao n={++n} titulo="Informações complementares">
-          <Campo rotulo="Texto livre" ajuda="Opcional. Aparece no DANFSe, antes dos textos marcados abaixo.">
-            {(p) => <textarea {...p} rows={2} maxLength={1700} value={f.info} onChange={(ev) => setF({ ...f, info: ev.target.value })} className={CLASSE_TEXTO} />}
-          </Campo>
-          <div className="mt-4 space-y-3">
-            {cfg?.texto_fixo ? (
-              <TextoLegal marcado={f.textoFixo} aoMudar={(v) => setF({ ...f, textoFixo: v })} titulo="Texto fixo da empresa" texto={cfg.texto_fixo} />
-            ) : (
-              <p className="text-xs text-texto-2">
-                Dados bancários ou observações que vão em toda nota? Cadastre o texto fixo em{" "}
-                <Link to={`/emissor/empresas/${empresa.id}?empresa=${empresa.id}`} className="text-destaque hover:underline">Dados do prestador</Link>.
-              </p>
-            )}
-            {simples && (
-              <TextoLegal marcado={f.textoSimples} aoMudar={(v) => setF({ ...f, textoSimples: v })} titulo="Texto do Simples Nacional" texto={TEXTO_SIMPLES} />
-            )}
-            <TextoLegal marcado={f.textoProcon} aoMudar={(v) => setF({ ...f, textoProcon: v })} titulo="Informações do PROCON-DF" texto={TEXTO_PROCON} />
-          </div>
+          <Recolhivel titulo="Textos que vão na nota" forcar={!!f.info.trim()}
+            resumo={textosDaNota ? `${textosDaNota.charAt(0).toUpperCase()}${textosDaNota.slice(1)}.` : "Nenhum texto marcado."}>
+            <Campo rotulo="Texto livre" ajuda="Opcional. Aparece no DANFSe, antes dos textos marcados abaixo.">
+              {(p) => <textarea {...p} rows={2} maxLength={1700} value={f.info} onChange={(ev) => setF({ ...f, info: ev.target.value })} className={CLASSE_TEXTO} />}
+            </Campo>
+            <div className="mt-4 space-y-3">
+              {cfg?.texto_fixo ? (
+                <TextoLegal marcado={f.textoFixo} aoMudar={(v) => setF({ ...f, textoFixo: v })} titulo="Texto fixo da empresa" texto={cfg.texto_fixo} />
+              ) : (
+                <p className="text-xs text-texto-2">
+                  Dados bancários ou observações que vão em toda nota? Cadastre o texto fixo em{" "}
+                  <Link to={`/emissor/empresas/${empresa.id}?empresa=${empresa.id}`} className="text-destaque hover:underline">Dados do prestador</Link>.
+                </p>
+              )}
+              {simples && (
+                <TextoLegal marcado={f.textoSimples} aoMudar={(v) => setF({ ...f, textoSimples: v })} titulo="Texto do Simples Nacional" texto={TEXTO_SIMPLES} />
+              )}
+              <TextoLegal marcado={f.textoProcon} aoMudar={(v) => setF({ ...f, textoProcon: v })} titulo="Informações do PROCON-DF" texto={TEXTO_PROCON} />
+            </div>
+          </Recolhivel>
         </Secao>
       </div>
 
@@ -1000,9 +1075,10 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
             <div className="border-t border-borda pt-2"><Linha rotulo="Valor líquido estimado" valor={moeda(liquido > 0 ? liquido : 0)} forte /></div>
           </dl>
           {problemas.length > 0 && (
-            <ul className="mt-4 space-y-1 text-xs text-texto-2">
-              {problemas.slice(0, 4).map((x) => <li key={x} className="flex gap-1.5"><AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-rejeitada" aria-hidden />{x}</li>)}
-            </ul>
+            <div className="mt-4 text-xs text-texto-2">
+              <p className="mb-1.5 font-medium text-texto">Falta conferir ({problemas.length})</p>
+              <ListaProblemas itens={problemas} />
+            </div>
           )}
           {emitir.isError && <div className="mt-3"><Aviso tom="erro">{(emitir.error as Error).message}</Aviso></div>}
           {salvarRecorrencia.isError && <div className="mt-3"><Aviso tom="erro">{(salvarRecorrencia.error as Error).message}</Aviso></div>}
@@ -1058,7 +1134,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
             <div className="mt-3">
               <Aviso tom="alerta">
                 <strong>Confira antes de enviar:</strong>
-                <ul className="mt-1 list-disc space-y-0.5 pl-5">{problemas.map((x) => <li key={x}>{x}</li>)}</ul>
+                <div className="my-1.5"><ListaProblemas itens={problemas} aoIr={() => setRevisar(false)} /></div>
                 Você pode enviar mesmo assim: a Sefin valida a nota e o resultado aparece aqui.
               </Aviso>
             </div>
@@ -1098,6 +1174,14 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
       <ServicoDialog empresaId={empresa.id} servico={servicoAtual} aberto={editarServico && !!servicoAtual} canal={empresa.canal}
         exigeIbsCbs={!!empresa.config?.exige_ibscbs} aoFechar={() => setEditarServico(false)} />
     </div>
+  );
+}
+
+function ListaErros({ erros }: { erros: NotaEmitida["erros"] }) {
+  return (
+    <ul className="mt-1 list-disc space-y-0.5 pl-5">
+      {erros.map((e, i) => <li key={i}><span className="font-num">{e.codigo}</span>: {e.descricao}{e.complemento && ` (${e.complemento})`}</li>)}
+    </ul>
   );
 }
 

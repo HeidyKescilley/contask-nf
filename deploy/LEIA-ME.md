@@ -139,7 +139,7 @@ Configurações em `/opt/contask/contask.conf` (cadastro, emissão em produção
 
 ## 9. Backup
 
-- **Diário às 03:30** e antes de cada atualização, em `/opt/contask/backups/`, por 14 dias. Inclui banco, XMLs e certificados **cifrados**.
+- **Diário às 03:30** e antes de cada atualização, em `/opt/contask/backups/`: todos os dos 2 últimos dias e 1 por dia até 14 dias. Cada arquivo é conferido antes de valer, e os administradores recebem um e-mail se passar mais de 27 horas sem backup novo ou se a cópia externa falhar. Inclui banco, XMLs e certificados **cifrados**.
 - **Cópia fora da VPS (recomendado):** crie um bucket no Cloudflare R2, rode `rclone config` (tipo S3, provedor Cloudflare) e preencha `RCLONE_DESTINO=r2:<bucket>` no `contask.conf`.
 - **A chave-mestra não vai no backup**, de propósito: um backup vazado não abre os certificados.
 

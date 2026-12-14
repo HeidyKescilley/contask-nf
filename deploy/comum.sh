@@ -51,6 +51,7 @@ subir_app() {
     -e CONTASK_SMTP_HOST="${SMTP_HOST:-smtp.hostinger.com}" \
     -e CONTASK_SMTP_PORTA="${SMTP_PORTA:-465}" \
     -e CONTASK_EMAIL_REMETENTE="${EMAIL_REMETENTE:-notas@$DOMINIO_BASE}" \
+    -e CONTASK_BACKUPS_DIR=/backups \
     -v "$DADOS:/app/dados" -v "$BACKUPS:/backups" \
     --log-opt max-size=10m --log-opt max-file=5 \
     "$IMAGEM" >/dev/null
@@ -75,6 +76,14 @@ esperar_saude() {
   done
   docker logs --tail 40 "$CONTEINER" >&2 || true
   erro "o sistema não respondeu depois de 90 segundos."
+}
+
+# Chamado com "bash": o git guarda os scripts sem permissão de execução
+agendar_backup() {
+  cat > /etc/cron.d/contask-backup <<EOF
+30 3 * * * root bash $CODIGO/deploy/backup.sh >> /var/log/contask-backup.log 2>&1
+EOF
+  chmod 644 /etc/cron.d/contask-backup
 }
 
 contas() {

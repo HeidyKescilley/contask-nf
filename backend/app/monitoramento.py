@@ -40,6 +40,8 @@ FUNCOES = [
     ("issnet", "Notas do ISSNet (DF)", [], ["issnet_inscricao"]),
     ("importacao_xml", "Importação de XML", [], ["xml_importado"]),
     ("exportacao", "Exportação e relatórios", ["/exportacoes"], ["exportacao", "exportacao_baixada"]),
+    ("fechamento", "Fechamento do mês", ["/fechamento"],
+     ["fechamento_concluido", "fechamento_relatorio", "fechamento_resumo"]),
     ("emissor", "Emissor de notas", ["/emissor"], ["emissao", "cancelamento", "servico_salvo", "tomador_salvo"]),
     ("lote", "Emissão em lote", ["/emissor/lote"], ["lote_modelo", "lote_planilha", "emissao_lote"]),
     ("recorrentes", "Notas recorrentes", ["/emissor/recorrentes"], ["recorrente"]),
@@ -62,7 +64,7 @@ LANCADAS_EM = {
     "assistente": date(2026, 12, 2), "mcp": date(2026, 12, 2), "entradas": date(2026, 12, 6),
     "importacao_xml": date(2026, 12, 6), "novidades": date(2026, 12, 8), "lote": date(2026, 12, 11),
     "consulta": date(2026, 12, 11), "servico_nome": date(2026, 12, 11),
-    "issnet": date(2026, 12, 12),
+    "issnet": date(2026, 12, 12), "fechamento": date(2026, 12, 13),
 }
 DIAS_NOVA = 60  # até quando a função aparece como nova na adoção
 DIAS_REGISTRO_API = 30  # api_requisicao guarda 30 dias; antes disso valem as notas emitidas pela API

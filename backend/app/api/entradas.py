@@ -7,7 +7,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -65,6 +65,45 @@ def mudar_captura(empresa_id: int, p: PedidoCaptura, db: Session = Depends(sessa
         db.add(NfeSync(empresa_id=e.id, ultimo_nsu=0, situacao="nunca"))
     db.commit()
     return _captura(db, e)
+
+
+@router.get("/entradas/captura")
+def captura_geral(db: Session = Depends(sessao), esc: int = Depends(escritorio_atual)):
+    """Todas as empresas ativas, para ligar ou desligar a captura de várias de uma vez."""
+    empresas = db.scalars(select(Empresa).where(Empresa.escritorio_id == esc, Empresa.ativa.is_(True))
+                          .order_by(Empresa.razao_social)).all()
+    itens = []
+    for e in empresas:
+        c = _captura(db, e)
+        itens.append({"empresa_id": e.id, "nome": e.apelido or e.razao_social, "cnpj": e.cnpj, "ligada": c["ligada"],
+                      "situacao": c["situacao"], "certificado": c["certificado"]["ok"]})
+    return {"empresas": itens}
+
+
+class PedidoCapturaLote(PedidoCaptura):
+    empresas: list[int] = Field(min_length=1, max_length=2000)
+
+
+@router.put("/entradas/captura")
+def mudar_captura_em_lote(p: PedidoCapturaLote, db: Session = Depends(sessao), esc: int = Depends(escritorio_atual)):
+    """Liga nas que têm certificado próprio válido; as outras voltam em `sem_certificado`, sem mudar nada nelas."""
+    pedidas = set(p.empresas)
+    alvo = [e for e in db.scalars(select(Empresa).where(Empresa.escritorio_id == esc, Empresa.ativa.is_(True)))
+            if e.id in pedidas]
+    if len(alvo) != len(pedidas):
+        raise HTTPException(404, "Empresa não encontrada.")
+    mudadas, sem_certificado = 0, []
+    for e in alvo:
+        if p.ligar and certificado_para(db, e) is None:
+            sem_certificado.append({"empresa_id": e.id, "nome": e.apelido or e.razao_social})
+            continue
+        if bool(e.captura_nfe) != p.ligar:
+            e.captura_nfe = p.ligar
+            mudadas += 1
+        if p.ligar and db.get(NfeSync, e.id) is None:
+            db.add(NfeSync(empresa_id=e.id, ultimo_nsu=0, situacao="nunca"))
+    db.commit()
+    return {"mudadas": mudadas, "sem_certificado": sem_certificado}
 
 
 def _data(v: str | None, nome: str) -> date | None:

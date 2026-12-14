@@ -88,19 +88,22 @@ export function useMudarCaptura(empresaId: number | undefined) {
   });
 }
 
+/** O que a pessoa aceita ao ligar a captura (uma empresa ou várias). */
+export const AVISO_CIENCIA = "A SEFAZ só libera o XML completo depois da Ciência da Operação. O Contask registra essa ciência sozinho, " +
+        "em nome da empresa, em cada NF-e nova. A ciência não confirma nem recusa a compra. A confirmação, o desconhecimento " +
+        "ou a operação não realizada continuam com a empresa, em até 90 dias da autorização (sem isso, a operação é " +
+        "considerada confirmada). A SEFAZ só entrega pela fila as notas a partir da primeira consulta: se o CNPJ ficou " +
+        "mais de 60 dias sem usar esse serviço, as notas anteriores não vêm sozinhas. Se outro sistema já captura as NF-e desta empresa, desligue a captura nele: a SEFAZ " +
+        "limita as consultas por CNPJ e os dois se atrapalham. Você declara ter poderes para autorizar isso em nome da " +
+        "empresa (Termos de Uso, seção 5).";
+
 /** Liga ou desliga a captura pedindo confirmação. Ao ligar, a pessoa aceita a Ciência da Operação automática. */
 export function useAlternarCaptura(empresaId: number | undefined) {
   const mudar = useMudarCaptura(empresaId);
   const alternar = async (ligar: boolean, nome?: string) => {
     const sim = await confirmar(ligar ? {
       titulo: nome ? `Ligar a captura de NF-e de ${nome}?` : "Ligar a captura de NF-e de entrada?",
-      mensagem: "A SEFAZ só libera o XML completo depois da Ciência da Operação. O Contask registra essa ciência sozinho, " +
-        "em nome da empresa, em cada NF-e nova. A ciência não confirma nem recusa a compra. A confirmação, o desconhecimento " +
-        "ou a operação não realizada continuam com a empresa, em até 90 dias da autorização (sem isso, a operação é " +
-        "considerada confirmada). A SEFAZ só entrega pela fila as notas a partir da primeira consulta: se o CNPJ ficou " +
-        "mais de 60 dias sem usar esse serviço, as notas anteriores não vêm sozinhas. Se outro sistema já captura as NF-e desta empresa, desligue a captura nele: a SEFAZ " +
-        "limita as consultas por CNPJ e os dois se atrapalham. Você declara ter poderes para autorizar isso em nome da " +
-        "empresa (Termos de Uso, seção 5).",
+      mensagem: AVISO_CIENCIA,
       acao: "Ligar e registrar a ciência",
     } : {
       titulo: nome ? `Desligar a captura de ${nome}?` : "Desligar a captura?",

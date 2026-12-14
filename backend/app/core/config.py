@@ -14,6 +14,8 @@ class Config(BaseSettings):
     host: str = "127.0.0.1"
     porta: int = 8765
     dados_dir: Path = RAIZ / "dados"
+    # Pasta dos backups (só no servidor): vigiada por app.jobs.alertas. Vazio: sem vigia
+    backups_dir: Path | None = None
     frontend_dist: Path = RAIZ / "frontend" / "dist"
     # Origens extras aceitas (ex.: servidor do Vite em desenvolvimento)
     origens_extras: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]

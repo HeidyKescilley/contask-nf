@@ -117,7 +117,7 @@ def test_so_prestados_e_relatorio_pdf(cliente, emp):
     assert not any(n.startswith("tomados/") for n in nomes)
     assert len([n for n in nomes if n.endswith(".xml")]) == previa["total"] == 2
     texto = " ".join(p.extract_text() for p in PdfReader(io.BytesIO(zf.read("relatorio.pdf"))).pages)
-    assert "Relatório de NFS-e" in texto and "Arquivos XML no ZIP" in texto and "Canceladas" in texto
+    assert "Relatório de NFS-e" in texto and "XMLs no ZIP" in texto and "Canceladas" in texto
 
 
 def test_so_relatorio_sem_xml(cliente, emp):
@@ -228,4 +228,4 @@ def test_pdf_que_nao_gera_vai_para_o_relatorio(cliente, emp, tmp_path):
     assert f"prestados/pdf/{chaves['p0']}.pdf" not in zf.namelist()
     assert "1 PDF(s) não gerado(s)" in x["erro"]
     texto = " ".join(p.extract_text() for p in PdfReader(io.BytesIO(zf.read("relatorio.pdf"))).pages)
-    assert "PDFs que não puderam ser gerados (1)" in texto and "PDFs (DANFSe) no ZIP" in texto
+    assert "PDFs que não puderam ser gerados (1)" in texto and "PDFs no ZIP" in texto

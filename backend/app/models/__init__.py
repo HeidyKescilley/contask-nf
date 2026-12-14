@@ -583,6 +583,26 @@ class Usuario(Base):
     admin_sistema: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
     ultimo_acesso_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Resumo das pendências por e-mail (app.jobs.alertas): diario | semanal | vazio (não recebe; padrão)
+    resumo_email: Mapped[str | None] = mapped_column(String(8))
+
+
+class Fechamento(Base):
+    """Mês conferido e concluído de uma empresa. `foto` guarda os totais da hora, para avisar o que mudou depois."""
+    __tablename__ = "fechamento"
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"), primary_key=True)
+    mes: Mapped[str] = mapped_column(String(7), primary_key=True)  # aaaa-mm
+    foto: Mapped[dict] = mapped_column(JSON)
+    observacao: Mapped[str | None] = mapped_column(Text)
+    concluido_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+
+
+class AvisoEnviado(Base):
+    """E-mails automáticos já enviados (um por chave), para não repetir."""
+    __tablename__ = "aviso_enviado"
+    chave: Mapped[str] = mapped_column(String(80), primary_key=True)
+    enviado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
 
 
 class SessaoUsuario(Base):

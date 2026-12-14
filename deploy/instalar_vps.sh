@@ -101,9 +101,7 @@ else
 fi
 
 echo "==> Backup diário às 03:30"
-cat > /etc/cron.d/contask-backup <<EOF
-30 3 * * * root $CODIGO/deploy/backup.sh >> /var/log/contask-backup.log 2>&1
-EOF
+agendar_backup
 
 cat <<EOF
 

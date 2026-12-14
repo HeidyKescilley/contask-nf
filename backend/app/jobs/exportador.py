@@ -35,6 +35,7 @@ from app.api.notas import filtros_notas
 from app.core.config import config
 from app.fiscal.status import DESCRICOES
 from app.models import DocumentoDfe, Empresa, EventoNota, Exportacao, Nota
+from app.relatorios.estilo import BRASILIA
 from .barramento import barramento
 
 log = logging.getLogger("contask.exportacao")
@@ -215,7 +216,7 @@ def relatorio_xlsx(r: Resumo) -> bytes:
     negrito = Font(bold=True)
     ws.append(["Contask NF · Exportação de NFS-e"]); ws["A1"].font = Font(bold=True, size=14)
     ws.append([f"{r.empresa.razao_social} · CNPJ {r.empresa.cnpj}"])
-    ws.append([f"Gerado em {r.gerado_em.astimezone().strftime('%d/%m/%Y %H:%M:%S')}"])
+    ws.append([f"Gerado em {r.gerado_em.astimezone(BRASILIA).strftime('%d/%m/%Y %H:%M:%S')}"])
     ws.append([])
     ws.append(["Filtros usados"]); ws.cell(ws.max_row, 1).font = negrito
     for k, v in r.filtros.descricao():
@@ -279,61 +280,8 @@ def relatorio_xlsx(r: Resumo) -> bytes:
 
 
 def relatorio_pdf(r: Resumo) -> bytes:
-    from reportlab.lib import colors
-    from reportlab.lib.pagesizes import A4, landscape
-    from reportlab.lib.styles import getSampleStyleSheet
-    from reportlab.lib.units import cm
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-
-    def moeda(v) -> str:
-        if v is None:
-            return "—"
-        return "R$ " + f"{Decimal(v):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-
-    est = getSampleStyleSheet()
-    pequeno = est["BodyText"].clone("p", fontSize=7, leading=8.5)
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=1 * cm, rightMargin=1 * cm, topMargin=1 * cm,
-                            bottomMargin=1 * cm, title="Relatório de NFS-e", author="Contask NF")
-    hist = [Paragraph("Relatório de NFS-e", est["Title"]),
-            Paragraph(f"{r.empresa.razao_social} · CNPJ {r.empresa.cnpj} · gerado em {r.gerado_em.astimezone():%d/%m/%Y %H:%M:%S}", est["BodyText"]),
-            Spacer(1, 6)]
-    estilo_tab = TableStyle([("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CCCCCC")),
-                             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#F2F2F2")),
-                             ("FONTSIZE", (0, 0), (-1, -1), 8), ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                             ("VALIGN", (0, 0), (-1, -1), "TOP")])
-    filtros = Table([["Filtro", "Valor"]] + [list(x) for x in r.filtros.descricao()], colWidths=[4 * cm, 12 * cm])
-    filtros.setStyle(estilo_tab)
-    totais = Table([["Status", "Quantidade", "Valor do serviço"]] + [[a, str(b), moeda(c)] for a, b, c in r.por_status()]
-                   + [["Total", str(len(r.notas)), moeda(sum((v for _, _, v in r.por_status()), Decimal(0)))],
-                      ["Arquivos XML no ZIP", str(r.xml_no_zip), ""]]
-                   + ([["PDFs (DANFSe) no ZIP", str(r.pdf_no_zip), ""]] if r.filtros.incluir_pdf else []), colWidths=[5 * cm, 3 * cm, 4 * cm])
-    totais.setStyle(estilo_tab)
-    hist += [filtros, Spacer(1, 6), totais, Spacer(1, 10)]
-    if r.ausentes:
-        hist.append(Paragraph(f"XMLs não encontrados no computador ({len(r.ausentes)}): " + ", ".join(r.ausentes), pequeno))
-        hist.append(Spacer(1, 6))
-    if r.pdf_ausentes:
-        hist.append(Paragraph(f"PDFs que não puderam ser gerados ({len(r.pdf_ausentes)}): " + ", ".join(r.pdf_ausentes), pequeno))
-        hist.append(Spacer(1, 6))
-    dados = [["Papel", "Nº / Série", "Emissão", "Compet.", "Emitente", "Tomador", "Valor", "Status", "Chave"]]
-    for n in r.notas:
-        dados.append(["Prestada" if n.papel == "prestada" else "Tomada", f"{n.numero or '—'} / {n.serie or '—'}",
-                      n.data_emissao.strftime("%d/%m/%Y") if n.data_emissao else "—",
-                      n.competencia.strftime("%m/%Y") if n.competencia else "—",
-                      Paragraph(f"{n.emitente_nome or '—'}<br/>{n.emitente_doc or ''}", pequeno),
-                      Paragraph(f"{n.tomador_nome or 'Não informado'}<br/>{n.tomador_doc or ''}", pequeno),
-                      moeda(n.valor_servico), ROTULO_STATUS.get(n.status, n.status), Paragraph(n.chave, pequeno)])
-    tab = Table(dados, repeatRows=1, colWidths=[1.6 * cm, 2.3 * cm, 1.8 * cm, 1.4 * cm, 5.4 * cm, 5.4 * cm, 2.4 * cm, 1.8 * cm, 5.6 * cm])
-    tab.setStyle(TableStyle(estilo_tab.getCommands() + [("FONTSIZE", (0, 1), (-1, -1), 7), ("ALIGN", (6, 1), (6, -1), "RIGHT")]))
-    hist.append(tab)
-
-    def rodape(c, d):
-        c.setFont("Helvetica", 7)
-        c.drawRightString(landscape(A4)[0] - 1 * cm, 0.6 * cm, f"Página {d.page}")
-
-    doc.build(hist, onFirstPage=rodape, onLaterPages=rodape)
-    return buf.getvalue()
+    from app.relatorios.exportacao import relatorio
+    return relatorio(r)
 
 
 # --- Geração -------------------------------------------------------------------------------------
@@ -406,7 +354,7 @@ def resumo_empresas_xlsx(resumos: list[Resumo], f: Filtros, gerado_em: datetime)
     ws.title = "Empresas"
     ws.append(["Contask NF · Exportação de todas as empresas"])
     ws["A1"].font = Font(bold=True, size=14)
-    ws.append([f"Gerado em {gerado_em.astimezone().strftime('%d/%m/%Y %H:%M:%S')}"])
+    ws.append([f"Gerado em {gerado_em.astimezone(BRASILIA).strftime('%d/%m/%Y %H:%M:%S')}"])
     ws.append([])
     for k, v in f.descricao():
         ws.append([k, v])
@@ -433,37 +381,8 @@ def resumo_empresas_xlsx(resumos: list[Resumo], f: Filtros, gerado_em: datetime)
 
 
 def resumo_empresas_pdf(resumos: list[Resumo], f: Filtros, gerado_em: datetime) -> bytes:
-    from reportlab.lib import colors
-    from reportlab.lib.pagesizes import A4, landscape
-    from reportlab.lib.styles import getSampleStyleSheet
-    from reportlab.lib.units import cm
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-
-    def moeda(v) -> str:
-        return "R$ " + f"{Decimal(v):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-
-    est = getSampleStyleSheet()
-    pequeno = est["BodyText"].clone("p", fontSize=7, leading=8.5)
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=1 * cm, rightMargin=1 * cm, topMargin=1 * cm,
-                            bottomMargin=1 * cm, title="Exportação de todas as empresas", author="Contask NF")
-    estilo = TableStyle([("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CCCCCC")),
-                         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#F2F2F2")),
-                         ("FONTSIZE", (0, 0), (-1, -1), 8), ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                         ("VALIGN", (0, 0), (-1, -1), "TOP")])
-    filtros = Table([["Filtro", "Valor"]] + [list(x) for x in f.descricao()], colWidths=[4 * cm, 14 * cm])
-    filtros.setStyle(estilo)
-    linhas = [["Empresa (pasta no ZIP)", "Notas", "Autorizadas", "Valor autorizado", "Canceladas", "Rejeitadas", "XMLs no ZIP"]]
-    for r in resumos:
-        q, _, _, aut, v, canc, rej, xml, _ = _linha_resumo(r)
-        linhas.append([Paragraph(pasta_empresa(r.empresa), pequeno), str(q), str(aut), moeda(v), str(canc), str(rej), str(xml)])
-    linhas.append(["Total", str(sum(len(r.notas) for r in resumos)), "", "", "", "", str(sum(r.xml_no_zip for r in resumos))])
-    tab = Table(linhas, repeatRows=1, colWidths=[11 * cm, 2 * cm, 2.4 * cm, 3.4 * cm, 2.2 * cm, 2.2 * cm, 2.4 * cm])
-    tab.setStyle(estilo)
-    doc.build([Paragraph("Exportação de todas as empresas", est["Title"]),
-               Paragraph(f"Gerado em {gerado_em.astimezone():%d/%m/%Y %H:%M:%S}", est["BodyText"]), Spacer(1, 6),
-               filtros, Spacer(1, 10), tab])
-    return buf.getvalue()
+    from app.relatorios.exportacao import resumo_empresas
+    return resumo_empresas(resumos, f, gerado_em)
 
 
 def gerar(db: Session, exp: Exportacao) -> None:

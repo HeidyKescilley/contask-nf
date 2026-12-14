@@ -49,3 +49,16 @@ export const UFS = [
   "AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT", "PA", "PB", "PE", "PI", "PR",
   "RJ", "RN", "RO", "RR", "RS", "SC", "SE", "SP", "TO",
 ];
+
+/** Meses no formato aaaa-mm. */
+export const nomeMes = (am: string, formato: "long" | "short" = "long") => {
+  const [a, m] = am.split("-").map(Number);
+  const s = new Date(a, m - 1, 1).toLocaleDateString("pt-BR", { month: formato, ...(formato === "long" ? { year: "numeric" } : {}) });
+  return s.charAt(0).toUpperCase() + s.slice(1).replace(".", "");
+};
+export const mesAtual = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+export const deslocarMes = (am: string, n: number) => {
+  const [a, m] = am.split("-").map(Number);
+  const d = new Date(a, m - 1 + n, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+};

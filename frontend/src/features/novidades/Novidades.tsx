@@ -1,6 +1,6 @@
 import * as D from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, ArrowUpFromLine, Bot, Calculator, Check, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, KeyRound, Landmark, MessagesSquare, Plug, Scale, Search, Sparkles, X } from "lucide-react";
+import { ArrowRight, ArrowUpFromLine, BadgeCheck, Bot, CalendarCheck2, Calculator, Check, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, KeyRound, Landmark, PackageOpen, MessagesSquare, Plug, Scale, Search, Sparkles, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { cn, gravarLocal, lerLocal } from "@/lib/utils";
  * Novidades: janela que apresenta as funções novas (abre sozinha uma vez por versão e pelo botão Novidades).
  * Os exemplos são animações com dados fictícios, nunca dados de cliente.
  */
-export const VERSAO_NOVIDADES = "2026-12-issnet";
+export const VERSAO_NOVIDADES = "2026-12-fechamento";
 const CHAVE_VISTO = "contask-novidades-visto";
 const EVENTO_ABRIR = "contask:novidades";
 export const EVENTO_ABRIR_ASSISTENTE = "contask:abrir-assistente";
@@ -77,6 +77,23 @@ function Conteudo({ fechar }: { fechar: () => void }) {
 
   // Mais nova primeiro. Os exemplos usam dados fictícios.
   const paginas: Pagina[] = [
+    {
+      id: "fechamento", quando: "dezembro de 2026", titulo: "Fechamento do mês numa tela só",
+      descricao: "Veja o que está pronto e o que falta em cada empresa antes de gerar as guias.",
+      rodape: "Os relatórios em PDF da exportação também ganharam um visual novo.",
+      conteudo: (
+        <div className="grid gap-px bg-borda md:grid-cols-2">
+          <Bloco icone={<CalendarCheck2 className="size-4" />} selo="Fechamento" titulo="O que falta em cada empresa"
+            texto="Busca parada, certificado vencido, nota recusada ou número pulado aparecem na lista, com os totais e as retenções. Conclua o mês e o sistema avisa se algo mudar depois."
+            exemplo={<ExemploFechamento />}
+            acao={<Button variante="primario" onClick={() => ir("/fechamento")}>Abrir o fechamento <ArrowRight /></Button>} />
+          <Bloco icone={<PackageOpen className="size-4" />} selo="NF-e de entrada" titulo="Ligue a captura em várias empresas"
+            texto="Marque as empresas com certificado próprio e ligue a captura das compras de uma vez, sem abrir uma por uma."
+            exemplo={<ExemploCapturaLote />}
+            acao={<Button onClick={() => ir("/entradas")}>Ver NF-e de entrada</Button>} />
+        </div>
+      ),
+    },
     {
       id: "issnet", quando: "dezembro de 2026", titulo: "Notas direto do ISSNet (DF), em teste",
       descricao: "Muitas notas emitidas no ISSNet do Distrito Federal não aparecem no Portal Nacional. Agora o Contask NF busca direto no ISSNet.",
@@ -215,6 +232,39 @@ function ExemploIssnet() {
 }
 
 /** Exemplo da coluna CRF com o detalhe por imposto (dados fictícios). */
+function ExemploFechamento() {
+  const p = usePasso(2);
+  return (
+    <div className="flex h-[250px] flex-col justify-center gap-2 overflow-hidden rounded-xl bg-superficie-2 p-3" role="img"
+      aria-label="Exemplo: duas empresas concluídas e uma com certificado vencido.">
+      {[["Padaria Aurora", "R$ 18.400,00", true], ["Clínica Vida", "R$ 52.150,00", p >= 1], ["Oficina Central", "Certificado vencido", false]].map(([n, v, ok]) => (
+        <div key={String(n)} className="flex items-center justify-between gap-3 rounded-lg bg-superficie px-3 py-2.5 text-[13px] ring-1 ring-borda">
+          <span className="min-w-0"><span className="block truncate font-medium">{n}</span><span className="block text-xs text-texto-2">{v}</span></span>
+          <span className={cn("shrink-0 rounded-md px-2 py-1 text-xs font-medium", ok ? "bg-autorizada-suave text-autorizada" : n === "Oficina Central" ? "bg-cancelada-suave text-cancelada" : "bg-destaque-suave text-destaque")}>
+            {ok ? "Concluída" : n === "Oficina Central" ? "Com pendência" : "Pronta"}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ExemploCapturaLote() {
+  const p = usePasso(3, 900);
+  return (
+    <div className="flex h-[250px] flex-col justify-center gap-2 overflow-hidden rounded-xl bg-superficie-2 p-3" role="img"
+      aria-label="Exemplo: três empresas marcadas e a captura ligada em todas.">
+      {["Mercado São João", "Padaria Aurora", "Oficina Central"].map((n, i) => (
+        <div key={n} className="flex items-center gap-3 rounded-lg bg-superficie px-3 py-2.5 text-[13px] ring-1 ring-borda">
+          <span className={cn("flex size-4 items-center justify-center rounded border", p > i ? "border-destaque bg-destaque text-destaque-texto" : "border-borda-forte")}>{p > i && <Check className="size-3" />}</span>
+          <span className="flex-1 font-medium">{n}</span>
+          <span className={cn("flex items-center gap-1 text-xs text-autorizada", aparece(p >= 3))}><BadgeCheck className="size-3.5" /> Ligada</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function ExemploCrf() {
   const p = usePasso(2);
   return (

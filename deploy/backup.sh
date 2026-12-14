@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Backup diário (cron às 03:30, instalado pelo instalar_vps.sh) e antes de cada atualização.
 # - Cópia consistente do banco + XMLs + certificados cifrados de todos os escritórios.
-# - Mantém 14 dias na VPS e, se RCLONE_DESTINO estiver definido, copia para fora dela.
+# - Na VPS: todos os dos 2 últimos dias e 1 por dia até 14 dias; e, se RCLONE_DESTINO estiver definido, copia para fora dela.
 # - A chave-mestra (segredos/chave.env) NÃO entra: um backup vazado não abre os certificados.
 set -euo pipefail
 source "$(dirname "$0")/comum.sh"
@@ -11,11 +11,17 @@ carregar_conf
 if [ "$(docker inspect -f '{{.State.Running}}' "$CONTEINER" 2>/dev/null || echo false)" != "true" ]; then
   erro "$(date '+%F %T') o sistema está parado: sem backup."
 fi
-docker exec -w /app/backend "$CONTEINER" python -m app.tools.backup --destino /backups
+docker exec -w /app/backend "$CONTEINER" python -m app.tools.backup --destino /backups --podar
 echo "$(date '+%F %T') backup: ok"
 
-find "$BACKUPS" -name 'contask_backup_*.zip' -mtime +14 -delete
-
+# O sistema avisa os administradores por e-mail se faltar backup ou se a cópia externa falhar (app/jobs/alertas.py)
 if [ -n "${RCLONE_DESTINO:-}" ]; then
-  rclone copy "$BACKUPS" "$RCLONE_DESTINO" --max-age 26h --transfers 2 && echo "$(date '+%F %T') cópia externa: ok"
+  if rclone copy "$BACKUPS" "$RCLONE_DESTINO" --include 'contask_backup_*.zip' --max-age 26h --transfers 2; then
+    rm -f "$BACKUPS/copia_externa.erro"
+    echo "$(date '+%F %T') cópia externa: ok"
+    rclone delete "$RCLONE_DESTINO" --include 'contask_backup_*.zip' --min-age 15d || true
+  else
+    date '+%F %T' > "$BACKUPS/copia_externa.erro"
+    erro "$(date '+%F %T') a cópia externa falhou."
+  fi
 fi

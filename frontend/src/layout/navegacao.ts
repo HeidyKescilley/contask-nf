@@ -1,4 +1,4 @@
-import { Activity, Calculator, AlertOctagon, BarChart3, Bot, Code2, Database, MessagesSquare, ArrowDownToLine, Inbox, ArrowUpFromLine, PackageOpen, Building2, FileArchive, LayoutDashboard, ReceiptText, Settings, ScrollText, ShieldCheck, UserCog, type LucideIcon } from "lucide-react";
+import { Activity, CalendarCheck2, Calculator, AlertOctagon, BarChart3, Bot, Code2, Database, MessagesSquare, ArrowDownToLine, Inbox, ArrowUpFromLine, PackageOpen, Building2, FileArchive, LayoutDashboard, ReceiptText, Settings, ScrollText, ShieldCheck, UserCog, type LucideIcon } from "lucide-react";
 
 export interface ItemNav {
   rota: string;
@@ -14,6 +14,7 @@ export const NAVEGACAO: ItemNav[] = [
   { rota: "/tomados", rotulo: "Serviços Tomados", icone: ArrowDownToLine, descricao: "Notas recebidas (entradas)" },
   { rota: "/prestados", rotulo: "Serviços Prestados", icone: ArrowUpFromLine, descricao: "Notas emitidas (saídas)" },
   { rota: "/entradas", rotulo: "NF-e de entrada", icone: PackageOpen, descricao: "Compras de mercadorias (SEFAZ)" },
+  { rota: "/fechamento", rotulo: "Fechamento do mês", icone: CalendarCheck2, descricao: "Pendências, totais e retenções de cada empresa" },
   { rota: "/exportacoes", rotulo: "Exportações", icone: FileArchive, descricao: "ZIP com XMLs e relatório" },
   { rota: "/emissor", rotulo: "Emissor NFS-e", icone: ReceiptText, descricao: "Empresas emissoras, serviços e tomadores" },
   { rota: "/assistente", rotulo: "Assistente", icone: MessagesSquare, descricao: "Emitir notas conversando", assistente: true },
@@ -31,6 +32,7 @@ export const NAVEGACAO_EMPRESA: ItemNav[] = [
   { rota: "/prestados", rotulo: "Notas emitidas", icone: ArrowUpFromLine, descricao: "Serviços prestados (saídas)" },
   { rota: "/tomados", rotulo: "Notas recebidas", icone: ArrowDownToLine, descricao: "Serviços tomados (entradas)" },
   { rota: "/entradas", rotulo: "NF-e de entrada", icone: PackageOpen, descricao: "Compras de mercadorias (SEFAZ)" },
+  { rota: "/fechamento", rotulo: "Fechamento do mês", icone: CalendarCheck2, descricao: "Pendências, totais e retenções de cada empresa" },
   { rota: "/exportacoes", rotulo: "Exportações", icone: FileArchive, descricao: "ZIP com XMLs e relatório" },
   { rota: "/consulta", rotulo: "Consulta tributária", icone: Calculator, descricao: "IBS/CBS da reforma e retenções de um serviço" },
   { rota: "/minha-empresa", rotulo: "Minha empresa", icone: Building2, descricao: "Dados e certificado digital" },

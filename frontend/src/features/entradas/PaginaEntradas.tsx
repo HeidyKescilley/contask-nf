@@ -15,9 +15,10 @@ import { useEmpresaSelecionada } from "@/lib/empresas";
 import { useAlternarCaptura, useCaptura, useEntradas, type Captura, type NotaEntrada } from "@/lib/entradas";
 import { formatarDataHora, formatarDoc } from "@/lib/formato";
 import { dataHoraXml, moeda, periodo } from "@/lib/notas";
-import { CONTRATE, useTesteGratis } from "@/lib/sessao";
+import { CONTRATE, useContaEmpresa, useTesteGratis } from "@/lib/sessao";
 import { cn } from "@/lib/utils";
 import { EstadoSemEmpresa } from "@/pages/paginas";
+import { CapturaEmLote } from "./CapturaEmLote";
 import { ImportarXml } from "@/features/notas/ImportarXml";
 
 const SITUACOES = [
@@ -48,6 +49,7 @@ function useFiltrosUrl() {
 
 export function PaginaEntradas() {
   const { empresa, carregando } = useEmpresaSelecionada();
+  const contaEmpresa = useContaEmpresa();
   const f = useFiltrosUrl();
   const [busca, setBusca] = useState(f.q);
   useEffect(() => setBusca(f.q), [f.q]);
@@ -70,7 +72,7 @@ export function PaginaEntradas() {
 
   return (
     <>
-      <Cabecalho titulo={TITULO} descricao={DESCRICAO} acoes={<ImportarXml />} />
+      <Cabecalho titulo={TITULO} descricao={DESCRICAO} acoes={<>{!contaEmpresa && <CapturaEmLote />}<ImportarXml /></>} />
       <PainelCaptura empresaId={empresa.id} captura={captura.data} carregando={captura.isLoading}
         erro={captura.isError ? (captura.error as Error).message : null} tentarDeNovo={() => captura.refetch()} />
 

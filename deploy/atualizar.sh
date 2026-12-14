@@ -13,6 +13,7 @@ if [ "${1:-}" != "--depois-do-pull" ]; then
 fi
 
 echo "==> Backup antes de atualizar"
+agendar_backup
 bash "$CODIGO/deploy/backup.sh"
 
 echo "==> Imagem"

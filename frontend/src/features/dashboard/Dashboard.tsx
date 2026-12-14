@@ -16,6 +16,7 @@ import { nomeExibicao, useEmpresaSelecionada } from "@/lib/empresas";
 import { moeda } from "@/lib/notas";
 import { cn } from "@/lib/utils";
 import { EstadoSemEmpresa } from "@/pages/paginas";
+import { deslocarMes, mesAtual, nomeMes } from "@/lib/formato";
 
 interface Ponto { mes: string; quantidade: number; valor: number }
 interface Bloco { quantidade: number; valor: number; canceladas: number; rejeitadas: number; serie: Ponto[] }
@@ -27,17 +28,6 @@ interface DadosDashboard {
   em_analise: number; outras: number; ultimo_mes_com_notas: string | null;
 }
 
-const nomeMes = (am: string, formato: "long" | "short" = "long") => {
-  const [a, m] = am.split("-").map(Number);
-  const s = new Date(a, m - 1, 1).toLocaleDateString("pt-BR", { month: formato, ...(formato === "long" ? { year: "numeric" } : {}) });
-  return s.charAt(0).toUpperCase() + s.slice(1).replace(".", "");
-};
-const mesAtual = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
-const deslocar = (am: string, n: number) => {
-  const [a, m] = am.split("-").map(Number);
-  const d = new Date(a, m - 1 + n, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-};
 const num = (n: number) => n.toLocaleString("pt-BR");
 
 /** Link para a lista já filtrada pelo mesmo critério do card (competência, mês e status). */
@@ -63,9 +53,9 @@ export function Dashboard() {
   const navegacao = (
     <div className="flex items-center gap-2">
       <div className="flex flex-1 items-center rounded-xl border border-borda bg-superficie p-0.5 shadow-1 sm:flex-none">
-        <Button tamanho="icone" variante="fantasma" className="size-8 rounded-[9px]" onClick={() => irPara(deslocar(mes, -1))} aria-label="Mês anterior"><ChevronLeft /></Button>
+        <Button tamanho="icone" variante="fantasma" className="size-8 rounded-[9px]" onClick={() => irPara(deslocarMes(mes, -1))} aria-label="Mês anterior"><ChevronLeft /></Button>
         <div className="min-w-36 flex-1 text-center text-sm font-medium" aria-live="polite">{nomeMes(mes)}</div>
-        <Button tamanho="icone" variante="fantasma" className="size-8 rounded-[9px]" onClick={() => irPara(deslocar(mes, 1))} aria-label="Próximo mês"><ChevronRight /></Button>
+        <Button tamanho="icone" variante="fantasma" className="size-8 rounded-[9px]" onClick={() => irPara(deslocarMes(mes, 1))} aria-label="Próximo mês"><ChevronRight /></Button>
       </div>
       {mes !== mesAtual() && <Button tamanho="pequeno" variante="fantasma" className="flex-none" onClick={() => irPara(mesAtual())}>Mês atual</Button>}
     </div>
