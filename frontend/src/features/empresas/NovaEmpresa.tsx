@@ -147,12 +147,12 @@ export function NovaEmpresa() {
             <span>
               <span className="block text-sm font-medium">Emite NFS-e pelo Contask</span>
               <span className="block text-sm text-texto-2">
-                A empresa aparece no emissor de notas. Para emitir, ela precisa do próprio certificado A1: a procuração serve só para baixar notas.
+                A empresa aparece no emissor de notas. Emite com o próprio certificado A1 ou, por procuração, com o da contabilidade.
               </span>
             </span>
           </label>
           {emite && modo !== "proprio" && (
-            <div className="mt-3"><Aviso tom="alerta">Você escolheu o certificado da contabilidade. A empresa fica marcada, mas só emite depois que o certificado dela for enviado.</Aviso></div>
+            <div className="mt-3"><Aviso tom="info">As notas saem com o certificado da contabilidade, por procuração. Confira se a procuração dela inclui a NFS-e.</Aviso></div>
           )}
           {salvar.isError && <div className="mt-4"><Aviso tom="erro">{(salvar.error as Error).message}</Aviso></div>}
           <div className="mt-5 flex justify-between">

@@ -179,6 +179,11 @@ def emite_por_procuracao(db: Session, e: Empresa) -> bool:
     return certificado_proprio(db, e) is None and certificado_procuracao(db, e) is not None
 
 
+def ja_usou_emissor(db: Session, e: Empresa, servicos: int) -> bool:
+    """A empresa já emitiu nota ou tem serviço cadastrado: se estiver desmarcada, provavelmente foi sem querer."""
+    return servicos > 0 or db.scalar(select(NotaEmitida.id).where(NotaEmitida.empresa_id == e.id).limit(1)) is not None
+
+
 def _item_empresa(db: Session, e: Empresa) -> dict:
     cfg = db.get(EmissorEmpresa, e.id)
     cert = certificado_emissor(db, e)
@@ -223,6 +228,7 @@ def _item_empresa(db: Session, e: Empresa) -> dict:
         "id": e.id, "cnpj": e.cnpj, "razao_social": e.razao_social, "nome_fantasia": e.nome_fantasia,
         "apelido": e.apelido, "uf": e.uf, "municipio": e.municipio, "ativa": e.ativa,
         "is_contabilidade": e.is_contabilidade, "emite_nfse": e.emite_nfse,
+        "ja_usou_emissor": ja_usou_emissor(db, e, n_serv),
         "certificado": None if cert is None else {
             "titular_nome": cert.titular_nome, "titular_doc": cert.titular_doc, "validade": cert.validade,
             "situacao": situacao_validade(cert.validade), "procuracao": procuracao,

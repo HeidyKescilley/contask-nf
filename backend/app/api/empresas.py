@@ -391,7 +391,7 @@ async def criar_empresa(
     if aviso := _aviso_situacao(e.situacao_cadastral):
         avisos.append(aviso)
     if emite_nfse and modo_certificado != "proprio":
-        avisos.append("Para emitir NFS-e, envie o certificado A1 da própria empresa: a procuração não serve para emitir.")
+        avisos.append("As notas desta empresa saem com o certificado da contabilidade: confira se a procuração inclui a NFS-e.")
     db.add(e)
     db.flush()
     if emite_nfse:

@@ -7,7 +7,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { confirmar } from "@/components/confirmar";
-import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
+import { Cabecalho, EstadoErro, Esqueleto } from "@/components/estados";
 import { Selo } from "@/components/selos";
 import { Button } from "@/components/ui/button";
 import { Aviso } from "@/components/ui/campos";
@@ -19,6 +19,7 @@ import { moeda } from "@/lib/notas";
 import { cn } from "@/lib/utils";
 import { EstadoSemEmpresa } from "@/pages/paginas";
 import { AbasEmissor } from "./Abas";
+import { HabilitarEmissao } from "./HabilitarEmissao";
 
 interface LinhaLote {
   linha: number;
@@ -64,12 +65,8 @@ export function EmissaoLote() {
       {empresas.isError && <EstadoErro mensagem={(empresas.error as Error).message} tentarDeNovo={() => empresas.refetch()} />}
       {empresas.data && !carregando && (
         !selecionada ? <EstadoSemEmpresa icone={Layers} />
-          : !empresa || !empresa.emite_nfse ? (
-            <EstadoVazio icone={Layers} titulo="A empresa selecionada não emite NFS-e pelo Contask"
-              acao={<Button variante="primario" asChild><Link to={`/emissor/empresas/${selecionada.id}?empresa=${selecionada.id}`}>Configurar emissão</Link></Button>}>
-              Escolha outra empresa no topo da página ou marque esta como emissora.
-            </EstadoVazio>
-          ) : <Lote key={empresa.id} empresa={empresa} />
+          : !empresa || !empresa.emite_nfse ? <HabilitarEmissao empresa={empresa} icone={Layers} />
+          : <Lote key={empresa.id} empresa={empresa} />
       )}
     </>
   );

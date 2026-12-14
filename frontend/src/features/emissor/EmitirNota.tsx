@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
-  AlertTriangle, Building2, CheckCircle2, ChevronDown, Download, FileSearch, FileText, Loader2, Pencil, Plus, ShieldCheck, ReceiptText, Repeat, RotateCcw, Save, Search, Send,
+  AlertTriangle, Building2, CheckCircle2, ChevronDown, Download, FileSearch, FileText, Loader2, Pencil, Plus, ShieldCheck, Repeat, RotateCcw, Save, Search, Send,
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -21,7 +21,6 @@ import {
 } from "@/lib/emissor";
 import { nomeExibicao, useEmpresaSelecionada } from "@/lib/empresas";
 import { CONTRATE, useTesteGratis } from "@/lib/sessao";
-import { EstadoSemEmpresa } from "@/pages/paginas";
 import { formatarDoc, mascararCnpj } from "@/lib/formato";
 import { moeda } from "@/lib/notas";
 import { cn } from "@/lib/utils";
@@ -34,6 +33,7 @@ import {
   CamposComercioExterior, CamposTomadorExterior, comexCorpo, comexDe, comexVazio, ehExterior, problemasComex, problemasExterior,
   type ComexForm,
 } from "./TomadorExterior";
+import { HabilitarEmissao } from "./HabilitarEmissao";
 import { ServicoDialog } from "./ServicoDialog";
 
 const RETENCOES = [
@@ -232,22 +232,12 @@ export function EmitirNota() {
       {empresas.isError && <EstadoErro mensagem={(empresas.error as Error).message} tentarDeNovo={() => empresas.refetch()} />}
       {erroFonte && <EstadoErro mensagem={(erroFonte.error as Error).message} />}
       {empresas.data && !carregando && !carregandoFonte && !erroFonte && (
-        !empresa || !empresa.emite_nfse ? <SemEmpresa id={empresaId} /> : (
+        !empresa || !empresa.emite_nfse ? <HabilitarEmissao empresa={empresa} /> : (
           <Formulario key={chave} empresa={empresa} inicial={inicial} notaInicial={notaId ? original.data ?? null : null}
             rascunhoId={rascunhoId} substituir={substituir} />
         )
       )}
     </>
-  );
-}
-
-function SemEmpresa({ id }: { id: number | null }) {
-  if (!id) return <EstadoSemEmpresa icone={ReceiptText} />;
-  return (
-    <EstadoVazio icone={ReceiptText} titulo={id ? "A empresa selecionada não emite NFS-e pelo Contask" : "Escolha uma empresa"}
-      acao={<Button variante="primario" asChild><Link to={id ? `/emissor/empresas/${id}?empresa=${id}` : "/emissor/empresas"}>{id ? "Configurar emissão" : "Escolher empresas emissoras"}</Link></Button>}>
-      {id ? "Escolha outra empresa no topo da página ou marque esta como emissora." : "Selecione no topo da página a empresa que vai emitir a nota."}
-    </EstadoVazio>
   );
 }
 

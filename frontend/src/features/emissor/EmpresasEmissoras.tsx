@@ -3,10 +3,11 @@ import { AlertTriangle, BadgeCheck, Building2, ChevronRight, FlaskConical, Hands
 import { useMemo, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { toast } from "sonner";
+import { confirmar } from "@/components/confirmar";
 import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
 import { Selo } from "@/components/selos";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/campos";
+import { Aviso, Input } from "@/components/ui/campos";
 import { Dica } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
 import { useAtualizarEmissor, useEmpresasEmissoras, type EmpresaEmissora } from "@/lib/emissor";
@@ -21,6 +22,7 @@ const FILTROS = [
   { id: "emitem", rotulo: "Emitem" },
   { id: "nao", rotulo: "Não emitem" },
   { id: "pendentes", rotulo: "Emitem com pendência" },
+  { id: "desligadas", rotulo: "Usadas e desligadas" },
 ] as const;
 type Filtro = (typeof FILTROS)[number]["id"];
 
@@ -67,10 +69,33 @@ export function EmpresasEmissoras() {
       qc.setQueryData<EmpresaEmissora[]>(["emissor", "empresas"], (ant) =>
         ant?.map((e) => (ids.includes(e.id) ? { ...e, emite_nfse: emite } : e)));
     },
-    onSuccess: (r, v) => { if (v.ids.length > 1) toast.success(`${r.atualizadas} empresa(s) ${v.emite ? "marcadas como emissoras" : "desmarcadas"}.`); },
+    onSuccess: (r, v) => {
+      if (v.ids.length < 2) return;
+      toast.success(`${r.atualizadas} empresas ${v.emite ? "ligadas no emissor" : "desligadas do emissor"}.`, {
+        duration: 12_000,
+        action: { label: "Desfazer", onClick: () => marcar.mutate({ ids: v.ids, emite: !v.emite }) },
+      });
+    },
     onError: (err) => toast.error((err as Error).message),
     onSettled: () => atualizar(),
   });
+
+  /** Marcar ou desmarcar várias sempre pede confirmação e só mexe nas que mudam (o "Desfazer" volta exatamente elas). */
+  async function marcarVarias(lista: EmpresaEmissora[], emite: boolean) {
+    const mudam = lista.filter((e) => e.emite_nfse !== emite);
+    if (mudam.length === 0) return;
+    if (mudam.length > 1) {
+      const emUso = mudam.filter((e) => e.ja_usou_emissor).length;
+      const sim = await confirmar(emite
+        ? { titulo: `Ligar ${mudam.length} empresas no emissor?`, mensagem: "Elas passam a aparecer como emissoras de NFS-e. Nenhuma nota é emitida agora.", acao: "Ligar" }
+        : {
+          titulo: `Desligar ${mudam.length} empresas do emissor?`, acao: "Desligar", perigo: true,
+          mensagem: (emUso ? `${emUso} delas já usam o emissor. ` : "") + "Enquanto estiverem desligadas, não emitem nota. Serviços e notas continuam salvos.",
+        });
+      if (!sim) return;
+    }
+    marcar.mutate({ ids: mudam.map((e) => e.id), emite });
+  }
 
   const visiveis = useMemo(() => {
     const termo = q.trim().toLowerCase();
@@ -79,6 +104,7 @@ export function EmpresasEmissoras() {
       if (filtro === "emitem" && !e.emite_nfse) return false;
       if (filtro === "nao" && e.emite_nfse) return false;
       if (filtro === "pendentes" && !(e.emite_nfse && !e.pronta)) return false;
+      if (filtro === "desligadas" && !(e.ja_usou_emissor && !e.emite_nfse && e.ativa)) return false;
       if (!termo) return true;
       return [e.razao_social, e.nome_fantasia, e.apelido].some((t) => t?.toLowerCase().includes(termo)) ||
         (doc.length > 0 && e.cnpj.includes(doc));
@@ -88,6 +114,7 @@ export function EmpresasEmissoras() {
   const total = lista.data?.length ?? 0;
   const emitem = lista.data?.filter((e) => e.emite_nfse).length ?? 0;
   const todasMarcadas = visiveis.length > 0 && visiveis.every((e) => e.emite_nfse);
+  const desligadas = (lista.data ?? []).filter((e) => e.ja_usou_emissor && !e.emite_nfse && e.ativa);
   const algumaMarcada = visiveis.some((e) => e.emite_nfse);
 
   // Conta de empresa: um CNPJ só, então vai direto para os dados de emissão dele
@@ -115,6 +142,25 @@ export function EmpresasEmissoras() {
 
       {lista.data && total > 0 && (
         <>
+          {desligadas.length > 0 && filtro !== "desligadas" && (
+            <div className="mb-4">
+              <Aviso tom="alerta">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="min-w-0 flex-1 basis-64">
+                    {desligadas.length === 1 ? "1 empresa já usou o emissor e está desligada." : `${desligadas.length} empresas já usaram o emissor e estão desligadas.`}{" "}
+                    Confira se foi sem querer.
+                  </span>
+                  <Button tamanho="pequeno" onClick={() => { setQ(""); setFiltro("desligadas"); }}>Ver empresas</Button>
+                </div>
+              </Aviso>
+            </div>
+          )}
+          {filtro === "desligadas" && visiveis.length > 1 && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-borda bg-superficie p-4">
+              <p className="text-sm">Já emitiram nota ou têm serviço cadastrado, e hoje não emitem.</p>
+              <Button variante="primario" disabled={marcar.isPending} onClick={() => void marcarVarias(visiveis, true)}>Ligar as {visiveis.length}</Button>
+            </div>
+          )}
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <div className="relative w-full sm:w-80">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-texto-2" aria-hidden />
@@ -144,7 +190,7 @@ export function EmpresasEmissoras() {
                           checked={todasMarcadas}
                           ref={(el) => { if (el) el.indeterminate = algumaMarcada && !todasMarcadas; }}
                           disabled={marcar.isPending}
-                          onChange={() => marcar.mutate({ ids: visiveis.map((e) => e.id), emite: !todasMarcadas })}
+                          onChange={() => void marcarVarias(visiveis, !todasMarcadas)}
                           aria-label={todasMarcadas ? "Desmarcar todas as empresas listadas" : "Marcar todas as empresas listadas"} />
                         Emite
                       </label>

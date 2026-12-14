@@ -22,6 +22,8 @@ export function useAtualizarEmpresas() {
     qc.invalidateQueries({ queryKey: ["empresa"] });
     qc.invalidateQueries({ queryKey: ["contabilidade"] });
     qc.invalidateQueries({ queryKey: ["saude"] });
+    // a lista do emissor vem do mesmo cadastro: sem isto, empresa nova aparecia como "não emite"
+    qc.invalidateQueries({ queryKey: ["emissor"] });
   }, [qc]);
 }
 

@@ -27,6 +27,7 @@ import { formatarData, formatarDataHora, formatarDoc } from "@/lib/formato";
 import { moeda } from "@/lib/notas";
 import { cn } from "@/lib/utils";
 import { AbasEmissor } from "./Abas";
+import { HabilitarEmissao } from "./HabilitarEmissao";
 import { SeloValidacao, ValidacaoDialog, validarNota } from "./ValidacaoNota";
 import { confirmar } from "@/components/confirmar";
 
@@ -148,12 +149,7 @@ export function NotasEmitidas() {
       {!carregando && empresas.data && !selecionada && (
         <EstadoSemEmpresa icone={Building2} />
       )}
-      {empresas.data && selecionada && !pronta && (
-        <EstadoVazio icone={Building2} titulo={`${nomeExibicao(selecionada)} não emite NFS-e pelo Contask`}
-          acao={<Button variante="primario" asChild><Link to={`/emissor/empresas/${selecionada.id}?empresa=${selecionada.id}`}>Configurar emissão</Link></Button>}>
-          Escolha outra empresa no topo da página ou marque esta como emissora.
-        </EstadoVazio>
-      )}
+      {empresas.data && selecionada && !pronta && <HabilitarEmissao empresa={empresa} icone={Building2} />}
 
       {pronta && (
         <div className="space-y-5">

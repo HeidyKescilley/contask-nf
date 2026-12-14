@@ -297,7 +297,7 @@ function PainelEmissor({ e, aoSalvar }: { e: Empresa; aoSalvar: () => void }) {
             disabled={alternar.isPending} onChange={() => alternar.mutate()} />
           <span>
             <span className="block text-sm font-medium">Emite NFS-e pelo Contask</span>
-            <span className="block text-sm text-texto-2">Para emitir, a empresa precisa do próprio certificado A1 (a procuração serve só para baixar notas).</span>
+            <span className="block text-sm text-texto-2">Emite com o próprio certificado A1 ou, por procuração, com o da contabilidade.</span>
           </span>
         </label>
         {e.emite_nfse && <Button asChild><Link to={`/emissor/empresas/${e.id}`}><ReceiptText /> Serviços e dados do prestador</Link></Button>}

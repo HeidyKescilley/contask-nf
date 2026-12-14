@@ -54,6 +54,8 @@ def test_marcar_em_lote_e_pendencias(cliente):
     assert not itens[prop["id"]]["pronta"]
     assert itens[prop["id"]]["config"]["serie"] == "1" and itens[prop["id"]]["config"]["proximo_numero"] == 1
 
+    # desmarcada: a lista separa quem já usou o emissor (nota ou serviço) de quem nunca usou
+    assert itens[proc["id"]]["ja_usou_emissor"] is False
     cliente.put("/api/emissor/empresas/emissao", json={"empresa_ids": [proc["id"]], "emite": False})
     assert cliente.get(f"/api/empresas/{proc['id']}").json()["emite_nfse"] is False
     assert cliente.put("/api/emissor/empresas/emissao", json={"empresa_ids": [999], "emite": True}).status_code == 404
@@ -63,7 +65,7 @@ def test_opcao_no_cadastro_e_na_edicao(cliente):
     assert _contabilidade(cliente).status_code == 200
     r = _empresa(cliente, emite_nfse="true")
     assert r.json()["empresa"]["emite_nfse"] is True
-    assert any("certificado A1 da própria empresa" in a for a in r.json()["avisos"])
+    assert any("com o certificado da contabilidade" in a for a in r.json()["avisos"])
     eid = r.json()["empresa"]["id"]
     assert cliente.patch(f"/api/empresas/{eid}", json={"emite_nfse": False}).json()["emite_nfse"] is False
 
@@ -104,6 +106,7 @@ def test_servicos_da_empresa(cliente):
 
     item = {e["id"]: e for e in cliente.get("/api/emissor/empresas").json()}[prop["id"]]
     assert item["servicos"] == 1
+    assert item["ja_usou_emissor"] is True
 
     r = cliente.put(f"/api/emissor/servicos/{d['id']}", json={**s, "descricao": "Escrituração", "ativo": False})
     assert r.json()["descricao"] == "Escrituração" and r.json()["ativo"] is False

@@ -14,11 +14,11 @@ import {
 } from "@/lib/emissor";
 import { nomeExibicao, useEmpresaSelecionada } from "@/lib/empresas";
 import { CONTRATE, useTesteGratis } from "@/lib/sessao";
-import { EstadoSemEmpresa } from "@/pages/paginas";
 import { formatarDoc } from "@/lib/formato";
 import { moeda } from "@/lib/notas";
 import { cn } from "@/lib/utils";
 import { AbasEmissor } from "./Abas";
+import { HabilitarEmissao } from "./HabilitarEmissao";
 import { Formulario, daNota, doCorpo, vazio, type DadosRecorrencia } from "./EmitirNota";
 import { SeloEmitida } from "./NotasEmitidas";
 import { confirmar } from "@/components/confirmar";
@@ -32,17 +32,8 @@ function useEmpresaEmissoraSelecionada() {
   return { selecionada, empresa, carregando: carregando || empresas.isLoading, erro: empresas.error as Error | null, refetch: empresas.refetch };
 }
 
-function SemEmissora({ selecionada }: { selecionada: { id: number } | null }) {
-  return selecionada ? (
-    <EstadoVazio icone={Building2} titulo="A empresa selecionada não emite NFS-e pelo Contask"
-      acao={<Button variante="primario" asChild><Link to={`/emissor/empresas/${selecionada.id}?empresa=${selecionada.id}`}>Configurar emissão</Link></Button>}>
-      Escolha outra empresa no topo da página ou marque esta como emissora.
-    </EstadoVazio>
-  ) : <EstadoSemEmpresa icone={Building2} />;
-}
-
 export function Recorrentes() {
-  const { selecionada, empresa, carregando, erro, refetch } = useEmpresaEmissoraSelecionada();
+  const { empresa, carregando, erro, refetch } = useEmpresaEmissoraSelecionada();
   const { emTeste } = useTesteGratis();
   const pronta = !!empresa?.emite_nfse && !emTeste;
   const lista = useRecorrentes(pronta ? empresa!.id : null);
@@ -60,7 +51,7 @@ export function Recorrentes() {
           No teste grátis dá para emitir uma nota para conhecer o emissor. {CONTRATE}
         </EstadoVazio>
       )}
-      {!carregando && !erro && !emTeste && !pronta && <SemEmissora selecionada={selecionada} />}
+      {!carregando && !erro && !emTeste && !pronta && <HabilitarEmissao empresa={empresa} icone={Building2} />}
       {pronta && (
         <>
           {lista.isLoading && <Esqueleto className="h-48 w-full" />}
@@ -209,7 +200,7 @@ export function EditarRecorrente() {
       {erroFonte && <EstadoErro mensagem={(erroFonte.error as Error).message} />}
       {id && existente.data === null && <EstadoErro mensagem="Recorrência não encontrada para a empresa selecionada." />}
       {!carregando && !carregandoFonte && !erro && !erroFonte && (!id || existente.data) && (
-        !empresa || !empresa.emite_nfse ? <SemEmissora selecionada={selecionada} /> : (
+        !empresa || !empresa.emite_nfse ? <HabilitarEmissao empresa={empresa} icone={Building2} /> : (
           <Formulario key={`${id}-${duplicar}-${duplicarAdn}-${empresa.id}`} empresa={empresa} inicial={inicial}
             recorrencia={{ dados, existente: existente.data ?? null }} />
         )

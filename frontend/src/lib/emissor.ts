@@ -43,6 +43,8 @@ export interface EmpresaEmissora {
   ativa: boolean;
   is_contabilidade: boolean;
   emite_nfse: boolean;
+  /** já emitiu nota ou tem serviço cadastrado (desmarcada, provavelmente foi sem querer) */
+  ja_usou_emissor: boolean;
   certificado: { titular_nome: string; titular_doc: string; validade: string; situacao: SituacaoCert; filial: boolean; procuracao: boolean } | null;
   servicos: number;
   config: ConfigPrestador | null;
