@@ -106,7 +106,7 @@ export function InicioDesenvolvedor() {
       {!carregando && !erro && (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
           <Cartao>
-            <h2 className="text-[15px] font-semibold">Primeiros passos</h2>
+            <h2 className="text-[15px] font-bold">Primeiros passos</h2>
             <ol className="mt-4 space-y-4">
               <Passo feito={temChave} titulo="Crie uma chave de API"
                 acao={!temChave && <Button tamanho="pequeno" variante="primario" asChild><Link to="/desenvolvedor/chaves"><KeyRound /> Criar chave</Link></Button>}>
@@ -132,12 +132,12 @@ export function InicioDesenvolvedor() {
           </Cartao>
           <div className="space-y-4">
             <Cartao>
-              <h2 className="text-[15px] font-semibold">Endereço da API</h2>
+              <h2 className="text-[15px] font-bold">Endereço da API</h2>
               <Copiar texto={URL_BASE} className="mt-2 break-all text-left" />
               <p className="mt-3 text-sm text-texto-2">Autenticação pelo cabeçalho <code className="font-mono text-[12.5px]">Authorization: Bearer &lt;chave&gt;</code>.</p>
             </Cartao>
             <Cartao>
-              <h2 className="text-[15px] font-semibold">Documentação</h2>
+              <h2 className="text-[15px] font-bold">Documentação</h2>
               <p className="mt-1 text-sm text-texto-2">Completa, com exemplos em JavaScript, Python e PHP. O endereço público pode ser enviado ao time do seu sistema.</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button tamanho="pequeno" asChild><Link to="/desenvolvedor/documentacao"><BookOpen /> Abrir</Link></Button>
@@ -315,7 +315,7 @@ function CertificadoEmpresa({ e }: { e: EmpresaApi }) {
     <Cartao>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-[15px] font-semibold">{e.nome}</h2>
+          <h2 className="text-[15px] font-bold">{e.nome}</h2>
           <p className="text-xs text-texto-2">{formatarDoc(e.cnpj)}</p>
         </div>
         {!c ? <Selo tom="erro" icone={ShieldX}>Sem certificado</Selo>
@@ -395,7 +395,7 @@ function PadroesEmpresa({ e }: { e: EmpresaApi }) {
   return (
     <Cartao>
       <div className="mb-4">
-        <h2 className="text-[15px] font-semibold">{e.nome}</h2>
+        <h2 className="text-[15px] font-bold">{e.nome}</h2>
         <p className="text-xs text-texto-2">{formatarDoc(e.cnpj)}</p>
       </div>
       {servicos.isLoading && <Esqueleto className="h-24 w-full" />}
@@ -504,7 +504,7 @@ function EnvioEmpresa({ e }: { e: EmpresaApi }) {
     <Cartao>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-[15px] font-semibold">{e.nome}</h2>
+          <h2 className="text-[15px] font-bold">{e.nome}</h2>
           <p className="text-xs text-texto-2">{formatarDoc(e.cnpj)}</p>
         </div>
         {em.ativo ? <Selo tom="ok" icone={CircleCheck}>Ligado</Selo> : <Selo tom="neutro" icone={Mail}>Desligado</Selo>}
@@ -630,7 +630,7 @@ export function RegistroChamadas() {
                 <tr key={r.id} className="align-top">
                   <td className="whitespace-nowrap px-3 py-2 text-texto-2">{formatarDataHora(r.criado_em)}</td>
                   <td className="px-3 py-2">
-                    <code className="font-mono text-[12.5px]"><span className="font-semibold">{r.metodo}</span> {r.caminho.replace("/api/v1", "")}</code>
+                    <code className="font-mono text-[12.5px]"><span className="font-bold">{r.metodo}</span> {r.caminho.replace("/api/v1", "")}</code>
                     {r.erro && <p className="mt-0.5 text-xs text-cancelada">{r.erro}</p>}
                   </td>
                   <td className="px-3 py-2"><StatusHttp status={r.status} /></td>

@@ -15,15 +15,15 @@ export async function baixarGravacao(eventos: unknown[], titulo: string, nomeArq
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${seguro(titulo)}</title>
 <style>${css}
-*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:#0b0e12;color:#e6ebf1}
-header{display:flex;gap:10px;align-items:center;padding:10px 14px;background:#13171d;border-bottom:1px solid #262d38;position:sticky;top:0;z-index:2}
+*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:#0f0d29;color:#f4f4fb}
+header{display:flex;gap:10px;align-items:center;padding:10px 14px;background:#17153a;border-bottom:1px solid #2c2a55;position:sticky;top:0;z-index:2}
 header b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40vw}
-button,select{font:inherit;background:#1d4ed8;color:#fff;border:0;border-radius:8px;padding:6px 12px;cursor:pointer}
-select{background:#1a1f27;border:1px solid #262d38}input[type=range]{flex:1;accent-color:#5b8cff}
-#t{font-variant-numeric:tabular-nums;color:#9ba7b5;white-space:nowrap}
+button,select{font:inherit;background:#4f46e5;color:#fff;border:0;border-radius:8px;padding:6px 12px;cursor:pointer}
+select{background:#211f4b;border:1px solid #2c2a55}input[type=range]{flex:1;accent-color:#a5b4fc}
+#t{font-variant-numeric:tabular-nums;color:#a9aac9;white-space:nowrap}
 #caixa{position:relative;margin:16px auto;overflow:hidden;background:#fff;border-radius:8px}
 #palco{position:absolute;left:0;top:0;transform-origin:0 0}
-footer{text-align:center;color:#9ba7b5;font-size:12px;padding:0 12px 16px}
+footer{text-align:center;color:#a9aac9;font-size:12px;padding:0 12px 16px}
 </style></head><body>
 <header><b>${seguro(titulo)}</b><button id="tocar">Pausar</button><input id="pos" type="range" min="0" value="0" aria-label="Posição">
 <span id="t"></span><select id="vel" aria-label="Velocidade"><option>1</option><option>2</option><option>4</option><option>8</option></select></header>

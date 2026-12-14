@@ -156,7 +156,7 @@ export function EmpresasEmissoras() {
             </div>
           )}
           {filtro === "desligadas" && visiveis.length > 1 && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-borda bg-superficie p-4">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-borda bg-superficie p-4">
               <p className="text-sm">Já emitiram nota ou têm serviço cadastrado, e hoje não emitem.</p>
               <Button variante="primario" disabled={marcar.isPending} onClick={() => void marcarVarias(visiveis, true)}>Ligar as {visiveis.length}</Button>
             </div>
@@ -180,7 +180,7 @@ export function EmpresasEmissoras() {
           {visiveis.length === 0 ? (
             <EstadoVazio icone={Search} titulo="Nenhuma empresa neste filtro">Tente outro filtro ou termo.</EstadoVazio>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-borda bg-superficie shadow-1">
+            <div className="overflow-hidden rounded-2xl border border-borda bg-superficie shadow-1">
               <table className="w-full text-sm">
                 <thead className="border-b border-borda bg-superficie-2/50 text-left text-xs text-texto-2">
                   <tr>

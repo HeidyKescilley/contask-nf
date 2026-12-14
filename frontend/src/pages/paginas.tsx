@@ -75,7 +75,7 @@ export function Configuracoes() {
   return (
     <>
       <Cabecalho titulo="Configurações" descricao="Situação do sistema e uso do plano." />
-      <section className="max-w-xl rounded-xl border border-borda bg-superficie shadow-1 px-5 py-2">
+      <section className="max-w-xl rounded-2xl border border-borda bg-superficie shadow-1 px-5 py-2">
         {isLoading && <Esqueleto className="my-3 h-28 w-full" />}
         {isError && <div className="py-3"><EstadoErro mensagem={(error as Error).message} tentarDeNovo={() => refetch()} /></div>}
         {data && (

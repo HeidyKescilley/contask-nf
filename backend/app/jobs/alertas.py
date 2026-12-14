@@ -97,16 +97,16 @@ def montar_resumo(d: dict, nome: str, base: str) -> tuple[str, str, str] | None:
                       + ([f"- e mais {resto}."] if resto else []) + ([""] + [f"Ver tudo: {link}"] if link else [])
                       + ["", "Você pediu este resumo na tela Fechamento. Para parar, mude a opção lá."])
     esc = html.escape
-    celula = "padding:8px 12px 8px 0;border-bottom:1px solid #e0e5eb;vertical-align:top"
-    itens = "".join(f'<tr><td style="{celula};font-weight:600">{esc(n)}</td><td style="{celula};color:#566373">{esc(m)}</td></tr>'
+    celula = "padding:8px 12px 8px 0;border-bottom:1px solid #e4e4f0;vertical-align:top"
+    itens = "".join(f'<tr><td style="{celula};font-weight:600">{esc(n)}</td><td style="{celula};color:#5b5b76">{esc(m)}</td></tr>'
                     for n, m in linhas)
-    botao = (f'<p><a href="{esc(link)}" style="display:inline-block;background:#1d4ed8;color:#fff;padding:10px 18px;'
-             f'border-radius:8px;text-decoration:none">Abrir o fechamento</a></p>') if link else ""
-    corpo = (f'<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#0e1621;max-width:640px">'
+    botao = (f'<p><a href="{esc(link)}" style="display:inline-block;background:#4338ca;color:#fff;padding:10px 18px;'
+             f'border-radius:10px;text-decoration:none">Abrir o fechamento</a></p>') if link else ""
+    corpo = (f'<div style="font-family:DM Sans,Arial,sans-serif;font-size:14px;line-height:1.5;color:#1e1b4b;max-width:640px">'
              f'<p>Olá, {esc(nome)}.</p><p><strong>Fechamento de {mes}:</strong> {esc(frase)}</p>'
              f'<table style="border-collapse:collapse;width:100%;font-size:13px">{itens}</table>'
              + (f"<p>E mais {resto}.</p>" if resto else "") + botao
-             + '<p style="color:#566373;font-size:12px">Você pediu este resumo na tela Fechamento. Para parar, mude a '
+             + '<p style="color:#5b5b76;font-size:12px">Você pediu este resumo na tela Fechamento. Para parar, mude a '
                'opção lá.</p></div>')
     quantas = "1 empresa" if len(alvo) == 1 else f"{len(alvo)} empresas"
     return f"Contask NF: fechamento de {mes}, {quantas} para resolver", texto, corpo

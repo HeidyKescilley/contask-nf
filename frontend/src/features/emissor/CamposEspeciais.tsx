@@ -215,7 +215,7 @@ function CamposEndereco({ e, mudar, ajudaMunicipio, localPrestacao }: {
 function Bloco({ icone: Icone, titulo, motivo, children }: { icone: typeof Home; titulo: string; motivo: string; children: React.ReactNode }) {
   return (
     <div className="rounded-xl border border-borda p-4">
-      <p className="flex items-center gap-2 text-sm font-semibold"><Icone className="size-4 text-destaque" /> {titulo}</p>
+      <p className="flex items-center gap-2 text-sm font-bold"><Icone className="size-4 text-destaque" /> {titulo}</p>
       <p className="mb-3 mt-0.5 text-xs text-texto-2">{motivo}</p>
       <div className="grid grid-cols-6 gap-3">{children}</div>
     </div>
@@ -349,7 +349,7 @@ export function CamposOperacao({ f, mudar, ctribnac, codigo }: {
       </label>
       {operacaoPedida(f, ctribnac) && (
         <div className="mt-4 border-t border-borda pt-4">
-          <p className="flex items-center gap-2 text-sm font-semibold"><ArrowLeftRight className="size-4 text-destaque" /> Tipo da operação</p>
+          <p className="flex items-center gap-2 text-sm font-bold"><ArrowLeftRight className="size-4 text-destaque" /> Tipo da operação</p>
           <p className="mb-3 mt-0.5 text-xs text-texto-2">
             {pelaLista ? `O serviço ${codigo} exige` : "A compra de governo exige"} dizer quando o serviço é prestado e quando é pago: disso depende o momento do IBS e da CBS. Na dúvida, confirme com o contador responsável.
           </p>

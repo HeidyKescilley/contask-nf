@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { MenuTema } from "@/layout/MenuTema";
+import { Marca } from "@/layout/BarraLateral";
 import { cn } from "@/lib/utils";
 import {
   ATUALIZADA_EM, BOAS_PRATICAS, CAMPOS_NOTA, COMPLEMENTOS, ENDPOINTS, EXEMPLO_NOTA, EXEMPLOS_CODIGO, HISTORICO, INTRODUCAO,
@@ -18,7 +19,7 @@ const COR_METODO: Record<string, string> = {
 
 function Metodo({ metodo }: { metodo: string }) {
   return (
-    <span className={cn("inline-flex h-6 shrink-0 items-center rounded-md px-2 font-mono text-xs font-semibold", COR_METODO[metodo] ?? "bg-superficie-2")}>
+    <span className={cn("inline-flex h-6 shrink-0 items-center rounded-md px-2 font-mono text-xs font-bold", COR_METODO[metodo] ?? "bg-superficie-2")}>
       {metodo}
     </span>
   );
@@ -79,7 +80,7 @@ function TabelaCampos({ itens }: { itens: CampoDoc[] }) {
 function Secao({ s }: { s: SecaoDoc }) {
   return (
     <section id={s.id} className="doc-secao scroll-mt-20 space-y-3">
-      <h2 className="text-lg font-semibold tracking-tight">{s.titulo}</h2>
+      <h2 className="text-xl font-bold leading-7">{s.titulo}</h2>
       {s.paragrafos?.map((p, i) => <p key={i} className="text-sm leading-relaxed text-texto-2">{p}</p>)}
       {s.lista && (
         <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-texto-2">
@@ -87,7 +88,7 @@ function Secao({ s }: { s: SecaoDoc }) {
         </ul>
       )}
       {s.tabela && <Tabela colunas={s.tabela.colunas} linhas={s.tabela.linhas} />}
-      {s.campos?.map((c) => <div key={c.titulo} className="space-y-2"><h3 className="text-sm font-semibold">{c.titulo}</h3><TabelaCampos itens={c.itens} /></div>)}
+      {s.campos?.map((c) => <div key={c.titulo} className="space-y-2"><h3 className="text-sm font-bold">{c.titulo}</h3><TabelaCampos itens={c.itens} /></div>)}
       {s.exemplos?.map((e) => <BlocoCodigo key={e.titulo} exemplo={e} />)}
     </section>
   );
@@ -98,7 +99,7 @@ function Endpoint({ ep }: { ep: EndpointDoc }) {
   return (
     <section id={ep.id} className="doc-secao scroll-mt-20 space-y-3 rounded-2xl border border-borda bg-superficie p-4 sm:p-5">
       <div className="space-y-2">
-        <h3 className="text-base font-semibold">{ep.titulo}</h3>
+        <h3 className="text-base font-bold">{ep.titulo}</h3>
         <div className="flex min-w-0 items-center gap-2">
           <Metodo metodo={metodo} />
           <code className="break-all font-mono text-[13px]">{caminho.replace("/api/v1", "")}</code>
@@ -112,14 +113,14 @@ function Endpoint({ ep }: { ep: EndpointDoc }) {
       )}
       {ep.campos?.map((c) => (
         <div key={c.titulo} className="space-y-2">
-          <h4 className="text-sm font-semibold">{c.titulo}</h4>
+          <h4 className="text-sm font-bold">{c.titulo}</h4>
           <TabelaCampos itens={c.itens} />
         </div>
       ))}
       {ep.exemplos?.map((e) => <BlocoCodigo key={e.titulo} exemplo={e} />)}
       {ep.respostas && (
         <div className="space-y-2">
-          <h4 className="text-sm font-semibold">Respostas</h4>
+          <h4 className="text-sm font-bold">Respostas</h4>
           <Tabela colunas={["HTTP", "Quando"]} linhas={ep.respostas.map((r) => [r.status, r.quando])} />
         </div>
       )}
@@ -166,7 +167,7 @@ export function DocumentacaoApi() {
             <span className="rounded-md bg-destaque-suave px-2 py-0.5 font-medium text-destaque">Versão {VERSAO}</span>
             <span>Atualizada em {ATUALIZADA_EM}</span>
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">API de emissão de NFS-e</h1>
+          <h1 className="text-2xl font-bold tracking-tight">API de emissão de NFS-e</h1>
           <p className="max-w-2xl text-sm leading-relaxed text-texto-2">
             Emita notas fiscais de serviço a partir do seu sistema, com o PDF e o XML prontos, e mande os XMLs do mês
             para o contador sem esforço.
@@ -177,7 +178,7 @@ export function DocumentacaoApi() {
         {INTRODUCAO.map((s) => <Secao key={s.id} s={s} />)}
 
         <section id="rotas" className="scroll-mt-20 space-y-4">
-          <h2 className="text-lg font-semibold tracking-tight">Rotas</h2>
+          <h2 className="text-xl font-bold leading-7">Rotas</h2>
           <Tabela colunas={["Método", "Rota", "Para que serve"]}
             linhas={ENDPOINTS.map((e) => {
               const [m, c] = e.rota.split(" ");
@@ -187,7 +188,7 @@ export function DocumentacaoApi() {
         </section>
 
         <section id="objeto-nota" className="doc-secao scroll-mt-20 space-y-3">
-          <h2 className="text-lg font-semibold tracking-tight">Objeto nota</h2>
+          <h2 className="text-xl font-bold leading-7">Objeto nota</h2>
           <p className="text-sm leading-relaxed text-texto-2">É o que a emissão, a consulta, a lista e o cancelamento devolvem.</p>
           <TabelaCampos itens={CAMPOS_NOTA} />
           <BlocoCodigo exemplo={{ titulo: "Exemplo", linguagem: "json", codigo: EXEMPLO_NOTA }} />
@@ -196,19 +197,19 @@ export function DocumentacaoApi() {
         {COMPLEMENTOS.map((s) => <Secao key={s.id} s={s} />)}
 
         <section id="exemplos" className="doc-secao scroll-mt-20 space-y-3">
-          <h2 className="text-lg font-semibold tracking-tight">Exemplos de código</h2>
+          <h2 className="text-xl font-bold leading-7">Exemplos de código</h2>
           {EXEMPLOS_CODIGO.map((e) => <BlocoCodigo key={e.titulo} exemplo={e} />)}
         </section>
 
         <section id="boas-praticas" className="doc-secao scroll-mt-20 space-y-3">
-          <h2 className="text-lg font-semibold tracking-tight">Boas práticas</h2>
+          <h2 className="text-xl font-bold leading-7">Boas práticas</h2>
           <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-texto-2">
             {BOAS_PRATICAS.map((b, i) => <li key={i}>{b}</li>)}
           </ul>
         </section>
 
         <section id="historico" className="doc-secao scroll-mt-20 space-y-3">
-          <h2 className="text-lg font-semibold tracking-tight">Histórico de mudanças</h2>
+          <h2 className="text-xl font-bold leading-7">Histórico de mudanças</h2>
           {HISTORICO.map((h) => (
             <div key={h.versao} className="text-sm">
               <p className="font-medium">Versão {h.versao} · {h.data}</p>
@@ -257,10 +258,10 @@ export function PortalDesenvolvedor() {
   }, []);
   return (
     <div className="min-h-screen bg-fundo">
-      <header className="doc-sem-impressao sticky top-0 z-10 border-b border-borda bg-fundo/90 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
+      <header className="doc-sem-impressao sticky top-0 z-10 border-b border-borda bg-superficie">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
           <Link to="/desenvolvedores" className="flex min-w-0 items-center gap-2">
-            <span className="text-base font-semibold tracking-tight">Contask <span className="text-destaque">NF</span></span>
+            <Marca sobre="pagina" />
             <span className="hidden items-center gap-1 text-sm text-texto-2 sm:flex"><BookOpen className="size-4" aria-hidden /> Desenvolvedores</span>
           </Link>
           <div className="flex items-center gap-2">
@@ -276,7 +277,7 @@ export function PortalDesenvolvedor() {
         <AcoesDocumentacao publico className="mb-6 md:hidden" />
         {/* Só na impressão (PDF entregue aos clientes): a marca e onde fica a versão sempre atualizada */}
         <div className="mb-8 hidden border-b border-borda pb-4 print:block">
-          <div className="text-xl font-semibold tracking-tight">Contask <span className="text-destaque">NF</span></div>
+          <Marca sobre="pagina" />
           <p className="mt-1 text-sm text-texto-2">Documentação da API para desenvolvedores. Versão sempre atualizada em app.contasknf.com.br/desenvolvedores</p>
         </div>
         <DocumentacaoApi />

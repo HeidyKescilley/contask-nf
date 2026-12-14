@@ -168,7 +168,7 @@ export function EstruturaAdmin() {
       <BarraLateral itens={NAVEGACAO_ADMIN} area="Administração" recolhida={recolhida} alternar={alternar}
         aberta={menuAberto} fechar={() => setMenuAberto(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-borda bg-superficie/85 px-2 backdrop-blur-md md:px-5">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-borda bg-superficie px-2 md:px-5">
           <button onClick={() => setMenuAberto(true)} aria-label="Abrir menu"
             className="flex size-9 shrink-0 items-center justify-center rounded-xl text-texto-2 hover:bg-superficie-2 md:hidden">
             <Menu className="size-5" aria-hidden />

@@ -153,12 +153,12 @@ export function CentralBuscas() {
   return (
     <D.Root open={aberta} onOpenChange={(a) => !a && fechar()}>
       <D.Portal>
-        <D.Overlay className="anima-fundo fixed inset-0 z-40 bg-[rgb(8_12_18/0.4)]" />
+        <D.Overlay className="anima-fundo fixed inset-0 z-40 bg-cortina" />
         <D.Content className="fixed inset-y-0 right-0 z-50 flex w-[min(520px,100vw)] flex-col border-l border-borda bg-fundo pb-[env(safe-area-inset-bottom)] text-texto shadow-3 outline-none"
           aria-describedby={undefined}>
           <div className="flex items-center justify-between border-b border-borda bg-superficie px-5 py-3.5">
             <div>
-              <D.Title className="text-base font-semibold">Central de Buscas</D.Title>
+              <D.Title className="text-base font-bold">Central de Buscas</D.Title>
               <p className="text-xs text-texto-2">
                 {data ? `${data.rodando} em andamento · ${data.na_fila} na fila` : "Carregando…"}
                 {data && !data.fila_ativa && " · motor de busca desligado"}

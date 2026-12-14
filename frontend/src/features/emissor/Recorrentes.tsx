@@ -97,7 +97,7 @@ function Item({ r, empresa }: { r: Recorrente; empresa: EmpresaEmissora }) {
   const valor = r.valor ? lerValor(r.valor) : NaN;
 
   return (
-    <li className={cn("rounded-xl border border-borda bg-superficie shadow-1 p-4", !r.ativa && "opacity-70")}>
+    <li className={cn("rounded-2xl border border-borda bg-superficie shadow-1 p-4", !r.ativa && "opacity-70")}>
       <div className="flex flex-wrap items-start gap-4">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-destaque-suave text-destaque"><Repeat className="size-4" aria-hidden /></span>
         <div className="min-w-0 flex-1">

@@ -43,7 +43,7 @@ function Detalhe({ e }: { e: Empresa }) {
           </Link>
         )}
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-xl font-semibold tracking-tight">{nomeExibicao(e)}</h1>
+          <h1 className="text-xl font-bold tracking-tight">{nomeExibicao(e)}</h1>
           {e.is_contabilidade && !contaEmpresa && <span className="rounded bg-destaque-suave px-1.5 py-0.5 text-xs font-medium text-destaque">Contabilidade</span>}
           {!e.ativa && <span className="rounded bg-superficie-2 px-1.5 py-0.5 text-xs text-texto-2">Inativa</span>}
         </div>
@@ -162,7 +162,7 @@ function SegundoCertificado({ e, aoSalvar }: { e: Empresa; aoSalvar: () => void 
   });
   return (
     <div className="mt-5 border-t border-borda pt-4">
-      <h3 className="text-sm font-semibold">Segundo certificado</h3>
+      <h3 className="text-sm font-bold">Segundo certificado</h3>
       <p className="mt-0.5 text-sm text-texto-2">
         Para quando parte dos clientes deu a procuração ao e-CPF do contador e parte ao e-CNPJ do escritório.
         A busca testa os dois e fica com o que tem a procuração de cada empresa.

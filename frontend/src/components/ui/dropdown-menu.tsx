@@ -12,7 +12,7 @@ export function DropdownMenuContent({ className, sideOffset = 6, ...props }: Com
       <DM.Content
         sideOffset={sideOffset}
         className={cn(
-          "anima-painel z-50 min-w-48 rounded-xl border border-borda bg-superficie p-1 text-sm text-texto shadow-2",
+          "anima-painel z-50 min-w-48 rounded-2xl border border-borda bg-superficie p-1.5 text-sm text-texto shadow-2",
           className,
         )}
         {...props}

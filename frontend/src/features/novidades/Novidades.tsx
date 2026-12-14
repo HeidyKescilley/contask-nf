@@ -1,6 +1,6 @@
 import * as D from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, ArrowUpFromLine, BadgeCheck, Bot, CalendarCheck2, Calculator, Check, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, KeyRound, Landmark, PackageOpen, MessagesSquare, Plug, Scale, Search, Sparkles, X } from "lucide-react";
+import { ArrowRight, ArrowUpFromLine, BadgeCheck, Bot, CalendarCheck2, Calculator, Check, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, KeyRound, Landmark, PackageOpen, Palette, MessagesSquare, Plug, Scale, Search, Sparkles, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { cn, gravarLocal, lerLocal } from "@/lib/utils";
  * Novidades: janela que apresenta as funções novas (abre sozinha uma vez por versão e pelo botão Novidades).
  * Os exemplos são animações com dados fictícios, nunca dados de cliente.
  */
-export const VERSAO_NOVIDADES = "2026-12-fechamento";
+export const VERSAO_NOVIDADES = "2026-12-visual";
 const CHAVE_VISTO = "contask-novidades-visto";
 const EVENTO_ABRIR = "contask:novidades";
 export const EVENTO_ABRIR_ASSISTENTE = "contask:abrir-assistente";
@@ -46,7 +46,7 @@ export function JanelaNovidades() {
   return (
     <D.Root open={aberta} onOpenChange={mudar}>
       <D.Portal>
-        <D.Overlay className="anima-fundo fixed inset-0 z-50 bg-[rgb(8_12_18/0.55)] backdrop-blur-[3px]" />
+        <D.Overlay className="anima-fundo fixed inset-0 z-50 bg-cortina" />
         <D.Content aria-describedby={undefined}
           className={cn("anima-painel folha fixed z-50 flex flex-col overflow-hidden border border-borda bg-superficie text-texto shadow-3 outline-none",
             "inset-x-0 bottom-0 max-h-[94dvh] rounded-t-2xl pb-[env(safe-area-inset-bottom)]",
@@ -77,6 +77,22 @@ function Conteudo({ fechar }: { fechar: () => void }) {
 
   // Mais nova primeiro. Os exemplos usam dados fictícios.
   const paginas: Pagina[] = [
+    {
+      id: "visual", quando: "dezembro de 2026", titulo: "O Contask NF está de visual novo",
+      descricao: "Letras maiores, cores mais claras e botões mais fáceis de achar. Todas as telas e campos continuam no mesmo lugar.",
+      conteudo: (
+        <div className="grid gap-px bg-borda md:grid-cols-2">
+          <Bloco icone={<Palette className="size-4" />} selo="Visual" titulo="Mais fácil de ler, de dia e de noite"
+            texto="O sistema e o site usam agora a mesma letra e as mesmas cores, e os relatórios acompanham. Os temas claro e escuro foram refeitos: troque no botão de tema, no topo."
+            exemplo={<ExemploVisual />}
+            acao={<Button variante="primario" onClick={() => ir("/dashboard")}>Ver a visão geral <ArrowRight /></Button>} />
+          <Bloco icone={<BadgeCheck className="size-4" />} selo="Emissor" titulo="Ligue de volta quem já emitia"
+            texto="Empresa que já emitiu e está desligada aparece em destaque, com um botão para ligar de novo. Ao marcar ou desmarcar várias de uma vez, o sistema agora pede confirmação."
+            exemplo={<ExemploReligar />}
+            acao={<Button onClick={() => ir("/emissor/empresas")}>Ver empresas emissoras</Button>} />
+        </div>
+      ),
+    },
     {
       id: "fechamento", quando: "dezembro de 2026", titulo: "Fechamento do mês numa tela só",
       descricao: "Veja o que está pronto e o que falta em cada empresa antes de gerar as guias.",
@@ -174,15 +190,13 @@ function Conteudo({ fechar }: { fechar: () => void }) {
 
   return (
     <>
-      <div className="relative shrink-0 overflow-hidden border-b border-borda px-5 pb-5 pt-5 sm:px-8 sm:pt-7">
-        <div aria-hidden className="pointer-events-none absolute -right-24 -top-28 size-72 rounded-full bg-destaque opacity-[0.13] blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute -left-16 top-10 size-52 rounded-full bg-[var(--conta-empresa)] opacity-[0.10] blur-3xl" />
+      <div className="relative shrink-0 overflow-hidden border-b border-borda bg-superficie-2 px-5 pb-5 pt-5 sm:px-8 sm:pt-7">
         <div className="relative flex items-start gap-3">
           <div className="min-w-0 flex-1">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-destaque-suave px-2.5 py-1 text-xs font-medium text-destaque">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-primaria px-2.5 py-1 text-xs font-bold text-primaria-texto">
               <Sparkles className="size-3.5" aria-hidden /> {pagina === 0 ? "Novidade" : "Novidades"} · {p.quando}
             </span>
-            <D.Title className="mt-3 text-balance text-2xl font-semibold tracking-tight sm:text-[28px]">{p.titulo}</D.Title>
+            <D.Title className="mt-3 text-balance text-2xl font-bold tracking-tight sm:text-[28px]">{p.titulo}</D.Title>
             <p className="mt-1.5 max-w-xl text-sm text-texto-2">{p.descricao}</p>
           </div>
           <D.Close className="-mr-2 -mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-texto-2 transition-colors duration-150 hover:bg-superficie-2 hover:text-texto" aria-label="Fechar">
@@ -212,6 +226,48 @@ function Conteudo({ fechar }: { fechar: () => void }) {
   );
 }
 
+/** Folhas empilhadas da marca, com uma nota de exemplo. */
+function ExemploVisual() {
+  const p = usePasso(2);
+  return (
+    <div className="flex h-[250px] items-center justify-center overflow-hidden rounded-2xl bg-[var(--brand-900)] p-6" role="img"
+      aria-label="Exemplo: três folhas empilhadas; a da frente é uma nota já baixada.">
+      <div className="relative mr-8 mt-6 w-56">
+        <div className="absolute inset-0 -translate-y-6 translate-x-8"><div className={cn("size-full rounded-2xl bg-[var(--brand-700)]", aparece(p >= 2))} /></div>
+        <div className="absolute inset-0 -translate-y-3 translate-x-4"><div className={cn("size-full rounded-2xl bg-[var(--brand-400)]", aparece(p >= 1))} /></div>
+        <div className="relative rounded-2xl bg-white p-4 text-[var(--brand-900)]">
+          <div className="flex items-center justify-between text-xs font-bold">
+            <span className="rounded-md bg-[var(--brand-50)] px-2 py-1 text-[var(--brand-700)]">NFS-e</span>
+            <span className="flex items-center gap-1 text-[#15803d]"><Check className="size-3.5" /> Baixada</span>
+          </div>
+          <div className="mt-4 space-y-2">
+            <span className="block h-2 rounded-full bg-[var(--brand-200)]" />
+            <span className="block h-2 w-5/6 rounded-full bg-[var(--brand-200)]" />
+            <span className="block h-2 w-1/2 rounded-full bg-[var(--brand-200)]" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Exemplo de religar a emissão (empresas fictícias). */
+function ExemploReligar() {
+  const p = usePasso(2);
+  return (
+    <div className="flex h-[250px] flex-col justify-center gap-2 overflow-hidden rounded-2xl bg-superficie-2 p-3" role="img"
+      aria-label="Exemplo: duas empresas que já emitiam são ligadas de novo no emissor.">
+      {["Clínica Modelo", "Padaria Aurora"].map((n) => (
+        <div key={n} className="flex items-center gap-3 rounded-lg bg-superficie px-3 py-2.5 text-[13px] ring-1 ring-borda">
+          <span className={cn("flex size-4 items-center justify-center rounded border", p >= 1 ? "border-primaria bg-primaria text-primaria-texto" : "border-borda-forte")}>{p >= 1 && <Check className="size-3" />}</span>
+          <span className="flex-1 font-medium">{n}</span>
+          <span className={cn("flex items-center gap-1 text-xs font-bold text-autorizada", aparece(p >= 2))}><BadgeCheck className="size-3.5" /> Emite</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Exemplo da busca no ISSNet (dados fictícios). */
 function ExemploIssnet() {
   const p = usePasso(3);
@@ -221,7 +277,7 @@ function ExemploIssnet() {
       aria-label="Exemplo: as notas 129 e 130, que faltavam no Portal Nacional, entram na lista vindas do ISSNet.">
       {linhas.map(([n, nome, issnet]) => (
         <div key={n} className={cn("flex items-center gap-3 rounded-lg bg-superficie px-3 py-2 text-xs ring-1 ring-borda", aparece(!issnet || p >= 2))}>
-          <span className="w-8 shrink-0 font-num font-semibold">{n}</span>
+          <span className="w-8 shrink-0 font-num font-bold">{n}</span>
           <span className="min-w-0 flex-1 truncate">{nome}</span>
           <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px]", issnet ? "bg-destaque-suave font-medium text-destaque" : "text-texto-2")}>{issnet ? "ISSNet DF" : "Portal Nacional"}</span>
         </div>
@@ -256,7 +312,7 @@ function ExemploCapturaLote() {
       aria-label="Exemplo: três empresas marcadas e a captura ligada em todas.">
       {["Mercado São João", "Padaria Aurora", "Oficina Central"].map((n, i) => (
         <div key={n} className="flex items-center gap-3 rounded-lg bg-superficie px-3 py-2.5 text-[13px] ring-1 ring-borda">
-          <span className={cn("flex size-4 items-center justify-center rounded border", p > i ? "border-destaque bg-destaque text-destaque-texto" : "border-borda-forte")}>{p > i && <Check className="size-3" />}</span>
+          <span className={cn("flex size-4 items-center justify-center rounded border", p > i ? "border-destaque bg-primaria text-primaria-texto" : "border-borda-forte")}>{p > i && <Check className="size-3" />}</span>
           <span className="flex-1 font-medium">{n}</span>
           <span className={cn("flex items-center gap-1 text-xs text-autorizada", aparece(p >= 3))}><BadgeCheck className="size-3.5" /> Ligada</span>
         </div>
@@ -270,7 +326,7 @@ function ExemploCrf() {
   return (
     <div className="flex h-[250px] flex-col items-center justify-center gap-3 overflow-hidden rounded-xl bg-superficie-2 p-3" role="img"
       aria-label="Exemplo: CRF de 465,00 reais, 4,65%, com PIS 65,00, COFINS 300,00 e CSLL 100,00 no detalhe.">
-      <dl className={cn("grid grid-cols-[auto_auto_auto] gap-x-4 gap-y-0.5 rounded-lg bg-[#0e1621] px-3 py-2 text-xs text-white dark:bg-[#e7ecf2] dark:text-[#0e1621]", aparece(p >= 2))}>
+      <dl className={cn("grid grid-cols-[auto_auto_auto] gap-x-4 gap-y-0.5 rounded-lg bg-[var(--brand-900)] px-3 py-2 text-xs text-white dark:bg-[var(--brand-50)] dark:text-[var(--brand-900)]", aparece(p >= 2))}>
         {[["PIS", "65,00", "0,65%"], ["COFINS", "300,00", "3,00%"], ["CSLL", "100,00", "1,00%"]].map(([t, v, a]) => (
           <div key={t} className="contents"><dt>{t}</dt><dd className="text-right font-num">{v}</dd><dd className="text-right font-num opacity-75">{a}</dd></div>
         ))}
@@ -292,15 +348,15 @@ function ExemploReforma() {
         <Search className="size-3.5 text-texto-2" aria-hidden /> contabilidade
       </div>
       <div className={cn("rounded-lg bg-superficie p-3 text-xs ring-1 ring-borda", aparece(p >= 1))}>
-        <p className="text-[13px] font-semibold">17.19 · Contabilidade</p>
+        <p className="text-[13px] font-bold">17.19 · Contabilidade</p>
         <p className="mt-0.5 text-texto-2">Código nacional 17.19.01 · NBS 1.1302.21.00 · cIndOp 100301</p>
       </div>
       <div className={cn("rounded-lg bg-superficie p-3 text-xs ring-1 ring-borda", aparece(p >= 2))}>
         <div className="flex items-baseline justify-between"><b className="font-num text-[13px]">200052</b><span className="text-texto-2">CST 200 · redução de 30%</span></div>
         <p className="mt-0.5 text-texto-2">Profissões intelectuais</p>
         <dl className={cn("mt-2 grid grid-cols-2 gap-2 font-num", aparece(p >= 3))}>
-          <div className="rounded-md bg-superficie-2 px-2 py-1.5"><dt className="text-texto-2">2026</dt><dd className="font-semibold">0,7%</dd></div>
-          <div className="rounded-md bg-superficie-2 px-2 py-1.5"><dt className="text-texto-2">2027 (projeção)</dt><dd className="font-semibold">7,91%</dd></div>
+          <div className="rounded-md bg-superficie-2 px-2 py-1.5"><dt className="text-texto-2">2026</dt><dd className="font-bold">0,7%</dd></div>
+          <div className="rounded-md bg-superficie-2 px-2 py-1.5"><dt className="text-texto-2">2027 (projeção)</dt><dd className="font-bold">7,91%</dd></div>
         </dl>
       </div>
     </div>
@@ -379,7 +435,7 @@ function Bloco({ icone, selo, titulo, texto, exemplo, acao }: { icone: ReactNode
     <section className="flex flex-col gap-4 bg-superficie p-5 sm:p-7">
       <div>
         <span className="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-destaque">{icone}{selo}</span>
-        <h3 className="mt-1.5 text-lg font-semibold tracking-tight">{titulo}</h3>
+        <h3 className="mt-1.5 text-xl font-bold leading-7">{titulo}</h3>
         <p className="mt-1 text-sm text-texto-2">{texto}</p>
       </div>
       <div className="flex-1">{exemplo}</div>
@@ -411,7 +467,7 @@ function Balao({ eu, children, visivel }: { eu?: boolean; children: ReactNode; v
   return (
     <div className={cn("flex", eu ? "justify-end" : "justify-start", aparece(visivel))}>
       <div className={cn("max-w-[88%] rounded-2xl px-3 py-2 text-[13px] leading-snug",
-        eu ? "rounded-br-md bg-destaque text-destaque-texto" : "rounded-bl-md bg-superficie text-texto shadow-1 ring-1 ring-borda")}>
+        eu ? "rounded-br-md bg-primaria text-primaria-texto" : "rounded-bl-md bg-superficie text-texto shadow-1 ring-1 ring-borda")}>
         {children}
       </div>
     </div>

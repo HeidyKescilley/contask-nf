@@ -55,11 +55,11 @@ function corpo(f: Filtros) {
 
 function Grupo({ rotulo, children, ajuda }: { rotulo: string; children: ReactNode; ajuda?: ReactNode }) {
   return (
-    <fieldset className="space-y-2 border-b border-borda py-4 first:pt-0 last:border-0 last:pb-0">
-      <legend className="mb-2 text-[13px] font-medium">{rotulo}</legend>
+    <div role="group" aria-label={rotulo} className="space-y-2 border-b border-borda py-4 first:pt-0 last:border-0 last:pb-0">
+      <p className="text-sm font-medium" aria-hidden>{rotulo}</p>
       {children}
       {ajuda && <p className="text-xs text-texto-2">{ajuda}</p>}
-    </fieldset>
+    </div>
   );
 }
 
@@ -130,7 +130,7 @@ export function Exportacoes() {
         </div>
       )}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]">
-        <form onSubmit={(e) => { e.preventDefault(); gerar.mutate(); }} className="rounded-xl border border-borda bg-superficie shadow-1 p-5">
+        <form onSubmit={(e) => { e.preventDefault(); gerar.mutate(); }} className="rounded-2xl border border-borda bg-superficie shadow-1 p-5">
           <Grupo rotulo="Empresas" ajuda={f.escopo === "todas" ? "Um único ZIP com uma pasta por empresa (CNPJ seguido do nome), cada uma com os XMLs e o relatório dela, e um resumo geral na raiz." : undefined}>
             <Opcoes nome="Empresas" valor={f.escopo} aoMudar={(v) => set("escopo", v)}
               opcoes={[{ id: "empresa", rotulo: `Só ${nomeExibicao(empresa)}` }, { id: "todas", rotulo: `Todas as empresas (${ativas} ativas)` }]} />
@@ -185,7 +185,7 @@ export function Exportacoes() {
             ) : (
               <div className={cn("transition-opacity duration-150", desatualizada && "opacity-60")}>
                 <div className="text-sm">
-                  <span className="font-num text-lg font-semibold tabular-nums">{p.total.toLocaleString("pt-BR")}</span> nota{p.total === 1 ? "" : "s"}
+                  <span className="font-num text-lg font-bold tabular-nums">{p.total.toLocaleString("pt-BR")}</span> nota{p.total === 1 ? "" : "s"}
                   {f.tipo === "ambos" && <span className="text-texto-2">: {p.prestadas} prestada{p.prestadas === 1 ? "" : "s"} e {p.tomadas} tomada{p.tomadas === 1 ? "" : "s"}</span>}
                 </div>
                 <div className="mt-1 text-xs text-texto-2">
@@ -221,7 +221,7 @@ export function Exportacoes() {
         </form>
 
         <section aria-labelledby="titulo-historico">
-          <h2 id="titulo-historico" className="mb-2 text-sm font-semibold">Histórico</h2>
+          <h2 id="titulo-historico" className="mb-2 text-sm font-bold">Histórico</h2>
           {historico.isLoading && <Esqueleto className="h-40 w-full" />}
           {historico.isError && <EstadoErro mensagem={(historico.error as Error).message} tentarDeNovo={() => historico.refetch()} />}
           {historico.data?.length === 0 && (
@@ -229,7 +229,7 @@ export function Exportacoes() {
           )}
           <ul className="space-y-2">
             {historico.data?.map((x) => (
-              <li key={x.id} className="rounded-xl border border-borda bg-superficie shadow-1 p-3.5">
+              <li key={x.id} className="rounded-2xl border border-borda bg-superficie shadow-1 p-3.5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="truncate font-num text-[13px]" title={x.arquivo ?? ""}>{x.arquivo}</div>

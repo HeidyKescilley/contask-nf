@@ -163,9 +163,9 @@ export function Leads() {
 
 function Indicador({ rotulo, valor }: { rotulo: string; valor: number }) {
   return (
-    <div className="rounded-xl border border-borda bg-superficie shadow-1 px-4 py-3">
+    <div className="rounded-2xl border border-borda bg-superficie shadow-1 px-4 py-3">
       <div className="text-xs text-texto-2">{rotulo}</div>
-      <div className="font-num text-xl font-semibold tabular-nums">{valor.toLocaleString("pt-BR")}</div>
+      <div className="font-num text-xl font-bold tabular-nums">{valor.toLocaleString("pt-BR")}</div>
     </div>
   );
 }
@@ -182,7 +182,7 @@ function CartaoLead({ l, aoNotas, aoReenviar, podeEnviar }: { l: Lead; aoNotas: 
     ? `${saudacao} Aqui é do Contask NF. Recebemos seu pedido da oferta de Black Friday para ${l.nome}.`
     : `Olá! Aqui é do Contask NF. Vi que você pediu o teste grátis para ${l.nome}.`)}`;
   return (
-    <li className="rounded-xl border border-borda bg-superficie shadow-1 p-4">
+    <li className="rounded-2xl border border-borda bg-superficie shadow-1 p-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">

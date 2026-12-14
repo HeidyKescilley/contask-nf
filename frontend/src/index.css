@@ -1,103 +1,108 @@
 @import "tailwindcss";
-@import "@fontsource-variable/geist";
-@import "@fontsource-variable/geist-mono";
-
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Identidade visual: "livro-caixa claro" (DESIGN.md).
-   Fundo levemente frio, superfícies brancas, trilho lateral em tinta escura e números tabulares.
-   Cor de destaque por tipo de conta: contador (escritório) = azul; empresa (cliente final) = roxo,
-   em html[data-conta="empresa"], que também tinge o trilho. */
+/* DM Sans (licença OFL), arquivos do guia de identidade. Pesos 400 a 700. */
+@font-face {
+  font-family: "DM Sans"; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url("./fontes/DMSans-variavel-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "DM Sans"; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url("./fontes/DMSans-variavel-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Identidade visual V2 (DESIGN.md): índigo em quase tudo, âmbar só em detalhes, DM Sans.
+   A paleta fixa (--brand-*, --accent-*) vem do guia; as telas usam só os nomes por função, abaixo dela. */
 :root {
-  --fundo: #f3f5f8;
+  --brand-900: #1e1b4b;
+  --brand-700: #4338ca;
+  --brand-600: #4f46e5;
+  --brand-400: #818cf8; /* só formas, nunca texto em fundo claro */
+  --brand-200: #c7d2fe; /* só formas */
+  --brand-50: #eef2ff;
+  --accent-700: #b45309; /* âmbar quando precisa ser texto em fundo claro */
+  --accent-500: #f59e0b;
+  --accent-400: #fbbf24;
+  --accent-100: #fef3c7;
+
+  --fundo: #f7f7fc;
   --superficie: #ffffff;
-  --superficie-2: #edf0f4;
-  --borda: #e0e5eb;
-  --borda-forte: #c6cfd9;
-  --texto: #0e1621;
-  --texto-2: #566373;
-  --marca: #1d4ed8;
-  --destaque: #1d4ed8;
-  --destaque-forte: #173fb0;
+  --superficie-2: #f1f2fb;
+  --borda: #e4e4f0;
+  --borda-forte: #c6c7de;
+  --texto: var(--brand-900);
+  --texto-2: #5b5b76;
+  /* destaque: links, seleção e ícones ativos; primária: fundo de botões e marcadores (texto branco) */
+  --destaque: var(--brand-700);
+  --destaque-forte: #3730a3;
   --destaque-texto: #ffffff;
-  --destaque-suave: #e8eefd;
-  /* tipo de conta (selos da administração): azul = contador, roxo = empresa */
-  --conta-contador: #1d4ed8;
-  --conta-contador-suave: #e8eefd;
-  --conta-empresa: #6d28d9;
-  --conta-empresa-suave: #f1ebfd;
-  --autorizada: #157a3c;
-  --autorizada-suave: #e4f3e9;
-  --cancelada: #b42318;
-  --cancelada-suave: #fcebe9;
-  --rejeitada: #a85a06;
-  --rejeitada-suave: #fcf1e1;
-  --foco: #1d4ed8;
-  /* trilho (barra lateral) */
-  --trilho: #0d1a2b;
-  --trilho-2: #15253a;
-  --trilho-borda: rgb(255 255 255 / 0.07);
-  --trilho-texto: #b9c6d6;
+  --destaque-suave: var(--brand-50);
+  --primaria: var(--brand-700);
+  --primaria-forte: #3730a3;
+  --primaria-texto: #ffffff;
+  --oferta: var(--accent-500);
+  --oferta-texto: var(--brand-900);
+  /* tipo de conta (selos da administração) */
+  --conta-contador: var(--brand-700);
+  --conta-contador-suave: var(--brand-50);
+  --conta-empresa: var(--brand-900);
+  --conta-empresa-suave: var(--brand-200);
+  --autorizada: #15803d;
+  --autorizada-suave: #e8f6ed;
+  --cancelada: #b91c1c;
+  --cancelada-suave: #fdecec;
+  --rejeitada: var(--accent-700);
+  --rejeitada-suave: var(--accent-100);
+  --foco: var(--brand-400);
+  --cortina: rgb(30 27 75 / 0.45);
+  /* trilho (barra lateral): índigo profundo */
+  --trilho: var(--brand-900);
+  --trilho-borda: rgb(255 255 255 / 0.1);
+  --trilho-texto: #c9c9e6;
   --trilho-texto-forte: #ffffff;
-  --trilho-destaque: #8db6ff;
-  --sombra-1: 0 1px 2px rgb(14 22 33 / 0.05), 0 1px 1px rgb(14 22 33 / 0.03);
-  --sombra-2: 0 2px 4px -1px rgb(14 22 33 / 0.06), 0 8px 20px -6px rgb(14 22 33 / 0.10);
-  --sombra-3: 0 4px 8px -2px rgb(14 22 33 / 0.08), 0 24px 48px -12px rgb(14 22 33 / 0.24);
+  --trilho-ativo: var(--brand-700);
+  --sombra-1: 0 1px 2px rgb(30 27 75 / 0.05);
+  --sombra-2: 0 1px 2px rgb(30 27 75 / 0.06), 0 8px 24px rgb(30 27 75 / 0.08);
+  --sombra-3: 0 4px 8px -2px rgb(30 27 75 / 0.08), 0 24px 48px -12px rgb(30 27 75 / 0.28);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .dark {
-  --fundo: #0b0e12;
-  --superficie: #13171d;
-  --superficie-2: #1a1f27;
-  --borda: #242a33;
-  --borda-forte: #343c47;
-  --texto: #e7ecf2;
-  --texto-2: #9ba7b5;
-  --destaque: #6aa2ff;
-  --destaque-forte: #8cb7ff;
-  --destaque-texto: #0b0e12;
-  --destaque-suave: #142443;
-  --conta-contador: #6aa2ff;
-  --conta-contador-suave: #142443;
-  --conta-empresa: #b394ff;
-  --conta-empresa-suave: #261c45;
-  --autorizada: #4cd080;
-  --autorizada-suave: #10291b;
-  --cancelada: #ff7b72;
-  --cancelada-suave: #351513;
-  --rejeitada: #f5b648;
-  --rejeitada-suave: #33260c;
-  --foco: #6aa2ff;
-  --trilho: #080a0e;
-  --trilho-2: #11151b;
-  --trilho-borda: rgb(255 255 255 / 0.06);
-  --trilho-texto: #a3afbd;
-  --trilho-destaque: #6aa2ff;
-  --sombra-1: 0 1px 2px rgb(0 0 0 / 0.4);
-  --sombra-2: 0 2px 4px -1px rgb(0 0 0 / 0.4), 0 8px 20px -6px rgb(0 0 0 / 0.5);
+  --fundo: #0f0d29;
+  --superficie: #17153a;
+  --superficie-2: #211f4b;
+  --borda: #2c2a55;
+  --borda-forte: #45427c;
+  --texto: #f4f4fb;
+  --texto-2: #a9aac9;
+  --destaque: #a5b4fc;
+  --destaque-forte: #c7d2fe;
+  --destaque-texto: var(--brand-900);
+  --destaque-suave: #2a2768;
+  --primaria: var(--brand-600);
+  --primaria-forte: #6366f1;
+  --oferta: var(--accent-400);
+  --conta-contador: #a5b4fc;
+  --conta-contador-suave: #2a2768;
+  --conta-empresa: var(--brand-900);
+  --conta-empresa-suave: var(--brand-200);
+  --autorizada: #4ade80;
+  --autorizada-suave: #12332f;
+  --cancelada: #f87171;
+  --cancelada-suave: #3d1a3a;
+  --rejeitada: var(--accent-400);
+  --rejeitada-suave: #3a2c2f;
+  --foco: #a5b4fc;
+  --cortina: rgb(5 4 18 / 0.65);
+  --trilho: #0a081f;
+  --trilho-borda: #211f4b;
+  --trilho-texto: #a9aac9;
+  --trilho-ativo: #2f2b7a;
+  --sombra-1: 0 1px 2px rgb(0 0 0 / 0.35);
+  --sombra-2: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
   --sombra-3: 0 4px 8px -2px rgb(0 0 0 / 0.45), 0 24px 48px -12px rgb(0 0 0 / 0.7);
-}
-
-html[data-conta="empresa"] {
-  --marca: #6d28d9;
-  --destaque: #6d28d9;
-  --destaque-forte: #5b21b6;
-  --destaque-suave: #f1ebfd;
-  --foco: #6d28d9;
-  --trilho: #1a1230;
-  --trilho-2: #251a42;
-  --trilho-destaque: #c4a8ff;
-}
-
-html.dark[data-conta="empresa"] {
-  --destaque: #b394ff;
-  --destaque-forte: #c9b2ff;
-  --destaque-suave: #261c45;
-  --foco: #b394ff;
-  --trilho: #0c0914;
-  --trilho-2: #17112a;
-  --trilho-destaque: #b394ff;
 }
 
 @theme inline {
@@ -123,20 +128,29 @@ html.dark[data-conta="empresa"] {
   --color-rejeitada: var(--rejeitada);
   --color-rejeitada-suave: var(--rejeitada-suave);
   --color-foco: var(--foco);
-  --color-marca: var(--marca);
+  --color-primaria: var(--primaria);
+  --color-primaria-forte: var(--primaria-forte);
+  --color-primaria-texto: var(--primaria-texto);
+  --color-oferta: var(--oferta);
+  --color-oferta-texto: var(--oferta-texto);
+  --color-cortina: var(--cortina);
   --color-trilho: var(--trilho);
-  --color-trilho-2: var(--trilho-2);
   --color-trilho-borda: var(--trilho-borda);
   --color-trilho-texto: var(--trilho-texto);
   --color-trilho-texto-forte: var(--trilho-texto-forte);
-  --color-trilho-destaque: var(--trilho-destaque);
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  /* números de dados (valores, CNPJ, datas): a mesma Geist, com algarismos tabulares */
-  --font-num: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  /* código, chaves de API e caminhos */
-  --font-mono: "Geist Mono Variable", ui-monospace, "Cascadia Mono", monospace;
+  --color-trilho-ativo: var(--trilho-ativo);
+  --font-sans: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* números de dados (valores, CNPJ, datas): a mesma DM Sans (ela não tem algarismos de largura fixa; alinhe à direita) */
+  --font-num: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* só código, chaves de API e caminhos */
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  /* cantos do guia: 6 selos, 10 botões e campos, 16 cards, 24 blocos grandes */
+  --radius-sm: 6px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
   --radius-xl: 10px;
-  --radius-2xl: 14px;
+  --radius-2xl: 16px;
+  --radius-3xl: 24px;
   --shadow-1: var(--sombra-1);
   --shadow-2: var(--sombra-2);
   --shadow-3: var(--sombra-3);
@@ -159,6 +173,7 @@ html.dark[data-conta="empresa"] {
     accent-color: var(--destaque);
   }
   h1, h2, h3 {
+    letter-spacing: -0.015em;
     text-wrap: balance;
   }
   p {
@@ -166,7 +181,6 @@ html.dark[data-conta="empresa"] {
   }
   .font-num {
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.005em;
   }
   :focus-visible {
     outline: 2px solid var(--foco);
@@ -214,20 +228,21 @@ select:not([multiple]) {
   appearance: none;
   cursor: pointer;
   padding-right: 2.25rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238693a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237c7ca0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.625rem center;
   background-size: 16px;
 }
 
-/* Toque: alvos de pelo menos 40px (botões) e 44px (campos) */
+/* Toque: alvos de pelo menos 44px */
 @media (pointer: coarse) {
   .botao {
-    min-height: 40px;
+    min-height: 44px;
   }
+  .botao.size-11,
   .botao.size-9,
   .botao.size-8 {
-    min-width: 40px;
+    min-width: 44px;
   }
   .campo {
     min-height: 44px;

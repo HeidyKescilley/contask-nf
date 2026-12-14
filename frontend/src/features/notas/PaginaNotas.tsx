@@ -95,7 +95,7 @@ export function PaginaNotas({ papel }: { papel: Papel }) {
           </div>
           <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
             <Select value={f.campo_data} onChange={(e) => f.definir({ campo_data: e.target.value === "competencia" ? null : e.target.value })}
-              aria-label="Data usada no período" className="col-span-2 sm:w-[136px]">
+              aria-label="Data usada no período" className="col-span-2 sm:w-[164px]">
               <option value="competencia">Por competência</option>
               <option value="emissao">Por emissão</option>
             </Select>
@@ -298,7 +298,7 @@ function ListaCartoes({ itens, totais, papel, carregando, abrir }: {
                     <div className={cn("truncate font-medium", !n.tomador_nome && papel === "prestada" && "font-normal italic text-texto-2")}>{nome}</div>
                     {doc && <div className="font-num text-xs text-texto-2">{formatarDoc(doc)}</div>}
                   </div>
-                  <div className={cn("font-num shrink-0 text-right text-[15px] font-semibold", cancelada && "text-texto-2 line-through")}>{moeda(n.valor_servico)}</div>
+                  <div className={cn("font-num shrink-0 text-right text-[15px] font-bold", cancelada && "text-texto-2 line-through")}>{moeda(n.valor_servico)}</div>
                 </div>
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                   <span className="font-num text-xs text-texto-2">Nº {n.numero ?? "—"} · {dataHoraXml(n.data_emissao)}</span>
@@ -329,7 +329,7 @@ function ListaCartoes({ itens, totais, papel, carregando, abrir }: {
       <div className="rounded-2xl border border-borda bg-superficie-2/60 px-4 py-3 text-sm">
         <div className="flex items-baseline justify-between gap-3">
           <span className="font-medium">Total do filtro</span>
-          <span className="font-num font-semibold">{moeda(totais.valor_autorizado)}</span>
+          <span className="font-num font-bold">{moeda(totais.valor_autorizado)}</span>
         </div>
         <p className="mt-0.5 text-xs text-texto-2">
           {totais.autorizadas.toLocaleString("pt-BR")} autorizada{totais.autorizadas === 1 ? "" : "s"}, em todas as páginas. Canceladas e rejeitadas não entram na soma.

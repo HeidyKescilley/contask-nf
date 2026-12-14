@@ -74,22 +74,22 @@ def _texto_acesso(nome: str, email: str, senha: str, ate: date | None) -> tuple[
              "No primeiro acesso o sistema pede uma senha nova, só sua.\n\n"
              "Para começar, cadastre o certificado digital A1 (.pfx) e o sistema busca as notas no Ambiente Nacional.\n\n"
              f"Dúvidas? Responda este e-mail ou chame no WhatsApp {WHATSAPP_SUPORTE}.\n\nEquipe Contask NF")
-    html = f"""<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f6f7f7;font-family:Arial,Helvetica,sans-serif;color:#15191a">
+    html = f"""<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f7f7fc;font-family:'DM Sans',Arial,Helvetica,sans-serif;color:#1e1b4b">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:28px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid #e3e6e6;border-radius:14px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid #e4e4f0;border-radius:16px">
 <tr><td style="padding:28px">
-<p style="margin:0 0 4px;font-size:18px;font-weight:bold">Contask <span style="color:#1d4ed8">NF</span></p>
+<img src="https://contasknf.com.br/brand/contasknf-logo-horizontal.png" alt="Contask NF" width="150" height="32" style="display:block;border:0;font-size:18px;font-weight:bold;color:#1e1b4b">
 <h1 style="font-size:22px;margin:18px 0 8px">Olá, {_esc(nome)}!</h1>
-<p style="margin:0 0 18px;color:#5f6a6c;font-size:15px">Seu acesso está pronto. {_esc(prazo)}</p>
-<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:#f6f7f7;border-radius:10px;font-size:15px">
-<tr><td style="padding:14px 16px 4px;color:#5f6a6c">E-mail</td></tr>
+<p style="margin:0 0 18px;color:#5b5b76;font-size:15px">Seu acesso está pronto. {_esc(prazo)}</p>
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:#eef2ff;border-radius:10px;font-size:15px">
+<tr><td style="padding:14px 16px 4px;color:#5b5b76">E-mail</td></tr>
 <tr><td style="padding:0 16px 10px;font-weight:bold">{_esc(email)}</td></tr>
-<tr><td style="padding:4px 16px 4px;color:#5f6a6c">Senha provisória</td></tr>
+<tr><td style="padding:4px 16px 4px;color:#5b5b76">Senha provisória</td></tr>
 <tr><td style="padding:0 16px 14px;font-weight:bold;font-family:Consolas,monospace;font-size:17px">{_esc(senha)}</td></tr>
 </table>
-<p style="margin:22px 0"><a href="{url}" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold">Entrar no Contask NF</a></p>
-<p style="margin:0 0 10px;color:#5f6a6c;font-size:14px">No primeiro acesso o sistema pede uma senha nova, só sua. Para começar, cadastre o certificado digital A1 (.pfx) e o sistema busca as notas no Ambiente Nacional.</p>
-<p style="margin:0;color:#5f6a6c;font-size:14px">Dúvidas? Responda este e-mail ou chame no WhatsApp {WHATSAPP_SUPORTE}.</p>
+<p style="margin:22px 0"><a href="{url}" style="display:inline-block;background:#4338ca;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold">Entrar no Contask NF</a></p>
+<p style="margin:0 0 10px;color:#5b5b76;font-size:14px">No primeiro acesso o sistema pede uma senha nova, só sua. Para começar, cadastre o certificado digital A1 (.pfx) e o sistema busca as notas no Ambiente Nacional.</p>
+<p style="margin:0;color:#5b5b76;font-size:14px">Dúvidas? Responda este e-mail ou chame no WhatsApp {WHATSAPP_SUPORTE}.</p>
 </td></tr></table></td></tr></table></body></html>"""
     return assunto, texto, html
 

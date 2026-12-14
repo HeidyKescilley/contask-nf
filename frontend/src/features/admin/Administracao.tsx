@@ -149,7 +149,7 @@ function Indicador({ rotulo, valor, alerta }: { rotulo: string; valor: ReactNode
   return (
     <div className={cn("rounded-xl border bg-superficie px-4 py-3", alerta ? "border-rejeitada/40" : "border-borda")}>
       <p className="text-xs text-texto-2">{rotulo}</p>
-      <p className={cn("mt-0.5 font-num text-lg font-semibold tabular-nums", alerta && "text-rejeitada")}>{valor}</p>
+      <p className={cn("mt-0.5 font-num text-lg font-bold tabular-nums", alerta && "text-rejeitada")}>{valor}</p>
     </div>
   );
 }

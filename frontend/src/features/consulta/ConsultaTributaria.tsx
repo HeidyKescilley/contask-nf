@@ -135,7 +135,7 @@ function CampoBusca({ texto, setTexto, buscar }: { texto: string; setTexto: (v: 
             <li key={x.item} id={`sugestao-${i}`} role="option" aria-selected={i === ativo}
               onMouseDown={(e) => { e.preventDefault(); escolher(x); }} onMouseEnter={() => setAtivo(i)}
               className={cn("flex cursor-pointer items-baseline gap-3 rounded-lg px-3 py-2 text-sm", i === ativo && "bg-superficie-2")}>
-              <span className="w-16 shrink-0 font-num font-semibold">{x.item}</span>
+              <span className="w-16 shrink-0 font-num font-bold">{x.item}</span>
               <span className="min-w-0">
                 <span className="line-clamp-2">{x.descricao}</span>
                 {x.detalhe && <span className="block truncate text-xs text-texto-2">{x.detalhe}</span>}
@@ -184,9 +184,9 @@ function Reforma({ q }: { q: string }) {
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2">
         {[atual, seguinte].map((a) => (
-          <div key={a.ano} className="rounded-xl border border-borda bg-superficie p-4 shadow-1">
+          <div key={a.ano} className="rounded-2xl border border-borda bg-superficie p-4 shadow-1">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold">Alíquotas de referência em {a.ano}</span>
+              <span className="text-sm font-bold">Alíquotas de referência em {a.ano}</span>
               {a.projecao ? <Selo tom="alerta" icone={CircleDashed}>Projeção</Selo> : <Selo tom="ok" icone={BadgeCheck}>Vigente</Selo>}
             </div>
             <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 font-num text-sm">
@@ -212,11 +212,11 @@ function Reforma({ q }: { q: string }) {
 function CartaoReforma({ it, anos }: { it: ItemTrib; anos: Ano[] }) {
   const porCodigo = Object.fromEntries(it.classificacoes.map((c) => [c.codigo, c]));
   return (
-    <section className="overflow-hidden rounded-xl border border-borda bg-superficie shadow-1">
+    <section className="overflow-hidden rounded-2xl border border-borda bg-superficie shadow-1">
       <header className="border-b border-borda px-4 py-3 sm:px-5">
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <span className="font-num text-base font-semibold">{it.item}</span>
-          <h2 className="text-base font-semibold">{it.descricao}</h2>
+          <span className="font-num text-base font-bold">{it.item}</span>
+          <h2 className="text-base font-bold">{it.descricao}</h2>
         </div>
         {it.grupo && <p className="text-xs text-texto-2">LC 116 · {it.grupo}</p>}
         {it.ctribnac.length > 0 && (
@@ -231,7 +231,7 @@ function CartaoReforma({ it, anos }: { it: ItemTrib; anos: Ano[] }) {
       </header>
 
       <div className="px-4 py-4 sm:px-5">
-        <h3 className="mb-2 text-sm font-semibold">Classificação tributária e alíquotas</h3>
+        <h3 className="mb-2 text-sm font-bold">Classificação tributária e alíquotas</h3>
         <div className="overflow-x-auto rounded-lg border border-borda">
           <table className="w-full min-w-[720px] text-sm">
             <thead className="bg-superficie-2/60 text-left text-xs text-texto-2">
@@ -246,7 +246,7 @@ function CartaoReforma({ it, anos }: { it: ItemTrib; anos: Ano[] }) {
               {it.classificacoes.map((c) => (
                 <tr key={c.codigo} className="border-t border-borda align-top">
                   <td className="px-3 py-2.5">
-                    <div className="font-num font-semibold">{c.codigo}</div>
+                    <div className="font-num font-bold">{c.codigo}</div>
                     <div className="text-xs text-texto-2">{c.descricao}</div>
                     {c.fundamento && (
                       <details className="mt-1 text-xs">
@@ -255,7 +255,7 @@ function CartaoReforma({ it, anos }: { it: ItemTrib; anos: Ano[] }) {
                       </details>
                     )}
                   </td>
-                  <td className="px-3 py-2.5"><span className="font-num font-semibold">{c.cst}</span><div className="text-xs text-texto-2">{c.cst_descricao}</div></td>
+                  <td className="px-3 py-2.5"><span className="font-num font-bold">{c.cst}</span><div className="text-xs text-texto-2">{c.cst_descricao}</div></td>
                   <td className="px-3 py-2.5 font-num">{c.reducao.cbs ? pct(c.reducao.cbs) : "—"}</td>
                   {c.aliquotas.map((a) => (
                     <td key={a.ano} className="px-3 py-2.5 text-right font-num tabular-nums">
@@ -273,7 +273,7 @@ function CartaoReforma({ it, anos }: { it: ItemTrib; anos: Ano[] }) {
         </div>
         {anos.some((a) => a.projecao) && <p className="mt-1.5 text-xs text-texto-2">* Projeção com a CBS de 11,2% (referência do TCU).</p>}
 
-        <h3 className="mb-2 mt-5 text-sm font-semibold">NBS e indicador da operação (cIndOp)</h3>
+        <h3 className="mb-2 mt-5 text-sm font-bold">NBS e indicador da operação (cIndOp)</h3>
         <div className="overflow-x-auto rounded-lg border border-borda">
           <table className="w-full min-w-[720px] text-sm">
             <thead className="bg-superficie-2/60 text-left text-xs text-texto-2">
@@ -288,7 +288,7 @@ function CartaoReforma({ it, anos }: { it: ItemTrib; anos: Ano[] }) {
                 <tr key={`${n.codigo}-${i}`} className={cn("align-top", i === 0 && "border-t border-borda")}>
                   {i === 0 && (
                     <td className="px-3 py-2.5" rowSpan={n.opcoes.length}>
-                      <div className="font-num font-semibold">{n.codigo_formatado}</div>
+                      <div className="font-num font-bold">{n.codigo_formatado}</div>
                       <div className="text-xs text-texto-2">{n.descricao}</div>
                       {n.outras_classificacoes.length > 0 && (
                         <div className="mt-1 text-xs text-texto-2">Também aceita: {n.outras_classificacoes.map((c) => (
@@ -298,12 +298,12 @@ function CartaoReforma({ it, anos }: { it: ItemTrib; anos: Ano[] }) {
                     </td>
                   )}
                   <td className="px-3 py-2.5">
-                    <div className="font-num font-semibold">{o.cindop.codigo}</div>
+                    <div className="font-num font-bold">{o.cindop.codigo}</div>
                     <div className="text-xs text-texto-2">{o.cindop.tipo}{o.cindop.local && <> · incide no {o.cindop.local.toLowerCase()}</>}</div>
                     {o.adquirente_exterior && <div className="text-xs text-texto-2">Adquirente no exterior</div>}
                   </td>
                   <td className="px-3 py-2.5">
-                    <span className="font-num font-semibold">{o.cclasstrib}</span>
+                    <span className="font-num font-bold">{o.cclasstrib}</span>
                     {porCodigo[o.cclasstrib] && <span className="text-xs text-texto-2"> · CST {porCodigo[o.cclasstrib].cst}</span>}
                   </td>
                 </tr>
@@ -342,7 +342,7 @@ function Retencoes({ q, definir, params }: { q: string; definir: (m: Record<stri
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 items-end gap-3 rounded-xl border border-borda bg-superficie p-3 shadow-1 sm:flex sm:flex-wrap sm:p-4">
+      <div className="grid grid-cols-2 items-end gap-3 rounded-2xl border border-borda bg-superficie p-3 shadow-1 sm:flex sm:flex-wrap sm:p-4">
         <Campo rotulo="Valor do serviço (R$)" className="sm:w-48">
           {(p) => <Input {...p} value={v} inputMode="decimal" placeholder="Opcional" onChange={(e) => setV(e.target.value.replace(/[^\d.,]/g, ""))} />}
         </Campo>
@@ -364,10 +364,10 @@ function Retencoes({ q, definir, params }: { q: string; definir: (m: Record<stri
       {q.length >= 2 && r.data?.itens.map((it) => {
         const av = ano === "atual" ? it.ano_atual : it.ano_seguinte;
         return (
-          <section key={it.item} className="overflow-hidden rounded-xl border border-borda bg-superficie shadow-1">
+          <section key={it.item} className="overflow-hidden rounded-2xl border border-borda bg-superficie shadow-1">
             <header className="flex flex-wrap items-baseline gap-x-2 border-b border-borda px-4 py-3 sm:px-5">
-              <span className="font-num text-base font-semibold">{it.item}</span>
-              <h2 className="text-base font-semibold">{it.descricao}</h2>
+              <span className="font-num text-base font-bold">{it.item}</span>
+              <h2 className="text-base font-bold">{it.descricao}</h2>
             </header>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[680px] text-sm">
@@ -383,7 +383,7 @@ function Retencoes({ q, definir, params }: { q: string; definir: (m: Record<stri
                 <tbody>
                   {av.linhas.map((l) => (
                     <tr key={l.tributo} className="border-t border-borda align-top">
-                      <td className="px-4 py-2.5 font-semibold">{l.tributo}</td>
+                      <td className="px-4 py-2.5 font-bold">{l.tributo}</td>
                       <td className="px-3 py-2.5">
                         {l.situacao === "sim" && <Selo tom="ok" icone={BadgeCheck}>Retém</Selo>}
                         {l.situacao === "depende" && <Selo tom="alerta" icone={Scale}>Depende</Selo>}

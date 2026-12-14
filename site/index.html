@@ -49,217 +49,11 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="color-scheme" content="light">
-<link rel="icon" href="icone.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --fundo: #f6f7f7; --superficie: #ffffff; --superficie-2: #eef0f0; --borda: #e3e6e6; --borda-forte: #cdd3d3;
-    --texto: #15191a; --texto-2: #5f6a6c; --destaque: #1d4ed8; --destaque-forte: #1e40af; --destaque-texto: #ffffff;
-    --destaque-suave: #e8eefc; --ok: #166534; --ok-suave: #e6f4ea; --erro: #b91c1c; --erro-suave: #fbe9e9;
-    --alerta: #b45309; --alerta-suave: #fbf0e1; --sombra: 0 24px 60px -30px rgb(14 40 48 / 0.35);
-  }
-  *, *::before, *::after { box-sizing: border-box; }
-  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
-  body {
-    margin: 0; background: var(--fundo); color: var(--texto);
-    font: 16px/1.6 "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-    -webkit-font-smoothing: antialiased; overflow-x: hidden;
-  }
-  a { color: inherit; }
-  [hidden] { display: none !important; }
-  img, svg { display: block; max-width: 100%; }
-  :focus-visible { outline: 2px solid var(--destaque); outline-offset: 3px; border-radius: 6px; }
-  .mono { font-family: "Geist Mono", ui-monospace, monospace; font-feature-settings: "tnum" 1; }
-  .container { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 20px; }
-  .pular { position: absolute; left: -9999px; }
-  .pular:focus { left: 16px; top: 12px; z-index: 100; background: var(--superficie); padding: 8px 12px; border-radius: 8px; }
-
-  /* Topo */
-  header.topo { position: sticky; top: 0; z-index: 50; background: color-mix(in srgb, var(--fundo) 88%, transparent);
-    backdrop-filter: blur(10px); border-bottom: 1px solid var(--borda); }
-  .topo .container { display: flex; align-items: center; gap: 24px; height: 64px; }
-  .marca { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 17px; text-decoration: none; letter-spacing: -0.01em; }
-  .marca span { color: var(--destaque); }
-  .acoes-topo { display: flex; gap: 10px; align-items: center; }
-  .marca div { white-space: nowrap; }
-  .marca svg { width: 28px; height: 28px; }
-  nav.links { display: flex; gap: 22px; margin-left: auto; font-size: 14px; }
-  nav.links a { text-decoration: none; color: var(--texto-2); }
-  nav.links a:hover { color: var(--texto); }
-
-  .botao { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 20px;
-    border-radius: 12px; font-weight: 500; font-size: 15px; text-decoration: none; border: 1px solid transparent;
-    transition: background .15s, border-color .15s, transform .15s; white-space: nowrap; cursor: pointer; }
-  .botao svg { width: 18px; height: 18px; flex-shrink: 0; }
-  .botao.primario { background: var(--destaque); color: var(--destaque-texto); }
-  .botao.primario:hover { background: var(--destaque-forte); }
-  .botao.secundario { background: var(--superficie); border-color: var(--borda-forte); }
-  .botao.secundario:hover { background: var(--superficie-2); }
-  .botao.pequeno { height: 38px; padding: 0 14px; font-size: 14px; border-radius: 10px; }
-  @media (max-width: 360px) { .acoes-topo { gap: 6px; } .botao.pequeno { padding: 0 10px; font-size: 13px; } .marca { font-size: 15px; gap: 7px; } .marca svg { width: 24px; height: 24px; } }
-
-  /* Hero */
-  .hero { padding: 72px 0 40px; }
-  .hero .container { display: grid; grid-template-columns: 1.02fr 1fr; gap: 56px; align-items: center; }
-  .selo { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--destaque);
-    background: var(--destaque-suave); padding: 5px 12px; border-radius: 999px; }
-  h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.08; letter-spacing: -0.03em; margin: 18px 0 18px; font-weight: 650; text-wrap: balance; }
-  h1 em { font-style: normal; color: var(--destaque); }
-  .hero p.lead { font-size: 18px; color: var(--texto-2); margin: 0 0 28px; max-width: 34em; text-wrap: pretty; }
-  .acoes { display: flex; flex-wrap: wrap; gap: 12px; }
-  .garantias { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 22px; font-size: 14px; color: var(--texto-2); list-style: none; padding: 0; }
-  .garantias li { display: flex; align-items: center; gap: 7px; }
-  .garantias svg { width: 16px; height: 16px; color: var(--ok); }
-
-  /* Ilustração do sistema (fictícia) */
-  .tela { background: var(--superficie); border: 1px solid var(--borda); border-radius: 18px; box-shadow: var(--sombra); overflow: hidden; }
-  .tela-barra { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--borda); font-size: 13px; color: var(--texto-2); }
-  .tela-barra i { width: 9px; height: 9px; border-radius: 50%; background: var(--borda-forte); }
-  .tela-barra b { margin-left: 8px; font-weight: 500; color: var(--texto); }
-  .tela-corpo { padding: 16px; display: grid; gap: 12px; }
-  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .card-mini { background: var(--fundo); border-radius: 12px; padding: 12px; }
-  .card-mini small { display: block; font-size: 11.5px; color: var(--texto-2); }
-  .card-mini strong { font-size: 19px; font-weight: 600; letter-spacing: -0.02em; }
-  .lista { border: 1px solid var(--borda); border-radius: 12px; overflow: hidden; }
-  .linha { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 10px 12px; font-size: 13px; border-bottom: 1px solid var(--borda); }
-  .linha:last-child { border-bottom: 0; }
-  .linha .nome { min-width: 0; }
-  .linha .nome b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .linha .nome small { color: var(--texto-2); font-size: 11.5px; }
-  .tag { font-size: 11.5px; font-weight: 500; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
-  .tag.ok { color: var(--ok); background: var(--ok-suave); }
-  .tag.erro { color: var(--erro); background: var(--erro-suave); }
-  .tag.busca { color: var(--destaque); background: var(--destaque-suave); }
-  .tela-rodape { font-size: 11.5px; color: var(--texto-2); text-align: center; }
-
-  /* Seções */
-  section.bloco { padding: 80px 0; }
-  section.bloco.alt { background: var(--superficie); border-top: 1px solid var(--borda); border-bottom: 1px solid var(--borda); }
-  .titulo-secao { max-width: 680px; margin-bottom: 44px; }
-  .titulo-secao .sobre { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--destaque); }
-  h2 { font-size: clamp(27px, 3.4vw, 36px); line-height: 1.15; letter-spacing: -0.025em; margin: 10px 0 12px; font-weight: 650; text-wrap: balance; }
-  .titulo-secao p { color: var(--texto-2); margin: 0; font-size: 17px; }
-  h3 { font-size: 17px; margin: 0 0 6px; font-weight: 600; letter-spacing: -0.01em; }
-
-  .comparacao { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-  .coluna { border-radius: 16px; padding: 26px; border: 1px solid var(--borda); background: var(--fundo); }
-  .coluna.depois { border-color: color-mix(in srgb, var(--destaque) 35%, var(--borda)); background: var(--destaque-suave); }
-  .coluna h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
-  .coluna ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 11px; }
-  .coluna li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; font-size: 15px; }
-  .coluna li svg { width: 18px; height: 18px; margin-top: 3px; }
-  .antes li svg { color: var(--erro); }
-  .depois li svg { color: var(--destaque); }
-
-  .passos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; counter-reset: passo; }
-  .passo { background: var(--superficie); border: 1px solid var(--borda); border-radius: 16px; padding: 24px; }
-  .alt .passo { background: var(--fundo); }
-  .passo .num { display: inline-flex; width: 34px; height: 34px; align-items: center; justify-content: center; border-radius: 10px;
-    background: var(--destaque); color: var(--destaque-texto); font-weight: 600; margin-bottom: 16px; }
-  .passo p { margin: 0; color: var(--texto-2); font-size: 15px; }
-
-  .recursos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-  .recurso { padding: 22px; border-radius: 16px; border: 1px solid var(--borda); background: var(--superficie); }
-  .recurso .icone { width: 40px; height: 40px; border-radius: 11px; background: var(--destaque-suave); color: var(--destaque);
-    display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
-  .recurso .icone svg { width: 20px; height: 20px; }
-  .alt .recurso { background: var(--fundo); }
-  .recurso p { margin: 0; color: var(--texto-2); font-size: 15px; }
-
-  .emissor { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; margin-bottom: 36px; }
-  .lista-check { list-style: none; padding: 0; margin: 22px 0 0; display: grid; gap: 11px; }
-  .lista-check li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; font-size: 15px; }
-  .lista-check li svg { width: 18px; height: 18px; color: var(--destaque); margin-top: 3px; }
-  .campo-mock { display: grid; gap: 2px; background: var(--fundo); border-radius: 10px; padding: 9px 12px; font-size: 13px; }
-  .campo-mock small { color: var(--texto-2); font-size: 11.5px; }
-  .campo-mock b { font-weight: 500; }
-  .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .alt .item-seg { background: var(--fundo); }
-  .seguranca { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 48px; align-items: start; }
-  .itens-seg { display: grid; gap: 14px; }
-  .item-seg { display: grid; grid-template-columns: 40px 1fr; gap: 14px; padding: 18px; border-radius: 14px; background: var(--superficie); border: 1px solid var(--borda); }
-  .item-seg .icone { width: 40px; height: 40px; border-radius: 11px; background: var(--ok-suave); color: var(--ok); display: flex; align-items: center; justify-content: center; }
-  .item-seg .icone svg { width: 20px; height: 20px; }
-  .item-seg p { margin: 0; color: var(--texto-2); font-size: 15px; }
-
-  .preco-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; }
-  .plano { background: var(--superficie); border: 2px solid var(--destaque); border-radius: 22px; padding: 32px; box-shadow: var(--sombra); }
-  .plano .nome { font-weight: 600; color: var(--destaque); font-size: 15px; }
-  .valor { display: flex; align-items: baseline; gap: 6px; margin: 8px 0 4px; }
-  .valor strong { font-size: 52px; letter-spacing: -0.04em; line-height: 1; font-weight: 650; }
-  .valor span { color: var(--texto-2); }
-  .plano .obs { color: var(--texto-2); font-size: 14px; margin: 0 0 22px; }
-  .plano ul { list-style: none; padding: 0; margin: 0 0 26px; display: grid; gap: 11px; }
-  .plano li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; font-size: 15px; }
-  .plano li svg { width: 18px; height: 18px; color: var(--ok); margin-top: 3px; }
-  .plano .botao { width: 100%; }
-  /* Planos: abas Contador/BPO e Empresa, três cartões em cada */
-  .planos-abas { display: flex; width: max-content; max-width: 100%; margin: 0 auto 28px; padding: 4px; gap: 4px; border-radius: 999px;
-    background: var(--superficie-2); border: 1px solid var(--borda); }
-  .planos-abas button { font: inherit; font-size: 15px; font-weight: 500; border: 0; border-radius: 999px; padding: 9px 20px; cursor: pointer;
-    background: transparent; color: var(--texto-2); }
-  .planos-abas button[aria-selected="true"] { background: var(--superficie); color: var(--texto); box-shadow: 0 1px 3px rgb(14 40 48 / 0.14); }
-  .planos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
-  .planos[hidden] { display: none; }
-  .planos .plano { display: flex; flex-direction: column; border: 1px solid var(--borda); box-shadow: none; padding: 28px; }
-  .planos .plano.destaque { border: 2px solid var(--destaque); box-shadow: var(--sombra); }
-  .planos .plano .nome { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--texto); font-size: 17px; }
-  .plano-selo { font-size: 12px; font-weight: 600; color: var(--destaque); background: var(--destaque-suave); padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
-  .planos .valor strong { font-size: 44px; }
-  .planos .plano ul { flex: 1; margin: 18px 0 24px; }
-  .planos .plano li { font-size: 14.5px; }
-  .planos .plano li.sem { color: var(--texto-2); }
-  .planos .plano li.sem svg { color: var(--borda-forte); }
-  .planos-nota { text-align: center; color: var(--texto-2); font-size: 15px; margin: 24px 0 0; }
-  .planos-nota a { color: var(--destaque); }
-  @media (max-width: 900px) { .planos { grid-template-columns: 1fr; max-width: 440px; margin: 0 auto; } }
-  .conta { font-size: 15px; color: var(--texto-2); }
-  .conta p { margin: 0 0 14px; }
-  .conta .destaque-num { color: var(--texto); font-weight: 600; }
-
-  .faq { display: grid; gap: 10px; }
-  details { background: var(--superficie); border: 1px solid var(--borda); border-radius: 14px; padding: 0 20px; }
-  .alt details { background: var(--fundo); }
-  summary { cursor: pointer; list-style: none; padding: 18px 0; font-weight: 500; display: flex; justify-content: space-between; gap: 16px; }
-  summary::-webkit-details-marker { display: none; }
-  summary::after { content: "+"; color: var(--texto-2); font-size: 22px; line-height: 1; transition: transform .2s; }
-  details[open] summary::after { transform: rotate(45deg); }
-  details p { margin: 0 0 18px; color: var(--texto-2); font-size: 15px; }
-
-  .final { text-align: center; padding: 88px 0; }
-  .final h2 { max-width: 640px; margin: 0 auto 12px; }
-  .final p { color: var(--texto-2); margin: 0 auto 28px; max-width: 520px; font-size: 17px; }
-  .final .acoes { justify-content: center; }
-
-  footer { border-top: 1px solid var(--borda); padding: 32px 0; font-size: 14px; color: var(--texto-2); }
-  footer .container { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; justify-content: space-between; }
-  footer nav { display: flex; gap: 20px; flex-wrap: wrap; }
-  footer a { text-decoration: none; }
-  footer a:hover { color: var(--texto); }
-
-  @media (max-width: 900px) {
-    .hero .container, .seguranca, .preco-grade, .emissor { grid-template-columns: 1fr; gap: 40px; }
-    .recursos { grid-template-columns: 1fr 1fr; }
-    .passos { grid-template-columns: 1fr; }
-    nav.links { display: none; }
-    .acoes-topo { margin-left: auto; }
-    .hero { padding-top: 48px; }
-    section.bloco { padding: 60px 0; }
-  }
-  @media (max-width: 640px) {
-    .comparacao, .recursos { grid-template-columns: 1fr; }
-    .cards { grid-template-columns: 1fr 1fr; }
-    .cards .card-mini:last-child { display: none; }
-    .acoes .botao { flex: 1 1 100%; }
-    .linha { grid-template-columns: 1fr auto; }
-    .linha .mono { display: none; }
-    .topo .botao span.longo { display: none; }
-  }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
-</style>
+<link rel="icon" href="/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/brand/contasknf-icone-app-180.png">
+<meta name="theme-color" content="#1E1B4B">
+<link rel="preload" href="/fontes/DMSans-variavel-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/estilo.css?v=2">
 </head>
 <body>
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
@@ -289,10 +83,7 @@
 
 <header class="topo">
   <div class="container">
-    <a class="marca" href="#" aria-label="Contask NF, início">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1D4ED8"/><path d="M10 8h8l5 5v11a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M12 17l3 3 5-6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <div>Contask <span>NF</span></div>
-    </a>
+    <a class="marca" href="/" aria-label="Contask NF, início"><img src="/brand/contasknf-logo-horizontal.svg" alt="Contask NF" width="160" height="34"></a>
     <nav class="links" aria-label="Seções">
       <a href="#como-funciona">Como funciona</a>
       <a href="#recursos">Recursos</a>
@@ -303,8 +94,8 @@
       <a href="/emissor/">Para empresas</a>
     </nav>
     <div class="acoes-topo">
-      <a class="botao secundario pequeno" href="https://app.contasknf.com.br/entrar">Entrar</a>
-      <a class="botao primario pequeno" href="/30-dias-gratis/#teste">30 dias grátis</a>
+      <a class="botao secundario" href="https://app.contasknf.com.br/entrar">Entrar</a>
+      <a class="botao oferta" href="/30-dias-gratis/#teste">30 dias grátis</a>
     </div>
   </div>
 </header>
@@ -313,14 +104,14 @@
   <section class="hero">
     <div class="container">
       <div>
-        <span class="selo"><svg width="14" height="14" aria-hidden="true"><use href="#i-zap"/></svg> NFS-e do Padrão Nacional</span>
+        <span class="selo"><svg width="14" height="14" aria-hidden="true"><use href="#i-zap"/></svg> Para escritórios de contabilidade</span>
         <h1>As NFS-e de todos os seus clientes, <em>baixadas sozinhas.</em></h1>
         <p class="lead">O Contask NF busca no Ambiente Nacional as notas prestadas e tomadas de cada empresa do escritório, usando a procuração eletrônica. Sem entrar no portal empresa por empresa e sem baixar XML um a um. E ainda emite as notas, inclusive as que se repetem todo mês.</p>
         <div class="acoes">
-          <a class="botao primario" href="/30-dias-gratis/#teste">
+          <a class="botao primario grande" href="/30-dias-gratis/#teste">
             Testar 30 dias grátis <svg aria-hidden="true"><use href="#i-seta"/></svg>
           </a>
-          <a class="botao secundario" href="#como-funciona">Ver como funciona</a>
+          <a class="botao secundario grande" href="#como-funciona">Ver como funciona</a>
         </div>
         <ul class="garantias">
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> 30 dias grátis, tudo liberado</li>
@@ -330,7 +121,7 @@
         </ul>
       </div>
 
-      <figure class="tela" aria-label="Ilustração da tela do Contask NF com empresas fictícias" style="margin:0">
+      <div class="folhas"><figure class="tela" aria-label="Ilustração da tela do Contask NF com empresas fictícias" style="margin:0">
         <div class="tela-barra"><i></i><i></i><i></i><b>Dashboard · outubro/2026</b></div>
         <div class="tela-corpo">
           <div class="cards">
@@ -346,7 +137,7 @@
           </div>
           <figcaption class="tela-rodape">Ilustração com empresas fictícias</figcaption>
         </div>
-      </figure>
+      </figure></div>
     </div>
   </section>
 
@@ -354,7 +145,7 @@
     <div class="container">
       <div class="titulo-secao">
         <span class="sobre">O problema</span>
-        <h2 id="t-dor">Baixar nota de serviço não deveria atrasar o fechamento</h2>
+        <h2 id="t-dor">Chega de entrar no Portal Nacional empresa por empresa.</h2>
         <p>Com a NFS-e no padrão nacional, as notas dos seus clientes estão todas num lugar só. Buscá-las à mão, empresa por empresa, é que continua lento.</p>
       </div>
       <div class="comparacao">
@@ -415,7 +206,7 @@
         <p>Nasceu dentro de um escritório contábil e hoje mantém mais de 120 empresas em dia.</p>
       </div>
       <div class="recursos">
-        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-refresh"/></svg></div><h3>Busca automática</h3><p>Pela procuração eletrônica ou pelo certificado da própria empresa. Mostra quais clientes ainda não deram procuração.</p></div>
+        <div class="recurso principal"><div class="icone"><svg aria-hidden="true"><use href="#i-refresh"/></svg></div><h3>Busca automática</h3><p>Pela procuração eletrônica ou pelo certificado da própria empresa. Mostra quais clientes ainda não deram procuração.</p></div>
         <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-badge"/></svg></div><h3>Status confiável</h3><p>Cancelamento, substituição, rejeição pelo tomador e bloqueio vêm dos eventos do ADN, não de adivinhação.</p></div>
         <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-file"/></svg></div><h3>DANFSe em PDF</h3><p>Gerado a partir do XML no modelo oficial, com marca d'água quando a nota está cancelada.</p></div>
         <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-zip"/></svg></div><h3>Exportação por período</h3><p>ZIP com os XMLs de uma empresa ou de todas, cada uma na pasta "CNPJ e nome", com filtros por status e papel.</p></div>
@@ -472,7 +263,7 @@
     </div>
   </section>
 
-  <section class="bloco alt" id="seguranca" aria-labelledby="t-seg">
+  <section class="bloco suave" id="seguranca" aria-labelledby="t-seg">
     <div class="container seguranca">
       <div class="titulo-secao" style="margin-bottom:0">
         <span class="sobre">Segurança</span>
@@ -631,7 +422,7 @@
     </div>
   </section>
 
-  <section class="final bloco" id="contato" aria-labelledby="t-final" style="border-bottom:0">
+  <section class="final bloco" id="contato" aria-labelledby="t-final">
     <div class="container">
       <h2 id="t-final">Teste com as empresas do seu escritório</h2>
       <p>Em poucos minutos você vê notas reais dos seus clientes, baixadas sem abrir o portal. São 30 dias grátis, com tudo liberado.</p>
@@ -650,7 +441,7 @@
 
 <footer>
   <div class="container">
-    <div>© <span id="ano">2026</span> Contask NF</div>
+    <div><img class="logo-rodape" src="/brand/contasknf-logo-horizontal-dark.svg" alt="Contask NF" width="160" height="34">© <span id="ano">2026</span> Contask NF</div>
     <nav aria-label="Rodapé">
       <a href="#como-funciona">Como funciona</a>
       <a href="#emissor">Emissor</a>
@@ -700,6 +491,6 @@
     else a.hidden = true;
   });
 </script>
-<script src="/medicao.js" defer></script>
+<script src="/medicao.js?v=2" defer></script>
 </body>
 </html>

@@ -45,7 +45,7 @@ function Conta() {
   const u = data?.usuario;
   if (!u) return <Esqueleto className="h-24 max-w-xl" />;
   return (
-    <section className="max-w-xl space-y-3 rounded-xl border border-borda bg-superficie shadow-1 p-5 text-sm">
+    <section className="max-w-xl space-y-3 rounded-2xl border border-borda bg-superficie shadow-1 p-5 text-sm">
       <p><span className="text-texto-2">Nome:</span> {u.nome}</p>
       <p><span className="text-texto-2">E-mail:</span> {u.email}</p>
       <Button asChild><Link to="/trocar-senha"><KeyRound /> Trocar senha</Link></Button>
@@ -74,7 +74,7 @@ function AbaAssistente() {
   const d = q.data!;
   return (
     <div className="max-w-3xl space-y-5">
-      <section className="rounded-xl border border-borda bg-superficie shadow-1 p-5">
+      <section className="rounded-2xl border border-borda bg-superficie shadow-1 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-medium">Chat do assistente</h2>
@@ -91,7 +91,7 @@ function AbaAssistente() {
         </div>
       </section>
 
-      <section className="rounded-xl border border-borda bg-superficie shadow-1 p-5">
+      <section className="rounded-2xl border border-borda bg-superficie shadow-1 p-5">
         <h2 className="text-sm font-medium">Conexão MCP</h2>
         <p className="mt-0.5 text-sm text-texto-2">
           Ligue o Contask NF ao seu próprio assistente (Claude, ChatGPT e outros que aceitam MCP). Ele passa a ver as empresas da sua

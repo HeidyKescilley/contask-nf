@@ -18,9 +18,9 @@ const normal = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLower
 
 function Contador({ icone: I, rotulo, total, mes, detalhe }: { icone: typeof Database; rotulo: string; total: number; mes: number; detalhe: string }) {
   return (
-    <div className="rounded-xl border border-borda bg-superficie shadow-1 p-5">
+    <div className="rounded-2xl border border-borda bg-superficie shadow-1 p-5">
       <p className="flex items-center gap-2 text-sm text-texto-2"><I className="size-4" aria-hidden />{rotulo}</p>
-      <p className="mt-2 font-num text-3xl font-semibold tabular-nums">{n(total)}</p>
+      <p className="mt-2 font-num text-3xl font-bold tabular-nums">{n(total)}</p>
       <p className="mt-1 text-sm text-texto-2"><span className="font-num tabular-nums text-texto">{n(mes)}</span> neste mês</p>
       <p className="mt-2 text-xs text-texto-2">{detalhe}</p>
     </div>
@@ -59,7 +59,7 @@ export function Volume() {
               detalhe={`NFS-e de produção (inclui as canceladas depois). Homologação, à parte: ${n(q.data.totais.homologacao)}.`} />
           </div>
 
-          <div className="rounded-xl border border-borda bg-superficie shadow-1">
+          <div className="rounded-2xl border border-borda bg-superficie shadow-1">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-borda p-4">
               <div>
                 <h2 className="text-sm font-medium">Por escritório</h2>

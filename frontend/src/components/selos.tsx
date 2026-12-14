@@ -19,7 +19,7 @@ const TONS: Record<Tom, string> = {
 /** Sempre ícone + texto: nunca só cor. */
 export function Selo({ tom, icone: Icone, children, className }: { tom: Tom; icone: LucideIcon; children: React.ReactNode; className?: string }) {
   return (
-    <span className={cn("inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-medium", TONS[tom], className)}>
+    <span className={cn("inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-bold", TONS[tom], className)}>
       <Icone className="size-3.5 shrink-0" aria-hidden />
       {children}
     </span>

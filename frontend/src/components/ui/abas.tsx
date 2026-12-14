@@ -14,11 +14,11 @@ export function AbasNav({ rotulo, itens, className }: {
         {itens.map((a) => (
           <NavLink key={a.chave} to={a.para} end aria-current={a.ativa ? "page" : undefined}
             className={cn(
-              "relative flex h-10 shrink-0 items-center whitespace-nowrap rounded-t-lg px-3 text-sm transition-colors duration-150",
+              "relative flex h-11 shrink-0 items-center whitespace-nowrap rounded-t-lg px-3 text-sm transition-colors duration-150",
               "after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:transition-colors after:duration-150",
               a.ativa
-                ? "font-medium text-texto after:bg-destaque"
-                : "text-texto-2 after:bg-transparent hover:text-texto hover:after:bg-borda-forte",
+                ? "font-bold text-destaque after:bg-destaque"
+                : "font-medium text-texto-2 after:bg-transparent hover:text-texto hover:after:bg-borda-forte",
             )}>
             {a.rotulo}
           </NavLink>
@@ -45,7 +45,7 @@ export function AbasBotoes<T extends string>({ rotulo, itens, valor, aoTrocar, c
             className={cn(
               "relative flex h-10 shrink-0 items-center whitespace-nowrap px-3 text-sm transition-colors duration-150",
               "after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full",
-              ativa ? "font-medium text-texto after:bg-destaque" : "text-texto-2 hover:text-texto",
+              ativa ? "font-bold text-destaque after:bg-destaque" : "font-medium text-texto-2 hover:text-texto",
             )}>
             {a.rotulo}
           </button>
@@ -66,19 +66,19 @@ export function Segmentado<T extends string>({ rotulo, itens, valor, aoTrocar, c
 }) {
   return (
     <div role="group" aria-label={rotulo}
-      className={cn("sem-barra inline-flex max-w-full gap-0.5 overflow-x-auto rounded-xl border border-borda bg-superficie-2/70 p-0.5 max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-20px),transparent)] max-sm:pr-4", className)}>
+      className={cn("sem-barra inline-flex max-w-full gap-0.5 overflow-x-auto rounded-xl border border-borda bg-superficie p-1 max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-20px),transparent)] max-sm:pr-4", className)}>
       {itens.map((s) => {
         const ativo = valor === s.id;
         return (
           <button key={s.id} type="button" onClick={() => aoTrocar(s.id)} aria-pressed={ativo}
             className={cn(
-              "botao flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[9px] px-2.5 text-[13px]",
-              pequeno ? "h-7" : "h-8",
-              ativo ? "bg-superficie font-medium text-texto shadow-1 ring-1 ring-borda" : "text-texto-2 hover:text-texto",
+              "botao flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-[13px] font-medium",
+              pequeno ? "h-7" : "h-[34px]",
+              ativo ? "bg-primaria text-primaria-texto" : "text-texto-2 hover:bg-superficie-2 hover:text-texto",
             )}>
             {s.rotulo}
             {s.contagem !== undefined && (
-              <span className={cn("font-num rounded-md px-1 text-[11px]", ativo ? "bg-destaque-suave text-destaque" : "bg-superficie-2 text-texto-2")}>
+              <span className={cn("font-num rounded-md px-1 text-[11px]", ativo ? "bg-white/20 text-white" : "bg-superficie-2 text-texto-2")}>
                 {s.contagem.toLocaleString("pt-BR")}
               </span>
             )}

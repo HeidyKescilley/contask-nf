@@ -153,7 +153,7 @@ export function ResumoIssnet({ aoNavegar }: { aoNavegar: () => void }) {
     <section>
       <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-texto-2">ISSNet do Distrito Federal · em teste</h3>
       <div className="rounded-xl border border-borda bg-superficie p-3.5 text-sm">
-        <p><strong className="font-num font-semibold">{notas(d.notas_novas)}</strong> {d.notas_novas === 1 ? "trazida" : "trazidas"} direto do ISSNet desde 10/2026, sem esperar o Portal Nacional.</p>
+        <p><strong className="font-num font-bold">{notas(d.notas_novas)}</strong> {d.notas_novas === 1 ? "trazida" : "trazidas"} direto do ISSNet desde 10/2026, sem esperar o Portal Nacional.</p>
         <p className="mt-1 text-xs text-texto-2">
           {d.em_dia} em dia
           {d.buscando > 0 && ` · ${d.buscando} buscando`}

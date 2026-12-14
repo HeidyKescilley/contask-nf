@@ -159,7 +159,7 @@ function PainelCaptura({ empresaId, captura, carregando, erro, tentarDeNovo }: {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-[15px] font-semibold">Captura pela SEFAZ</h2>
+            <h2 className="text-[15px] font-bold">Captura pela SEFAZ</h2>
             <Selo tom={tom} icone={icone} className={captura.situacao === "buscando" && captura.ligada ? "[&_svg]:animate-spin" : undefined}>{texto}</Selo>
           </div>
           {captura.ligada ? (
@@ -302,7 +302,7 @@ function Cartoes({ itens, carregando }: { itens: NotaEntrada[]; carregando: bool
                 <div className="truncate font-medium">{n.emitente_nome ?? "—"}</div>
                 {n.emitente_doc && <div className="font-num text-xs text-texto-2">{formatarDoc(n.emitente_doc)}</div>}
               </div>
-              <div className={cn("shrink-0 text-right font-num text-[15px] font-semibold", n.situacao !== "autorizada" && "text-texto-2 line-through")}>{moeda(n.valor_total)}</div>
+              <div className={cn("shrink-0 text-right font-num text-[15px] font-bold", n.situacao !== "autorizada" && "text-texto-2 line-through")}>{moeda(n.valor_total)}</div>
             </div>
             <div className="mt-2 font-num text-xs text-texto-2">Nº {n.numero ?? "—"} · {dataHoraXml(n.data_emissao)}</div>
             <div className="mt-2 flex flex-wrap gap-1.5"><SeloSituacao n={n} /><SeloXml n={n} /></div>

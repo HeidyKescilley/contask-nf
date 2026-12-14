@@ -15,11 +15,12 @@ from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import BaseDocTemplate, Flowable, Frame, PageTemplate, Paragraph, Table, TableStyle
 
+# Paleta da identidade V2 (frontend/DESIGN.md)
 COR = {k: colors.HexColor(v) for k, v in {
-    "marca": "#1d4ed8", "escuro": "#0d1a2b", "claro": "#b9c6d6", "texto": "#0e1621", "texto2": "#566373",
-    "borda": "#e0e5eb", "zebra": "#f7f9fb", "fundo": "#f3f5f8", "ok": "#157a3c", "ok_suave": "#e4f3e9",
-    "erro": "#b42318", "erro_suave": "#fcebe9", "alerta": "#a85a06", "alerta_suave": "#fcf1e1",
-    "marca_suave": "#e8eefd", "neutro": "#566373", "neutro_suave": "#edf0f4",
+    "marca": "#4338ca", "escuro": "#1e1b4b", "claro": "#c7d2fe", "texto": "#1e1b4b", "texto2": "#5b5b76",
+    "borda": "#e4e4f0", "zebra": "#fafafd", "fundo": "#f1f2fb", "ok": "#15803d", "ok_suave": "#e8f6ed",
+    "erro": "#b91c1c", "erro_suave": "#fdecec", "alerta": "#b45309", "alerta_suave": "#fef3c7",
+    "marca_suave": "#eef2ff", "neutro": "#5b5b76", "neutro_suave": "#f1f2fb", "lavanda": "#818cf8",
 }.items()}
 BRASILIA = timezone(timedelta(hours=-3))  # o servidor roda em UTC
 PAGINA = landscape(A4)
@@ -66,7 +67,7 @@ def p(texto, est: ParagraphStyle = CELULA) -> Paragraph:
 
 
 def duas_linhas(principal: str | None, apoio: str | None) -> Paragraph:
-    baixo = f'<br/><font size="6.6" color="#566373">{escape(apoio)}</font>' if apoio else ""
+    baixo = f'<br/><font size="6.6" color="#5b5b76">{escape(apoio)}</font>' if apoio else ""
     return Paragraph(escape(principal or "—") + baixo, CELULA)
 
 
@@ -90,7 +91,7 @@ class Cartoes(Flowable):
             c.setFillColor(colors.white)
             c.setStrokeColor(COR["borda"])
             c.setLineWidth(0.7)
-            c.roundRect(x, y, w, self.altura, 5, stroke=1, fill=1)
+            c.roundRect(x, y, w, self.altura, 8, stroke=1, fill=1)
             c.setFillColor(COR[cor])
             c.circle(x + 4 * mm, y + self.altura - 4.5 * mm, 1 * mm, stroke=0, fill=1)
             c.setFillColor(COR["texto2"])
@@ -121,7 +122,7 @@ class Selo(Flowable):
     def draw(self):
         c = self.canv
         c.setFillColor(COR[f"{self.cor}_suave"])
-        c.roundRect(0, 0, self.w, 3.9 * mm, 1.9 * mm, stroke=0, fill=1)
+        c.roundRect(0, 0, self.w, 3.9 * mm, 1 * mm, stroke=0, fill=1)
         c.setFillColor(COR[self.cor])
         c.setFont("Helvetica-Bold", 6.6)
         c.drawString(1.7 * mm, 1.25 * mm, self.texto)
@@ -193,28 +194,19 @@ class _CanvasNumerado(Canvas):
         super().save()
 
 
-def _marca(c, x: float, y: float, lado: float) -> None:
-    """Ícone do Contask (o desenho de frontend/public/icone.svg, em grade de 32)."""
+def _marca(c, x: float, y: float, altura: float) -> None:
+    """Símbolo oficial na versão para fundo escuro (folhas de frontend/public/brand/contasknf-logo-horizontal-dark.svg)."""
     c.saveState()
     c.translate(x, y)
-    c.scale(lado / 32, lado / 32)
-    c.setFillColor(COR["marca"])
-    c.roundRect(0, 0, 32, 32, 8, stroke=0, fill=1)
-    c.setStrokeColor(colors.white)
-    c.setLineWidth(2)
-    c.setLineJoin(1)
+    c.scale(altura / 40, altura / 40)  # grade do arquivo: 36 x 40, com o y para baixo
+    for dx, dy, cor in ((10, 10, COR["marca"]), (5, 5, COR["lavanda"]), (0, 0, colors.white)):
+        c.setFillColor(cor)
+        c.roundRect(dx, dy, 26, 30, 4, stroke=0, fill=1)
+    c.setStrokeColor(COR["marca"])
+    c.setLineWidth(3)
     c.setLineCap(1)
-    folha = c.beginPath()
-    folha.moveTo(10, 24)
-    for ponto in ((18, 24), (23, 19), (23, 8), (21, 6), (10, 6), (8, 8), (8, 22)):
-        folha.lineTo(*ponto)
-    folha.close()
-    c.drawPath(folha, stroke=1, fill=0)
-    certo = c.beginPath()
-    certo.moveTo(12, 15)
-    certo.lineTo(15, 12)
-    certo.lineTo(20, 18)
-    c.drawPath(certo, stroke=1, fill=0)
+    for y_linha, fim in ((20, 20), (14, 20), (8, 14)):
+        c.line(6, y_linha, fim, y_linha)
     c.restoreState()
 
 

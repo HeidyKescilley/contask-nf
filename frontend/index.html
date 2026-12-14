@@ -4,7 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <link rel="icon" type="image/svg+xml" href="/icone.svg" />
+    <link rel="icon" type="image/svg+xml" href="/brand/contasknf-simbolo.svg" />
+    <link rel="apple-touch-icon" href="/brand/contasknf-icone-app-180.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#1E1B4B" />
     <title>Contask NF</title>
     <script>
       // Aplica o tema antes da primeira pintura (sem piscar).
@@ -16,11 +19,6 @@
         el.classList.toggle("dark", escuro);
         el.style.colorScheme = escuro ? "dark" : "light";
         el.dataset.tema = pref;
-        // Cor da conta (azul: contador; roxo: empresa) antes da primeira pintura
-        var conta = "contador";
-        try { conta = new URLSearchParams(location.search).get("perfil") === "empresa" ? "empresa" : (localStorage.getItem("contask-conta") || "contador"); } catch (e) {}
-        el.dataset.conta = conta;
-        if (conta === "empresa") document.querySelector('link[rel="icon"]').href = "/icone-empresa.svg";
       })();
     </script>
   </head>

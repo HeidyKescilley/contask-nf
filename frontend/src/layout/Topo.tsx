@@ -35,7 +35,7 @@ function IndicadorBuscas() {
 
 export function Topo() {
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-borda bg-superficie/85 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-md sm:gap-2 md:gap-2.5 md:px-5">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-1 border-b border-borda bg-superficie px-3 pt-[env(safe-area-inset-top)] sm:gap-2 md:gap-2.5 md:px-5">
       {/* data-privado: nomes de empresa e de usuário nunca viram rótulo de clique no monitoramento */}
       <div data-privado className="min-w-0 flex-1 md:flex-none"><SeletorEmpresa /></div>
       <div className="hidden flex-1 md:block" />

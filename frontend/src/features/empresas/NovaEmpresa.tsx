@@ -32,7 +32,7 @@ export function OpcaoCertificado({ ativo, onClick, icone: Icone, titulo, childre
         ativo ? "border-destaque bg-destaque-suave/50 ring-1 ring-destaque" : "border-borda hover:border-borda-forte",
       )}
     >
-      <span className={cn("mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg", ativo ? "bg-destaque text-destaque-texto" : "bg-superficie-2 text-texto-2")}>
+      <span className={cn("mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg", ativo ? "bg-primaria text-primaria-texto" : "bg-superficie-2 text-texto-2")}>
         <Icone className="size-4" aria-hidden />
       </span>
       <span className="flex-1">

@@ -114,9 +114,9 @@ const duracao = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min $
 function Kpi({ rotulo, valor, detalhe, meta }: { rotulo: string; valor: string; detalhe?: ReactNode; meta?: { alvo: number; atual: number | null; suf?: string } }) {
   const bateu = meta && meta.atual !== null && meta.atual >= meta.alvo;
   return (
-    <div className="rounded-xl border border-borda bg-superficie shadow-1 p-4">
+    <div className="rounded-2xl border border-borda bg-superficie shadow-1 p-4">
       <p className="text-xs text-texto-2">{rotulo}</p>
-      <p className="mt-1 font-num text-2xl font-semibold tabular-nums">{valor}</p>
+      <p className="mt-1 font-num text-2xl font-bold tabular-nums">{valor}</p>
       {meta && (
         <div className="mt-1.5">
           {meta.atual === null ? <span className="text-xs text-texto-2">Meta: {meta.alvo}{meta.suf ?? "%"} (sem dados ainda)</span>
@@ -210,7 +210,7 @@ export function Monitoramento() {
             <option value={365}>Últimos 12 meses</option>
           </Select>
         } />
-      <nav className="mb-5 flex gap-1 overflow-x-auto border-b border-borda [scrollbar-width:thin]" aria-label="Seções do monitoramento">
+      <nav className="mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-borda [scrollbar-width:thin]" aria-label="Seções do monitoramento">
         {ABAS.map(({ id, rotulo, icone: I }) => (
           <button key={id} onClick={() => setAba(id)} aria-current={aba === id ? "page" : undefined}
             className={cn("-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors",
@@ -594,7 +594,7 @@ function MapaDeCalor({ cliques, fundo }: { cliques: { x: number; y: number; w: n
     c.width = larguraBase; c.height = altura;
     const ctx = c.getContext("2d")!;
     ctx.clearRect(0, 0, c.width, c.height);
-    const cor = getComputedStyle(document.documentElement).getPropertyValue("--destaque").trim() || "#1d4ed8";
+    const cor = getComputedStyle(document.documentElement).getPropertyValue("--destaque").trim() || "#4338ca";
     const critico = getComputedStyle(document.documentElement).getPropertyValue("--cancelada").trim() || "#b91c1c";
     for (const k of doGrupo) {
       const x = k.x * larguraBase, y = k.y;

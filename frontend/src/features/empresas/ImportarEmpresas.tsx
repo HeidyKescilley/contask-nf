@@ -149,7 +149,7 @@ function TabelaLinhas({ linhas, mostrarLinha }: {
   mostrarLinha?: boolean;
 }) {
   return (
-    <div className="max-h-[55vh] overflow-auto rounded-xl border border-borda bg-superficie shadow-1">
+    <div className="max-h-[55vh] overflow-auto rounded-2xl border border-borda bg-superficie shadow-1">
       <table className="w-full text-sm">
         <thead className="sticky top-0 border-b border-borda bg-superficie-2/50 text-left text-xs text-texto-2">
           <tr>

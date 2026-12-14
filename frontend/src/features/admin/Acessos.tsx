@@ -79,8 +79,8 @@ export function Acessos() {
 /** Planos, teste grátis e WhatsApp: o que chama atenção no site. */
 function Cliques({ linhas }: { linhas: Resumo["cliques"] }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-borda bg-superficie shadow-1">
-      <h2 className="border-b border-borda px-4 py-3 text-sm font-semibold">Cliques no site</h2>
+    <section className="overflow-hidden rounded-2xl border border-borda bg-superficie shadow-1">
+      <h2 className="border-b border-borda px-4 py-3 text-sm font-bold">Cliques no site</h2>
       {linhas.length === 0 ? <p className="px-4 py-6 text-sm text-texto-2">Nenhum clique no período. A contagem começou em 12/12/2026.</p> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -105,9 +105,9 @@ function Cliques({ linhas }: { linhas: Resumo["cliques"] }) {
 
 function Indicador({ rotulo, valor, detalhe }: { rotulo: string; valor: string; detalhe: string }) {
   return (
-    <div className="rounded-xl border border-borda bg-superficie shadow-1 px-4 py-3">
+    <div className="rounded-2xl border border-borda bg-superficie shadow-1 px-4 py-3">
       <div className="text-xs text-texto-2">{rotulo}</div>
-      <div className="font-num text-2xl font-semibold tabular-nums">{valor}</div>
+      <div className="font-num text-2xl font-bold tabular-nums">{valor}</div>
       <div className="text-xs text-texto-2">{detalhe}</div>
     </div>
   );
@@ -119,9 +119,9 @@ function GraficoDias({ dias, periodo }: { dias: Resumo["por_dia"]; periodo: stri
   const passo = Math.ceil(dias.length / 8);
   const atual = foco !== null ? dias[foco] : null;
   return (
-    <section className="rounded-xl border border-borda bg-superficie shadow-1 p-4">
+    <section className="rounded-2xl border border-borda bg-superficie shadow-1 p-4">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold">Pessoas por dia</h2>
+        <h2 className="text-sm font-bold">Pessoas por dia</h2>
         <span className="text-xs text-texto-2" aria-live="polite">
           {atual ? `${dataBR(atual.dia)}: ${n(atual.pessoas)} pessoas · ${n(atual.visitas)} páginas · ${n(atual.leads)} leads` : periodo}
         </span>
@@ -157,8 +157,8 @@ function Tabela({ titulo, colunaNome, linhas, rodape }: {
   linhas: (Linha & { chave: string; nome: string })[];
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-borda bg-superficie shadow-1">
-      <h2 className="border-b border-borda px-4 py-3 text-sm font-semibold">{titulo}</h2>
+    <section className="overflow-hidden rounded-2xl border border-borda bg-superficie shadow-1">
+      <h2 className="border-b border-borda px-4 py-3 text-sm font-bold">{titulo}</h2>
       {linhas.length === 0 ? <p className="px-4 py-6 text-sm text-texto-2">Nada no período.</p> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

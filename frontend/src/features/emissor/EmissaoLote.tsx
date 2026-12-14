@@ -74,10 +74,10 @@ export function EmissaoLote() {
 
 function Passo({ n, titulo, children, acao }: { n: number; titulo: string; children: ReactNode; acao?: ReactNode }) {
   return (
-    <section className="rounded-xl border border-borda bg-superficie p-5 shadow-1">
+    <section className="rounded-2xl border border-borda bg-superficie p-5 shadow-1">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2.5 text-[15px] font-semibold">
-          <span className="flex size-6 items-center justify-center rounded-full bg-destaque-suave text-xs font-semibold text-destaque">{n}</span>
+        <h2 className="flex items-center gap-2.5 text-[15px] font-bold">
+          <span className="flex size-6 items-center justify-center rounded-full bg-destaque-suave text-xs font-bold text-destaque">{n}</span>
           {titulo}
         </h2>
         {acao}
@@ -328,7 +328,7 @@ function Numero({ rotulo, valor, detalhe }: { rotulo: string; valor: string; det
   return (
     <div className="rounded-xl border border-borda p-3.5">
       <p className="text-xs text-texto-2">{rotulo}</p>
-      <p className="mt-1 font-num text-lg font-semibold">{valor}</p>
+      <p className="mt-1 font-num text-lg font-bold">{valor}</p>
       <p className="mt-0.5 text-xs text-texto-2">{detalhe}</p>
     </div>
   );

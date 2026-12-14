@@ -9,6 +9,7 @@ import { Aviso } from "@/components/ui/campos";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { MenuTema } from "@/layout/MenuTema";
 import { api } from "@/lib/api";
+import { Marca } from "@/layout/BarraLateral";
 import { cn } from "@/lib/utils";
 
 export interface VersaoTermos {
@@ -52,8 +53,8 @@ export function Markdown({ texto }: { texto: string }) {
     if (h) {
       const nivel = h[1].length;
       blocos.push(nivel <= 2
-        ? <h3 key={i} className="mt-6 text-base font-semibold first:mt-0">{emLinha(h[2])}</h3>
-        : <h4 key={i} className="mt-4 text-sm font-semibold">{emLinha(h[2])}</h4>);
+        ? <h3 key={i} className="mt-6 text-base font-bold first:mt-0">{emLinha(h[2])}</h3>
+        : <h4 key={i} className="mt-4 text-sm font-bold">{emLinha(h[2])}</h4>);
       i++; continue;
     }
     if (/^\s*([-*]|\d+\.)\s+/.test(l)) {
@@ -123,7 +124,7 @@ export function AceiteTermos() {
   return (
     <div className="flex min-h-dvh flex-col bg-fundo">
       <div className="flex items-center justify-between p-4">
-        <span className="text-lg font-semibold tracking-tight">Contask <span className="text-destaque">NF</span></span>
+        <Marca sobre="pagina" />
         <MenuTema />
       </div>
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-10">
@@ -131,7 +132,7 @@ export function AceiteTermos() {
           <span className="inline-flex items-center gap-1.5 rounded-full bg-destaque-suave px-2.5 py-1 text-xs font-medium text-destaque">
             <FileText className="size-3.5" aria-hidden /> {v.data ? `Versão ${v.data.numero}, de ${dataBr(v.data.publicado_em)}` : "Termos de Uso"}
           </span>
-          <h1 className="mt-3 text-xl font-semibold tracking-[-0.015em]">{v.data?.titulo ?? "Termos de Uso e Contrato"}</h1>
+          <h1 className="mt-3 text-xl font-bold tracking-[-0.015em]">{v.data?.titulo ?? "Termos de Uso e Contrato"}</h1>
           <p className="mt-1 text-sm text-texto-2">Para continuar usando o Contask NF, leia e aceite os Termos de Uso e o Contrato.</p>
 
           <div className="mt-5">
@@ -203,7 +204,7 @@ export function PaginaTermos() {
   return (
     <div className="min-h-dvh bg-fundo">
       <div className="mx-auto flex max-w-3xl items-center justify-between p-4">
-        <Link to="/entrar" className="text-lg font-semibold tracking-tight">Contask <span className="text-destaque">NF</span></Link>
+        <Link to="/entrar"><Marca sobre="pagina" /></Link>
         <MenuTema />
       </div>
       <main className="mx-auto max-w-3xl px-4 pb-12">
@@ -212,13 +213,13 @@ export function PaginaTermos() {
           {v.isError && <EstadoErro mensagem={(v.error as Error).message} tentarDeNovo={() => v.refetch()} />}
           {v.isSuccess && !v.data && (
             <>
-              <h1 className="text-xl font-semibold">Termos de Uso</h1>
+              <h1 className="text-xl font-bold">Termos de Uso</h1>
               <p className="mt-2 text-sm text-texto-2">Os Termos de Uso estão sendo atualizados. Fale com o suporte do Contask NF para recebê-los.</p>
             </>
           )}
           {v.data && (
             <>
-              <h1 className="text-xl font-semibold tracking-[-0.015em]">{v.data.titulo}</h1>
+              <h1 className="text-xl font-bold tracking-[-0.015em]">{v.data.titulo}</h1>
               <p className="mt-1 text-sm text-texto-2">Versão {v.data.numero}, em vigor desde {dataBr(v.data.publicado_em)}.</p>
               <div className="mt-5"><TextoTermos versao={v.data} altura="max-h-none" /></div>
             </>

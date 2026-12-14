@@ -107,7 +107,7 @@ function EstruturaInterna() {
       <div className="flex min-w-0 flex-1 flex-col">
         <Topo />
         {/* Telas grandes: mais largura útil; celular: margens menores e espaço para a barra de baixo */}
-        <main className="respiro-barra-inferior mx-auto w-full min-w-0 max-w-[1280px] flex-1 px-4 pt-4 sm:px-6 sm:pt-6 min-[1800px]:max-w-[1600px] min-[2400px]:max-w-[1920px]">
+        <main className="respiro-barra-inferior mx-auto w-full min-w-0 max-w-[1280px] flex-1 px-4 pt-4 sm:px-6 sm:pt-8 min-[1800px]:max-w-[1600px] min-[2400px]:max-w-[1920px]">
           <AvisoUso />
           <Outlet />
         </main>

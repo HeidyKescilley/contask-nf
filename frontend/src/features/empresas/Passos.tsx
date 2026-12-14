@@ -12,8 +12,8 @@ export function Passos({ passos, atual }: { passos: string[]; atual: number }) {
           <li key={p} className="flex items-center gap-3" aria-current={ativo ? "step" : undefined}>
             <span
               className={cn(
-                "flex size-7 items-center justify-center rounded-full border text-xs font-semibold tabular-nums",
-                feito && "border-destaque bg-destaque text-destaque-texto",
+                "flex size-7 items-center justify-center rounded-full border text-xs font-bold tabular-nums",
+                feito && "border-destaque bg-primaria text-primaria-texto",
                 ativo && "border-destaque text-destaque",
                 !feito && !ativo && "border-borda-forte text-texto-2",
               )}
@@ -31,8 +31,8 @@ export function Passos({ passos, atual }: { passos: string[]; atual: number }) {
 
 export function Painel({ titulo, descricao, children }: { titulo?: string; descricao?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-xl border border-borda bg-superficie shadow-1 p-5">
-      {titulo && <h2 className="text-[15px] font-semibold">{titulo}</h2>}
+    <section className="rounded-2xl border border-borda bg-superficie shadow-1 p-5">
+      {titulo && <h2 className="text-[15px] font-bold">{titulo}</h2>}
       {descricao && <p className="mt-1 text-sm text-texto-2">{descricao}</p>}
       <div className={titulo || descricao ? "mt-4" : undefined}>{children}</div>
     </section>

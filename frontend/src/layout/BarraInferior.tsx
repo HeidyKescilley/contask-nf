@@ -27,7 +27,7 @@ export function BarraInferior({ abrirMenu }: { abrirMenu: () => void }) {
   const algumAtivo = atalhos.some((a) => pathname === a.rota || pathname.startsWith(`${a.rota}/`));
   return (
     <nav aria-label="Atalhos"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-borda bg-superficie/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-borda bg-superficie pb-[env(safe-area-inset-bottom)] md:hidden">
       <div className="flex h-16 items-stretch px-1">
         {atalhos.map(({ rota, rotulo, icone: Icone }) => {
           const ativa = pathname === rota || pathname.startsWith(`${rota}/`);

@@ -56,7 +56,7 @@ export function PesquisaNoApp() {
                 {Array.from({ length: 11 }, (_, i) => (
                   <button key={i} type="button" onClick={() => setNps(i)} aria-pressed={nps === i} aria-label={`Nota ${i}`}
                     className={cn("h-9 rounded-lg border font-num text-sm tabular-nums transition-colors", nps === i
-                      ? "border-destaque bg-destaque text-destaque-texto" : "border-borda hover:bg-superficie-2")}>{i}</button>
+                      ? "border-destaque bg-primaria text-primaria-texto" : "border-borda hover:bg-superficie-2")}>{i}</button>
                 ))}
               </div>
               <div className="mt-1 flex justify-between text-xs text-texto-2"><span>Nada provável</span><span>Muito provável</span></div>

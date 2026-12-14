@@ -296,10 +296,10 @@ function Recolhivel({ titulo, resumo, forcar, children, className }: {
 
 function Secao({ n, titulo, children, acao, id }: { n: number; titulo: string; children: ReactNode; acao?: ReactNode; id?: SecaoId }) {
   return (
-    <section id={id ? `emissao-${id}` : undefined} className="scroll-mt-20 rounded-xl border border-borda bg-superficie shadow-1 p-5">
+    <section id={id ? `emissao-${id}` : undefined} className="scroll-mt-20 rounded-2xl border border-borda bg-superficie shadow-1 p-5">
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2.5 text-[15px] font-semibold">
-          <span className="flex size-6 items-center justify-center rounded-full bg-destaque-suave text-xs font-semibold text-destaque">{n}</span>
+        <h2 className="flex items-center gap-2.5 text-[15px] font-bold">
+          <span className="flex size-6 items-center justify-center rounded-full bg-destaque-suave text-xs font-bold text-destaque">{n}</span>
           {titulo}
         </h2>
         {acao}
@@ -554,7 +554,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
           <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-autorizada-suave text-autorizada">
             <CheckCircle2 className="size-6" aria-hidden />
           </div>
-          <h2 className="text-lg font-semibold">NFS-e nº {resultado.numero_nfse} autorizada{resultado.homologacao && " (homologação)"}</h2>
+          <h2 className="text-lg font-bold">NFS-e nº {resultado.numero_nfse} autorizada{resultado.homologacao && " (homologação)"}</h2>
           {resultado.subst_chave && (
             <p className="mt-1 text-sm text-texto-2">
               Substitui a NFS-e{resultado.substitui?.numero_nfse ? ` nº ${resultado.substitui.numero_nfse}` : ""}, que a Sefin cancelou por substituição.
@@ -650,7 +650,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
           </Aviso>
         )}
 
-        <section id="emissao-prestador" aria-label="Prestador" className="scroll-mt-20 rounded-xl border border-borda bg-superficie px-5 py-3.5 shadow-1">
+        <section id="emissao-prestador" aria-label="Prestador" className="scroll-mt-20 rounded-2xl border border-borda bg-superficie px-5 py-3.5 shadow-1">
           <div className="flex items-center gap-3">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-superficie-2 text-texto-2"><Building2 className="size-4" aria-hidden /></span>
             <div className="min-w-0 flex-1">
@@ -727,13 +727,13 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
             Nota sem tomador
           </label>}>
           {!f.semTomador && (
-            <div className="mb-3 inline-flex gap-0.5 rounded-xl border border-borda bg-superficie-2/70 p-0.5" role="radiogroup" aria-label="Onde está o tomador">
+            <div className="mb-3 inline-flex gap-0.5 rounded-xl border border-borda bg-superficie p-1" role="radiogroup" aria-label="Onde está o tomador">
               {([[false, "No Brasil"], [true, "No exterior"]] as const).map(([v, rot]) => (
                 <button key={rot} type="button" role="radio" aria-checked={f.exterior === v}
                   onClick={() => setF((a) => ({ ...a, exterior: v, issRetido: v ? false : a.issRetido,
                     comex: v && !a.comex.valorMoeda ? comexVazio(empresa.canal === "issnet_df") : a.comex,
                     tomador: v ? { ...a.tomador, pais: a.tomador.pais && a.tomador.pais !== "BR" ? a.tomador.pais : "" } : { ...a.tomador, pais: null } }))}
-                  className={f.exterior === v ? "botao h-8 rounded-[9px] px-3 text-[13px] bg-superficie font-medium text-texto shadow-1 ring-1 ring-borda" : "botao h-8 rounded-[9px] px-3 text-[13px] text-texto-2 hover:text-texto disabled:opacity-50"}>
+                  className={f.exterior === v ? "botao h-9 rounded-md px-3 text-[13px] bg-primaria font-medium text-primaria-texto" : "botao h-9 rounded-md px-3 text-[13px] font-medium text-texto-2 hover:text-texto disabled:opacity-50"}>
                   {rot}
                 </button>
               ))}
@@ -1201,7 +1201,7 @@ function Linha({ rotulo, valor, forte }: { rotulo: string; valor: ReactNode; for
   return (
     <div className="flex justify-between gap-3">
       <dt className="text-texto-2">{rotulo}</dt>
-      <dd className={cn("text-right font-num tabular-nums", forte && "font-semibold text-texto")}>{valor}</dd>
+      <dd className={cn("text-right font-num tabular-nums", forte && "font-bold text-texto")}>{valor}</dd>
     </div>
   );
 }

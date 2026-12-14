@@ -53,7 +53,7 @@ function Detalhe({ e }: { e: EmpresaEmissora }) {
     <div className="max-w-4xl space-y-5">
       <div>
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-xl font-semibold tracking-tight">{nomeExibicao(e)}</h1>
+          <h1 className="text-xl font-bold tracking-tight">{nomeExibicao(e)}</h1>
           <SeloSituacaoEmissor e={e} />
         </div>
         <div className="mt-1 flex items-center gap-3 text-sm text-texto-2">
@@ -361,7 +361,7 @@ function ListaServicos({ empresaId, canal, exigeIbsCbs, ultima }: {
     <Painel>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-[15px] font-semibold">Serviços</h2>
+          <h2 className="text-[15px] font-bold">Serviços</h2>
           <p className="mt-1 text-sm text-texto-2">Descrição e códigos de cada serviço que a empresa presta.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
@@ -438,7 +438,7 @@ function PainelRps({ e }: { e: EmpresaEmissora }) {
     <Painel>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-1.5 text-[15px] font-semibold"><Hash className="size-4" aria-hidden /> RPS do ISSNet</h2>
+          <h2 className="flex items-center gap-1.5 text-[15px] font-bold"><Hash className="size-4" aria-hidden /> RPS do ISSNet</h2>
           <p className="mt-1 text-sm text-texto-2">Números liberados pelo ISSNet do DF para esta empresa. Cada nota usa o menor número livre.</p>
         </div>
         <Button variante="secundario" disabled={ler.isPending || e.pendencias.length > 0} onClick={() => ler.mutate()}>

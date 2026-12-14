@@ -52,7 +52,7 @@ export function AssistenteIA() {
             <Provedores cfg={q.data} />
             <Configuracao cfg={q.data} />
             <UsoAssistente />
-            <section className="rounded-xl border border-borda bg-superficie shadow-1 p-5">
+            <section className="rounded-2xl border border-borda bg-superficie shadow-1 p-5">
               <h2 className="text-sm font-medium">Instrução do sistema <span className="font-normal text-texto-2">(versão {q.data.instrucao.versao}, só leitura)</span></h2>
               <p className="mt-1 text-xs text-texto-2">Fica no código e muda com teste. Mantém a IA só na emissão de notas, sem orientação tributária.</p>
               <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-superficie-2 p-3 text-xs">{q.data.instrucao.texto}</pre>
@@ -65,7 +65,7 @@ export function AssistenteIA() {
 
 function Provedores({ cfg }: { cfg: Config }) {
   return (
-    <section className="rounded-xl border border-borda bg-superficie shadow-1">
+    <section className="rounded-2xl border border-borda bg-superficie shadow-1">
       <div className="border-b border-borda p-4">
         <h2 className="text-sm font-medium">Provedores</h2>
         <p className="mt-0.5 text-xs text-texto-2">Testar conexão lista os modelos da chave (não gasta tokens).</p>
@@ -180,7 +180,7 @@ function Configuracao({ cfg }: { cfg: Config }) {
   }, [escs.data, busca, f.escritorios]);
   const modelosComPreco = [...new Set([f.modelo, f.modelo_reserva, ...Object.keys(f.precos)].filter(Boolean) as string[])];
   return (
-    <section className="rounded-xl border border-borda bg-superficie shadow-1 p-5">
+    <section className="rounded-2xl border border-borda bg-superficie shadow-1 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-medium">Assistente</h2>
@@ -275,7 +275,7 @@ function UsoAssistente() {
   const [dias, setDias] = useState(30);
   const q = useQuery({ queryKey: ["admin", "assistente", "uso", dias], queryFn: () => api<Uso>(`/api/admin/assistente/uso?dias=${dias}`) });
   return (
-    <section className="rounded-xl border border-borda bg-superficie shadow-1">
+    <section className="rounded-2xl border border-borda bg-superficie shadow-1">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-borda p-4">
         <h2 className="text-sm font-medium">Uso</h2>
         <Select value={dias} onChange={(e) => setDias(Number(e.target.value))} aria-label="Período do uso" className="w-40">
@@ -290,7 +290,7 @@ function UsoAssistente() {
               {[["Mensagens", n(q.data.totais.mensagens)], ["Tokens", n(q.data.totais.tokens)], ["Custo estimado", usd(q.data.totais.custo)],
                 ["Notas emitidas", n(q.data.totais.notas)], ["Falhas do provedor", n(q.data.totais.erros)]].map(([r, v]) => (
                 <div key={r} className="rounded-lg bg-superficie-2/60 p-3">
-                  <p className="text-xs text-texto-2">{r}</p><p className="mt-1 font-num text-lg font-semibold tabular-nums">{v}</p>
+                  <p className="text-xs text-texto-2">{r}</p><p className="mt-1 font-num text-lg font-bold tabular-nums">{v}</p>
                 </div>
               ))}
             </div>

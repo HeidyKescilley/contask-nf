@@ -52,7 +52,7 @@ export function Dashboard() {
 
   const navegacao = (
     <div className="flex items-center gap-2">
-      <div className="flex flex-1 items-center rounded-xl border border-borda bg-superficie p-0.5 shadow-1 sm:flex-none">
+      <div className="flex flex-1 items-center rounded-2xl border border-borda bg-superficie p-0.5 shadow-1 sm:flex-none">
         <Button tamanho="icone" variante="fantasma" className="size-8 rounded-[9px]" onClick={() => irPara(deslocarMes(mes, -1))} aria-label="Mês anterior"><ChevronLeft /></Button>
         <div className="min-w-36 flex-1 text-center text-sm font-medium" aria-live="polite">{nomeMes(mes)}</div>
         <Button tamanho="icone" variante="fantasma" className="size-8 rounded-[9px]" onClick={() => irPara(deslocarMes(mes, 1))} aria-label="Próximo mês"><ChevronRight /></Button>
@@ -81,7 +81,7 @@ export function Dashboard() {
                 <FileText className="size-5" aria-hidden />
               </div>
               <div className="min-w-0 flex-1">
-                <h2 className="text-[15px] font-semibold tracking-tight">Nenhuma nota com competência em {nomeMes(mes).toLowerCase()}</h2>
+                <h2 className="text-[15px] font-bold tracking-tight">Nenhuma nota com competência em {nomeMes(mes).toLowerCase()}</h2>
                 <p className="mt-0.5 text-sm text-texto-2">
                   {d.ultimo_mes_com_notas ? `O mês mais recente com notas é ${nomeMes(d.ultimo_mes_com_notas).toLowerCase()}.`
                     : empresa.busca.situacao === "em_dia" ? "Nenhuma nota encontrada para esta empresa." : "A busca ainda não trouxe notas desta empresa."}
@@ -114,7 +114,7 @@ export function Dashboard() {
           </div>
 
           <section aria-labelledby="titulo-especiais">
-            <h2 id="titulo-especiais" className="mb-2.5 text-sm font-semibold text-texto">Status especiais</h2>
+            <h2 id="titulo-especiais" className="mb-2.5 text-sm font-bold text-texto">Status especiais</h2>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <CardEspecial titulo="Canceladas" icone={XCircle} tom="cancelada" e={d.canceladas}
                 hrefP={linkLista("prestados", d, empresa.id, "cancelada")} hrefT={linkLista("tomados", d, empresa.id, "cancelada")}
@@ -144,7 +144,7 @@ function AvisoEmpresa({ e }: { e: Empresa }) {
   else if (e.busca.situacao === "buscando" || e.busca.job_pendente) conteudo = <><Loader2 className="size-4 animate-spin text-destaque" /> Busca em andamento: os números podem mudar. <button className="font-medium text-destaque underline" onClick={() => abrir(e.id)}>Acompanhar</button></>;
   else if (e.busca.situacao === "erro" || e.busca.situacao === "erro_certificado") conteudo = <><AlertTriangle className="size-4 text-cancelada" /> A última busca terminou com erro: os números podem estar desatualizados. <button className="font-medium text-destaque underline" onClick={() => abrir(e.id)}>Ver detalhes</button></>;
   if (!conteudo) return null;
-  return <div role="status" className="mb-4 rounded-xl border border-borda bg-superficie px-4 py-2.5 text-sm leading-relaxed shadow-1 [&>svg]:-mt-0.5 [&>svg]:mr-1.5 [&>svg]:inline [&>svg]:align-middle">{conteudo}</div>;
+  return <div role="status" className="mb-4 rounded-2xl border border-borda bg-superficie px-4 py-2.5 text-sm leading-relaxed shadow-1 [&>svg]:-mt-0.5 [&>svg]:mr-1.5 [&>svg]:inline [&>svg]:align-middle">{conteudo}</div>;
 }
 
 function Indicador({ icone: Icone, rotulo, valor, detalhe, dica, mono }: { icone: typeof FileText; rotulo: string; valor: string; detalhe: string; dica: string; mono?: boolean }) {
@@ -155,7 +155,7 @@ function Indicador({ icone: Icone, rotulo, valor, detalhe, dica, mono }: { icone
           <Icone className="size-4" aria-hidden /> {rotulo}
         </div>
       </Dica>
-      <div className={cn("font-num mt-1.5 text-[26px] font-semibold leading-tight tracking-[-0.02em]", mono && "text-2xl")}>{valor}</div>
+      <div className={cn("font-num mt-1.5 text-[26px] font-bold leading-tight tracking-[-0.02em]", mono && "text-2xl")}>{valor}</div>
       <div className="mt-1 truncate text-xs text-texto-2" title={detalhe}>{detalhe}</div>
     </div>
   );
@@ -193,7 +193,7 @@ function MiniBarras({ serie, mes, rotulo }: { serie: Ponto[]; mes: string; rotul
       </svg>
       <div className="mt-1.5 flex" aria-hidden>
         {serie.map((p) => (
-          <span key={p.mes} className={cn("flex-1 text-center text-[11px]", p.mes === mes ? "font-semibold text-texto" : "text-texto-2")}>
+          <span key={p.mes} className={cn("flex-1 text-center text-[11px]", p.mes === mes ? "font-bold text-texto" : "text-texto-2")}>
             {nomeMes(p.mes, "short")}
           </span>
         ))}
@@ -212,9 +212,9 @@ function CardPapel({ titulo, icone: Icone, b, mes, href }: { titulo: string; ico
   const extras = [b.canceladas && `${b.canceladas} cancelada(s)`, b.rejeitadas && `${b.rejeitadas} rejeitada(s)`].filter(Boolean).join(" · ");
   return (
     <div className="flex flex-col rounded-2xl border border-borda bg-superficie p-4 shadow-1 sm:p-5">
-      <div className="flex items-center gap-2 text-sm font-semibold"><Icone className="size-4 text-texto-2" aria-hidden /> {titulo}</div>
+      <div className="flex items-center gap-2 text-sm font-bold"><Icone className="size-4 text-texto-2" aria-hidden /> {titulo}</div>
       <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className="font-num text-2xl font-semibold tracking-[-0.02em]">{num(b.quantidade)}</span>
+        <span className="font-num text-2xl font-bold tracking-[-0.02em]">{num(b.quantidade)}</span>
         <span className="text-sm text-texto-2">nota{b.quantidade === 1 ? "" : "s"} autorizada{b.quantidade === 1 ? "" : "s"} ·</span>
         <span className="font-num text-lg tabular-nums">{moeda(b.valor)}</span>
       </div>
@@ -233,12 +233,12 @@ function CardEspecial({ titulo, icone: Icone, tom, e, hrefP, hrefT, dica }: {
   return (
     <div className="rounded-2xl border border-borda bg-superficie p-4 shadow-1 sm:p-5">
       <Dica texto={dica} lado="top">
-        <div tabIndex={0} className={cn("inline-flex items-center gap-2 rounded text-sm font-semibold", tom === "cancelada" ? "text-cancelada" : "text-rejeitada")}>
+        <div tabIndex={0} className={cn("inline-flex items-center gap-2 rounded text-sm font-bold", tom === "cancelada" ? "text-cancelada" : "text-rejeitada")}>
           <Icone className="size-4" aria-hidden /> {titulo}
         </div>
       </Dica>
       <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className="font-num text-2xl font-semibold tracking-[-0.02em]">{num(e.quantidade)}</span>
+        <span className="font-num text-2xl font-bold tracking-[-0.02em]">{num(e.quantidade)}</span>
         <span className="text-sm text-texto-2">nota{e.quantidade === 1 ? "" : "s"} ·</span>
         <span className="font-num text-lg tabular-nums">{moeda(e.valor)}</span>
       </div>

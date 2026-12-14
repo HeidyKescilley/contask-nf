@@ -58,7 +58,7 @@ export function CelulaCrf({ r, base, soma = false }: { r: ValoresRet; base: numb
       <table className="w-full font-num text-xs tabular-nums">
         <tbody>
           {partes.map(({ t, v }) => (
-            <tr key={t} className={cn(fora.some((x) => x.t === t) && "font-semibold")}>
+            <tr key={t} className={cn(fora.some((x) => x.t === t) && "font-bold")}>
               <th scope="row" className="pr-4 text-left font-sans font-normal">{ROTULO[t]}</th>
               <td className="text-right">{v ? num(v) : "—"}</td>
               <td className="pl-2 text-right opacity-75">{v && base ? pct(aliquota(v, base)) : ""}</td>

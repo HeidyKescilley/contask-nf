@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Eye, EyeOff, FileArchive, FileSearch, Loader2, LogIn, ReceiptText, ShieldCheck } from "lucide-react";
+import { CircleCheck, Eye, EyeOff, FileArchive, FileSearch, Loader2, LogIn, ReceiptText, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Esqueleto } from "@/components/estados";
@@ -10,7 +10,6 @@ import { api } from "@/lib/api";
 import { type TipoConta, type Usuario, useSessao } from "@/lib/sessao";
 import { Marca } from "@/layout/BarraLateral";
 import { MenuTema } from "@/layout/MenuTema";
-import { useCorDaConta } from "@/lib/tema";
 
 const PONTOS = [
   { icone: FileSearch, texto: "Notas prestadas e tomadas buscadas no ADN, por competência" },
@@ -18,42 +17,62 @@ const PONTOS = [
   { icone: FileArchive, texto: "Exportação dos XMLs com relatório, mês a mês" },
 ];
 
+/** Folhas empilhadas, o recurso gráfico da marca: a nota da frente já baixada, as outras atrás (exemplo, sem dados reais). */
+function FolhasEmpilhadas() {
+  return (
+    <div className="relative ml-1 mr-16 mt-12 max-w-sm" aria-hidden>
+      <div className="absolute inset-0 -translate-y-8 translate-x-12 rounded-2xl bg-[var(--brand-700)]" />
+      <div className="absolute inset-0 -translate-y-4 translate-x-6 rounded-2xl bg-[var(--brand-400)]" />
+      <div className="relative rounded-2xl bg-white p-5 text-[#1e1b4b]">
+        <div className="flex items-center justify-between gap-3">
+          <span className="rounded-md bg-[#eef2ff] px-2.5 py-1 text-xs font-bold uppercase tracking-[0.08em] text-[#4338ca]">NFS-e</span>
+          <span className="flex items-center gap-1.5 text-xs font-bold text-[#15803d]"><CircleCheck className="size-4" /> Baixada</span>
+        </div>
+        <div className="mt-5 space-y-2.5">
+          <span className="block h-2.5 w-full rounded-full bg-[#c7d2fe]" />
+          <span className="block h-2.5 w-5/6 rounded-full bg-[#c7d2fe]" />
+          <span className="block h-2.5 w-1/2 rounded-full bg-[#c7d2fe]" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Moldura({ titulo, descricao, children, area }: { titulo: string; descricao: string; children: ReactNode; area?: string }) {
   return (
     <div className="flex min-h-dvh bg-fundo">
-      {/* Computador: painel da marca, no tom do trilho do sistema */}
-      <aside className="relative hidden w-[42%] max-w-xl flex-col justify-between overflow-hidden bg-trilho p-10 text-trilho-texto lg:flex">
+      {/* Computador: painel da marca em índigo profundo, como o trilho do sistema */}
+      <aside className="hidden w-[46%] max-w-2xl flex-col justify-between gap-10 overflow-hidden bg-trilho p-10 text-trilho-texto lg:flex xl:p-14">
         <Marca area={area} />
-        {!area && <div className="relative">
-          <p className="max-w-sm text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] text-white">
-            Notas fiscais de serviço buscadas, emitidas e organizadas num lugar só.
-          </p>
-          <ul className="mt-8 space-y-4">
-            {PONTOS.map(({ icone: Icone, texto }) => (
-              <li key={texto} className="flex items-start gap-3 text-sm leading-relaxed">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.07] text-trilho-destaque">
-                  <Icone className="size-4" aria-hidden />
-                </span>
-                <span className="pt-1.5">{texto}</span>
-              </li>
-            ))}
-          </ul>
-        </div>}
-        <p className="relative text-xs">Contask NF · NFS-e Nacional</p>
+        {!area && (
+          <div>
+            <p className="max-w-lg text-[40px] font-bold leading-[48px] tracking-[-0.02em] text-white [text-wrap:balance]">
+              Notas de serviço buscadas, emitidas e organizadas num lugar só.
+            </p>
+            <FolhasEmpilhadas />
+            <ul className="mt-10 space-y-3">
+              {PONTOS.map(({ icone: Icone, texto }) => (
+                <li key={texto} className="flex items-center gap-3 text-[15px] leading-6">
+                  <Icone className="size-5 shrink-0 text-[var(--brand-400)]" aria-hidden />
+                  {texto}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {area && <div><FolhasEmpilhadas /></div>}
+        <p className="text-sm">Feito por quem fecha a escrita fiscal todo mês.</p>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center justify-between p-4">
-          <span className="lg:hidden">
-            <span className="text-lg font-semibold tracking-tight">Contask <span className="text-destaque">NF</span></span>
-            {area && <span className="ml-2 text-xs font-medium uppercase tracking-wide text-texto-2">{area}</span>}
-          </span>
+        <div className="flex items-center justify-between p-4 sm:px-6">
+          <span className="lg:hidden"><Marca area={area} sobre="pagina" /></span>
           <span className="ml-auto"><MenuTema /></span>
         </div>
-        <main className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center px-4 pb-16 pt-4 sm:pb-24">
-          <section className="rounded-2xl border border-borda bg-superficie p-6 shadow-2 sm:p-7">
-            <h1 className="text-xl font-semibold tracking-[-0.015em]">{titulo}</h1>
-            <p className="mt-1 text-sm text-texto-2">{descricao}</p>
+        <main className="mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-center px-4 pb-16 pt-4 sm:pb-24">
+          <section className="rounded-3xl border border-borda bg-superficie p-6 shadow-2 sm:p-8">
+            <h1 className="text-[28px] font-bold leading-9 tracking-[-0.02em]">{titulo}</h1>
+            <p className="mt-1 text-[15px] leading-6 text-texto-2">{descricao}</p>
             <div className="mt-6">{children}</div>
           </section>
         </main>
@@ -102,9 +121,6 @@ export function Entrar() {
   // "/" leva cada conta à sua tela inicial (emissor na conta de empresa, dashboard na de contador)
   const voltar = (local.state as { voltar?: string } | null)?.voltar || "/";
   const perfil = usePerfil();
-  const [params] = useSearchParams();
-  // Com ?perfil= no link, a cor segue o perfil; sem ele, fica a da última conta usada neste navegador
-  useCorDaConta(params.get("perfil") ? perfil : null);
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const entrar = useMutation({
@@ -175,7 +191,6 @@ export function Cadastrar() {
   const [tipo, setTipo] = useState<TipoConta>(usePerfil());
   const termos = useTermosVigentes();
   const [aceite, setAceite] = useState(false);
-  useCorDaConta(tipo);
   const pedeConvite = sessao.data?.cadastro === "convite";
   const diasTeste = sessao.data?.teste_dias ?? 0;
   const diferentes = confirma.length > 0 && confirma !== senha;
@@ -227,11 +242,11 @@ export function Cadastrar() {
             assinar, e nada do que foi cadastrado se perde.
           </Aviso>
         )}
-        <div role="radiogroup" aria-label="Tipo de conta" className="grid grid-cols-2 gap-1 rounded-xl border border-borda bg-fundo p-1">
+        <div role="radiogroup" aria-label="Tipo de conta" className="grid grid-cols-2 gap-1 rounded-xl border border-borda bg-superficie p-1">
           {([["contador", "Sou contador"], ["empresa", "Sou empresa"]] as const).map(([v, r]) => (
             <button key={v} type="button" role="radio" aria-checked={tipo === v} onClick={() => setTipo(v)}
-              className={tipo === v ? "rounded-lg bg-superficie px-3 py-1.5 text-sm font-medium text-destaque shadow-sm"
-                : "rounded-lg px-3 py-1.5 text-sm text-texto-2 hover:text-texto"}>
+              className={tipo === v ? "h-10 rounded-md bg-primaria px-3 text-sm font-medium text-primaria-texto"
+                : "h-10 rounded-md px-3 text-sm font-medium text-texto-2 hover:bg-superficie-2 hover:text-texto"}>
               {r}
             </button>
           ))}

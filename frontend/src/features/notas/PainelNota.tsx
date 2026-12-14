@@ -62,23 +62,23 @@ export function PainelNota({ modo, aoFechar, aoTrocar }: { modo: ModoPainel; aoF
   return (
     <D.Root open={!!modo} onOpenChange={(a) => !a && aoFechar()}>
       <D.Portal>
-        <D.Overlay className="anima-fundo fixed inset-0 z-40 bg-[rgb(8_12_18/0.4)]" />
+        <D.Overlay className="anima-fundo fixed inset-0 z-40 bg-cortina" />
         <D.Content aria-describedby={undefined}
           className={cn("fixed inset-y-0 right-0 z-50 flex flex-col border-l border-borda bg-fundo pb-[env(safe-area-inset-bottom)] text-texto shadow-3 outline-none",
             modo?.tipo === "pdf" ? "w-[min(820px,100vw)]" : "w-[min(560px,100vw)]")}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-borda bg-superficie px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5">
             <div className="min-w-0 flex-1">
-              <D.Title className="truncate text-base font-semibold tracking-tight">
+              <D.Title className="truncate text-base font-bold tracking-tight">
                 {n ? `NFS-e nº ${n.numero ?? "—"}` : "Nota"}{n?.serie ? <span className="font-normal text-texto-2"> · série {n.serie}</span> : null}
               </D.Title>
               {n && <div className="min-w-0 truncate"><Copiar texto={n.chave} className="max-w-full truncate text-xs" /></div>}
             </div>
             <D.Close className="flex size-9 shrink-0 items-center justify-center rounded-lg text-texto-2 hover:bg-superficie-2 hover:text-texto sm:order-last" aria-label="Fechar"><X className="size-4" /></D.Close>
-            <div className="flex w-full gap-0.5 rounded-xl border border-borda bg-superficie-2/70 p-0.5 sm:w-auto" role="tablist" aria-label="Visualização">
+            <div className="flex w-full gap-0.5 rounded-xl border border-borda bg-superficie p-1 sm:w-auto" role="tablist" aria-label="Visualização">
               {(["detalhe", "pdf"] as const).map((t) => (
                 <button key={t} role="tab" aria-selected={modo?.tipo === t} onClick={() => id && aoTrocar({ tipo: t, id })}
-                  className={cn("h-8 flex-1 rounded-[9px] px-3 text-[13px] transition-colors duration-150 sm:flex-none",
-                    modo?.tipo === t ? "bg-superficie font-medium text-texto shadow-1 ring-1 ring-borda" : "text-texto-2 hover:text-texto")}>
+                  className={cn("h-8 flex-1 rounded-md px-3 text-[13px] transition-colors duration-150 sm:flex-none",
+                    modo?.tipo === t ? "bg-primaria font-medium text-primaria-texto" : "text-texto-2 hover:bg-superficie-2 hover:text-texto")}>
                   {t === "pdf" ? "DANFSe" : "Detalhes"}
                 </button>
               ))}
@@ -135,14 +135,14 @@ export function PainelNota({ modo, aoFechar, aoTrocar }: { modo: ModoPainel; aoF
               {det.isError && <p className="text-sm text-cancelada">{(det.error as Error).message}</p>}
               {n && (
                 <div className="space-y-5">
-                  <div className="flex items-center justify-between rounded-xl border border-borda bg-superficie shadow-1 p-4">
+                  <div className="flex items-center justify-between rounded-2xl border border-borda bg-superficie shadow-1 p-4">
                     <div>
                       <div className="text-xs text-texto-2">Valor do serviço</div>
                       <div className={cn("font-num text-xl tabular-nums", n.status === "cancelada" && "text-texto-2 line-through")}>{moeda(n.valor_servico)}</div>
                     </div>
                     <SeloNota n={n} />
                   </div>
-                  <dl className="rounded-xl border border-borda bg-superficie shadow-1 px-4">
+                  <dl className="rounded-2xl border border-borda bg-superficie shadow-1 px-4">
                     <Linha rotulo="Emitente">{n.emitente_nome ?? "—"} <span className="font-num text-xs text-texto-2">{n.emitente_doc && formatarDoc(n.emitente_doc)}</span></Linha>
                     <Linha rotulo="Tomador">{n.tomador_nome ?? (n.tomador_doc ? "—" : "Não informado")} <span className="font-num text-xs text-texto-2">{n.tomador_doc && formatarDoc(n.tomador_doc)}</span></Linha>
                     <Linha rotulo="Emissão" mono>{dataHoraXml(n.data_emissao)}</Linha>
@@ -154,7 +154,7 @@ export function PainelNota({ modo, aoFechar, aoTrocar }: { modo: ModoPainel; aoF
                     <Linha rotulo="NSU" mono>{n.nsu ?? "—"}</Linha>
                   </dl>
                   <section>
-                    <h3 className="mb-2 text-sm font-semibold">Histórico de eventos</h3>
+                    <h3 className="mb-2 text-sm font-bold">Histórico de eventos</h3>
                     {n.eventos.length === 0 ? (
                       <p className="rounded-xl border border-dashed border-borda-forte px-4 py-4 text-sm text-texto-2">Nenhum evento para esta nota.</p>
                     ) : (

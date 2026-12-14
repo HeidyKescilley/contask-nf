@@ -2,7 +2,7 @@ import { useId, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export const estiloCampo =
-  "campo h-9 w-full rounded-xl border border-borda bg-superficie px-3 text-sm text-texto shadow-[inset_0_1px_1px_rgb(14_22_33/0.03)] outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-texto-2/75 hover:border-borda-forte focus-visible:border-destaque focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-destaque/20 disabled:cursor-not-allowed disabled:bg-superficie-2/60 disabled:opacity-70 aria-[invalid=true]:border-cancelada aria-[invalid=true]:focus-visible:ring-cancelada/20";
+  "campo h-11 w-full rounded-xl border border-borda-forte bg-superficie px-3.5 text-sm text-texto outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-texto-2/75 hover:border-texto-2/60 focus-visible:border-destaque focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-destaque/20 disabled:cursor-not-allowed disabled:bg-superficie-2/60 disabled:opacity-70 aria-[invalid=true]:border-cancelada aria-[invalid=true]:focus-visible:ring-cancelada/20";
 
 /** Caixa de texto de várias linhas: mesma borda, foco e altura mínima no toque que os campos. */
 export const estiloTexto = cn(estiloCampo, "h-auto min-h-[4.5rem] py-2 leading-relaxed");
@@ -31,7 +31,7 @@ export function Campo({ rotulo, erro, ajuda, obrigatorio, className, children }:
   const desc = erro || ajuda ? `${id}-desc` : undefined;
   return (
     <div className={cn("space-y-1.5", className)}>
-      <label htmlFor={id} className="block text-[13px] font-medium text-texto">
+      <label htmlFor={id} className="block text-sm font-medium text-texto">
         {rotulo}
         {obrigatorio && <span className="text-cancelada" aria-hidden> *</span>}
       </label>
@@ -50,7 +50,7 @@ export function Aviso({ tom = "alerta", children }: { tom?: "alerta" | "info" | 
     <div
       role={tom === "erro" ? "alert" : "status"}
       className={cn(
-        "rounded-xl border px-3.5 py-2.5 text-sm leading-relaxed [&_a]:font-medium [&_a]:underline",
+        "rounded-xl border px-4 py-3 text-sm leading-relaxed [&_a]:font-medium [&_a]:underline",
         tom === "alerta" && "border-rejeitada/25 bg-rejeitada-suave",
         tom === "info" && "border-destaque/20 bg-destaque-suave",
         tom === "erro" && "border-cancelada/25 bg-cancelada-suave",

@@ -35,7 +35,7 @@ export function AssistenteFlutuante() {
     <>
       {!aberto && (
         <button onClick={() => setAberto(true)} aria-label="Abrir o assistente"
-          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-12 items-center gap-2 rounded-full bg-destaque pl-3.5 pr-4 text-sm font-medium text-destaque-texto shadow-2 transition-transform duration-150 hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-2 md:bottom-6 md:right-6">
+          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-12 items-center gap-2 rounded-full bg-primaria pl-3.5 pr-4 text-sm font-medium text-primaria-texto shadow-2 transition-transform duration-150 hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-2 md:bottom-6 md:right-6">
           <MessagesSquare className="size-5" aria-hidden /> <span className="hidden sm:inline">Assistente</span>
         </button>
       )}
@@ -70,7 +70,7 @@ function Painel({ fechar }: { fechar: () => void }) {
       <header className="flex items-center gap-2 border-b border-borda px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:pt-3">
         <span className="flex size-8 items-center justify-center rounded-full bg-destaque-suave text-destaque"><MessagesSquare className="size-4" aria-hidden /></span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">Assistente Contask NF</p>
+          <p className="text-sm font-bold">Assistente Contask NF</p>
           <p className="truncate text-xs text-texto-2">Emite e cancela notas conversando</p>
         </div>
         {atual && (

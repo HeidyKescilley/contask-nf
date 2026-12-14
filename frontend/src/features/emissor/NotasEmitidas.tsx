@@ -385,7 +385,7 @@ function CartaoNota({ n, comEmpresa, navegar, aoCancelar, aoEnviar }: {
           <div className="truncate font-medium">{n.tomador?.nome ?? "Sem tomador"}</div>
           {n.tomador?.documento && <div className="font-num text-xs text-texto-2">{formatarDoc(n.tomador.documento)}</div>}
         </div>
-        <div className="font-num shrink-0 text-right text-[15px] font-semibold">{n.valor_servico !== null ? moeda(n.valor_servico) : "—"}</div>
+        <div className="font-num shrink-0 text-right text-[15px] font-bold">{n.valor_servico !== null ? moeda(n.valor_servico) : "—"}</div>
         <div className="-mr-2 -mt-1.5"><AcoesNota n={n} comEmpresa={comEmpresa} navegar={navegar} aoCancelar={aoCancelar} aoEnviar={aoEnviar} /></div>
       </div>
       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">

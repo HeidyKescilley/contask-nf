@@ -60,11 +60,11 @@ export function TomadorDialog({ tomador, aberto, aoFechar, aoSalvar }: {
     <Dialog open={aberto} onOpenChange={(v) => !v && aoFechar()}>
       <DialogContent largo titulo={tomador?.id ? "Editar tomador" : "Novo tomador"} descricao="Quem contrata o serviço. Fica salvo para as próximas notas.">
         <form className="grid grid-cols-6 gap-3" onSubmit={(ev) => { ev.preventDefault(); salvar.mutate(); }}>
-          <div className="col-span-6 inline-flex w-fit gap-0.5 rounded-xl border border-borda bg-superficie-2/70 p-0.5" role="radiogroup" aria-label="Onde está o tomador">
+          <div className="col-span-6 inline-flex w-fit gap-0.5 rounded-xl border border-borda bg-superficie p-1" role="radiogroup" aria-label="Onde está o tomador">
             {([[false, "No Brasil"], [true, "No exterior"]] as const).map(([v, rot]) => (
               <button key={rot} type="button" role="radio" aria-checked={exterior === v} disabled={!!tomador?.id && exterior !== v}
                 onClick={() => { setExterior(v); setF((a) => ({ ...a, pais: v ? (ehExterior(a) ? a.pais : "") : null })); }}
-                className={exterior === v ? "botao h-8 rounded-[9px] px-3 text-[13px] bg-superficie font-medium text-texto shadow-1 ring-1 ring-borda" : "botao h-8 rounded-[9px] px-3 text-[13px] text-texto-2 hover:text-texto disabled:opacity-50"}>
+                className={exterior === v ? "botao h-9 rounded-md px-3 text-[13px] bg-primaria font-medium text-primaria-texto" : "botao h-9 rounded-md px-3 text-[13px] font-medium text-texto-2 hover:text-texto disabled:opacity-50"}>
                 {rot}
               </button>
             ))}
@@ -175,7 +175,7 @@ export function Tomadores() {
         </EstadoVazio>
       )}
       {lista.data && lista.data.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-borda bg-superficie shadow-1">
+        <div className="overflow-hidden rounded-2xl border border-borda bg-superficie shadow-1">
           <table className="w-full text-sm">
             <thead className="border-b border-borda bg-superficie-2/50 text-left text-xs text-texto-2">
               <tr>

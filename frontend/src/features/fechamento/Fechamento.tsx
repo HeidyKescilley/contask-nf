@@ -132,7 +132,7 @@ export function Fechamento() {
         } />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="flex flex-1 items-center rounded-xl border border-borda bg-superficie p-0.5 shadow-1 sm:flex-none">
+        <div className="flex flex-1 items-center rounded-2xl border border-borda bg-superficie p-0.5 shadow-1 sm:flex-none">
           <Button tamanho="icone" variante="fantasma" className="size-8 rounded-[9px]" onClick={() => irPara(deslocarMes(mes, -1))} aria-label="Mês anterior"><ChevronLeft /></Button>
           <div className="min-w-40 flex-1 text-center text-sm font-medium" aria-live="polite">{nomeMes(mes)}</div>
           <Button tamanho="icone" variante="fantasma" className="size-8 rounded-[9px]" disabled={mes >= mesAtual()} onClick={() => irPara(deslocarMes(mes, 1))} aria-label="Próximo mês"><ChevronRight /></Button>
@@ -232,7 +232,7 @@ function Numero({ titulo, valor, children }: { titulo: string; valor: string; ch
   return (
     <div className="min-w-0 bg-superficie p-3.5 sm:p-4">
       <p className="text-[13px] text-texto-2">{titulo}</p>
-      <p className="mt-1 font-num text-[17px] font-semibold tracking-tight sm:text-xl">{valor}</p>
+      <p className="mt-1 font-num text-[17px] font-bold tracking-tight sm:text-xl">{valor}</p>
       <div className="mt-1 text-xs leading-relaxed text-texto-2">{children}</div>
     </div>
   );
@@ -293,7 +293,7 @@ function Detalhe({ id, i, d, ocupado, concluir, reabrir }: {
   return (
     <div id={id} className="grid gap-5 border-t border-borda bg-superficie-2/40 px-4 py-4 lg:grid-cols-2 lg:pl-[3.25rem]">
       <div>
-        <h3 className="text-[13px] font-semibold">O que falta</h3>
+        <h3 className="text-[13px] font-bold">O que falta</h3>
         {i.pendencias.length === 0 && !i.fechamento?.mudancas.length
           ? <p className="mt-2 flex items-center gap-2 text-sm text-texto-2"><CircleCheck className="size-4 text-autorizada" aria-hidden /> Nada pendente.</p>
           : (

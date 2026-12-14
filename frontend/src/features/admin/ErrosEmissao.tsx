@@ -68,7 +68,7 @@ export function ErrosEmissao() {
         : !q.data?.grupos.length ? (
           <EstadoVazio icone={AlertOctagon} titulo="Nenhum erro de emissão no período">As rejeições aparecem aqui assim que acontecem.</EstadoVazio>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-borda bg-superficie shadow-1">
+          <div className="overflow-x-auto rounded-2xl border border-borda bg-superficie shadow-1">
             <table className="w-full min-w-[52rem] text-sm">
               <thead>
                 <tr className="whitespace-nowrap border-b border-borda text-left text-xs text-texto-2">

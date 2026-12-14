@@ -56,7 +56,7 @@ export function Assistente() {
       <Cabecalho titulo="Assistente" descricao="Emita, consulte e cancele notas e configure empresas conversando. Nada é gravado antes de você confirmar o resumo com “sim”."
         acoes={<Button variante="primario" onClick={() => nova.mutate()} disabled={nova.isPending}>{nova.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Nova conversa</Button>} />
       <div className="grid gap-4 lg:grid-cols-[16rem_1fr]">
-        <aside className="rounded-xl border border-borda bg-superficie shadow-1 p-2 lg:h-[calc(100dvh-13rem)] lg:overflow-y-auto" aria-label="Conversas">
+        <aside className="rounded-2xl border border-borda bg-superficie shadow-1 p-2 lg:h-[calc(100dvh-13rem)] lg:overflow-y-auto" aria-label="Conversas">
           {lista.isLoading ? <Esqueleto className="h-24" />
             : lista.isError ? <p className="p-2 text-sm text-cancelada">Não foi possível carregar as conversas.</p>
             : !lista.data?.length ? <p className="p-2 text-sm text-texto-2">Nenhuma conversa ainda.</p>
@@ -107,7 +107,7 @@ export function Chat({ id, compacto }: { id: number; compacto?: boolean }) {
   const msgs = q.data?.mensagens ?? [];
   return (
     <section aria-label="Conversa" className={compacto ? "flex min-h-0 flex-1 flex-col"
-      : "flex min-h-[28rem] flex-col rounded-xl border border-borda bg-superficie shadow-1 lg:h-[calc(100dvh-13rem)]"}>
+      : "flex min-h-[28rem] flex-col rounded-2xl border border-borda bg-superficie shadow-1 lg:h-[calc(100dvh-13rem)]"}>
       <div className="flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
         {q.isLoading ? <Esqueleto className="h-40" />
           : q.isError ? <EstadoErro mensagem={(q.error as Error).message} tentarDeNovo={() => q.refetch()} />
@@ -142,7 +142,7 @@ export function Chat({ id, compacto }: { id: number; compacto?: boolean }) {
 
 function Balao({ m }: { m: Mensagem }) {
   if (m.papel === "usuario")
-    return <div className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-destaque px-3.5 py-2 text-sm text-destaque-texto">{m.texto}</div>;
+    return <div className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-primaria px-3.5 py-2 text-sm text-primaria-texto">{m.texto}</div>;
   if (m.papel === "resumo")
     return (
       <div className="max-w-[85%] rounded-xl border border-destaque/30 bg-destaque-suave px-3.5 py-3 text-sm">
