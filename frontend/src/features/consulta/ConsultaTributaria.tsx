@@ -79,7 +79,7 @@ export function ConsultaTributaria() {
           <span>Exemplos:</span>
           {EXEMPLOS.map((ex) => (
             <button key={ex} type="button" onClick={() => { setTexto(ex); buscar(ex); }}
-              className="rounded-md border border-borda bg-superficie px-2 py-1 font-medium text-texto hover:border-destaque hover:text-destaque">{ex}</button>
+              className="toque rounded-md border border-borda bg-superficie px-2 py-1 font-medium text-texto hover:border-destaque hover:text-destaque">{ex}</button>
           ))}
         </div>
       </div>

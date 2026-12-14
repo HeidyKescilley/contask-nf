@@ -53,7 +53,7 @@
 <link rel="apple-touch-icon" href="/brand/contasknf-icone-app-180.png">
 <meta name="theme-color" content="#1E1B4B">
 <link rel="preload" href="/fontes/DMSans-variavel-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/estilo.css?v=2">
+<link rel="stylesheet" href="/estilo.css?v=3">
 </head>
 <body>
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
@@ -286,8 +286,8 @@
         <h2 id="t-preco">Planos por número de CNPJs, sem limite de XML</h2>
         <p>Todos com 30 dias grátis, sem cartão de crédito e sem fidelidade.</p>
       </div>
-      <div class="planos-abas" role="tablist" aria-label="Tipo de conta"><button type="button" role="tab" id="aba-contador" aria-controls="planos-contador" aria-selected="true" data-grupo="contador">Contador/BPO</button><button type="button" role="tab" id="aba-empresa" aria-controls="planos-empresa" aria-selected="false" data-grupo="empresa">Empresa</button></div>
-      <div class="planos" id="planos-contador" role="tabpanel" aria-labelledby="aba-contador">
+      <div class="planos-abas" role="tablist" aria-label="Tipo de conta"><button type="button" role="tab" id="aba-contador" data-conta="contador" aria-controls="planos-contador" aria-selected="true" data-grupo="contador">Contador/BPO</button><button type="button" role="tab" id="aba-empresa" data-conta="empresa" aria-controls="planos-empresa" aria-selected="false" data-grupo="empresa">Empresa</button></div>
+      <div class="planos" id="planos-contador" data-conta="contador" role="tabpanel" aria-labelledby="aba-contador">
         <article class="plano" aria-label="Plano Contador Basic">
           <div class="nome">Contador Basic</div>
           <div class="valor"><strong>R$&nbsp;59,90</strong><span>/mês</span></div>
@@ -331,7 +331,7 @@
           <a class="botao secundario" href="/30-dias-gratis/#teste">Testar 30 dias grátis</a>
         </article>
       </div>
-      <div class="planos" id="planos-empresa" role="tabpanel" aria-labelledby="aba-empresa" hidden>
+      <div class="planos" id="planos-empresa" data-conta="empresa" role="tabpanel" aria-labelledby="aba-empresa" hidden>
         <article class="plano" aria-label="Plano Empresa Individual">
           <div class="nome">Empresa Individual</div>
           <div class="valor"><strong>R$&nbsp;29,90</strong><span>/mês</span></div>
@@ -491,6 +491,6 @@
     else a.hidden = true;
   });
 </script>
-<script src="/medicao.js?v=2" defer></script>
+<script src="/medicao.js?v=3" defer></script>
 </body>
 </html>

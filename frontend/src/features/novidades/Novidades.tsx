@@ -83,7 +83,7 @@ function Conteudo({ fechar }: { fechar: () => void }) {
       conteudo: (
         <div className="grid gap-px bg-borda md:grid-cols-2">
           <Bloco icone={<Palette className="size-4" />} selo="Visual" titulo="Mais fácil de ler, de dia e de noite"
-            texto="O sistema e o site usam agora a mesma letra e as mesmas cores, e os relatórios acompanham. Os temas claro e escuro foram refeitos: troque no botão de tema, no topo."
+            texto="O sistema e o site usam agora a mesma letra e o mesmo desenho, e os relatórios acompanham. A conta de contador é índigo e a de empresa, azul-petróleo. Os temas claro e escuro foram refeitos: troque no botão de tema, no topo."
             exemplo={<ExemploVisual />}
             acao={<Button variante="primario" onClick={() => ir("/dashboard")}>Ver a visão geral <ArrowRight /></Button>} />
           <Bloco icone={<BadgeCheck className="size-4" />} selo="Emissor" titulo="Ligue de volta quem já emitia"
@@ -238,7 +238,7 @@ function ExemploVisual() {
         <div className="relative rounded-2xl bg-white p-4 text-[var(--brand-900)]">
           <div className="flex items-center justify-between text-xs font-bold">
             <span className="rounded-md bg-[var(--brand-50)] px-2 py-1 text-[var(--brand-700)]">NFS-e</span>
-            <span className="flex items-center gap-1 text-[#15803d]"><Check className="size-3.5" /> Baixada</span>
+            <span className="flex items-center gap-1 text-[#147a39]"><Check className="size-3.5" /> Baixada</span>
           </div>
           <div className="mt-4 space-y-2">
             <span className="block h-2 rounded-full bg-[var(--brand-200)]" />
@@ -477,7 +477,7 @@ function Balao({ eu, children, visivel }: { eu?: boolean; children: ReactNode; v
 function Digitando({ visivel }: { visivel: boolean }) {
   return (
     <div className={cn("flex gap-1 px-1", aparece(visivel))} aria-hidden>
-      {[0, 150, 300].map((d) => <span key={d} className="size-1.5 animate-bounce rounded-full bg-texto-2" style={{ animationDelay: `${d}ms` }} />)}
+      {[0, 150, 300].map((d) => <span key={d} className="size-1.5 animate-pulse rounded-full bg-texto-2" style={{ animationDelay: `${d}ms` }} />)}
     </div>
   );
 }

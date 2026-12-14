@@ -27,6 +27,8 @@ __DOMINIO_BASE__ {
 	}
 	handle {
 		root * /srv/contask/site
+		# O navegador confere a versão a cada visita (ETag): sem isto, mostra por horas a página antiga depois de publicar
+		header Cache-Control "no-cache"
 		file_server
 	}
 }

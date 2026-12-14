@@ -261,7 +261,7 @@ function ListaProblemas({ itens, aoIr }: { itens: Problema[]; aoIr?: () => void 
         <li key={x.texto} className="flex gap-1.5">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-rejeitada" aria-hidden />
           {x.secao
-            ? <button type="button" className="text-left hover:text-destaque hover:underline" onClick={() => { aoIr?.(); window.setTimeout(() => irParaSecao(x.secao!), aoIr ? 80 : 0); }}>{x.texto}</button>
+            ? <button type="button" className="text-left max-sm:py-1.5 hover:text-destaque hover:underline" onClick={() => { aoIr?.(); window.setTimeout(() => irParaSecao(x.secao!), aoIr ? 80 : 0); }}>{x.texto}</button>
             : <span>{x.texto}</span>}
         </li>
       ))}
@@ -1000,7 +1000,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
                         <Input {...p} value={f.ret[r.id]} inputMode="decimal" placeholder="0,00" className="text-right font-num"
                           onChange={(ev) => setF({ ...f, ret: { ...f.ret, [r.id]: ev.target.value } })} />
                         <button type="button" disabled={!(valor > 0)} onClick={() => setF({ ...f, ret: { ...f.ret, [r.id]: escreverValor(arredondar(valor * r.padrao / 100)) } })}
-                          className="-mb-1 mt-0.5 py-1 text-xs text-destaque hover:underline disabled:text-texto-2 disabled:no-underline">
+                          className="toque -mb-1 mt-0.5 py-1 text-xs text-destaque hover:underline disabled:text-texto-2 disabled:no-underline">
                           {String(r.padrao).replace(".", ",")}% do valor
                         </button>
                       </div>

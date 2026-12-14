@@ -19,6 +19,15 @@
         el.classList.toggle("dark", escuro);
         el.style.colorScheme = escuro ? "dark" : "light";
         el.dataset.tema = pref;
+        // Cor do tipo de conta: a do link (?perfil=), senão a da última conta usada; a administração é sempre índigo
+        var conta = "contador";
+        try {
+          var perfil = new URLSearchParams(location.search).get("perfil");
+          conta = perfil || localStorage.getItem("contask-conta") || "contador";
+        } catch (e) {}
+        if (conta !== "empresa" || /^\/admin(\/|$)/.test(location.pathname)) conta = "contador";
+        el.dataset.conta = conta;
+        if (conta === "empresa") document.querySelector('meta[name="theme-color"]').content = "#0C3340";
       })();
     </script>
   </head>

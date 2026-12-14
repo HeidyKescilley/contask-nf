@@ -66,3 +66,28 @@ export function useTema() {
   if (!ctx) throw new Error("useTema fora do TemaProvider");
   return ctx;
 }
+
+// ---------------------------------------------------------------------------
+// Cor por tipo de conta: índigo (contador, BPO e administração) ou azul-petróleo (empresa)
+// ---------------------------------------------------------------------------
+
+export type CorConta = "contador" | "empresa";
+const CHAVE_CONTA = "contask-conta";
+const COR_DO_NAVEGADOR: Record<CorConta, string> = { contador: "#1E1B4B", empresa: "#0C3340" };
+
+/** Troca a cor da conta. `lembrar`: guarda a escolha para a próxima abertura já vir na cor certa (index.html). */
+export function useCorDaConta(conta: CorConta | null | undefined, lembrar = true) {
+  useEffect(() => {
+    if (!conta) return;
+    const el = document.documentElement;
+    if (el.dataset.conta !== conta) {
+      // Sem animação: senão cada parte da tela passa devagar pela cor da outra conta
+      el.classList.add("sem-transicao");
+      el.dataset.conta = conta;
+      void getComputedStyle(el).color;
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("sem-transicao")));
+    }
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", COR_DO_NAVEGADOR[conta]);
+    if (lembrar) gravarLocal(CHAVE_CONTA, conta);
+  }, [conta, lembrar]);
+}

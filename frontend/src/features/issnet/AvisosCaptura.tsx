@@ -71,7 +71,7 @@ function AvisoCaptura({ id, titulo, resumo, icone, fixo, children }: {
         </button>
         {!fixo && (
           <button type="button" aria-label={`Fechar aviso: ${titulo}`} onClick={() => { gravarLocal(chave(id), VERSAO[id]); setFechado(true); }}
-            className="mt-1 flex size-8 shrink-0 items-center justify-center rounded-lg text-texto-2 hover:bg-superficie hover:text-texto">
+            className="toque mt-1 flex size-8 max-md:-mt-0.5 shrink-0 items-center justify-center rounded-lg text-texto-2 hover:bg-superficie hover:text-texto">
             <X className="size-4" aria-hidden />
           </button>
         )}

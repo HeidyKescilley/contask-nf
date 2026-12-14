@@ -133,7 +133,7 @@ export function Exportacoes() {
         <form onSubmit={(e) => { e.preventDefault(); gerar.mutate(); }} className="rounded-2xl border border-borda bg-superficie shadow-1 p-5">
           <Grupo rotulo="Empresas" ajuda={f.escopo === "todas" ? "Um único ZIP com uma pasta por empresa (CNPJ seguido do nome), cada uma com os XMLs e o relatório dela, e um resumo geral na raiz." : undefined}>
             <Opcoes nome="Empresas" valor={f.escopo} aoMudar={(v) => set("escopo", v)}
-              opcoes={[{ id: "empresa", rotulo: `Só ${nomeExibicao(empresa)}` }, { id: "todas", rotulo: `Todas as empresas (${ativas} ativas)` }]} />
+              opcoes={[{ id: "empresa", rotulo: `Só ${nomeExibicao(empresa)}` }, { id: "todas", rotulo: `Todas as empresas (${ativas} ${ativas === 1 ? "ativa" : "ativas"})` }]} />
           </Grupo>
           <Grupo rotulo="Tipo">
             <Opcoes nome="Tipo" valor={f.tipo} aoMudar={(v) => set("tipo", v)}
@@ -155,9 +155,9 @@ export function Exportacoes() {
               {([["mes", "Este mês"], ["mes_passado", "Mês passado"], ["trimestre", "Trimestre"], ["ano", "Ano"]] as const)
                 .filter(([id]) => maxDias === null || id === "mes" || id === "mes_passado").map(([id, rot]) => (
                 <button key={id} type="button" aria-pressed={atalhoAtivo === id} onClick={() => { const [i, fi] = periodo(id); setF((x) => ({ ...x, inicio: i, fim: fi })); }}
-                  className={cn("h-7 rounded-lg px-2 text-[13px]", atalhoAtivo === id ? "bg-destaque-suave font-medium text-destaque" : "text-texto-2 hover:bg-superficie-2 hover:text-texto")}>{rot}</button>
+                  className={cn("toque h-7 rounded-lg px-2 text-[13px]", atalhoAtivo === id ? "bg-destaque-suave font-medium text-destaque" : "text-texto-2 hover:bg-superficie-2 hover:text-texto")}>{rot}</button>
               ))}
-              {maxDias === null && <button type="button" onClick={() => setF((x) => ({ ...x, inicio: "", fim: "" }))} className="h-7 rounded-lg px-2 text-[13px] text-texto-2 hover:bg-superficie-2 hover:text-texto">Tudo</button>}
+              {maxDias === null && <button type="button" onClick={() => setF((x) => ({ ...x, inicio: "", fim: "" }))} className="toque h-7 rounded-lg px-2 text-[13px] text-texto-2 hover:bg-superficie-2 hover:text-texto">Tudo</button>}
             </div>
           </Grupo>
           <Grupo rotulo="Status">

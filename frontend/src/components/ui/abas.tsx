@@ -78,7 +78,7 @@ export function Segmentado<T extends string>({ rotulo, itens, valor, aoTrocar, c
             )}>
             {s.rotulo}
             {s.contagem !== undefined && (
-              <span className={cn("font-num rounded-md px-1 text-[11px]", ativo ? "bg-white/20 text-white" : "bg-superficie-2 text-texto-2")}>
+              <span className={cn("font-num rounded-md px-1 text-[11px]", ativo ? "bg-white text-[var(--brand-700)]" : "bg-superficie-2 text-texto-2")}>
                 {s.contagem.toLocaleString("pt-BR")}
               </span>
             )}

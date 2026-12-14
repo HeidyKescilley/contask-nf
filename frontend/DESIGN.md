@@ -33,7 +33,10 @@ As telas usam só os nomes por função, em `src/index.css` (cada um muda no tem
 - `bg-destaque` com texto em cima está errado no tema escuro: use `bg-primaria`.
 - Nunca âmbar 400/500 ou lavanda (`brand-400`, `brand-200`) como texto em fundo claro.
 - Texto sobre âmbar é sempre `brand-900`.
-- Contador e empresa usam as mesmas cores. Situação nunca só pela cor: ícone + texto (`components/selos.tsx`).
+- Cor por tipo de conta (`html[data-conta]`, `useCorDaConta`): contador, BPO e administração em índigo; empresa em
+  azul-petróleo (`brand-900` #0C3340, `brand-700` #0E6F87, `brand-600` #0F7D97, `brand-50` #E6F5F8). Só a cor muda: o logo, o âmbar e
+  as cores de situação são os mesmos. No site, `data-conta` na página ou no bloco. Nunca escreva o índigo direto na tela.
+- Situação nunca só pela cor: ícone + texto (`components/selos.tsx`).
 
 ## Letra
 

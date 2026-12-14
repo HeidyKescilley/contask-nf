@@ -45,17 +45,17 @@
   --oferta: var(--accent-500);
   --oferta-texto: var(--brand-900);
   /* tipo de conta (selos da administração) */
-  --conta-contador: var(--brand-700);
-  --conta-contador-suave: var(--brand-50);
-  --conta-empresa: var(--brand-900);
-  --conta-empresa-suave: var(--brand-200);
-  --autorizada: #15803d;
+  --conta-contador: #4338ca;
+  --conta-contador-suave: #eef2ff;
+  --conta-empresa: #0e6f87;
+  --conta-empresa-suave: #e6f5f8;
+  --autorizada: #147a39;
   --autorizada-suave: #e8f6ed;
   --cancelada: #b91c1c;
   --cancelada-suave: #fdecec;
   --rejeitada: var(--accent-700);
   --rejeitada-suave: var(--accent-100);
-  --foco: var(--brand-400);
+  --foco: #6366f1;
   --cortina: rgb(30 27 75 / 0.45);
   /* trilho (barra lateral): índigo profundo */
   --trilho: var(--brand-900);
@@ -82,12 +82,12 @@
   --destaque-texto: var(--brand-900);
   --destaque-suave: #2a2768;
   --primaria: var(--brand-600);
-  --primaria-forte: #6366f1;
+  --primaria-forte: #5b54ec;
   --oferta: var(--accent-400);
   --conta-contador: #a5b4fc;
   --conta-contador-suave: #2a2768;
-  --conta-empresa: var(--brand-900);
-  --conta-empresa-suave: var(--brand-200);
+  --conta-empresa: #7dd3e8;
+  --conta-empresa-suave: #123f4c;
   --autorizada: #4ade80;
   --autorizada-suave: #12332f;
   --cancelada: #f87171;
@@ -103,6 +103,49 @@
   --sombra-1: 0 1px 2px rgb(0 0 0 / 0.35);
   --sombra-2: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
   --sombra-3: 0 4px 8px -2px rgb(0 0 0 / 0.45), 0 24px 48px -12px rgb(0 0 0 / 0.7);
+}
+
+/* Cor por tipo de conta (html[data-conta], lib/tema.tsx): contador, BPO e administração ficam no índigo, acima;
+   a conta de empresa usa azul-petróleo. Só a cor muda: âmbar, cores de situação, letra e forma são as mesmas. */
+html[data-conta="empresa"] {
+  --brand-900: #0c3340;
+  --brand-700: #0e6f87;
+  --brand-600: #0f7d97;
+  --brand-400: #3bb4cf;
+  --brand-200: #b0e3ee;
+  --brand-50: #e6f5f8;
+  --fundo: #f5f9fa;
+  --superficie-2: #ecf4f6;
+  --borda: #dde8ec;
+  --borda-forte: #b8ccd3;
+  --texto-2: #4f6670;
+  --destaque-forte: #0b586b;
+  --primaria-forte: #0b586b;
+  --foco: #1b8fac;
+  --cortina: rgb(8 34 43 / 0.45);
+  --trilho-texto: #bdd6dd;
+}
+
+html.dark[data-conta="empresa"] {
+  --fundo: #08191f;
+  --superficie: #0f262e;
+  --superficie-2: #17343e;
+  --borda: #1f414c;
+  --borda-forte: #356270;
+  --texto: #eff8fa;
+  --texto-2: #9dbac3;
+  --destaque: #7dd3e8;
+  --destaque-forte: #b0e3ee;
+  --destaque-suave: #123f4c;
+  --primaria-forte: #0e6f87;
+  --foco: #7dd3e8;
+  --cortina: rgb(2 10 13 / 0.65);
+  --trilho: #05131a;
+  --trilho-borda: #17343e;
+  --trilho-texto: #9dbac3;
+  --trilho-ativo: #0e5163;
+  --rejeitada-suave: #2c2f24;
+  --cancelada-suave: #35242a;
 }
 
 @theme inline {
@@ -236,6 +279,8 @@ select:not([multiple]) {
 
 /* Toque: alvos de pelo menos 44px */
 @media (pointer: coarse) {
+  /* Botões pequenos que não usam .botao: área de toque de 44px */
+  .toque { min-height: 44px; min-width: 44px; }
   .botao {
     min-height: 44px;
   }

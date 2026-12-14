@@ -8,6 +8,7 @@ import { AceiteNoCadastro, useTermosVigentes } from "@/features/termos/Termos";
 import { Aviso, Campo, Input } from "@/components/ui/campos";
 import { api } from "@/lib/api";
 import { type TipoConta, type Usuario, useSessao } from "@/lib/sessao";
+import { useCorDaConta } from "@/lib/tema";
 import { Marca } from "@/layout/BarraLateral";
 import { MenuTema } from "@/layout/MenuTema";
 
@@ -23,15 +24,15 @@ function FolhasEmpilhadas() {
     <div className="relative ml-1 mr-16 mt-12 max-w-sm" aria-hidden>
       <div className="absolute inset-0 -translate-y-8 translate-x-12 rounded-2xl bg-[var(--brand-700)]" />
       <div className="absolute inset-0 -translate-y-4 translate-x-6 rounded-2xl bg-[var(--brand-400)]" />
-      <div className="relative rounded-2xl bg-white p-5 text-[#1e1b4b]">
+      <div className="relative rounded-2xl bg-white p-5 text-[var(--brand-900)]">
         <div className="flex items-center justify-between gap-3">
-          <span className="rounded-md bg-[#eef2ff] px-2.5 py-1 text-xs font-bold uppercase tracking-[0.08em] text-[#4338ca]">NFS-e</span>
-          <span className="flex items-center gap-1.5 text-xs font-bold text-[#15803d]"><CircleCheck className="size-4" /> Baixada</span>
+          <span className="rounded-md bg-[var(--brand-50)] px-2.5 py-1 text-xs font-bold uppercase tracking-[0.08em] text-[var(--brand-700)]">NFS-e</span>
+          <span className="flex items-center gap-1.5 text-xs font-bold text-[#147a39]"><CircleCheck className="size-4" /> Baixada</span>
         </div>
         <div className="mt-5 space-y-2.5">
-          <span className="block h-2.5 w-full rounded-full bg-[#c7d2fe]" />
-          <span className="block h-2.5 w-5/6 rounded-full bg-[#c7d2fe]" />
-          <span className="block h-2.5 w-1/2 rounded-full bg-[#c7d2fe]" />
+          <span className="block h-2.5 w-full rounded-full bg-[var(--brand-200)]" />
+          <span className="block h-2.5 w-5/6 rounded-full bg-[var(--brand-200)]" />
+          <span className="block h-2.5 w-1/2 rounded-full bg-[var(--brand-200)]" />
         </div>
       </div>
     </div>
@@ -39,6 +40,7 @@ function FolhasEmpilhadas() {
 }
 
 export function Moldura({ titulo, descricao, children, area }: { titulo: string; descricao: string; children: ReactNode; area?: string }) {
+  useCorDaConta(area ? "contador" : null, false);
   return (
     <div className="flex min-h-dvh bg-fundo">
       {/* Computador: painel da marca em índigo profundo, como o trilho do sistema */}
@@ -121,6 +123,9 @@ export function Entrar() {
   // "/" leva cada conta à sua tela inicial (emissor na conta de empresa, dashboard na de contador)
   const voltar = (local.state as { voltar?: string } | null)?.voltar || "/";
   const perfil = usePerfil();
+  const [params] = useSearchParams();
+  // Com ?perfil= no link, a cor segue o perfil; sem ele, fica a da última conta usada neste navegador
+  useCorDaConta(params.get("perfil") ? perfil : null);
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const entrar = useMutation({
@@ -189,6 +194,7 @@ export function Cadastrar() {
   const [confirma, setConfirma] = useState("");
   const [convite, setConvite] = useState("");
   const [tipo, setTipo] = useState<TipoConta>(usePerfil());
+  useCorDaConta(tipo);
   const termos = useTermosVigentes();
   const [aceite, setAceite] = useState(false);
   const pedeConvite = sessao.data?.cadastro === "convite";

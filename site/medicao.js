@@ -75,21 +75,24 @@
     const css = document.createElement("style");
     css.textContent = ".contask-cookies{position:fixed;z-index:90;left:16px;right:16px;bottom:16px;max-width:560px;margin:0 auto;"
       + "display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;justify-content:space-between;padding:14px 16px;"
-      + "background:#1e1b4b;color:#f4f4fb;border:1px solid #3a3680;border-radius:16px;box-shadow:0 18px 50px -20px rgb(0 0 0/.6);"
+      + "background:var(--brand-900,#1e1b4b);color:#f4f4fb;border:1px solid rgb(255 255 255/.22);border-radius:16px;box-shadow:0 18px 50px -20px rgb(0 0 0/.6);"
       + "font:14px/1.5 'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif}"
       + ".contask-cookies p{margin:0;flex:1 1 260px}.contask-cookies div{display:flex;gap:8px;margin-left:auto}"
       + ".contask-cookies button{font:600 13px/1 inherit;font-family:inherit;padding:13px 16px;border-radius:10px;cursor:pointer;"
-      + "border:1px solid #5a55a8;background:transparent;color:inherit}.contask-cookies button.sim{background:#fff;color:#1e1b4b;border-color:#fff}"
-      + ".contask-cookies button:focus-visible{outline:2px solid #a5b4fc;outline-offset:2px}";
+      + "border:1px solid rgb(255 255 255/.45);background:transparent;color:inherit}.contask-cookies button.sim{background:#fff;color:#1e1b4b;border-color:#fff}"
+      + ".contask-cookies button:focus-visible{outline:2px solid #fff;outline-offset:2px}";
     document.head.appendChild(css);
     caixa.addEventListener("click", (e) => {
       const v = e.target.closest("button") && e.target.closest("button").dataset.v;
       if (!v) return;
       gravar(v);
       caixa.remove();
+      document.documentElement.style.scrollPaddingBottom = "";
       if (v === "aceito") carregarGA();
     });
     document.body.appendChild(caixa);
+    // Quem navega pelo teclado não perde o foco atrás do aviso
+    document.documentElement.style.scrollPaddingBottom = (caixa.offsetHeight + 32) + "px";
   }
 
   if (GA_ID || GTM_ID) {

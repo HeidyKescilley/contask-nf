@@ -62,8 +62,7 @@
   .marca img { display: block; height: 32px; width: auto; }
   .marca span { color: var(--azul-claro); }
   .topo .relogio-mini { margin-left: auto; display: flex; align-items: center; gap: 8px; font: 600 12px/1 var(--mono); color: var(--texto); white-space: nowrap; }
-  .topo .relogio-mini::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 4px rgb(239 68 68 / .18); animation: pulsar 1.6s ease-in-out infinite; }
-  @keyframes pulsar { 50% { opacity: .35; } }
+  .topo .relogio-mini::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 4px rgb(239 68 68 / .18); }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; cursor: pointer; text-decoration: none;
     font: 700 13px/1 "DM Sans", sans-serif; border-radius: 8px; padding: 12px 18px; transition: background .15s, transform .15s, border-color .15s; white-space: nowrap; }
   .btn:active { transform: translateY(1px); }
@@ -103,7 +102,7 @@
   .desconto { position: absolute; top: -26px; right: -18px; width: 82px; height: 82px; border-radius: 50%; background: #fff; color: #1e1b4b;
     display: grid; place-content: center; text-align: center; transform: rotate(12deg); box-shadow: 0 12px 30px -10px rgb(0 0 0 / .6); }
   .desconto b { font: 700 24px/1 var(--titulo); letter-spacing: -.03em; }
-  .desconto small { font: 700 9px/1.2 var(--titulo); letter-spacing: .14em; }
+  .desconto small { font: 700 11px/1.2 var(--titulo); letter-spacing: .08em; }
   .rotulo { font: 700 11px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--azul-claro); margin: 0 0 12px; }
   .de { color: var(--texto-3); text-decoration: line-through; font-size: 13px; margin: 0; }
   .preco { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 16px; flex-wrap: wrap; }
@@ -112,7 +111,7 @@
   .contador { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 18px; }
   .contador div { background: #0f0d29; border: 1px solid var(--borda); border-radius: 8px; padding: 10px 4px 8px; text-align: center; }
   .contador b { display: block; font: 600 24px/1 var(--mono); }
-  .contador small { display: block; font: 600 9px/1 var(--mono); letter-spacing: .14em; color: var(--texto-3); margin-top: 6px; text-transform: uppercase; }
+  .contador small { display: block; font: 600 11px/1 var(--mono); letter-spacing: .06em; color: var(--texto-3); margin-top: 6px; text-transform: uppercase; }
   .lista-ok { list-style: none; padding: 16px 0; margin: 0 0 16px; display: grid; gap: 8px; font-size: 13px; border-top: 1px solid var(--borda); border-bottom: 1px solid var(--borda); }
   form .linha { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .campo { display: grid; gap: 6px; margin-bottom: 12px; }
@@ -129,13 +128,13 @@
   .aceite input { margin: 2px 0 0; width: 15px; height: 15px; accent-color: var(--azul); flex: none; }
   .enviar { width: 100%; padding: 15px; font: 700 13px/1 var(--titulo); letter-spacing: .06em; text-transform: uppercase; }
   .enviar:disabled { opacity: .7; cursor: progress; }
-  .nota-form { text-align: center; font-size: 11.5px; color: var(--texto-3); margin: 12px 0 0; }
+  .nota-form { text-align: center; font-size: 12px; color: var(--texto-3); margin: 12px 0 0; }
   .erro { background: rgb(248 113 113 / .1); border: 1px solid rgb(248 113 113 / .35); color: #fecaca; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-bottom: 12px; }
   .girando { width: 14px; height: 14px; border: 2px solid rgb(255 255 255 / .35); border-top-color: #fff; border-radius: 50%; animation: girar .8s linear infinite; }
   @keyframes girar { to { transform: rotate(360deg); } }
   .sucesso { text-align: center; padding: 18px 4px 6px; outline: none; }
   .sucesso .icone { width: 52px; height: 52px; border-radius: 50%; background: rgb(74 222 128 / .12); color: var(--verde); display: grid; place-items: center; margin: 0 auto 14px; }
-  .sucesso h3 { font: 700 22px/1.2 var(--titulo); margin: 0 0 8px; letter-spacing: -.02em; }
+  .sucesso h2 { font: 700 22px/1.2 var(--titulo); margin: 0 0 8px; max-width: none; letter-spacing: -.02em; }
   .sucesso p { color: var(--texto-2); font-size: 14px; margin: 0 0 16px; }
   .encerrada { text-align: center; padding: 10px 0 4px; }
   .encerrada p { color: var(--texto-2); font-size: 14px; }
@@ -284,7 +283,7 @@
 
         <div id="sucesso" class="sucesso" tabindex="-1" hidden>
           <div class="icone"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg></div>
-          <h3 id="sucesso-titulo">Oferta garantida!</h3>
+          <h2 id="sucesso-titulo">Oferta garantida!</h2>
           <p id="sucesso-texto"></p>
           <a class="btn btn-contorno" data-whats="Olá! Acabei de garantir a oferta de Black Friday do Contask NF." href="https://wa.me/5561996543664" target="_blank" rel="noopener">Falar agora no WhatsApp</a>
         </div>
@@ -459,6 +458,6 @@
   });
 })();
 </script>
-<script src="/medicao.js?v=2" defer></script>
+<script src="/medicao.js?v=3" defer></script>
 </body>
 </html>

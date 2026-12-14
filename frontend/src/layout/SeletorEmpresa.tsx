@@ -25,9 +25,10 @@ function Situacao({ e, soProblema }: { e: Empresa; soProblema?: boolean }) {
     : e.busca.situacao === "em_dia" ? "Em dia" : e.busca.job_pendente ? "Busca agendada" : "Nunca buscada";
   if (soProblema && !problema && !alerta) return null;
   return (
-    <span className={cn("inline-flex items-center gap-1 text-xs", problema ? "text-cancelada" : alerta ? "text-rejeitada" : "text-texto-2")}>
-      {(problema || alerta) && <AlertTriangle className="size-3" aria-hidden />}
-      {texto}
+    <span className={cn("inline-flex items-center gap-1 text-xs", problema ? "text-cancelada" : alerta ? "text-rejeitada" : "text-texto-2")} title={soProblema ? texto : undefined}>
+      {(problema || alerta) && <AlertTriangle className={soProblema ? "size-3.5" : "size-3"} aria-hidden />}
+      {/* No celular e no tablet o nome do problema não cabe ao lado do CNPJ: fica o sinal, com o texto para leitores de tela */}
+      <span className={soProblema ? "sr-only" : undefined}>{texto}</span>
     </span>
   );
 }
@@ -85,7 +86,7 @@ export function SeletorEmpresa() {
           {empresa && (
             <div className="flex items-center gap-2 truncate">
               <span className="font-num text-xs text-texto-2">{formatarDoc(empresa.cnpj)}</span>
-              <span className="truncate lg:hidden"><Situacao e={empresa} soProblema /></span>
+              <span className="flex shrink-0 lg:hidden"><Situacao e={empresa} soProblema /></span>
               <span className="hidden lg:inline"><Situacao e={empresa} /></span>
             </div>
           )}

@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useCorDaConta } from "@/lib/tema";
 import { KeyRound, Loader2, LogIn, LogOut, Menu, ShieldCheck, UserRound } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -150,6 +151,7 @@ function MenuAdmin() {
 
 /** Ambiente da administração: menu e topo próprios, sem as telas e funções dos clientes. */
 export function EstruturaAdmin() {
+  useCorDaConta("contador", false);
   const [recolhida, setRecolhida] = useState(() => lerLocal(CHAVE_MENU) === "1");
   const alternar = () => setRecolhida((r) => { gravarLocal(CHAVE_MENU, r ? "0" : "1"); return !r; });
   const [menuAberto, setMenuAberto] = useState(false);
