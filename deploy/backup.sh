@@ -11,7 +11,11 @@ carregar_conf
 if [ "$(docker inspect -f '{{.State.Running}}' "$CONTEINER" 2>/dev/null || echo false)" != "true" ]; then
   erro "$(date '+%F %T') o sistema está parado: sem backup."
 fi
-docker exec -w /app/backend "$CONTEINER" python -m app.tools.backup --destino /backups --podar
+# Na atualização, o contêiner ainda roda a versão anterior, que pode não conhecer a limpeza (--podar)
+opcoes=(--destino /backups)
+ajuda="$(docker exec -w /app/backend "$CONTEINER" python -m app.tools.backup --help)"
+if [[ "$ajuda" == *--podar* ]]; then opcoes+=(--podar); fi
+docker exec -w /app/backend "$CONTEINER" python -m app.tools.backup "${opcoes[@]}"
 echo "$(date '+%F %T') backup: ok"
 
 # O sistema avisa os administradores por e-mail se faltar backup ou se a cópia externa falhar (app/jobs/alertas.py)
