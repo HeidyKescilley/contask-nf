@@ -246,12 +246,15 @@ def _end_do_xml(el) -> dict | None:
 
 
 def _especiais_do_xml(dps, ibs) -> dict:
-    """obra, evento e imovel da nota original, para a cópia sair igual."""
+    """obra, evento, imovel e tipo da operação da nota original, para a cópia sair igual."""
     o, v = dps.find("n:serv/n:obra", N), dps.find("n:serv/n:atvEvento", N)
     im = ibs.find("n:imovel", N) if ibs is not None else None
     un = im.find("n:gUnidImob", N) if im is not None else None  # NT 009
     base = un if un is not None else im
+    tipo, ente = _t(ibs, "n:tpOper"), _t(ibs, "n:tpEnteGov")
     return {
+        "operacao": {"tipo": tipo, "ente_governamental": ente, "notas_referenciadas": [
+            c.text.strip() for c in ibs.findall("n:gRefNFSe/n:refNFSe", N) if c.text]} if tipo or ente else None,
         "obra": {"cno": _t(o, "n:cObra"), "cib": _t(o, "n:cCIB"), "inscricao_imobiliaria": _t(o, "n:inscImobFisc"),
                  "endereco": _end_do_xml(o.find("n:end", N))} if o is not None else None,
         "evento": {"nome": _t(v, "n:xNome") or "", "inicio": _t(v, "n:dtIni") or "", "fim": _t(v, "n:dtFim") or "",
@@ -497,6 +500,9 @@ def _validar_recorrente(db: Session, d: RecorrenteIn) -> dict:
         if x:
             validas = ", ".join("{" + v + "}" for v in textos.VARIAVEIS)
             raise HTTPException(422, f"Variável desconhecida: {', '.join('{' + v + '}' for v in x)}. Use: {validas}.")
+    if ((dados.get("operacao") or {}).get("tipo")) in ("2", "3"):
+        raise HTTPException(422, "Este tipo de operação cita a chave de uma nota anterior, que muda a cada mês: emita essas "
+                                 "notas uma a uma ou escolha outro tipo.")
     hoje = hoje_brasilia()
     # Valida como uma emissão de hoje (tomador, valores, serviço da empresa)
     try:

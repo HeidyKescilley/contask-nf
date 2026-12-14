@@ -221,7 +221,7 @@ def _dados(e: Empresa, cfg: EmissorEmpresa, nota: NotaEmitida) -> DadosDps:
         exportacao=bool((nota.comercio_exterior or {}).get("exportacao")),
         trib_issqn=((nota.especiais or {}).get("iss") or {}).get("tributacao"),
         tp_imunidade=((nota.especiais or {}).get("iss") or {}).get("imunidade"),
-        **{g: (nota.especiais or {}).get(g) for g in ("obra", "evento", "imovel")},
+        **{g: (nota.especiais or {}).get(g) for g in ("obra", "evento", "imovel", "operacao")},
     )
 
 
@@ -314,8 +314,11 @@ def _preencher(db: Session, nota: NotaEmitida, e: Empresa, cfg: EmissorEmpresa, 
     nota.competencia = ent.competencia
     nota.tomador = ent.tomador
     nota.comercio_exterior = ent.comercio_exterior
+    grupos = dict(ent.especiais or {})
+    if eh_simples(cfg) and nota.canal != ISSNET_DF:
+        grupos.pop("operacao", None)  # sem o grupo IBS/CBS na nota, o tipo da operação não se aplica
     try:
-        nota.especiais = especiais.normalizar(ent.especiais, nota.ctribnac, nota.cindop)
+        nota.especiais = especiais.normalizar(grupos, nota.ctribnac, nota.cindop)
     except ValueError as ex:
         raise ErroEmissao(str(ex)) from None
     if ent.tributacao_iss:  # guardado junto dos grupos especiais (JSON da nota)

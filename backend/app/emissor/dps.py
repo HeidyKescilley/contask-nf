@@ -216,6 +216,7 @@ class DadosDps:
     obra: dict | None = None
     evento: dict | None = None
     imovel: dict | None = None
+    operacao: dict | None = None              # tpOper, tpEnteGov e gRefNFSe (grupo IBSCBS)
 
     @property
     def id_dps(self) -> str:
@@ -363,6 +364,18 @@ def _validar_especiais(d: DadosDps, ibscbs: bool | None = None) -> None:
     vai_ibscbs = exige_ibscbs(d.prestador) if ibscbs is None else ibscbs
     if vai_ibscbs and esp.pede_imovel(d.ctribnac, d.cindop) and not d.imovel:
         raise DpsInvalida(f"O cIndOp {d.cindop} é de operação com imóvel: informe o imóvel (CIB ou endereço) (E0932).")
+    if vai_ibscbs:
+        op = d.operacao or {}
+        tipo, ente = op.get("tipo"), op.get("ente_governamental")
+        if ente and (d.tomador is None or len(d.tomador.documento or "") != 14):
+            raise DpsInvalida("Compra de governo: informe o órgão público como tomador, com CNPJ.")
+        if esp.pede_operacao(d.ctribnac, ente) and not tipo:
+            motivo = "Compra de governo" if ente else f"O serviço {cod}"
+            raise DpsInvalida(f"{motivo} exige o tipo da operação: diga se o serviço e o pagamento acontecem juntos ou em "
+                              "momentos diferentes (E0903).")
+        if tipo in esp.TIPOS_COM_REFERENCIA and not op.get("notas_referenciadas"):
+            raise DpsInvalida("Informe a chave da NFS-e " + ("do serviço já prestado" if tipo == "2" else
+                              "do pagamento já recebido") + ": este tipo de operação exige a nota de referência (E0905).")
     for g, rotulo, cod_erro in ((d.obra, "da obra", "E0380"), (d.evento, "do evento", "E0398")):
         mun = ((g or {}).get("endereco") or {}).get("cod_municipio")
         if mun and mun != d.cod_municipio_prestacao:
@@ -618,6 +631,22 @@ def _imovel(ib, d: DadosDps, modo: str) -> None:
         _end_simples(g, end)
 
 
+def _operacao(ib, d: DadosDps, nt009: bool = False) -> None:
+    """tpOper, gRefNFSe e tpEnteGov, logo depois do cIndOp nos três leiautes."""
+    from app.emissor import especiais as esp
+    op = d.operacao or {}
+    tipo, ente = op.get("tipo"), op.get("ente_governamental")
+    if not tipo or not esp.leva_operacao(d.ctribnac, ente, nt009):
+        return
+    _e(ib, "tpOper", tipo)
+    if tipo in esp.TIPOS_COM_REFERENCIA:
+        g = _e(ib, "gRefNFSe")
+        for chave in op["notas_referenciadas"]:
+            _e(g, "refNFSe", chave)
+    if ente:
+        _e(ib, "tpEnteGov", ente)
+
+
 def _trib_issqn(tm, d: DadosDps) -> None:
     """tribISSQN: 1 tributável, 2 imunidade (com tpImunidade), 3 exportação (com o país do resultado),
     4 não incidência."""
@@ -682,6 +711,7 @@ def _ibscbs(inf, d: DadosDps, nt009: bool) -> None:
         _e(ib, "finNFSe", 0)  # NFS-e regular
     if not nt009 or cst not in CST_SEM_TRIBUTACAO:
         _e(ib, "cIndOp", d.cindop)
+    _operacao(ib, d, nt009)
     if not nt009:
         _e(ib, "indDest", 0)  # o destinatário é o próprio tomador (na NT 009 vai no infDPS)
     _imovel(ib, d, NT009 if nt009 else NT004)
@@ -783,6 +813,7 @@ def montar_issnet(d: DadosDps) -> etree._Element:
     ib = _e(inf, "IBSCBS")
     _e(ib, "finNFSe", 0)            # NFS-e regular
     _e(ib, "cIndOp", d.cindop)
+    _operacao(ib, d)
     _e(ib, "indDest", 0)            # o destinatário é o próprio tomador
     _imovel(ib, d, "issnet")
     g = _e(_e(_e(ib, "valores"), "trib"), "gIBSCBS")

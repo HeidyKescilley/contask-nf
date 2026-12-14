@@ -284,8 +284,10 @@ export interface EventoNota { nome: string; inicio: string; fim: string; identif
 /** cIndOp de operação com imóvel (02xxxx), fora dos códigos de obra. */
 export interface ImovelNota { cib?: string | null; inscricao_imobiliaria?: string | null; cod_municipio?: string | null; endereco?: EnderecoLocal | null }
 /** Grupos que o código do serviço exige na nota. */
+/** Grupo IBS/CBS: tipo da operação (tpOper), ente governamental (tpEnteGov) e notas de referência (gRefNFSe). */
+export interface OperacaoNota { tipo: string | null; ente_governamental: string | null; notas_referenciadas: string[] }
 export interface GruposEspeciais {
-  obra?: ObraNota | null; evento?: EventoNota | null; imovel?: ImovelNota | null;
+  obra?: ObraNota | null; evento?: EventoNota | null; imovel?: ImovelNota | null; operacao?: OperacaoNota | null;
   /** tribISSQN: 1 tributável, 2 imunidade, 3 exportação, 4 não incidência (vazio: automático) */
   tributacao_iss?: string | null;
   tipo_imunidade?: string | null;

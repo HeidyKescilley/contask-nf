@@ -27,7 +27,7 @@ import { moeda } from "@/lib/notas";
 import { cn } from "@/lib/utils";
 import { AbasEmissor } from "./Abas";
 import { CamposMunicipio } from "./CamposMunicipio";
-import { CamposEspeciais, especiaisCorpo, especiaisDe, especiaisVazio, gruposPedidos, problemasEspeciais, type EspeciaisForm } from "./CamposEspeciais";
+import { CamposEspeciais, CamposOperacao, ENTES, TIPOS_OPERACAO, operacaoCorpo, problemasOperacao, especiaisCorpo, especiaisDe, especiaisVazio, gruposPedidos, problemasEspeciais, type EspeciaisForm } from "./CamposEspeciais";
 import { CamposIbsCbs } from "./CamposIbsCbs";
 import { ValidacaoDialog, validarNota, type ResultadoValidacao } from "./ValidacaoNota";
 import {
@@ -134,7 +134,7 @@ export function daNota(n: NotaEmitida | ModeloAdn, duplicar = false): Form {
     // Duplicar: o texto fixo vale (inclusive de notas anteriores a ele); corrigir ou substituir: como estava
     textoFixo: duplicar || (n.texto_fixo ?? true),
     // os códigos IBS/CBS da nota original (inclusive os escolhidos só nela)
-    cindop: n.cindop ?? "", cclasstrib: n.cclasstrib ?? "", ...pisCofinsDe(n.piscofins), especiais: especiaisDe(n),
+    cindop: n.cindop ?? "", cclasstrib: n.cclasstrib ?? "", ...pisCofinsDe(n.piscofins), especiais: especiaisDe(n, duplicar),
     tribIss: n.tributacao_iss ?? "", tipoImunidade: n.tipo_imunidade ?? "" };
 }
 
@@ -387,6 +387,8 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
   const cclasstribFinal = f.cclasstrib || codigosAtuais?.cclasstrib || "";
   // Obra, evento e imóvel exigidos pelo código do serviço e pelo cIndOp (o imóvel só com o grupo IBS/CBS)
   const grupos = gruposPedidos(codigosAtuais?.ctribnac, cindopFinal, mostraIbs);
+  const ctribnacAtual = codigosAtuais?.ctribnac ?? "";
+  const operacao = operacaoCorpo(f.especiais.operacao, ctribnacAtual, mostraIbs);
   const codigoServico = (codigosAtuais?.ctribnac ?? "").replace(/^(\d{2})(\d{2})(\d{2})$/, "$1.$2.$3");
   // Tributação do ISSQN: 99.xx.xx é sempre não incidência; exportação vem do comércio exterior; o resto, a escolhida
   const servico99 = (codigosAtuais?.ctribnac ?? "").startsWith("99");
@@ -424,6 +426,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
   if (issnet && usaNota && !f.servicoNota?.ctribmun) falta("servico", "Informe o código municipal do DF (cTribMun) do serviço.");
   if (f.localPrestacao && apenasDigitos(f.localPrestacao).length !== 7) falta("servico", "O local da prestação deve ter o código IBGE de 7 dígitos.");
   falta("servico", ...problemasEspeciais(f.especiais, grupos, issnet, f.localPrestacao));
+  falta("servico", ...problemasOperacao(f.especiais.operacao, ctribnacAtual, mostraIbs, modoRec, !f.semTomador && !f.exterior && doc.length === 14));
   if (!f.descricao.trim()) falta("servico", "Informe a descrição do serviço.");
   if (!(valor > 0)) falta("valores", "Informe o valor do serviço.");
   if (f.valor && isNaN(lerValor(f.valor))) falta("valores", "Valor do serviço inválido. Use o formato 1.234,56.");
@@ -461,7 +464,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
       ? { ...t, documento: "", nif: t.nif?.trim() || null, nao_nif: t.nif?.trim() ? null : t.nao_nif || null }
       : { ...t, documento: doc, pais: null, nif: null, nao_nif: null, cod_postal: null, cidade: null, estado_provincia: null },
     comercio_exterior: exterior ? comexCorpo(f.comex) : null,
-    ...especiaisCorpo(f.especiais, grupos, issnet),
+    ...especiaisCorpo(f.especiais, grupos, issnet), operacao,
     salvar_tomador: f.salvarTomador, iss_retido: issRetidoFinal,
     aliquota_iss: precisaAliquota && tribEfetiva === "1" && num(f.aliquota) ? num(f.aliquota).toFixed(2) : null,
     tributacao_iss: tribEfetiva, tipo_imunidade: tribEfetiva === "2" ? f.tipoImunidade || null : null,
@@ -909,6 +912,10 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
                 <CamposEspeciais grupos={grupos} f={f.especiais} issnet={issnet} codigo={codigoServico}
                   localPrestacao={f.localPrestacao || empresa.config?.cod_municipio}
                   mudar={(especiais) => setF((a) => ({ ...a, especiais }))} />
+                {mostraIbs && codigosAtuais && (
+                  <CamposOperacao f={f.especiais.operacao} ctribnac={ctribnacAtual} codigo={codigoServico}
+                    mudar={(op) => setF((a) => ({ ...a, especiais: { ...a.especiais, operacao: op } }))} />
+                )}
                 {modoRec && (
                   <div>
                     <p className="mb-1.5 text-xs font-medium text-texto-2">Variáveis (clique para inserir na descrição)</p>
@@ -1127,6 +1134,8 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
             <Linha rotulo="Valor" valor={moeda(valor)} />
             <Linha rotulo="ISS" valor={tribEfetiva !== "1" ? TRIBUTACAO_ISS[tribEfetiva] : issRetidoFinal ? "Retido pelo tomador" : "Não retido"} />
             {mostraIbs && <Linha rotulo="IBS/CBS" valor={`cIndOp ${cindopFinal || "-"} · cClassTrib ${cclasstribFinal || "-"}`} />}
+            {operacao?.ente_governamental && <Linha rotulo="Compra de governo" valor={ENTES[operacao.ente_governamental]} />}
+            {operacao?.tipo && <Linha rotulo="Tipo da operação" valor={TIPOS_OPERACAO[operacao.tipo]} />}
             {!simples && f.pcCst && <Linha rotulo="PIS/COFINS" valor={`CST ${f.pcCst}${f.pcAliqPis || f.pcAliqCofins ? ` · ${f.pcAliqPis || "0"}% e ${f.pcAliqCofins || "0"}%` : ""}`} />}
             {federais > 0 && <Linha rotulo="Retenções federais" valor={moeda(federais)} />}
           </dl>

@@ -7,8 +7,8 @@
  * uma rota pública não estiver documentada (campo `rota`, no formato "MÉTODO /api/v1/caminho").
  */
 
-export const VERSAO = "1.4";
-export const ATUALIZADA_EM = "11/12/2026";
+export const VERSAO = "1.5";
+export const ATUALIZADA_EM = "13/12/2026";
 export const URL_BASE = "https://app.contasknf.com.br/api/v1";
 
 export type Obrigatorio = "sim" | "não" | "condicional";
@@ -252,7 +252,7 @@ export const EXEMPLO_NOTA = `{
   "tomador": { "documento": "11444777000161", "nome": "CLIENTE EXEMPLO LTDA", "email": "financeiro@cliente.com.br" },
   "servico": { "id": 7, "nome": "Honorários contábeis", "descricao": "Honorários contábeis referentes a novembro de 2026",
                "ctribnac": "171901", "cnbs": "113022100", "ctribmun": null, "cindop": null, "cclasstrib": null },
-  "obra": null, "evento": null, "imovel": null, "tributacao_iss": "1", "tipo_imunidade": null,
+  "obra": null, "evento": null, "imovel": null, "operacao": null, "tributacao_iss": "1", "tipo_imunidade": null,
   "mensagem": null,
   "erros": [],
   "cancelamento": null,
@@ -424,6 +424,7 @@ Authorization: Bearer cnf_prod_...`,
           { nome: "obra", tipo: "objeto", obrigatorio: "condicional", descricao: "Obrigatório nos serviços de construção civil (07.02.01, 07.02.02, 07.04.01, 07.05.01, 07.05.02, 07.06.01, 07.06.02, 07.07.01, 07.08.01, 07.17.01, 07.19.01, 14.14.03 e 14.14.04; E0370). Informe um: cno (Cadastro Nacional de Obras), cib (Cadastro Imobiliário Brasileiro, 8 caracteres) ou endereco. Opcional: inscricao_imobiliaria. No ISSNet do DF, sempre o endereco." },
           { nome: "evento", tipo: "objeto", obrigatorio: "condicional", descricao: "Obrigatório no item 12 (diversões, lazer, entretenimento) e no subitem 17.10 (feiras, exposições, congressos; E0390): nome, inicio e fim (aaaa-mm-dd) e endereco, ou identificacao (código dado pelo município)." },
           { nome: "imovel", tipo: "objeto", obrigatorio: "condicional", descricao: "Obrigatório quando o cIndOp do serviço é de operação com imóvel (020101, 020201, 020202, 020301 ou 020401) e a nota leva o IBS/CBS (empresa fora do Simples, ou ISSNet do DF), exceto nos códigos de obra (E0932): cib ou endereco; opcionais inscricao_imobiliaria e cod_municipio (padrão: o do endereço ou o local da prestação)." },
+          { nome: "operacao", tipo: "objeto", obrigatorio: "condicional", descricao: "Tipo da operação do IBS/CBS. Obrigatório nos serviços 10.05, 15.09, 17.12 e 25.05 e em venda para órgão público, autarquia ou fundação pública (E0903), quando a nota leva o IBS/CBS (empresa fora do Simples, ou ISSNet do DF); nos demais casos é ignorado. tipo: 1 serviço prestado agora e pagamento depois, 2 pagamento recebido agora de serviço já prestado, 3 serviço prestado agora com pagamento já recebido, 4 pagamento recebido agora e serviço depois, 5 serviço e pagamento no mesmo momento. ente_governamental (só em compra de governo, com o tomador com CNPJ): 1 União, 2 Estado, 3 Distrito Federal, 4 Município. notas_referenciadas: lista de 1 a 99 chaves (50 dígitos) das NFS-e anteriores, obrigatória nos tipos 2 e 3 (E0905) e proibida nos demais (E0906)." },
           { nome: "tributacao_iss", tipo: "texto", obrigatorio: "não", descricao: "Tributação do ISSQN (tribISSQN): 1 operação tributável, 2 imunidade, 3 exportação de serviço (tomador no exterior), 4 não incidência. Padrão: 4 nos serviços 99.xx.xx (E0532), 3 com exportação marcada em comercio_exterior e 1 nos demais. Use 4 quando o município não cobra ISS do serviço (E0540). Com 2, 3 ou 4 não há ISS retido nem alíquota." },
           { nome: "tipo_imunidade", tipo: "texto", obrigatorio: "condicional", descricao: "Obrigatório só com tributacao_iss 2 (E0592): 0 não informado, 1 patrimônio, renda ou serviços dos entes públicos, 2 templos, 3 partidos, sindicatos, educação e assistência social sem fins lucrativos, 4 livros e jornais, 5 fonogramas musicais brasileiros." },
           { nome: "obra/evento/imovel.endereco", tipo: "objeto", obrigatorio: "condicional", descricao: "cep, logradouro, numero e bairro obrigatórios; complemento e cod_municipio (IBGE) opcionais. Na obra e no evento, o CEP tem de ser do município do local da prestação (E0380/E0398): sem municipio_prestacao, vale o cod_municipio do endereço." },
@@ -810,6 +811,14 @@ export const BOAS_PRATICAS: string[] = [
 ];
 
 export const HISTORICO: { versao: string; data: string; mudancas: string[] }[] = [
+  {
+    versao: "1.5",
+    data: "13/12/2026",
+    mudancas: [
+      "Campo operacao em POST /nfse: tipo da operação do IBS/CBS, obrigatório nos serviços 10.05, 15.09, 17.12 e 25.05 e em venda para o governo, com ente_governamental e notas_referenciadas.",
+      "A nota devolvida traz operacao (null quando não se aplica).",
+    ],
+  },
   {
     versao: "1.4",
     data: "11/12/2026",

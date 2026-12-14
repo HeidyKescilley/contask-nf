@@ -133,10 +133,27 @@ CATALOGO: dict[str, dict] = {
     },
     "E0903": {
         "titulo": "Falta o tipo da operação (tpOper)",
-        "causa": "Os serviços 10.05, 15.09, 17.12 e 25.05 e as compras de governo exigem o tipo da operação no grupo IBS/CBS, "
-                 "e o Contask ainda não envia esse campo.",
-        "solucao": "Avise o suporte do Contask. Enquanto isso, emita esta nota pelo emissor do Portal Nacional.",
-        "quem": "contask", "previne": False,
+        "causa": "Os serviços 10.05, 15.09, 17.12 e 25.05 e as compras de governo exigem o tipo da operação no grupo IBS/CBS.",
+        "solucao": "Em Serviço, escolha o Tipo da operação (se o serviço e o pagamento acontecem juntos ou não) e reenvie.",
+        "quem": "cliente", "previne": True,
+    },
+    "E0904": {
+        "titulo": "O tipo da operação não vale para este serviço",
+        "causa": "O tipo da operação só vai em compra de governo e nos serviços 10.05, 15.09, 17.12 e 25.05.",
+        "solucao": "Confira o código do serviço e a opção Compra de governo e reenvie.",
+        "quem": "cliente", "previne": True,
+    },
+    "E0905": {
+        "titulo": "Falta a nota de referência",
+        "causa": "Quando o serviço e o pagamento acontecem em momentos diferentes, a segunda nota precisa citar a primeira.",
+        "solucao": "Em Serviço, informe a chave da NFS-e anterior no Tipo da operação e reenvie.",
+        "quem": "cliente", "previne": True,
+    },
+    "E0907": {
+        "titulo": "Chave da nota de referência inválida",
+        "causa": "A chave informada no Tipo da operação não é de uma NFS-e válida.",
+        "solucao": "Copie a chave de 50 dígitos da nota anterior e reenvie.",
+        "quem": "cliente", "previne": True,
     },
     "E0932": {
         "titulo": "Faltam os dados do imóvel",

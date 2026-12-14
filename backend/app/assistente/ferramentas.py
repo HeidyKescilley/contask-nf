@@ -184,6 +184,17 @@ EVENTO = _obj({"nome": S, "inicio": {"type": "string", "description": "dd/mm/aaa
 IMOVEL = _obj({"cib": {"type": "string", "description": "Cadastro Imobiliário Brasileiro (8 caracteres)."},
                "inscricao_imobiliaria": S, "cod_municipio": S, "endereco": ENDERECO})
 
+OPERACAO = _obj({
+    "tipo": {"type": "string", "enum": ["1", "2", "3", "4", "5"], "description":
+             "1 serviço prestado agora e pagamento depois; 2 pagamento recebido agora de serviço já prestado; 3 serviço "
+             "prestado agora com pagamento já recebido; 4 pagamento recebido agora e serviço depois; 5 serviço e pagamento "
+             "no mesmo momento. Pergunte ao usuário."},
+    "ente_governamental": {"type": "string", "enum": ["1", "2", "3", "4"], "description":
+                           "Só quando o tomador é órgão público, autarquia ou fundação pública: 1 União, 2 Estado, "
+                           "3 Distrito Federal, 4 Município."},
+    "notas_referenciadas": {"type": "array", "items": S, "description":
+                            "Chaves (50 dígitos) das NFS-e anteriores. Obrigatório nos tipos 2 e 3."}})
+
 DEFINICOES: list[dict] = [
     {"name": "listar_empresas", "description": "Lista as empresas da conta que podem emitir NFS-e pelo assistente.",
      "schema": _obj({})},
@@ -198,7 +209,8 @@ DEFINICOES: list[dict] = [
      "description": "Monta e valida a nota (não emite). O sistema mostra o resumo ao usuário e guarda um rascunho "
                     "por 10 minutos. Alguns serviços exigem dados a mais (a validação avisa): obra na construção "
                     "civil (CNO, CIB ou endereço), evento no item 12 e no 17.10 (nome, datas e endereço) e imóvel "
-                    "quando a operação é com imóvel (CIB ou endereço). Pergunte esses dados ao usuário; nunca invente.",
+                    "quando a operação é com imóvel (CIB ou endereço); e, fora do Simples ou no DF, o tipo da operação "
+                    "nos serviços 10.05, 15.09, 17.12 e 25.05 e em venda para órgão público. Pergunte esses dados ao usuário; nunca invente.",
      "schema": _obj({
          "cnpj_prestador": CNPJ,
          "valor": {"type": "number", "description": "Valor do serviço em reais."},
@@ -215,7 +227,7 @@ DEFINICOES: list[dict] = [
          "aliquota_iss": {"type": "number", "description": "Só quando o ISS é retido pelo tomador."},
          "retencoes": _obj({k: {"type": "number"} for k in ("pis", "cofins", "csll", "irrf", "inss")}),
          "informacoes_complementares": S,
-         "obra": OBRA, "evento": EVENTO, "imovel": IMOVEL,
+         "obra": OBRA, "evento": EVENTO, "imovel": IMOVEL, "operacao": OPERACAO,
          "tributacao_iss": {"type": "string", "enum": ["1", "2", "3", "4"], "description":
                             "Tributação do ISSQN. Vazio: automático (99.xx.xx é 4, os demais 1). 2 imunidade (com "
                             "tipo_imunidade), 4 não incidência (quando a Sefin recusar com E0540). Só mude se o usuário "
@@ -460,7 +472,7 @@ def preparar_nota(ctx: Contexto, valor, cnpj_prestador: str | None = None, tomad
                   tomador_nome: str | None = None, tomador_email: str | None = None, servico_id=None,
                   descricao: str | None = None, competencia: str | None = None, desconto=None, iss_retido: bool = False,
                   aliquota_iss=None, retencoes: dict | None = None, informacoes_complementares: str | None = None,
-                  obra: dict | None = None, evento: dict | None = None, imovel: dict | None = None,
+                  obra: dict | None = None, evento: dict | None = None, imovel: dict | None = None, operacao: dict | None = None,
                   tributacao_iss: str | None = None, tipo_imunidade: str | None = None) -> dict:
     from app.api.emissor import EmissaoIn, _entrada
     from app.api.publica import TomadorApiIn, _tomador
@@ -503,6 +515,9 @@ def preparar_nota(ctx: Contexto, valor, cnpj_prestador: str | None = None, tomad
     for nome, g in (("obra", obra), ("evento", evento), ("imovel", imovel)):
         if g and nome in pedidos:
             dados[nome] = g
+    from app.emissor.lote import leva_ibscbs
+    if operacao and leva_ibscbs(db, e) and especiais.pede_operacao(s.ctribnac, operacao.get("ente_governamental")):
+        dados["operacao"] = operacao
     try:
         ent = _entrada(EmissaoIn(**dados))
     except HTTPException as ex:
@@ -582,6 +597,13 @@ def _linhas_especiais(d: dict) -> list[str]:
         linhas.append(f"Evento: {v.get('nome')}, {datas}" + (f", {local}" if local else ""))
     if i := d.get("imovel"):
         linhas.append("Imóvel: " + (f"CIB {i['cib']}" if i.get("cib") else _end_txt(i.get("endereco"))))
+    if op := d.get("operacao"):
+        from app.emissor.especiais import ENTES_GOVERNAMENTAIS, TIPOS_OPERACAO
+        if op.get("ente_governamental"):
+            linhas.append(f"Compra de governo: {ENTES_GOVERNAMENTAIS.get(op['ente_governamental'], '-')}")
+        linhas.append(f"Tipo da operação: {TIPOS_OPERACAO.get(op.get('tipo') or '', 'não informado')}")
+        if op.get("notas_referenciadas"):
+            linhas.append("Notas de referência: " + ", ".join(op["notas_referenciadas"]))
     return linhas
 
 
@@ -725,6 +747,9 @@ def _repetir(db: Session, n: NotaEmitida, e: Empresa | None) -> dict:
          "aliquota_iss": float(n.aliquota_iss) if n.iss_retido and n.aliquota_iss else None,
          "retencoes": ret or None, "informacoes_complementares": _info_usuario(db, n),
          **{g: _sem_vazios((n.especiais or {}).get(g)) for g in ("obra", "evento", "imovel")},
+         # As notas de referência não se repetem: cada nota cita a sua
+         "operacao": _sem_vazios({**n.especiais["operacao"], "notas_referenciadas": None})
+         if (n.especiais or {}).get("operacao") else None,
          "tributacao_iss": ((n.especiais or {}).get("iss") or {}).get("tributacao"),
          "tipo_imunidade": ((n.especiais or {}).get("iss") or {}).get("imunidade")}
     r = {k: v for k, v in r.items() if v not in (None, "", False)}

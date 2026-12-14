@@ -20,7 +20,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.emissor import (
-    CodigosServicoIn, ComercioExteriorIn, EmissaoIn, EventoIn, ImovelIn, ObraIn, TomadorIn, _dig, _documento, _entrada, config_prestador,
+    CodigosServicoIn, ComercioExteriorIn, EmissaoIn, EventoIn, ImovelIn, ObraIn, OperacaoIn, TomadorIn, _dig, _documento, _entrada, config_prestador,
     tomador_da_brasilapi, tributacao_iss_out,
 )
 from app.core import chaves_api
@@ -135,6 +135,8 @@ class NfseIn(BaseModel):
     obra: ObraIn | None = None
     evento: EventoIn | None = None
     imovel: ImovelIn | None = None
+    # Tipo da operação do IBS/CBS: compra de governo e subitens 10.05, 15.09, 17.12 e 25.05
+    operacao: OperacaoIn | None = None
     # Tributação do ISSQN: 1 tributável, 2 imunidade, 3 exportação, 4 não incidência. Vazio: automático
     tributacao_iss: str | None = Field(None, pattern="^[1-4]$")
     tipo_imunidade: str | None = Field(None, pattern="^[0-5]$")
@@ -207,7 +209,7 @@ def saida(db: Session, n: NotaEmitida) -> dict:
         "servico": {"id": n.servico_id, "nome": _nome_servico(db, n.servico_id), "descricao": n.descricao,
                     "ctribnac": n.ctribnac, "cnbs": n.cnbs, "ctribmun": n.ctribmun, "cindop": n.cindop,
                     "cclasstrib": n.cclasstrib},
-        **{g: (n.especiais or {}).get(g) for g in ("obra", "evento", "imovel")},
+        **{g: (n.especiais or {}).get(g) for g in ("obra", "evento", "imovel", "operacao")},
         **tributacao_iss_out(n),
         "mensagem": n.mensagem,
         "erros": [{"codigo": x.get("codigo"), "descricao": x.get("descricao"), "complemento": x.get("complemento")}
@@ -464,7 +466,7 @@ def emitir(d: NfseIn, request: Request, ctx: Contexto = Depends(contexto), db: S
             iss_retido=d.iss_retido, aliquota_iss=d.aliquota_iss, ret_pis=r.pis, ret_cofins=r.cofins, ret_csll=r.csll,
             ret_irrf=r.irrf, ret_cp=r.inss, cod_municipio_prestacao=d.municipio_prestacao,
             info_complementar=d.informacoes_complementares, comercio_exterior=d.comercio_exterior,
-            obra=d.obra, evento=d.evento, imovel=d.imovel,
+            obra=d.obra, evento=d.evento, imovel=d.imovel, operacao=d.operacao,
             tributacao_iss=d.tributacao_iss, tipo_imunidade=d.tipo_imunidade,
             cindop=servico.cindop if servico else None, cclasstrib=servico.cclasstrib if servico else None,
         ))

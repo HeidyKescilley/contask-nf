@@ -96,13 +96,33 @@ GRUPOS_COLUNAS = {
               + _endereco_cols("evento", "Evento"),
     "imovel": [("imovel_cib", "Imóvel: CIB", 12, "Locação e outras operações com imóvel: CIB ou o endereço do imóvel."),
                ("imovel_inscricao", "Imóvel: inscrição imobiliária", 16, "Opcional.")] + _endereco_cols("imovel", "Imóvel"),
+    # Só fora do Simples ou no ISSNet do DF (grupo IBS/CBS)
+    "operacao": [("operacao_tipo", "Tipo da operação (IBS/CBS)", 26, "Obrigatório nos serviços 10.05, 15.09, 17.12 e 25.05 e "
+                  "em compra de governo: escolha na lista. Nos demais, deixe em branco."),
+                 ("operacao_ente", "Compra de governo: ente", 18, "Só quando o tomador é órgão público, autarquia ou fundação pública."),
+                 ("operacao_notas", "Notas de referência (chaves)", 54, "Só nos tipos 2 e 3: a chave da NFS-e anterior (50 dígitos). "
+                  "Mais de uma: separe com ponto e vírgula.")],
 }
 
 
 def colunas(tipo: str, grupos: list[str] | tuple[str, ...] = ()) -> list[tuple[str, str, int, str]]:
     meio = _SERVICO_CADASTRADO if tipo == "cadastrado" else _SERVICO_CODIGOS
-    extra = [c for g in ("obra", "evento", "imovel") if g in grupos for c in GRUPOS_COLUNAS[g]]
+    extra = [c for g in GRUPOS_COLUNAS if g in grupos for c in GRUPOS_COLUNAS[g]]
     return _COMUNS_INICIO + meio + _COMUNS_FIM + extra
+
+
+# O Excel limita a lista a 255 caracteres e separa por vírgula
+TIPOS_OPERACAO_CURTOS = {"1": "1 - Serviço agora e pagamento depois", "2": "2 - Pagamento agora e serviço antes",
+                         "3": "3 - Serviço agora e pagamento antes", "4": "4 - Pagamento agora e serviço depois",
+                         "5": "5 - Serviço e pagamento juntos"}
+
+
+def leva_ibscbs(db: Session, e: Empresa) -> bool:
+    """O grupo IBS/CBS vai na nota desta empresa (fora do Simples ou ISSNet do DF)."""
+    from app.emissor.motor import ISSNET_DF, canal
+    from app.models import EmissorEmpresa
+    cfg = db.get(EmissorEmpresa, e.id)
+    return cfg is not None and (cfg.op_simples == "1" or canal(cfg) == ISSNET_DF)
 
 
 def grupos_da_empresa(servicos: list[ServicoEmissor]) -> list[str]:
@@ -116,7 +136,7 @@ def _norm(v) -> str:
     return re.sub(r"[^a-z0-9]", "", s)
 
 
-_TITULOS = {_norm(t): k for tipo in TIPOS for k, t, _, _ in colunas(tipo, ("obra", "evento", "imovel"))}
+_TITULOS = {_norm(t): k for tipo in TIPOS for k, t, _, _ in colunas(tipo, tuple(GRUPOS_COLUNAS))}
 
 
 def rotulo_servico(s: ServicoEmissor) -> str:
@@ -138,6 +158,8 @@ def modelo(db: Session, e: Empresa, tipo: str) -> bytes:
                                .order_by(ServicoEmissor.descricao)))
     # Com serviço cadastrado: só os grupos que algum serviço da empresa pede; com códigos: todos, opcionais
     grupos = grupos_da_empresa(servicos) if tipo == "cadastrado" else list(GRUPOS_COLUNAS)
+    if tipo == "cadastrado" and leva_ibscbs(db, e):
+        grupos.append("operacao")
     cols = colunas(tipo, grupos)
     wb = Workbook()
     ws = wb.active
@@ -189,7 +211,8 @@ def modelo(db: Session, e: Empresa, tipo: str) -> bytes:
     for k in ("valor", "desconto", "ret_pis", "ret_cofins", "ret_csll", "ret_irrf", "ret_cp"):
         for r in range(2, ultima + 1):
             ws[f"{letra(k)}{r}"].number_format = "#,##0.00"
-    for k in (("tomador_doc", "cep") + tuple(f"{g}_cep" for g in grupos)
+    for k in (("tomador_doc", "cep") + tuple(f"{g}_cep" for g in grupos if g != "operacao")
+              + (("operacao_notas",) if "operacao" in grupos else ())
               + (("ctribnac", "cnbs", "ctribmun", "cindop", "cclasstrib") if tipo == "codigos" else ())):
         for r in range(2, ultima + 1):
             ws[f"{letra(k)}{r}"].number_format = "@"  # texto: o Excel não apaga zeros à esquerda
@@ -201,6 +224,10 @@ def modelo(db: Session, e: Empresa, tipo: str) -> bytes:
         dv.add(f"{letra(k)}2:{letra(k)}{ultima}")
 
     lista("iss_retido", '"Sim,Não"')
+    if "operacao" in grupos:
+        from app.emissor.especiais import ENTES_GOVERNAMENTAIS
+        lista("operacao_tipo", '"' + ",".join(TIPOS_OPERACAO_CURTOS.values()) + '"')
+        lista("operacao_ente", '"' + ",".join(f"{k} - {v}" for k, v in ENTES_GOVERNAMENTAIS.items()) + '"')
     lista("tributacao_iss", '"' + ",".join(TRIB_ISS.values()) + '"')
 
     # Aba Serviços (modelo com serviço cadastrado): a lista do campo vem dela
@@ -458,7 +485,8 @@ def _data_evento(v, rotulo: str) -> str:
 
 
 def _grupos_da_linha(d: dict, pedidos: list[str]) -> dict:
-    """obra, evento e imóvel preenchidos na linha (só os que o código do serviço pede)."""
+    """obra, evento, imóvel (só os que o código do serviço pede) e tipo da operação preenchidos na linha."""
+    from app.emissor import especiais
     preenchido = lambda g: any(_texto(v) for k, v in d.items() if k.startswith(f"{g}_"))  # noqa: E731
     saida: dict = {}
     if "obra" in pedidos and preenchido("obra"):
@@ -478,6 +506,14 @@ def _grupos_da_linha(d: dict, pedidos: list[str]) -> dict:
         saida["imovel"] = {"cib": _texto(d.get("imovel_cib")) or None,
                            "inscricao_imobiliaria": _texto(d.get("imovel_inscricao")) or None,
                            "cod_municipio": end["cod_municipio"] if end else None, "endereco": end}
+    if preenchido("operacao"):
+        tipo, ente = _texto(d.get("operacao_tipo"))[:1], _texto(d.get("operacao_ente"))[:1]
+        if tipo and tipo not in especiais.TIPOS_OPERACAO:
+            raise ErroLinha("Tipo da operação: escolha de 1 a 5 na lista.")
+        if ente and ente not in especiais.ENTES_GOVERNAMENTAIS:
+            raise ErroLinha("Compra de governo: escolha o ente na lista (1 a 4).")
+        notas = [c.strip() for c in re.split(r"[;,\n]+", _texto(d.get("operacao_notas"))) if c.strip()]
+        saida["operacao"] = {"tipo": tipo or None, "ente_governamental": ente or None, "notas_referenciadas": notas}
     return saida
 
 

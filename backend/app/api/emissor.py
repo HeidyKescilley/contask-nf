@@ -774,9 +774,17 @@ class ImovelIn(BaseModel):
     endereco: EnderecoLocalIn | None = None
 
 
+class OperacaoIn(BaseModel):
+    """Grupo IBS/CBS: tipo da operação (tpOper), obrigatório em compra de governo e nos subitens 10.05, 15.09, 17.12
+    e 25.05; ente governamental (tpEnteGov) e as NFS-e de referência (gRefNFSe, tipos 2 e 3)."""
+    tipo: str | None = Field(None, pattern="^[1-5]$")
+    ente_governamental: str | None = Field(None, pattern="^[1-4]$")
+    notas_referenciadas: list[str] = Field(default_factory=list, max_length=99)
+
+
 def especiais_de(d) -> dict | None:
     """obra, evento e imovel da entrada (EmissaoIn ou o corpo da API pública) para o motor."""
-    g = {k: getattr(d, k).model_dump(mode="json") for k in ("obra", "evento", "imovel") if getattr(d, k, None)}
+    g = {k: getattr(d, k).model_dump(mode="json") for k in ("obra", "evento", "imovel", "operacao") if getattr(d, k, None)}
     return g or None
 
 
@@ -811,6 +819,7 @@ class EmissaoIn(BaseModel):
     obra: ObraIn | None = None
     evento: EventoIn | None = None
     imovel: ImovelIn | None = None
+    operacao: OperacaoIn | None = None
     # Tributação do ISSQN (tribISSQN): 1 tributável, 2 imunidade, 3 exportação, 4 não incidência. Vazio: automático
     tributacao_iss: str | None = Field(None, pattern="^[1-4]$")
     tipo_imunidade: str | None = Field(None, pattern="^[0-5]$")  # só com tributacao_iss = 2
@@ -899,7 +908,7 @@ def _nota_out(db: Session, n: NotaEmitida) -> dict:
         "ctribnac": n.ctribnac, "ctribnac_formatado": tabelas.formatar_ctribnac(n.ctribnac),
         "cnbs": n.cnbs, "cnbs_formatado": tabelas.formatar_nbs(n.cnbs), "ctribmun": n.ctribmun,
         "canal": n.canal, "cindop": n.cindop, "cclasstrib": n.cclasstrib, "comercio_exterior": n.comercio_exterior,
-        **{g: (n.especiais or {}).get(g) for g in ("obra", "evento", "imovel")},
+        **{g: (n.especiais or {}).get(g) for g in ("obra", "evento", "imovel", "operacao")},
         **tributacao_iss_out(n),
         "cod_municipio_prestacao": n.cod_municipio_prestacao,
         "valor_servico": f(n.valor_servico), "desconto": f(n.desconto), "iss_retido": n.iss_retido,

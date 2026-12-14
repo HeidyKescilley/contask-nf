@@ -11,7 +11,12 @@
   (empresa fora do Simples, e sempre no ISSNet do DF). No leiaute novo (NT 009) leva o município do imóvel
   e as unidades imobiliárias (E0938).
 
-Os dados ficam guardados na nota como {"obra": {...}, "evento": {...}, "imovel": {...}}.
+- Operação (IBSCBS/tpOper, gRefNFSe e tpEnteGov): o tipo da operação é obrigatório em compra de governo e nos
+  subitens 10.05, 15.09, 17.12 e 25.05 (E0903) e proibido nos demais (E0904). Com tipo 2 ou 3, vai a chave da
+  NFS-e da outra parte (E0905, E0906, E0907). Como o imóvel, só existe quando o grupo IBSCBS vai na DPS. No
+  leiaute novo, 15.09 e 25.05 deixam de usar o tipo (NT 009, item 2.20): ver leva_operacao.
+
+Os dados ficam guardados na nota como {"obra": {...}, "evento": {...}, "imovel": {...}, "operacao": {...}}.
 """
 from __future__ import annotations
 
@@ -25,6 +30,18 @@ CODIGOS_OBRA = {"070201", "070202", "070401", "070501", "070502", "070601", "070
 # cIndOp de operação com bem imóvel (tabela de indicadores da operação, Anexo VII)
 CINDOP_IMOVEL = {"020101", "020201", "020202", "020301", "020401"}
 GRUPOS = ("obra", "evento", "imovel")
+# Subitens que exigem o tipo da operação mesmo sem compra de governo (LC 214/2025, art. 254, III e IV)
+SUBITENS_OPERACAO = ("1005", "1509", "1712", "2505")
+SUBITENS_OPERACAO_NT009 = ("1005", "1712")
+TIPOS_OPERACAO = {
+    "1": "Serviço prestado agora, pagamento depois",
+    "2": "Pagamento recebido agora, serviço já prestado antes",
+    "3": "Serviço prestado agora, pagamento já recebido antes",
+    "4": "Pagamento recebido agora, serviço será prestado depois",
+    "5": "Serviço e pagamento no mesmo momento",
+}
+ENTES_GOVERNAMENTAIS = {"1": "União", "2": "Estado", "3": "Distrito Federal", "4": "Município"}
+TIPOS_COM_REFERENCIA = ("2", "3")
 
 
 def pede_obra(ctribnac: str | None) -> bool:
@@ -38,6 +55,24 @@ def pede_evento(ctribnac: str | None) -> bool:
 
 def pede_imovel(ctribnac: str | None, cindop: str | None) -> bool:
     return (cindop or "") in CINDOP_IMOVEL and not pede_obra(ctribnac)
+
+
+def pede_operacao(ctribnac: str | None, ente: str | None = None) -> bool:
+    """tpOper obrigatório (E0903): compra de governo ou um dos subitens da lista."""
+    return bool(ente) or (ctribnac or "")[:4] in SUBITENS_OPERACAO
+
+
+def leva_operacao(ctribnac: str | None, ente: str | None, nt009: bool) -> bool:
+    """O tpOper vai no XML? Na NT 009, cessão onerosa (25.05) e arrendamento (15.09) não usam mais o campo."""
+    return bool(ente) or (ctribnac or "")[:4] in (SUBITENS_OPERACAO_NT009 if nt009 else SUBITENS_OPERACAO)
+
+
+def chave_nfse_valida(chave: str) -> bool:
+    """50 dígitos, com o verificador em módulo 11 (pesos 2 a 9 a partir da direita)."""
+    if not re.fullmatch(r"[0-9]{50}", chave):
+        return False
+    resto = sum(int(c) * (2 + i % 8) for i, c in enumerate(reversed(chave[:49]))) % 11
+    return int(chave[49]) == (0 if resto < 2 else 11 - resto)
 
 
 def grupos(ctribnac: str | None, cindop: str | None) -> list[str]:
@@ -127,6 +162,27 @@ def _imovel(i: dict) -> dict | None:
     return im
 
 
+def _operacao(o: dict, ctribnac: str | None) -> dict | None:
+    tipo, ente = _txt(o.get("tipo"), 1), _txt(o.get("ente_governamental"), 1)
+    if not pede_operacao(ctribnac, ente):
+        return None
+    if tipo and tipo not in TIPOS_OPERACAO:
+        raise ValueError("Tipo da operação inválido: use de 1 a 5.")
+    if ente and ente not in ENTES_GOVERNAMENTAIS:
+        raise ValueError("Ente governamental inválido: use 1 (União), 2 (Estado), 3 (Distrito Federal) ou 4 (Município).")
+    notas = list(dict.fromkeys(c for c in (_dig(n) for n in o.get("notas_referenciadas") or []) if c))
+    if notas and tipo not in TIPOS_COM_REFERENCIA:
+        raise ValueError("A nota de referência só vai com o tipo da operação 2 ou 3 (E0906).")
+    if len(notas) > 99:
+        raise ValueError("Informe até 99 notas de referência.")
+    for c in notas:
+        if not chave_nfse_valida(c):
+            raise ValueError(f"A chave da nota de referência {c or '-'} não é válida: são 50 dígitos (E0907).")
+    if not (tipo or ente):
+        return None
+    return {"tipo": tipo, "ente_governamental": ente, "notas_referenciadas": notas}
+
+
 def normalizar(dados: dict | None, ctribnac: str | None, cindop: str | None) -> dict | None:
     """Limpa os grupos informados e guarda só os que o código pede (os demais seriam recusados pela Sefin).
     Erros de formato saem como ValueError com a mensagem para o usuário."""
@@ -139,6 +195,10 @@ def normalizar(dados: dict | None, ctribnac: str | None, cindop: str | None) -> 
             g = fn(dados[nome])
             if g:
                 saida[nome] = g
+    if dados.get("operacao"):
+        op = _operacao(dados["operacao"], ctribnac)
+        if op:
+            saida["operacao"] = op
     return saida or None
 
 

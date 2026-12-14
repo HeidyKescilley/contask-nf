@@ -128,6 +128,13 @@ O teste foi feito com a CONTELB (ME/EPP do Simples) emitindo para um tomador do 
 - **Teste real:** a DPS da CONTELB declarada fora do Simples passou pelas validações do grupo (E0239 resolvido com o endereço) e parou no E0160, porque a CONTELB é do Simples. A autorização com o grupo ainda não foi vista: nenhuma empresa fora do Simples tem certificado próprio, e a homologação não aceita procuração (E0718).
 - **Cadastro:** para empresa fora do Simples, o serviço só é salvo com `cIndOp` e `cClassTrib`, sugeridos pela NBS (Anexo VIII). A empresa mostra um aviso quando tem serviço ativo sem os códigos.
 
+**Tipo da operação (tpOper, tpEnteGov e gRefNFSe, 13/12/2026):**
+- **Quando:** compra de governo (administração direta, autarquias e fundações públicas) e subitens 10.05, 15.09, 17.12 e 25.05 (E0903); proibido nos demais (E0904). Vai no grupo IBSCBS, logo depois do `cIndOp`, só quando o grupo vai na DPS.
+- **Referência:** com `tpOper` 2 ou 3, `gRefNFSe` leva de 1 a 99 chaves (E0905); com 1, 4, 5 ou sem tipo, é proibido (E0906). O dígito da chave é módulo 11 com pesos 2 a 9 (E0907), conferido em 20 mil chaves reais.
+- **NT 009 (item 2.20):** 15.09 e 25.05 deixam de usar o campo. No leiaute novo o Contask não o envia nesses dois, salvo em compra de governo. O Anexo VI v1.04.01 ainda traz a regra antiga: se a homologação devolver E0903 nesses serviços, rever `SUBITENS_OPERACAO_NT009`.
+- **Compra de governo:** o redutor e o grupo `gTribCompraGov` são calculados pela Sefin.
+- **Origem:** duas recusas reais no ISSNet do DF (10.05.01). A autorização com o campo ainda não foi vista.
+
 **Substituição de NFS-e (17/11/2026):**
 - **Como é:** uma DPS nova com o grupo `subst` (`chSubstda`, `cMotivo`, `xMotivo` de 15 a 255 caracteres), logo depois de `cLocEmi`. Posição igual nos leiautes da NT 004, da NT 009 e do ISSNet do DF. Motivos (`TSCodJustSubst`): 01 a 05 e 99 (Outros).
 - **Teste real (produção restrita, CONTELB, 17/11/2026):** a substituta foi autorizada com cStat 101 ("NFS-e de Substituição Gerada"), e a Sefin registrou sozinha o evento 105102 na original, com `chSubstituta`. Nenhum pedido de evento é enviado pelo Contask.

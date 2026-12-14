@@ -1,6 +1,7 @@
-import { Building, CalendarDays, Home } from "lucide-react";
-import { Campo, Input, Select } from "@/components/ui/campos";
-import { apenasDigitos, mascararCep, type EnderecoLocal, type GruposEspeciais } from "@/lib/emissor";
+import { ArrowLeftRight, Building, CalendarDays, Home } from "lucide-react";
+import { Campo, Input, Select, estiloTexto } from "@/components/ui/campos";
+import { apenasDigitos, mascararCep, type EnderecoLocal, type GruposEspeciais, type OperacaoNota } from "@/lib/emissor";
+
 import { CamposMunicipio } from "./CamposMunicipio";
 
 /**
@@ -12,6 +13,24 @@ import { CamposMunicipio } from "./CamposMunicipio";
  */
 const CODIGOS_OBRA = new Set(["070201", "070202", "070401", "070501", "070502", "070601", "070602", "070701", "070801",
   "071701", "071901", "141403", "141404"]);
+/** Serviços que exigem o tipo da operação mesmo sem compra de governo (E0903; LC 214/2025, art. 254). */
+const SUBITENS_OPERACAO = ["1005", "1509", "1712", "2505"];
+export const TIPOS_OPERACAO: Record<string, string> = {
+  "5": "Serviço e pagamento no mesmo momento",
+  "1": "Serviço prestado agora, pagamento depois",
+  "4": "Pagamento recebido agora, serviço será prestado depois",
+  "2": "Pagamento recebido agora, serviço já prestado antes",
+  "3": "Serviço prestado agora, pagamento já recebido antes",
+};
+/** O select corta o texto no celular: a escolha aparece explicada logo abaixo. */
+const AJUDA_OPERACAO: Record<string, string> = {
+  "1": "Esta nota é do serviço; o pagamento vem depois.",
+  "2": "Esta nota é do pagamento; o serviço já foi prestado e tem nota própria.",
+  "3": "Esta nota é do serviço; o pagamento já foi recebido e tem nota própria.",
+  "4": "Esta nota é do pagamento; o serviço será prestado depois.",
+  "5": "Uma nota só, para o serviço e o pagamento.",
+};
+export const ENTES: Record<string, string> = { "1": "União", "2": "Estado", "3": "Distrito Federal", "4": "Município" };
 const CINDOP_IMOVEL = new Set(["020101", "020201", "020202", "020301", "020401"]);
 
 export type Grupo = "obra" | "evento" | "imovel";
@@ -31,7 +50,10 @@ export interface EspeciaisForm {
   obra: { ident: Ident; cno: string; cib: string; inscricao: string; end: EnderecoForm };
   evento: { ident: Ident; nome: string; inicio: string; fim: string; identificacao: string; end: EnderecoForm };
   imovel: { ident: Ident; cib: string; inscricao: string; cod_municipio: string; end: EnderecoForm };
+  operacao: OperacaoForm;
 }
+/** notas: chaves como a pessoa digitou, uma por linha */
+interface OperacaoForm { governo: boolean; tipo: string; ente: string; notas: string }
 
 const END_VAZIO: EnderecoForm = { cep: "", cod_municipio: "", logradouro: "", numero: "", complemento: "", bairro: "" };
 const endDe = (e: EnderecoLocal | null | undefined): EnderecoForm =>
@@ -43,13 +65,47 @@ export function especiaisVazio(): EspeciaisForm {
     obra: { ident: "endereco", cno: "", cib: "", inscricao: "", end: END_VAZIO },
     evento: { ident: "endereco", nome: "", inicio: "", fim: "", identificacao: "", end: END_VAZIO },
     imovel: { ident: "endereco", cib: "", inscricao: "", cod_municipio: "", end: END_VAZIO },
+    operacao: { governo: false, tipo: "", ente: "", notas: "" },
   };
 }
 
-/** Nota, rascunho ou recorrência -> formulário. */
-export function especiaisDe(g: GruposEspeciais | null | undefined): EspeciaisForm {
+const operacaoPedida = (op: OperacaoForm, ctribnac: string) => op.governo || SUBITENS_OPERACAO.includes(ctribnac.slice(0, 4));
+const pedeReferencia = (tipo: string) => tipo === "2" || tipo === "3";
+const chavesDe = (v: string) => [...new Set(v.split(/[\n;,]+/).map(apenasDigitos).filter(Boolean))];
+
+/** Mesma conta do backend: módulo 11, pesos 2 a 9 a partir da direita. */
+function chaveValida(c: string): boolean {
+  if (!/^\d{50}$/.test(c)) return false;
+  const soma = [...c.slice(0, 49)].reverse().reduce((s, d, i) => s + Number(d) * (2 + (i % 8)), 0);
+  const resto = soma % 11;
+  return Number(c[49]) === (resto < 2 ? 0 : 11 - resto);
+}
+
+export function operacaoCorpo(op: OperacaoForm, ctribnac: string, levaIbs: boolean): OperacaoNota | null {
+  if (!levaIbs || !operacaoPedida(op, ctribnac)) return null;
+  return { tipo: op.tipo || null, ente_governamental: op.governo ? op.ente || null : null,
+    notas_referenciadas: pedeReferencia(op.tipo) ? chavesDe(op.notas) : [] };
+}
+
+export function problemasOperacao(op: OperacaoForm, ctribnac: string, levaIbs: boolean, recorrente: boolean, tomadorCnpj: boolean): string[] {
+  if (!levaIbs || !operacaoPedida(op, ctribnac)) return [];
+  const p: string[] = [];
+  if (op.governo && !op.ente) p.push("Compra de governo: escolha o ente (União, Estado, Distrito Federal ou Município).");
+  if (op.governo && !tomadorCnpj) p.push("Compra de governo: o tomador é o órgão público, com CNPJ.");
+  if (!op.tipo) p.push("Escolha o tipo da operação: se o serviço e o pagamento acontecem juntos ou não.");
+  if (pedeReferencia(op.tipo)) {
+    const chaves = chavesDe(op.notas);
+    if (recorrente) p.push("Este tipo de operação cita uma nota anterior, que muda a cada mês: emita uma a uma ou escolha outro tipo.");
+    else if (!chaves.length) p.push(`Informe a chave da NFS-e ${op.tipo === "2" ? "do serviço já prestado" : "do pagamento já recebido"}.`);
+    else if (chaves.some((c) => !chaveValida(c))) p.push("Confira a chave da nota de referência: são 50 dígitos.");
+  }
+  return p;
+}
+
+/** Nota, rascunho ou recorrência -> formulário. Ao duplicar, a nota de referência fica de fora: cada nota cita a sua. */
+export function especiaisDe(g: GruposEspeciais | null | undefined, duplicar = false): EspeciaisForm {
   const v = especiaisVazio();
-  const o = g?.obra, e = g?.evento, i = g?.imovel;
+  const o = g?.obra, e = g?.evento, i = g?.imovel, op = g?.operacao;
   return {
     obra: o ? { ident: o.cno ? "cno" : o.cib ? "cib" : "endereco", cno: o.cno ?? "", cib: o.cib ?? "",
       inscricao: o.inscricao_imobiliaria ?? "", end: endDe(o.endereco) } : v.obra,
@@ -57,6 +113,8 @@ export function especiaisDe(g: GruposEspeciais | null | undefined): EspeciaisFor
       fim: e.fim ?? "", identificacao: e.identificacao ?? "", end: endDe(e.endereco) } : v.evento,
     imovel: i ? { ident: i.cib && !i.endereco ? "cib" : "endereco", cib: i.cib ?? "", inscricao: i.inscricao_imobiliaria ?? "",
       cod_municipio: i.cod_municipio ?? "", end: endDe(i.endereco) } : v.imovel,
+    operacao: op ? { governo: !!op.ente_governamental, tipo: op.tipo ?? "", ente: op.ente_governamental ?? "",
+      notas: duplicar ? "" : (op.notas_referenciadas ?? []).join("\n") } : v.operacao,
   };
 }
 
@@ -174,7 +232,7 @@ export function CamposEspeciais({ grupos, f, mudar, issnet, codigo, localPrestac
 }) {
   if (!grupos.length) return null;
   const set = <K extends keyof EspeciaisForm>(k: K, c: Partial<EspeciaisForm[K]>) => mudar({ ...f, [k]: { ...f[k], ...c } });
-  const setEnd = <K extends keyof EspeciaisForm>(k: K) => (c: Partial<EnderecoForm>) => set(k, { end: { ...f[k].end, ...c } } as Partial<EspeciaisForm[K]>);
+  const setEnd = <K extends "obra" | "evento" | "imovel">(k: K) => (c: Partial<EnderecoForm>) => set(k, { end: { ...f[k].end, ...c } } as Partial<EspeciaisForm[K]>);
   const { obra: o, evento: e, imovel: i } = f;
   return (
     <div className="space-y-3">
@@ -265,6 +323,63 @@ export function CamposEspeciais({ grupos, f, mudar, issnet, codigo, localPrestac
             <CamposEndereco e={i.end} mudar={setEnd("imovel")} ajudaMunicipio={MUN_LOCAL} localPrestacao={localPrestacao} />
           )}
         </Bloco>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Tipo da operação do IBS/CBS. A compra de governo pode valer para qualquer serviço, então a opção fica sempre à
+ * vista quando a nota leva o grupo IBS/CBS; o tipo aparece quando ela é marcada ou quando o serviço exige.
+ */
+export function CamposOperacao({ f, mudar, ctribnac, codigo }: {
+  f: OperacaoForm; mudar: (f: OperacaoForm) => void; ctribnac: string; codigo: string;
+}) {
+  const pelaLista = SUBITENS_OPERACAO.includes(ctribnac.slice(0, 4));
+  const set = (c: Partial<OperacaoForm>) => mudar({ ...f, ...c });
+  return (
+    <div className="rounded-xl border border-borda p-4">
+      <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+        <input type="checkbox" className="mt-0.5 size-4 accent-destaque" checked={f.governo}
+          onChange={(ev) => set({ governo: ev.target.checked, ente: ev.target.checked ? f.ente : "" })} />
+        <span>
+          <span className="font-medium">Compra de governo</span>
+          <span className="block text-xs text-texto-2">Marque se o tomador é órgão público, autarquia ou fundação pública.</span>
+        </span>
+      </label>
+      {operacaoPedida(f, ctribnac) && (
+        <div className="mt-4 border-t border-borda pt-4">
+          <p className="flex items-center gap-2 text-sm font-semibold"><ArrowLeftRight className="size-4 text-destaque" /> Tipo da operação</p>
+          <p className="mb-3 mt-0.5 text-xs text-texto-2">
+            {pelaLista ? `O serviço ${codigo} exige` : "A compra de governo exige"} dizer quando o serviço é prestado e quando é pago: disso depende o momento do IBS e da CBS. Na dúvida, confirme com o contador responsável.
+          </p>
+          <div className="grid grid-cols-6 gap-3">
+            {f.governo && (
+              <Campo rotulo="Ente do governo" obrigatorio className="col-span-6 sm:col-span-2">
+                {(p) => (
+                  <Select {...p} value={f.ente} onChange={(ev) => set({ ente: ev.target.value })}>
+                    <option value="">Escolha</option>
+                    {Object.entries(ENTES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </Select>
+                )}
+              </Campo>
+            )}
+            <Campo rotulo="Serviço e pagamento" obrigatorio ajuda={AJUDA_OPERACAO[f.tipo]} className={f.governo ? "col-span-6 sm:col-span-4" : "col-span-6"}>
+              {(p) => (
+                <Select {...p} value={f.tipo} onChange={(ev) => set({ tipo: ev.target.value })}>
+                  <option value="">Escolha</option>
+                  {["5", "1", "4", "2", "3"].map((k) => <option key={k} value={k}>{TIPOS_OPERACAO[k]}</option>)}
+                </Select>
+              )}
+            </Campo>
+            {pedeReferencia(f.tipo) && (
+              <Campo rotulo={f.tipo === "2" ? "Chave da nota do serviço já prestado" : "Chave da nota do pagamento já recebido"} obrigatorio
+                className="col-span-6" ajuda="50 dígitos. Se for mais de uma nota, coloque uma chave por linha.">
+                {(p) => <textarea {...p} rows={2} value={f.notas} inputMode="numeric" onChange={(ev) => set({ notas: ev.target.value })} className={`${estiloTexto} font-num`} />}
+              </Campo>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );
