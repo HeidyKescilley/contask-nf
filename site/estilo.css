@@ -248,4 +248,76 @@ footer a:hover { color: #fff; text-decoration: underline; text-underline-offset:
 }
 @media (max-width: 400px) { .acoes-topo { gap: 6px; } .topo .botao { padding: 12px 11px; font-size: 13px; } .marca img { height: 24px; } }
 @media (max-width: 340px) { .topo .container { padding: 0 12px; gap: 6px; } .topo .botao { padding: 12px 7px; } }
+/* Demonstrações: gravações do sistema (site/demos, tocadas por demos.js) */
+.junto { white-space: nowrap; }
+.demo { position: relative; margin: 0; border-radius: 16px; background: var(--fundo-alt); border: 1px solid var(--borda); box-shadow: var(--sombra); overflow: hidden; }
+.demo video { display: block; width: 100%; height: auto; aspect-ratio: 1380 / 900; object-fit: cover; object-position: top; }
+.demo-botao { position: absolute; right: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 6px; justify-content: center; min-height: 44px; min-width: 44px; padding: 8px 14px; border: 0; border-radius: 10px;
+  background: var(--brand-900); color: #fff; font: 500 14px/20px "DM Sans", system-ui, sans-serif; cursor: pointer; opacity: .92; transition: opacity .15s, background .15s; }
+.demo-botao:hover { opacity: 1; background: var(--primaria); }
+.demo-botao svg { width: 16px; height: 16px; }
+.hero .folhas .demo { z-index: 1; border-color: transparent; border-radius: 20px; }
+.hero .container:has(.demo) { grid-template-columns: 1fr 1.2fr; gap: 56px; }
+@media (max-width: 960px) { .hero .container:has(.demo) { grid-template-columns: minmax(0, 1fr); gap: 48px; } }
+.atalhos { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.atalhos a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 16px; border-radius: 10px; background: var(--superficie); border: 1px solid var(--borda); font-size: 15px; font-weight: 500; text-decoration: none; transition: border-color .15s, background .15s; }
+.atalhos a:hover { border-color: var(--destaque); background: var(--destaque-suave); }
+.atalhos svg { width: 18px; height: 18px; color: var(--destaque); }
+h2.grupo { font-size: 32px; line-height: 40px; margin: 72px 0 32px; }
+.palco, .funcao, .vitrine[id] { scroll-margin-top: 24px; }
+.palco { display: grid; gap: 56px; }
+.funcao h3 { margin: 0; }
+.funcao h3 button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; }
+.funcao .icone { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 10px; background: var(--destaque-suave); color: var(--destaque); }
+.funcao .icone svg { width: 20px; height: 20px; }
+.funcao-corpo p { margin: 12px 0 0; color: var(--texto-2); max-width: 60ch; }
+.funcao-corpo ul { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 15px; line-height: 22px; }
+.funcao-corpo li { display: grid; grid-template-columns: 18px 1fr; gap: 8px; }
+.funcao-corpo li svg { width: 18px; height: 18px; margin-top: 2px; color: var(--destaque); }
+.funcao .demo { margin-top: 24px; }
+@media (min-width: 1024px) {
+  .js .palco { position: relative; display: flex; flex-direction: column; gap: 4px; padding-right: calc(68% + 40px); min-height: calc((100vw - 40px) * .68 * .6522); }
+  .js .funcao { border-radius: 16px; padding: 12px; border: 1px solid transparent; }
+  .js .funcao.ativa { background: var(--superficie); border-color: var(--borda); padding-bottom: 20px; }
+  .js .funcao h3 { font-size: 17px; line-height: 24px; }
+  .js .funcao h3 button { cursor: pointer; min-height: 44px; }
+  .js .funcao:not(.ativa) h3 button:hover { color: var(--destaque); }
+  .js .funcao.ativa .icone { background: var(--primaria); color: #fff; }
+  .js .funcao-corpo { font-size: 15px; line-height: 23px; }
+  .js .funcao:not(.ativa) .funcao-corpo, .js .funcao:not(.ativa) .demo { display: none; }
+  .js .funcao .demo { position: absolute; top: 0; right: 0; width: 68%; margin: 0; }
+}
+@media (min-width: 1240px) { .js .palco { min-height: 534px; } }
+.vitrine { display: grid; grid-template-columns: 1fr 1.7fr; gap: 56px; align-items: center; }
+.vitrine + .vitrine { margin-top: 88px; }
+.vitrine h3 { font-size: 28px; line-height: 36px; letter-spacing: -.02em; margin-bottom: 12px; }
+.vitrine p { margin: 0; color: var(--texto-2); text-wrap: pretty; }
+.vitrine .lista-check { margin: 20px 0 24px; }
+.ia { background: var(--brand-900); color: #fff; }
+.ia .sobre { color: var(--accent-400); }
+.ia p { color: var(--brand-200); font-size: 18px; line-height: 28px; }
+.ia .lista-check li svg { color: var(--accent-400); }
+.ia .planos-ia { font-size: 14px; line-height: 22px; margin-bottom: 20px; }
+.ia .demo { border-color: transparent; }
+.ia .demo-botao { background: var(--primaria); }
+.conversa { display: grid; gap: 8px; margin: 24px 0 12px; }
+.conversa p { max-width: 88%; padding: 10px 14px; border-radius: 14px; font-size: 15px; line-height: 22px; background: var(--superficie); color: var(--texto); }
+.conversa .eu { justify-self: end; background: var(--primaria); color: #fff; }
+.conversa svg { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; color: var(--ok); }
+.vitrine .nota-exemplo { font-size: 14px; line-height: 20px; }
+.tambem-titulo { margin: 72px 0 24px; }
+.tambem { display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px 24px; margin: 0; }
+.tambem div { border-top: 1px solid var(--borda-forte); padding-top: 16px; }
+.tambem dt { font-weight: 700; }
+.tambem dd { margin: 4px 0 0; color: var(--texto-2); font-size: 15px; line-height: 23px; }
+@media (max-width: 1023px) { .vitrine { grid-template-columns: 1fr; gap: 32px; } .tambem { grid-template-columns: 1fr 1fr; } .funcao h3 button { pointer-events: none; } }
+@media (max-width: 640px) {
+  .demo video { aspect-ratio: 624 / 1024; }
+  .demo { max-width: 300px; margin-inline: auto; }
+  .hero .folhas .demo { max-width: none; } .hero .folhas .demo video { aspect-ratio: 1 / 1.1; }
+  h2.grupo { font-size: 26px; line-height: 34px; margin: 56px 0 28px; }
+  .atalhos a { padding: 10px 12px; font-size: 14px; }
+  .vitrine h3 { font-size: 24px; line-height: 32px; }
+  .tambem { grid-template-columns: 1fr; gap: 20px; }
+}
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }

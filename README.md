@@ -91,6 +91,7 @@ Vários escritórios usam o mesmo banco. O cadastro público cria o escritório 
   - `contador`: escritório de contabilidade, com a contabilidade e as empresas clientes;
   - `empresa`: a própria empresa que emite as notas. Tem um CNPJ só, cadastrado como empresa principal da conta, que já nasce emissora. Cadastrar ou importar outro CNPJ devolve 403. O menu abre no emissor e troca "Empresas" por "Minha empresa".
   - Página de venda: `site/index.html` (contadores) e `site/emissor/index.html` (empresas, em `/emissor/`).
+    - Demonstrações da página inicial: `site/demos` e `site/demos.js`. Para regravar: `ferramentas/demos/LEIA-ME.md`.
 
 No uso local (`iniciar.bat`) o login e a chave-mestra valem do mesmo jeito. Limite mensal e teste grátis só entram se as variáveis correspondentes estiverem ligadas; a contagem é por escritório.
 

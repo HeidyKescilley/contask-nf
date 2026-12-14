@@ -122,7 +122,7 @@ class SiteEvento(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
     dia: Mapped[date] = mapped_column(Date, index=True)
-    nome: Mapped[str] = mapped_column(String(30))  # ver_planos | clique_plano | clique_cta | contato_whatsapp
+    nome: Mapped[str] = mapped_column(String(30))  # ver_planos | clique_plano | clique_cta | contato_whatsapp | ver_funcao
     detalhe: Mapped[str | None] = mapped_column(String(60))  # plano, aba ou texto do botão
     pagina: Mapped[str] = mapped_column(String(120))
     visitante: Mapped[str] = mapped_column(String(16))

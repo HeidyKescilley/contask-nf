@@ -98,7 +98,7 @@ def registrar(d: NovaVisita, request: Request, db: Session = Depends(sessao)):
 
 
 class NovoEvento(BaseModel):
-    nome: Literal["ver_planos", "clique_plano", "clique_cta", "contato_whatsapp"]
+    nome: Literal["ver_planos", "clique_plano", "clique_cta", "contato_whatsapp", "ver_funcao"]
     detalhe: str | None = Field(None, max_length=200)
     pagina: str = Field(max_length=300)
 

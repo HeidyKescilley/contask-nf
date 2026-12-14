@@ -64,6 +64,8 @@
     } catch (_) { /* sem rede: o link segue normal */ }
   }
 
+  window.contaskClique = (nome, detalhe) => clique(nome, detalhe, { funcao: detalhe });
+
   function aviso() {
     const caixa = document.createElement("div");
     caixa.className = "contask-cookies";

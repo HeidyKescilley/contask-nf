@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
+<script>document.documentElement.classList.add("js")</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Contask NF: NFS-e dos seus clientes, baixadas sozinhas</title>
@@ -38,7 +39,8 @@
       "applicationCategory": "BusinessApplication",
       "operatingSystem": "Web",
       "url": "https://contasknf.com.br/",
-      "description": "Download automático das NFS-e dos clientes de escritórios contábeis pelo Ambiente Nacional (ADN) e emissor de NFS-e.",
+      "description": "Download automático das NFS-e dos clientes de escritórios contábeis pelo Ambiente Nacional (ADN), captura de NF-e de entrada e emissor de NFS-e com assistente de IA, MCP e API.",
+      "featureList": ["Busca automática de NFS-e", "Captura de NF-e de entrada", "Emissão de NFS-e com IA", "Conexão MCP", "API de emissão", "Emissão em lote", "Notas recorrentes", "Fechamento do mês", "Exportação de XML e relatórios", "Consulta tributária IBS/CBS"],
       "publisher": {"@id": "https://contasknf.com.br/#org"},
       "offers": {"@type": "AggregateOffer", "lowPrice": "59.90", "highPrice": "99.90", "priceCurrency": "BRL", "offerCount": 3}
     }
@@ -53,7 +55,7 @@
 <link rel="apple-touch-icon" href="/brand/contasknf-icone-app-180.png">
 <meta name="theme-color" content="#1E1B4B">
 <link rel="preload" href="/fontes/DMSans-variavel-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/estilo.css?v=3">
+<link rel="stylesheet" href="/estilo.css?v=4">
 </head>
 <body>
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
@@ -79,6 +81,12 @@
   <symbol id="i-repeat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
   <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M17 6l3 3M14 9l2 2"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></symbol>
+  <symbol id="i-pausa" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></symbol>
 </svg>
 
 <header class="topo">
@@ -87,6 +95,7 @@
     <nav class="links" aria-label="Seções">
       <a href="#como-funciona">Como funciona</a>
       <a href="#recursos">Recursos</a>
+      <a href="#f-assistente">IA e MCP</a>
       <a href="#emissor">Emissor</a>
       <a href="#seguranca">Segurança</a>
       <a href="#preco">Preço</a>
@@ -111,7 +120,7 @@
           <a class="botao primario grande" href="/30-dias-gratis/#teste">
             Testar 30 dias grátis <svg aria-hidden="true"><use href="#i-seta"/></svg>
           </a>
-          <a class="botao secundario grande" href="#como-funciona">Ver como funciona</a>
+          <a class="botao secundario grande" href="#recursos">Ver o sistema funcionando</a>
         </div>
         <ul class="garantias">
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> 30 dias grátis, tudo liberado</li>
@@ -121,23 +130,9 @@
         </ul>
       </div>
 
-      <div class="folhas"><figure class="tela" aria-label="Ilustração da tela do Contask NF com empresas fictícias" style="margin:0">
-        <div class="tela-barra"><i></i><i></i><i></i><b>Dashboard · outubro/2026</b></div>
-        <div class="tela-corpo">
-          <div class="cards">
-            <div class="card-mini"><small>NFS-e no mês</small><strong class="mono">1.248</strong></div>
-            <div class="card-mini"><small>Valor autorizado</small><strong class="mono">R$ 2,4 mi</strong></div>
-            <div class="card-mini"><small>Canceladas</small><strong class="mono">17</strong></div>
-          </div>
-          <div class="lista" role="list">
-            <div class="linha" role="listitem"><div class="nome"><b>Clínica Bem Estar Ltda</b><small>86 notas novas hoje</small></div><span class="mono" style="color:var(--texto-2)">12:04</span><span class="tag ok">Em dia</span></div>
-            <div class="linha" role="listitem"><div class="nome"><b>Alfa Engenharia e Obras</b><small>Buscando página 14...</small></div><span class="mono" style="color:var(--texto-2)">12:05</span><span class="tag busca">Buscando</span></div>
-            <div class="linha" role="listitem"><div class="nome"><b>Studio Criativo ME</b><small>NFS-e 3.112 cancelada pelo emitente</small></div><span class="mono" style="color:var(--texto-2)">11:58</span><span class="tag erro">Cancelada</span></div>
-            <div class="linha" role="listitem"><div class="nome"><b>Transportes Rota Sul</b><small>214 notas no histórico</small></div><span class="mono" style="color:var(--texto-2)">11:52</span><span class="tag ok">Em dia</span></div>
-          </div>
-          <figcaption class="tela-rodape">Ilustração com empresas fictícias</figcaption>
-        </div>
-      </figure></div>
+      <div class="folhas"><figure class="demo" data-demo="painel" data-abertura>
+            <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: o painel de uma empresa fictícia mês a mês" width="1380" height="900"><source src="/demos/painel-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/painel.mp4" type="video/mp4"></video>
+          </figure></div>
     </div>
   </section>
 
@@ -201,69 +196,200 @@
   <section class="bloco alt" id="recursos" aria-labelledby="t-rec">
     <div class="container">
       <div class="titulo-secao">
-        <span class="sobre">Recursos</span>
-        <h2 id="t-rec">Feito por quem fecha a escrita fiscal todo mês</h2>
-        <p>Nasceu dentro de um escritório contábil e hoje mantém mais de 120 empresas em dia.</p>
+        <span class="sobre">Veja funcionando</span>
+        <h2 id="t-rec">Tudo o que o Contask NF faz, gravado na tela do sistema</h2>
+        <p>Nasceu dentro de um escritório contábil e hoje mantém mais de 120 empresas em dia. As gravações usam empresas fictícias.</p>
       </div>
-      <div class="recursos">
-        <div class="recurso principal"><div class="icone"><svg aria-hidden="true"><use href="#i-refresh"/></svg></div><h3>Busca automática</h3><p>Pela procuração eletrônica ou pelo certificado da própria empresa. Mostra quais clientes ainda não deram procuração.</p></div>
-        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-badge"/></svg></div><h3>Status confiável</h3><p>Cancelamento, substituição, rejeição pelo tomador e bloqueio vêm dos eventos do ADN, não de adivinhação.</p></div>
-        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-file"/></svg></div><h3>DANFSe em PDF</h3><p>Gerado a partir do XML no modelo oficial, com marca d'água quando a nota está cancelada.</p></div>
-        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-zip"/></svg></div><h3>Exportação por período</h3><p>ZIP com os XMLs de uma empresa ou de todas, cada uma na pasta "CNPJ e nome", com filtros por status e papel.</p></div>
-        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-chart"/></svg></div><h3>Dashboard por competência</h3><p>Prestados, tomados, valor autorizado, canceladas e rejeitadas do mês, com os últimos 6 meses.</p></div>
-        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-table"/></svg></div><h3>Relatório em Excel e PDF</h3><p>Lista de notas do período com totais, pronta para conferência ou para mandar ao cliente.</p></div>
-        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-search"/></svg></div><h3>Busca rápida</h3><p>Ache qualquer nota pela chave, número, valor ou nome do prestador ou tomador.</p></div>
-        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-eye"/></svg></div><h3>Central de buscas</h3><p>Acompanhe ao vivo o que está sendo baixado, pause, retome e veja o histórico de cada busca.</p></div>
-        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-box"/></svg></div><h3>Planilha de empresas</h3><p>Cadastre dezenas de clientes de uma vez a partir de uma planilha XLSX ou CSV.</p></div>
+      <ul class="atalhos" aria-label="Ir direto para uma função">
+        <li><a href="#f-busca"><svg aria-hidden="true"><use href="#i-refresh"/></svg>Busca de NFS-e</a></li>
+        <li><a href="#f-entradas"><svg aria-hidden="true"><use href="#i-box"/></svg>NF-e de entrada</a></li>
+        <li><a href="#f-issnet"><svg aria-hidden="true"><use href="#i-map"/></svg>ISSNet do DF</a></li>
+        <li><a href="#f-nota"><svg aria-hidden="true"><use href="#i-file"/></svg>DANFSe e situação</a></li>
+        <li><a href="#f-assistente"><svg aria-hidden="true"><use href="#i-chat"/></svg>Emissão com IA</a></li>
+        <li><a href="#f-emitir"><svg aria-hidden="true"><use href="#i-send"/></svg>Emissão na tela</a></li>
+        <li><a href="#f-lote"><svg aria-hidden="true"><use href="#i-table"/></svg>Emissão em lote</a></li>
+        <li><a href="#f-recorrentes"><svg aria-hidden="true"><use href="#i-repeat"/></svg>Notas recorrentes</a></li>
+        <li><a href="#f-mcp"><svg aria-hidden="true"><use href="#i-plug"/></svg>MCP</a></li>
+        <li><a href="#f-api"><svg aria-hidden="true"><use href="#i-code"/></svg>API</a></li>
+        <li><a href="#f-painel"><svg aria-hidden="true"><use href="#i-chart"/></svg>Painel do mês</a></li>
+        <li><a href="#f-fechamento"><svg aria-hidden="true"><use href="#i-badge"/></svg>Fechamento</a></li>
+        <li><a href="#f-exportacao"><svg aria-hidden="true"><use href="#i-zip"/></svg>Exportação</a></li>
+        <li><a href="#f-consulta"><svg aria-hidden="true"><use href="#i-search"/></svg>Consulta tributária</a></li>
+      </ul>
+      <h2 class="grupo" id="t-buscar">Busque as notas sem entrar em portal nenhum</h2>
+      <div class="palco">
+        <article class="funcao ativa" id="f-busca">
+          <h3><button type="button" aria-expanded="true" aria-controls="c-busca"><span class="icone"><svg aria-hidden="true"><use href="#i-refresh"/></svg></span>Busca automática das <span class="junto">NFS-e</span></button></h3>
+          <div class="funcao-corpo" id="c-busca"><p>As notas prestadas e tomadas de cada cliente chegam do Ambiente Nacional sozinhas, a cada 6 horas, pela procuração ou pelo certificado da empresa.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> Histórico completo na primeira busca</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Mostra quem ainda não deu procuração</li></ul></div>
+          <figure class="demo" data-demo="busca">
+            <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a busca de notas trazendo 310 documentos de uma empresa" width="1380" height="900"><source src="/demos/busca-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/busca.mp4" type="video/mp4"></video>
+          </figure>
+        </article>
+        <article class="funcao" id="f-entradas">
+          <h3><button type="button" aria-expanded="false" aria-controls="c-entradas"><span class="icone"><svg aria-hidden="true"><use href="#i-box"/></svg></span>Captura das <span class="junto">NF-e</span> de entrada</button></h3>
+          <div class="funcao-corpo" id="c-entradas"><p>As notas de mercadoria emitidas contra o seu cliente vêm da SEFAZ com o XML completo. O sistema registra a Ciência da Operação por você.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> Liga em uma empresa ou em várias de uma vez</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Usa o certificado e-CNPJ da própria empresa</li></ul></div>
+          <figure class="demo" data-demo="entradas">
+            <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a captura de NF-e sendo ligada e as notas aparecendo" width="1380" height="900"><source src="/demos/entradas-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/entradas.mp4" type="video/mp4"></video>
+          </figure>
+        </article>
+        <article class="funcao" id="f-issnet">
+          <h3><button type="button" aria-expanded="false" aria-controls="c-issnet"><span class="icone"><svg aria-hidden="true"><use href="#i-map"/></svg></span>ISSNet do Distrito Federal</button></h3>
+          <div class="funcao-corpo" id="c-issnet"><p>Nem toda nota do ISSNet chega ao Portal Nacional. O Contask busca direto na fonte as notas do DF emitidas desde outubro de 2026 e junta tudo na mesma lista.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> Em fase de teste: ainda pode faltar alguma nota</li></ul></div>
+          <figure class="demo" data-demo="issnet">
+            <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a lista de notas com a etiqueta ISSNet DF" width="1380" height="900"><source src="/demos/issnet-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/issnet.mp4" type="video/mp4"></video>
+          </figure>
+        </article>
+        <article class="funcao" id="f-nota">
+          <h3><button type="button" aria-expanded="false" aria-controls="c-nota"><span class="icone"><svg aria-hidden="true"><use href="#i-file"/></svg></span>Nota, DANFSe e situação</button></h3>
+          <div class="funcao-corpo" id="c-nota"><p>Ache qualquer nota pelo número, valor, chave ou nome. A situação vem dos eventos oficiais: cancelada, substituída ou rejeitada.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> PDF no modelo oficial e XML a um clique</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Envio por e-mail na mesma tela</li></ul></div>
+          <figure class="demo" data-demo="nota">
+            <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a pesquisa de uma nota e os detalhes dela" width="1380" height="900"><source src="/demos/nota-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/nota.mp4" type="video/mp4"></video>
+          </figure>
+        </article>
       </div>
+    </div>
+  </section>
+
+  <section class="bloco ia" id="f-assistente" aria-labelledby="t-ia">
+    <div class="container vitrine">
+      <div>
+        <span class="sobre">Emissão com IA</span>
+        <h2 id="t-ia">Peça a nota por escrito. A IA prepara, você confirma.</h2>
+        <p>Escreva como falaria com alguém da equipe: “emita uma nota de R$ 2.400,00 para a Horizonte”. O assistente encontra o tomador e o serviço, mostra o resumo e só envia depois do seu “sim”.</p>
+        <ul class="lista-check">
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Emite, consulta e cancela notas na conversa</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Explica o erro quando a nota é rejeitada</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Cadastra e configura empresas com você</li>
+        </ul>
+        <p class="planos-ia">Nos planos Contador Plus, Contador Pro e Empresa Pro, e nos 30 dias grátis.</p>
+        <a class="botao oferta grande" href="/30-dias-gratis/#teste">Testar a IA por 30 dias <svg aria-hidden="true"><use href="#i-seta"/></svg></a>
+      </div>
+      <figure class="demo" data-demo="assistente">
+            <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: uma nota emitida pela conversa com o assistente de IA" width="1380" height="900"><source src="/demos/assistente-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/assistente.mp4" type="video/mp4"></video>
+          </figure>
     </div>
   </section>
 
   <section class="bloco" id="emissor" aria-labelledby="t-emissor">
     <div class="container">
-      <div class="emissor">
-        <div>
-          <div class="titulo-secao" style="margin-bottom:0">
-            <span class="sobre">Emissor de NFS-e</span>
-            <h2 id="t-emissor">Emita as notas dos seus clientes sem abrir o portal</h2>
-            <p>A nota vai direto para o Sistema Nacional da NFS-e, com o certificado da empresa ou pela procuração do escritório. Cadastre uma vez e emita em poucos cliques.</p>
-          </div>
-          <ul class="lista-check">
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Tomador preenchido pelo CNPJ e guardado para as próximas notas</li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Serviços cadastrados com os códigos oficiais (LC 116 e NBS)</li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg> ISS retido e retenções federais, com o valor líquido calculado na hora</li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Texto do Simples Nacional e do PROCON incluídos automaticamente</li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg> DANFSe, XML e cancelamento na mesma tela, com filtro por mês e tomador</li>
-          </ul>
-        </div>
-
-        <figure class="tela" aria-label="Ilustração da tela de emissão com dados fictícios" style="margin:0">
-          <div class="tela-barra"><i></i><i></i><i></i><b>Emitir nota · Clínica Bem Estar Ltda</b></div>
-          <div class="tela-corpo">
-            <div class="campo-mock"><small>Tomador</small><b>Alfa Engenharia e Obras Ltda</b></div>
-            <div class="campo-mock"><small>Serviço · 17.19.01</small><b>Honorários contábeis 10/2026</b></div>
-            <div class="duas">
-              <div class="campo-mock"><small>Valor do serviço</small><b class="mono">R$ 1.500,00</b></div>
-              <div class="campo-mock"><small>Valor líquido</small><b class="mono">R$ 1.500,00</b></div>
-            </div>
-            <div class="lista" role="list">
-              <div class="linha" role="listitem"><div class="nome"><b>NFS-e nº 128 autorizada</b><small>DANFSe e XML prontos</small></div><span class="mono" style="color:var(--texto-2)">09:12</span><span class="tag ok">Autorizada</span></div>
-              <div class="linha" role="listitem"><div class="nome"><b>Honorários mensais</b><small>Todo dia 5 · próxima em 05/12</small></div><span class="mono" style="color:var(--texto-2)">dia 5</span><span class="tag busca">Recorrente</span></div>
-            </div>
-            <figcaption class="tela-rodape">Ilustração com dados fictícios</figcaption>
-          </div>
-        </figure>
+      <div class="titulo-secao">
+        <span class="sobre">Emissor de NFS-e</span>
+        <h2 id="t-emissor">Emita as notas dos seus clientes sem abrir o portal</h2>
+        <p>A nota vai direto para o Sistema Nacional da NFS-e, com o certificado da empresa ou pela procuração do escritório. Cadastre uma vez e emita em poucos cliques.</p>
       </div>
-
-      <div class="recursos">
-        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-repeat"/></svg></div><h3>Notas recorrentes</h3><p>Honorários, mensalidades e contratos saem sozinhos todo mês, no dia escolhido. A descrição se ajusta: "Honorários {mês anterior}" vira "Honorários 10/2026".</p></div>
-        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-copy"/></svg></div><h3>Duplicar e rascunho</h3><p>Duplique qualquer nota, inclusive as emitidas fora do sistema, ou deixe uma preenchida para emitir depois.</p></div>
-        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-send"/></svg></div><h3>Sem nota em dobro</h3><p>O número da nota é reservado antes do envio. Se a internet cair, o sistema confere no Sistema Nacional antes de reenviar.</p></div>
+      <div class="palco">
+        <article class="funcao ativa" id="f-emitir">
+          <h3><button type="button" aria-expanded="true" aria-controls="c-emitir"><span class="icone"><svg aria-hidden="true"><use href="#i-send"/></svg></span>Emissão na tela</button></h3>
+          <div class="funcao-corpo" id="c-emitir"><p>Digite o CNPJ do tomador, escolha o serviço e informe o valor. O sistema confere tudo antes de enviar ao Sistema Nacional.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> Tomador preenchido pelo CNPJ e guardado</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> ISS retido, retenções federais e IBS/CBS</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Textos do Simples Nacional e do PROCON incluídos</li></ul></div>
+          <figure class="demo" data-demo="emitir">
+            <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a emissão de uma nota do começo até a autorização" width="1380" height="900"><source src="/demos/emitir-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/emitir.mp4" type="video/mp4"></video>
+          </figure>
+        </article>
+        <article class="funcao" id="f-lote">
+          <h3><button type="button" aria-expanded="false" aria-controls="c-lote"><span class="icone"><svg aria-hidden="true"><use href="#i-table"/></svg></span>Emissão em lote por planilha</button></h3>
+          <div class="funcao-corpo" id="c-lote"><p>Cada linha da planilha vira uma nota. O sistema confere todas, mostra o que está errado e emite as prontas de uma vez.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> Até 500 notas por planilha</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Modelo em Excel com os seus serviços</li></ul></div>
+          <figure class="demo" data-demo="lote">
+            <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: uma planilha virando seis notas autorizadas" width="1380" height="900"><source src="/demos/lote-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/lote.mp4" type="video/mp4"></video>
+          </figure>
+        </article>
+        <article class="funcao" id="f-recorrentes">
+          <h3><button type="button" aria-expanded="false" aria-controls="c-recorrentes"><span class="icone"><svg aria-hidden="true"><use href="#i-repeat"/></svg></span>Notas recorrentes</button></h3>
+          <div class="funcao-corpo" id="c-recorrentes"><p>Honorários, mensalidades e contratos saem sozinhos todo mês, no dia escolhido, com a descrição ajustada ao mês.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> PDF e XML enviados por e-mail ao cliente</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Pause ou mude o dia quando quiser</li></ul></div>
+          <figure class="demo" data-demo="recorrentes">
+            <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a edição de uma nota que se repete todo mês" width="1380" height="900"><source src="/demos/recorrentes-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/recorrentes.mp4" type="video/mp4"></video>
+          </figure>
+        </article>
       </div>
     </div>
   </section>
 
-  <section class="bloco suave" id="seguranca" aria-labelledby="t-seg">
+  <section class="bloco suave" id="conectar" aria-labelledby="t-conectar">
+    <div class="container">
+      <div class="titulo-secao">
+        <span class="sobre">MCP e API</span>
+        <h2 id="t-conectar">Ligue o Contask NF às ferramentas que você já usa</h2>
+      </div>
+      <div class="vitrine" id="f-mcp">
+        <div>
+          <h3>MCP: use o Claude ou o ChatGPT com as suas notas</h3>
+          <p>Crie um token, cole o endereço no seu assistente e peça em português. Você escolhe se ele pode emitir, quantas notas por dia e o valor máximo de cada uma.</p>
+          <div class="conversa" role="group" aria-label="Exemplo de conversa com um assistente conectado por MCP">
+            <p class="eu">Repita para a Horizonte a nota do mês passado, agora com a competência de dezembro.</p>
+            <p>Preparei no Contask NF: Clínica Bem Estar para Horizonte Comércio de Móveis, R$ 2.400,00, competência 12/2026. Posso emitir?</p>
+            <p class="eu">Sim</p>
+            <p><svg aria-hidden="true"><use href="#i-check"/></svg> NFS-e nº 129 autorizada.</p>
+          </div>
+          <p class="nota-exemplo">Exemplo de conversa. Nos planos Contador Plus, Contador Pro e Empresa Pro.</p>
+        </div>
+        <figure class="demo" data-demo="mcp">
+            <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a criação do token que liga um assistente ao Contask NF por MCP" width="1380" height="900"><source src="/demos/mcp-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/mcp.mp4" type="video/mp4"></video>
+          </figure>
+      </div>
+      <div class="vitrine" id="f-api">
+        <div>
+          <h3>API para o seu sistema</h3>
+          <p>Emita, consulte, cancele e baixe o PDF e o XML direto do sistema de vendas ou do ERP do cliente, com chaves de teste e de produção.</p>
+          <ul class="lista-check"><li><svg aria-hidden="true"><use href="#i-check"/></svg> Envio mensal dos XMLs para o contador</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Documentação aberta em português</li></ul>
+          <a class="botao secundario" href="https://app.contasknf.com.br/desenvolvedores">Ver a documentação</a>
+        </div>
+        <figure class="demo" data-demo="api">
+            <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a documentação da API, com os exemplos de chamada" width="1380" height="900"><source src="/demos/api-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/api.mp4" type="video/mp4"></video>
+          </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloco" id="conferir" aria-labelledby="t-conferir">
+    <div class="container">
+      <div class="titulo-secao">
+        <span class="sobre">Conferência e fechamento</span>
+        <h2 id="t-conferir">Feche o mês sabendo o que falta em cada cliente</h2>
+      </div>
+      <div class="palco">
+        <article class="funcao ativa" id="f-fechamento">
+          <h3><button type="button" aria-expanded="true" aria-controls="c-fechamento"><span class="icone"><svg aria-hidden="true"><use href="#i-badge"/></svg></span>Fechamento do mês</button></h3>
+          <div class="funcao-corpo" id="c-fechamento"><p>Uma lista com o que está pronto e o que falta em cada cliente, com totais e retenções. Se uma nota chegar depois, o sistema avisa.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> Relatório e resumo por e-mail</li></ul></div>
+          <figure class="demo" data-demo="fechamento">
+            <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: o mês de uma empresa sendo concluído" width="1380" height="900"><source src="/demos/fechamento-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/fechamento.mp4" type="video/mp4"></video>
+          </figure>
+        </article>
+        <article class="funcao" id="f-painel">
+          <h3><button type="button" aria-expanded="false" aria-controls="c-painel"><span class="icone"><svg aria-hidden="true"><use href="#i-chart"/></svg></span>Painel por competência</button></h3>
+          <div class="funcao-corpo" id="c-painel"><p>Prestados, tomados, valor autorizado, canceladas e rejeitadas de cada empresa, com os últimos 6 meses.</p></div>
+          <figure class="demo" data-demo="painel">
+            <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: o painel de uma empresa mês a mês" width="1380" height="900"><source src="/demos/painel-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/painel.mp4" type="video/mp4"></video>
+          </figure>
+        </article>
+        <article class="funcao" id="f-exportacao">
+          <h3><button type="button" aria-expanded="false" aria-controls="c-exportacao"><span class="icone"><svg aria-hidden="true"><use href="#i-zip"/></svg></span>Exportação e relatórios</button></h3>
+          <div class="funcao-corpo" id="c-exportacao"><p>Um ZIP com os XMLs e PDFs de um cliente ou de todos, uma pasta por empresa, junto do relatório em Excel ou PDF.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> Filtros por período, situação e tipo</li></ul></div>
+          <figure class="demo" data-demo="exportacao">
+            <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a exportação de 228 notas de todas as empresas" width="1380" height="900"><source src="/demos/exportacao-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/exportacao.mp4" type="video/mp4"></video>
+          </figure>
+        </article>
+        <article class="funcao" id="f-consulta">
+          <h3><button type="button" aria-expanded="false" aria-controls="c-consulta"><span class="icone"><svg aria-hidden="true"><use href="#i-search"/></svg></span>Consulta tributária</button></h3>
+          <div class="funcao-corpo" id="c-consulta"><p>Descreva o serviço e veja os códigos e as alíquotas de IBS e CBS e o que reter, com a base legal.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> Tabela oficial da Receita</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Orientação: não substitui a análise do contador</li></ul></div>
+          <figure class="demo" data-demo="consulta">
+            <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a consulta dos códigos da reforma para contabilidade" width="1380" height="900"><source src="/demos/consulta-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/consulta.mp4" type="video/mp4"></video>
+          </figure>
+        </article>
+      </div>
+      <h3 class="tambem-titulo">E também</h3>
+      <dl class="tambem">
+        <div><dt>Central de buscas</dt><dd>Acompanhe ao vivo o que está sendo baixado, pause, retome e veja o histórico.</dd></div>
+        <div><dt>Planilha de empresas</dt><dd>Cadastre dezenas de clientes de uma vez, por XLSX ou CSV.</dd></div>
+        <div><dt>Duplicar e rascunho</dt><dd>Duplique qualquer nota, inclusive as emitidas fora do sistema, ou deixe uma pronta para depois.</dd></div>
+        <div><dt>Sem nota em dobro</dt><dd>O número é reservado antes do envio. Se a internet cair, o sistema confere no Sistema Nacional antes de reenviar.</dd></div>
+        <div><dt>Prévia em PDF</dt><dd>Veja como a nota vai ficar antes de emitir.</dd></div>
+        <div><dt>Tomador no exterior</dt><dd>Emita exportação de serviço, com moeda e dados do comércio exterior.</dd></div>
+        <div><dt>Envio de XML</dt><dd>Inclua notas que vieram por fora, do Portal Nacional ou da prefeitura.</dd></div>
+        <div><dt>Claro e escuro, no computador e no celular</dt><dd>O sistema inteiro funciona no navegador, sem instalar nada.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="bloco alt" id="seguranca" aria-labelledby="t-seg">
     <div class="container seguranca">
       <div class="titulo-secao" style="margin-bottom:0">
         <span class="sobre">Segurança</span>
@@ -491,6 +617,7 @@
     else a.hidden = true;
   });
 </script>
-<script src="/medicao.js?v=3" defer></script>
+<script src="/demos.js?v=1" defer></script>
+<script src="/medicao.js?v=4" defer></script>
 </body>
 </html>

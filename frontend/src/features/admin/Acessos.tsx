@@ -24,7 +24,7 @@ const n = (v: number) => v.toLocaleString("pt-BR");
 const pct = (v: number | null) => (v === null ? "—" : `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`);
 const NOME_CANAL: Record<string, string> = { direto: "Direto" };
 const NOME_PAGINA: Record<string, string> = { "/": "Página inicial", "/emissor/": "Emissor", "/30-dias-gratis/": "30 dias grátis", "/black-friday/": "Black Friday", "/desenvolvedores": "Documentação da API" };
-const NOME_CLIQUE: Record<string, string> = { ver_planos: "Aba dos planos", clique_plano: "Botão do plano", clique_cta: "Teste grátis", contato_whatsapp: "WhatsApp" };
+const NOME_CLIQUE: Record<string, string> = { ver_planos: "Aba dos planos", clique_plano: "Botão do plano", clique_cta: "Teste grátis", contato_whatsapp: "WhatsApp", ver_funcao: "Função vista" };
 
 export function Acessos() {
   const sessao = useSessaoAdmin();
