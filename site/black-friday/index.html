@@ -429,7 +429,7 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ nome, escritorio, email, telefone: digitos, notas_mes: f.notas_mes.value,
-          aceita_whatsapp: f.aceita_whatsapp.checked, origem: (location.pathname + location.search + ref).slice(0, 300),
+          aceita_whatsapp: f.aceita_whatsapp.checked, origem: ((window.contaskOrigem ? window.contaskOrigem() : location.pathname + location.search) + ref).slice(0, 300),
           site: f.site.value || null }),
       });
       const corpo = await r.json().catch(() => ({}));
@@ -458,6 +458,6 @@
   });
 })();
 </script>
-<script src="/medicao.js?v=4" defer></script>
+<script src="/medicao.js?v=5" defer></script>
 </body>
 </html>

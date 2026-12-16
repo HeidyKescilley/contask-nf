@@ -164,8 +164,38 @@ class Visita(Base):
     canal: Mapped[str] = mapped_column(String(60))  # utm_source, site de onde veio ou "direto"
     meio: Mapped[str | None] = mapped_column(String(60))  # utm_medium
     campanha: Mapped[str | None] = mapped_column(String(100))  # utm_campaign
+    conteudo: Mapped[str | None] = mapped_column(String(60), index=True)  # utm_content (código do link rastreado)
     referencia: Mapped[str | None] = mapped_column(String(120))  # domínio de onde veio
     dispositivo: Mapped[str] = mapped_column(String(12))  # celular | computador
+    visitante: Mapped[str] = mapped_column(String(16))
+
+
+class LinkRastreado(Base):
+    """Link curto de divulgação (contasknf.com.br/l/<codigo>): redireciona com utm_source, utm_medium,
+    utm_campaign e utm_content=<codigo>, e conta os cliques. Administração > Links rastreados."""
+    __tablename__ = "link_rastreado"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    codigo: Mapped[str] = mapped_column(String(40), unique=True)
+    nome: Mapped[str] = mapped_column(String(120))  # onde o link foi usado, ex.: "Bio do Instagram"
+    destino: Mapped[str] = mapped_column(String(300))  # caminho do site ("/30-dias-gratis/") ou URL do sistema
+    origem: Mapped[str] = mapped_column(String(40))  # utm_source
+    meio: Mapped[str] = mapped_column(String(40))  # utm_medium
+    campanha: Mapped[str] = mapped_column(String(60))  # utm_campaign
+    observacao: Mapped[str | None] = mapped_column(String(300))
+    ativo: Mapped[bool] = mapped_column(Boolean, default=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    criado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+
+
+class LinkClique(Base):
+    """Um clique num link rastreado. Sem IP nem cookie: visitante é o mesmo HMAC diário das visitas."""
+    __tablename__ = "link_clique"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    link_id: Mapped[int] = mapped_column(ForeignKey("link_rastreado.id", ondelete="CASCADE"), index=True)
+    dia: Mapped[date] = mapped_column(Date, index=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    dispositivo: Mapped[str] = mapped_column(String(12))
+    referencia: Mapped[str | None] = mapped_column(String(120))
     visitante: Mapped[str] = mapped_column(String(16))
 
 

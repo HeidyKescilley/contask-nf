@@ -90,6 +90,7 @@ def registrar(d: NovaVisita, request: Request, db: Session = Depends(sessao)):
     hoje = regras.hoje()
     db.add(Visita(dia=hoje, pagina=(url.path or "/")[:120], canal=canal((q.get("utm_source") or [None])[0], ref_host),
                   meio=_limpo((q.get("utm_medium") or [None])[0], 60), campanha=_limpo((q.get("utm_campaign") or [None])[0], 100),
+                  conteudo=_limpo((q.get("utm_content") or [None])[0], 60),
                   referencia=ref_host[:120] if ref_host else None,
                   dispositivo="celular" if (d.largura or 1024) < 768 or "Mobi" in navegador else "computador",
                   visitante=_visitante(ip, navegador, hoje)))

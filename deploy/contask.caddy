@@ -25,6 +25,12 @@ __DOMINIO_BASE__ {
 			header_up Host __SUBDOMINIO__.__DOMINIO_BASE__
 		}
 	}
+	# Links rastreados (contasknf.com.br/l/<codigo>): o sistema conta o clique e redireciona
+	handle /l/* {
+		reverse_proxy contask-app:8765 {
+			header_up Host __SUBDOMINIO__.__DOMINIO_BASE__
+		}
+	}
 	handle {
 		root * /srv/contask/site
 		# O navegador confere a versão a cada visita (ETag): sem isto, mostra por horas a página antiga depois de publicar

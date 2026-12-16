@@ -376,7 +376,7 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ nome, segmento: dados.segmento, email: dados.email.trim(), telefone: digitos,
-                               origem: (location.pathname + location.search + ref).slice(0, 300), site: dados.site || null }),
+                               origem: ((window.contaskOrigem ? window.contaskOrigem() : location.pathname + location.search) + ref).slice(0, 300), site: dados.site || null }),
       });
       const corpo = await r.json().catch(() => ({}));
       if (!r.ok) {
@@ -409,6 +409,6 @@
     a.rel = "noopener";
   });
 </script>
-<script src="/medicao.js?v=4" defer></script>
+<script src="/medicao.js?v=5" defer></script>
 </body>
 </html>

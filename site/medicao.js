@@ -2,6 +2,7 @@
  *
  * 1. Visitas próprias (sempre): página, canal (utm_source ou site de origem) e tipo de aparelho vão para
  *    /api/publico/visita. Sem cookie, sem IP guardado, sem dado pessoal: não precisa de consentimento.
+ *    A origem (utm_*) fica só na aba aberta (sessionStorage), para o formulário saber de qual link a pessoa veio.
  * 2. Google Analytics 4 (só com consentimento, LGPD): o aviso aparece na primeira visita e o GA só carrega
  *    depois de "Aceitar". Preencha GA_ID com o ID da métrica (G-XXXXXXXXXX) para ligar.
  * 3. Eventos: window.contaskEvento(nome, dados) manda para o GA quando ele está ativo. Os formulários
@@ -13,11 +14,29 @@
   const GTM_ID = "GTM-M5K8PHFP"; // contêiner do Google Tag Manager (também só com consentimento)
   const CHAVE = "contask_cookies"; // "aceito" | "recusado"
 
+  // --- 0. origem da visita (utm) guardada só nesta aba, para não se perder entre as páginas ---
+  // Quem chega por um link rastreado (/l/codigo) e depois vai para o formulário continua contando para o link.
+  const UTM = "contask_utm";
+  try {
+    const q = new URLSearchParams(location.search);
+    const utm = new URLSearchParams();
+    for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) if (q.get(k)) utm.set(k, q.get(k));
+    if ([...utm.keys()].length) sessionStorage.setItem(UTM, utm.toString());
+  } catch (_) { /* navegação privada */ }
+  /** Página atual com a origem da visita: a da URL ou, se não houver, a guardada ao chegar no site. */
+  window.contaskOrigem = () => {
+    if (/[?&]utm_/.test(location.search)) return location.pathname + location.search;
+    let guardada = null;
+    try { guardada = sessionStorage.getItem(UTM); } catch (_) { /* sem acesso */ }
+    if (!guardada) return location.pathname + location.search;
+    return location.pathname + (location.search ? location.search + "&" : "?") + guardada;
+  };
+
   // --- 1. visitas próprias ---
   try {
     fetch("/api/publico/visita", {
       method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pagina: (location.pathname + location.search).slice(0, 300),
+      body: JSON.stringify({ pagina: window.contaskOrigem().slice(0, 300),
         referencia: document.referrer ? document.referrer.slice(0, 500) : null, largura: window.innerWidth }),
     }).catch(() => {});
   } catch (_) { /* sem rede: a página segue normal */ }

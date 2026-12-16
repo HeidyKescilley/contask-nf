@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import (
-    acessos, admin, admin_cobrancas, assinatura, consulta, termos, admin_assistente, admin_erros, assistente, auth, buscas, dashboard, desenvolvedor, emissor,
+    acessos, admin, admin_cobrancas, assinatura, consulta, termos, admin_assistente, admin_erros, assistente, auth, buscas, dashboard, desenvolvedor, emissor, links,
     emissor_notas, empresas, entradas, exportacoes, fechamento, importacao, importacao_xml, issnet, leads, mcp, monitoramento, notas, publica, sistema, uso,
 )
 from app.core import cripto
@@ -136,6 +136,8 @@ def criar_app() -> FastAPI:
     app.include_router(leads.painel)
     app.include_router(acessos.publico)
     app.include_router(acessos.painel)
+    app.include_router(links.publico)
+    app.include_router(links.painel)
     app.include_router(monitoramento.router)
     app.include_router(uso.router)
     app.include_router(sistema.router)
