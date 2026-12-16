@@ -53,6 +53,7 @@ FUNCOES = [
     ("empresas", "Empresas", ["/empresas", "/contabilidade", "/minha-empresa"],
      ["empresa_cadastrada", "empresas_importadas", "contabilidade_cadastrada"]),
     ("conta", "Configurações e perfil", ["/configuracoes", "/perfil"], []),
+    ("assinatura", "Plano e pagamento", ["/assinatura"], ["assinatura", "assinatura_cancelada"]),
     ("novidades", "Janela de novidades", [], ["novidades", "novidade_experimentou"]),
 ]
 # Só na adoção: é medida pelo cadastro do escritório, sem a pessoa que preencheu
@@ -64,7 +65,7 @@ LANCADAS_EM = {
     "assistente": date(2026, 12, 2), "mcp": date(2026, 12, 2), "entradas": date(2026, 12, 6),
     "importacao_xml": date(2026, 12, 6), "novidades": date(2026, 12, 8), "lote": date(2026, 12, 11),
     "consulta": date(2026, 12, 11), "servico_nome": date(2026, 12, 11),
-    "issnet": date(2026, 12, 12), "fechamento": date(2026, 12, 13),
+    "issnet": date(2026, 12, 12), "fechamento": date(2026, 12, 13), "assinatura": date(2026, 12, 16),
 }
 DIAS_NOVA = 60  # até quando a função aparece como nova na adoção
 DIAS_REGISTRO_API = 30  # api_requisicao guarda 30 dias; antes disso valem as notas emitidas pela API

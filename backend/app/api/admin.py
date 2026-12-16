@@ -22,8 +22,10 @@ from app.core import planos as catalogo_planos
 from app.core.config import config
 from app.core.db import sessao
 from app.core.uso import inicio_do_mes, xmls_no_mes
+from app.pagamento import cobranca
 from app.api.auth import TrocaSenha
 from app.models import (
+    Assinatura,
     BuscaJob, DocumentoDfe, Empresa, Escritorio, EscritorioEvento, NotaEmitida, SessaoUsuario, Usuario,
 )
 
@@ -167,6 +169,8 @@ def _escritorio_out(db: Session, e: Escritorio, n_emp: int, usuarios: list) -> d
         "xmls_no_mes": xmls_no_mes(db, e.id),
         "mensalidade": _f(e.mensalidade), "dia_vencimento": e.dia_vencimento, "proximo_vencimento": venc,
         "dias_atraso": atraso, "observacoes": e.observacoes, "criado_em": _utc(e.criado_em),
+        # Mensalidade pelo Asaas (vazio: controle manual)
+        "assinatura": cobranca.resumo(db.get(Assinatura, e.id)),
     }
 
 

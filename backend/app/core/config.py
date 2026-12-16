@@ -61,6 +61,13 @@ class Config(BaseSettings):
     email_nome: str = "Contask NF"
     # Gerador oficial do DANFSe da Receita (contêiner interno). Vazio: só o gerador próprio.
     danfse_url: str = ""
+    # Mensalidade pelo Asaas (app/pagamento). Sem a chave, a tela de assinatura mostra o contato do suporte.
+    asaas_chave: SecretStr | None = None
+    asaas_ambiente: str = "sandbox"  # sandbox (testes, sem dinheiro de verdade) | producao
+    # Token que o Asaas manda no cabeçalho asaas-access-token do webhook (32 a 255 caracteres)
+    asaas_webhook_token: SecretStr | None = None
+    # Dias depois do vencimento até o acesso travar, quando a mensalidade pelo Asaas não foi paga
+    pagamento_tolerancia_dias: int = 5
 
     # Motor de busca
     adn_url: str = "https://adn.nfse.gov.br"

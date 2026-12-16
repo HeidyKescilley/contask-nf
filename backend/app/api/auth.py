@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core import planos, autenticacao as auth
 from app.core import termos
 from app.core.config import config
+from app.core.escritorios import pagamento_pendente
 from app.core.db import sessao
 from app.models import Empresa, Escritorio
 
@@ -59,6 +60,8 @@ def _eu(db: Session, u) -> dict:
         "tem_contabilidade": tem is not None,
         "empresas": empresas,
         "termos_pendentes": termos.pendente(db, u),
+        # Teste vencido ou mensalidade em aberto: o sistema mostra só a tela de pagamento
+        "pagamento_pendente": pagamento_pendente(esc),
     }
 
 

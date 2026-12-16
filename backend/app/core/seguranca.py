@@ -20,6 +20,7 @@ ROTAS_PUBLICAS = {
     "/api/auth/eu", "/api/auth/entrar", "/api/auth/sair", "/api/auth/cadastrar", "/api/ping", "/api/saude",
     "/api/status-nfse", "/api/termos/vigente",
     "/api/publico/teste", "/api/publico/black-friday", "/api/publico/visita", "/api/publico/evento",
+    "/api/publico/asaas",  # webhook do Asaas: autenticado pelo token do cabeçalho asaas-access-token
 }
 ROTAS_SITE = {"/api/publico/teste", "/api/publico/black-friday", "/api/publico/visita", "/api/publico/evento"}
 ROTAS_TROCA_SENHA = ROTAS_PUBLICAS | {"/api/auth/senha"}
@@ -30,6 +31,16 @@ ROTAS_TROCA_SENHA_ADMIN = ROTAS_PUBLICAS_ADMIN | {"/api/admin/auth/senha"}
 
 
 PREFIXO_API_PUBLICA = "/api/v1/"
+ROTAS_COM_PAGAMENTO_PENDENTE = ("/api/auth/", "/api/assinatura", "/api/termos/")
+
+
+def _pagamento_pendente(u) -> str | None:
+    from app.core.db import nova_sessao
+    from app.core.escritorios import pagamento_pendente
+    from app.models import Escritorio
+
+    with nova_sessao() as db:
+        return pagamento_pendente(db.get(Escritorio, u.escritorio_id))
 
 
 def _registrar_chamada(request: Request, status: int, duracao_ms: int) -> None:
@@ -118,6 +129,11 @@ class ProtecaoLocalMiddleware(BaseHTTPMiddleware):
                     and await run_in_threadpool(_termos_pendentes, u)):
                 return JSONResponse({"detail": "Aceite os Termos de Uso para continuar.", "codigo": "termos_pendentes"},
                                     status_code=428)
+            # Teste vencido ou mensalidade em aberto: só a tela de pagamento (e login, senha e termos)
+            if not caminho.startswith(ROTAS_COM_PAGAMENTO_PENDENTE):
+                motivo = await run_in_threadpool(_pagamento_pendente, u)
+                if motivo:
+                    return JSONResponse({"detail": motivo, "codigo": "pagamento_pendente"}, status_code=402)
             request.state.usuario = u
 
         resposta = await call_next(request)

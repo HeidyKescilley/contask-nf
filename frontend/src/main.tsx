@@ -55,6 +55,7 @@ const EnvioMensalXmls = tela(() => import("@/features/desenvolvedor/Desenvolvedo
 const InicioDesenvolvedor = tela(() => import("@/features/desenvolvedor/Desenvolvedor"), "InicioDesenvolvedor");
 const PadroesApi = tela(() => import("@/features/desenvolvedor/Desenvolvedor"), "PadroesApi");
 const RegistroChamadas = tela(() => import("@/features/desenvolvedor/Desenvolvedor"), "RegistroChamadas");
+const Assinatura = tela(() => import("@/features/assinatura/Assinatura"), "Assinatura");
 const PaginaTermos = tela(() => import("@/features/termos/Termos"), "PaginaTermos");
 const TermosAdmin = tela(() => import("@/features/admin/Termos"), "TermosAdmin");
 const PortalDesenvolvedor = tela(() => import("@/features/desenvolvedor/Documentacao"), "PortalDesenvolvedor");
@@ -116,6 +117,7 @@ const rotas = createBrowserRouter([
       { path: "configuracoes", element: <Configuracoes /> },
       { path: "assistente", element: <Assistente /> },
       { path: "perfil", element: <Perfil /> },
+      { path: "assinatura", element: <Assinatura /> },
       { path: "consulta", element: <ConsultaTributaria /> },
       { path: "desenvolvedor", element: <InicioDesenvolvedor /> },
       { path: "desenvolvedor/chaves", element: <ChavesApi /> },

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, LogOut, Plug, Sparkles, UserRound } from "lucide-react";
+import { CreditCard, KeyRound, LogOut, Plug, Sparkles, UserRound } from "lucide-react";
 import { abrirNovidades } from "@/features/novidades/Novidades";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -40,6 +40,7 @@ export function MenuUsuario() {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => navegar("/perfil")}><UserRound /> Meu perfil</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => navegar("/assinatura")}><CreditCard /> Plano e pagamento</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => navegar("/perfil?aba=assistente")}><Plug /> Assistente e MCP</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => abrirNovidades()}><Sparkles /> Novidades</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => navegar("/trocar-senha")}><KeyRound /> Trocar senha</DropdownMenuItem>

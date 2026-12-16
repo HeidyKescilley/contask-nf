@@ -166,9 +166,10 @@ def entrar(db: Session, email: str, senha: str, ip: str, area: str = "cliente") 
 
 
 def _exigir_escritorio_liberado(db: Session, u: Usuario) -> None:
-    from app.core.escritorios import motivo_bloqueio
-    motivo = motivo_bloqueio(db.get(Escritorio, u.escritorio_id))
-    if motivo:
+    from app.core.escritorios import motivo_bloqueio, pagamento_pendente
+    esc = db.get(Escritorio, u.escritorio_id)
+    motivo = motivo_bloqueio(esc)
+    if motivo and not pagamento_pendente(esc):  # quem pode pagar entra e vê só a tela de pagamento
         raise ErroLogin(motivo)
 
 
@@ -190,8 +191,8 @@ def usuario_da_sessao(db: Session, token: str | None, area: str = "cliente") -> 
         if not u.admin_sistema:
             return None  # o papel foi retirado: a sessão da administração deixa de valer na hora
     else:
-        from app.core.escritorios import bloqueado
-        if u.escritorio_id is None or bloqueado(db, u.escritorio_id):
+        from app.core.escritorios import bloqueio_total
+        if u.escritorio_id is None or bloqueio_total(db, u.escritorio_id):
             return None  # suspenso: a sessão volta a valer se o escritório for reativado
     # Renova a sessão em uso (no máximo uma escrita por hora)
     novo = agora() + _duracao(area)

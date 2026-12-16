@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { Link, Outlet, useLocation } from "react-router-dom";
 import { monitor } from "@/lib/monitoramento";
 import { useSessao } from "@/lib/sessao";
 import { PesquisaNoApp } from "./Pesquisa";
@@ -31,7 +31,7 @@ function AvisoUso() {
         <Aviso tom={periodo.dias_restantes <= 5 ? "alerta" : "info"}>
           <strong>Teste grátis com tudo liberado</strong> até {fim}{" "}
           ({periodo.dias_restantes === 1 ? "último dia" : `faltam ${periodo.dias_restantes} dias`}).
-          Para continuar depois, é só assinar: fale com a gente pelo botão Ajuda, no topo.
+          Para continuar depois, <Link to="/assinatura">assine em Plano e pagamento</Link>.
         </Aviso>
       </div>
     );

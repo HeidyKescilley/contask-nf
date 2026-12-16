@@ -65,6 +65,35 @@ class EscritorioEvento(Base):
     valor: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
 
 
+class Assinatura(Base):
+    """Mensalidade cobrada pelo Asaas (app/pagamento): uma por escritório. O pagamento confirmado é que
+    libera o acesso (escritorio.situacao, plano e proximo_vencimento); esta tabela guarda o elo com o Asaas."""
+    __tablename__ = "assinatura"
+    escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"), primary_key=True)
+    plano: Mapped[str] = mapped_column(String(30))
+    valor: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    forma: Mapped[str] = mapped_column(String(12))  # PIX | BOLETO | CREDIT_CARD
+    cpf_cnpj: Mapped[str] = mapped_column(String(14))
+    cliente_asaas: Mapped[str] = mapped_column(String(40))
+    assinatura_asaas: Mapped[str | None] = mapped_column(String(40), index=True)
+    # aguardando (primeira cobrança em aberto) | ativa | atrasada | cancelada
+    situacao: Mapped[str] = mapped_column(String(12), default="aguardando")
+    # Cobrança em aberto: link da fatura do Asaas e vencimento
+    cobranca_id: Mapped[str | None] = mapped_column(String(40))
+    link_pagamento: Mapped[str | None] = mapped_column(String(300))
+    vencimento: Mapped[date | None] = mapped_column(Date)
+    ultimo_pagamento_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class PagamentoRegistro(Base):
+    """O que já foi tratado: eventos do webhook (o Asaas entrega pelo menos uma vez) e cobranças pagas."""
+    __tablename__ = "pagamento_registro"
+    chave: Mapped[str] = mapped_column(String(80), primary_key=True)  # evento:<id> | pago:<id da cobrança>
+    momento: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
 class Lead(Base):
     """Pedido feito por um formulário do site: teste grátis (conta criada na hora) ou oferta de campanha."""
     __tablename__ = "lead"

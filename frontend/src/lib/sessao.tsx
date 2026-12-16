@@ -5,6 +5,7 @@ import { EstadoErro, Esqueleto } from "@/components/estados";
 import { api } from "./api";
 import { useCorDaConta } from "./tema";
 import { AceiteTermos } from "@/features/termos/Termos";
+import { TelaPagamentoPendente } from "@/features/assinatura/Assinatura";
 
 export interface Usuario {
   id: number;
@@ -25,6 +26,8 @@ export interface Sessao {
   empresas: number;
   /** versão vigente dos Termos de Uso ainda não aceita por este usuário: o sistema fica travado até aceitar */
   termos_pendentes?: boolean;
+  /** teste vencido ou mensalidade em aberto: o sistema mostra só a tela de pagamento */
+  pagamento_pendente?: string | null;
   /** só sem login: aberto (local) | convite | fechado (servidor: contas criadas pelo suporte) */
   cadastro?: "aberto" | "convite" | "fechado";
   /** só sem login: dias de teste grátis de quem se cadastra pela tela (0 = conta já ativa) */
@@ -120,5 +123,6 @@ export function Protegido({ children }: { children: ReactNode }) {
   if (!data?.usuario) return <Navigate to="/entrar" replace state={{ voltar: local.pathname + local.search }} />;
   if (data.usuario.trocar_senha) return <Navigate to="/trocar-senha" replace />;
   if (data.termos_pendentes) return <AceiteTermos />;
+  if (data.pagamento_pendente) return <TelaPagamentoPendente />;
   return <>{children}</>;
 }

@@ -60,6 +60,8 @@ interface EscritorioAdm {
   dias_atraso: number;
   observacoes: string | null;
   criado_em: string | null;
+  /** mensalidade pelo Asaas; null = controle manual */
+  assinatura: { plano_nome: string; forma_nome: string; situacao: string; situacao_nome: string } | null;
 }
 export interface ComSenha { usuario: UsuarioAdm; senha_inicial: string }
 interface Evento { id: number; momento: string; tipo: string; descricao: string; valor: number | null; por: string | null }
@@ -193,6 +195,9 @@ function CartaoEscritorio({ e, euId, aoSenha, aoNovoUsuario, aoPlano, aoPagament
             <span>XMLs no mês: <span className="font-num">{e.xmls_no_mes}{e.limite_efetivo > 0 ? ` / ${e.limite_efetivo}` : ""}</span>{pct !== null && ` (${pct}%)`}</span>
             <span>Mensalidade: {e.mensalidade !== null ? moeda(e.mensalidade) : "—"}</span>
             <span>Próximo vencimento: {dataBR(e.proximo_vencimento)}</span>
+            {e.assinatura && (
+              <span>Asaas: {e.assinatura.plano_nome}, {e.assinatura.forma_nome === "Pix" ? "Pix" : e.assinatura.forma_nome.toLowerCase()}, {e.assinatura.situacao_nome.toLowerCase()}</span>
+            )}
           </p>
           {e.observacoes && <p className="mt-1 text-xs text-texto-2">{e.observacoes}</p>}
         </div>

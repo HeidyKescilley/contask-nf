@@ -40,11 +40,37 @@ def motivo_bloqueio(esc: Escritorio | None) -> str | None:
         return "O acesso do seu escritório está suspenso. Fale com o suporte do Contask NF."
     if esc.situacao == "teste" and esc.teste_ate is not None and esc.teste_ate < hoje():
         return f"O período de teste do seu escritório terminou. {CONTRATE}"
+    if esc.situacao == "ativo" and esc.proximo_vencimento is not None and _assinatura_asaas(esc):
+        # Só quem assina pelo Asaas: a mensalidade controlada à mão pela administração não trava sozinha
+        if esc.proximo_vencimento + timedelta(days=config().pagamento_tolerancia_dias) < hoje():
+            return (f"A mensalidade do Contask NF que venceu em {esc.proximo_vencimento:%d/%m/%Y} está em aberto. "
+                    "Pague para continuar usando o sistema; seus dados continuam guardados.")
     return None
+
+
+def _assinatura_asaas(esc: Escritorio) -> bool:
+    from sqlalchemy.orm import object_session
+    from app.models import Assinatura
+    db = object_session(esc)
+    return db is not None and db.get(Assinatura, esc.id) is not None
+
+
+def pagamento_pendente(esc: Escritorio | None) -> str | None:
+    """Bloqueio que se resolve pagando (fim do teste ou mensalidade em aberto): a pessoa entra, mas só vê a tela
+    de pagamento. Suspensão é da administração e continua fechando tudo. Sem o Asaas configurado, nada muda."""
+    from app.pagamento import asaas
+    m = motivo_bloqueio(esc)
+    return m if m and esc.situacao != "suspenso" and asaas.configurado() else None
 
 
 def bloqueado(db: Session, escritorio_id: int) -> bool:
     return motivo_bloqueio(db.get(Escritorio, escritorio_id)) is not None
+
+
+def bloqueio_total(db: Session, escritorio_id: int) -> bool:
+    """Bloqueado e sem a saída de pagar pela tela: a sessão do sistema não vale."""
+    esc = db.get(Escritorio, escritorio_id)
+    return motivo_bloqueio(esc) is not None and pagamento_pendente(esc) is None
 
 
 def ids_bloqueados(db: Session) -> set[int]:

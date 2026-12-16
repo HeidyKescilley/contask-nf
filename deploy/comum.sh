@@ -34,6 +34,8 @@ subir_app() {
   # Senha da caixa de e-mail do sistema (CONTASK_SMTP_SENHA): segredos/email.env, só root lê
   local segredo_email=()
   [ -f "$SEGREDOS/email.env" ] && segredo_email=(--env-file "$SEGREDOS/email.env")
+  # Mensalidade pelo Asaas (CONTASK_ASAAS_CHAVE e CONTASK_ASAAS_WEBHOOK_TOKEN): segredos/asaas.env, só root lê
+  [ -f "$SEGREDOS/asaas.env" ] && segredo_email+=(--env-file "$SEGREDOS/asaas.env")
   docker rm -f "$CONTEINER" >/dev/null 2>&1 || true
   docker run -d --name "$CONTEINER" --restart unless-stopped --network "$REDE" --memory "$MEMORIA" \
     --env-file "$SEGREDOS/chave.env" "${segredo_email[@]}" \
@@ -51,6 +53,7 @@ subir_app() {
     -e CONTASK_SMTP_HOST="${SMTP_HOST:-smtp.hostinger.com}" \
     -e CONTASK_SMTP_PORTA="${SMTP_PORTA:-465}" \
     -e CONTASK_EMAIL_REMETENTE="${EMAIL_REMETENTE:-notas@$DOMINIO_BASE}" \
+    -e CONTASK_ASAAS_AMBIENTE="${ASAAS_AMBIENTE:-sandbox}" \
     -e CONTASK_BACKUPS_DIR=/backups \
     -v "$DADOS:/app/dados" -v "$BACKUPS:/backups" \
     --log-opt max-size=10m --log-opt max-file=5 \
