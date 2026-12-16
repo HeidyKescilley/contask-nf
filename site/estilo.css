@@ -223,6 +223,7 @@ footer .container { display: flex; flex-wrap: wrap; gap: 24px 40px; align-items:
 footer .container::before { content: ""; flex-basis: 100%; height: 1px; background: rgb(255 255 255 / .14); }
 footer .container { padding-bottom: 40px; }
 footer .logo-rodape { height: 34px; width: auto; margin-bottom: 12px; }
+footer .empresa-rodape { display: block; margin-top: 4px; font-size: 12px; color: var(--brand-200); }
 footer nav { display: flex; gap: 0 24px; flex-wrap: wrap; }
 footer a { text-decoration: none; padding: 12px 0; }
 footer a:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }

@@ -1,6 +1,8 @@
 """Termos de Uso e contrato: rascunho, publicação, aceite obrigatório, cadastro e controle na administração."""
 from fastapi.testclient import TestClient
 
+from app.core import termos
+
 from tests.conftest import SENHA_TESTE, entrar_admin
 
 TEXTO = {"titulo": "Termos de Uso e Contrato", "resumo": "Primeira versão.",
@@ -27,8 +29,11 @@ def test_sem_versao_publicada_nada_muda(cliente):
 def test_rascunho_com_campos_por_preencher_nao_publica(cliente):
     entrar_admin(cliente)
     modelo = cliente.get("/api/admin/termos").json()["modelo"]
-    assert "Contask NF" in modelo["termos"] and "Cláusula 9: Inteligência artificial" in modelo["contrato"]
-    v = cliente.post("/api/admin/termos", json=modelo).json()
+    # o modelo do repositório identifica a empresa e já vem sem campos por preencher
+    assert "VERTICE FOUR LTDA" in modelo["termos"] and "57.606.932/0001-08" in modelo["contrato"]
+    assert "Cláusula 10: Inteligência artificial" in modelo["contrato"]
+    assert termos.campos_pendentes(modelo["termos"], modelo["contrato"]) == []
+    v = cliente.post("/api/admin/termos", json=dict(modelo, contrato=modelo["contrato"] + "\n[RAZÃO SOCIAL]\n")).json()
     assert "[RAZÃO SOCIAL]" in v["campos_pendentes"]
     r = cliente.post(f"/api/admin/termos/{v['id']}/publicar")
     assert r.status_code == 422 and "[RAZÃO SOCIAL]" in r.json()["detail"]

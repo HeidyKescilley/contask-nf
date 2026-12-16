@@ -1,120 +1,86 @@
 # Termos de Uso do Contask NF
 
-> **Rascunho para revisão jurídica.** Os campos entre colchetes precisam ser preenchidos antes de
-> publicar. Versão 1, de 06/12/2026.
+> Versão 2, de 16/12/2026. Substitui a versão 1, de 14/12/2026. Texto publicado em Administração >
+> Termos e contrato; este arquivo é a fonte da próxima versão. Revisão jurídica recomendada.
 
-Estes termos valem para todo uso do Contask NF (site contasknf.com.br e sistema
-app.contasknf.com.br). Ao criar uma conta ou usar o sistema, você concorda com eles.
+Estes Termos de Uso regulam todo acesso e uso do Contask NF, incluindo o site contasknf.com.br e o sistema app.contasknf.com.br. Ao criar uma conta ou usar o sistema, você declara que leu estes termos e o Contrato de Prestação de Serviços (aba Contrato) e concorda com eles. Quem não aceitar a versão em vigor não consegue usar o sistema.
 
 ## 1. Quem oferece o serviço
 
-O Contask NF é oferecido por **[RAZÃO SOCIAL]**, CNPJ **[00.000.000/0000-00]**, com sede em
-**[ENDEREÇO]**. Contato: **[E-MAIL]**.
+1. O Contask NF é uma marca e um sistema da **VERTICE FOUR LTDA**, sociedade empresária limitada inscrita no CNPJ sob o nº **57.606.932/0001-08**, com sede na Avenida ADE Águas Claras, Conjunto 19, Lote 11, Parte 1A, Arniqueira, Brasília/DF, CEP 71989-000.
+2. Nestes termos, "Contask NF" quer dizer a VERTICE FOUR LTDA e o sistema que ela oferece.
+3. Contato, suporte e pedidos sobre dados pessoais: **notas@contasknf.com.br**.
 
 ## 2. O que o Contask NF faz
 
-- **Notas de serviço (NFS-e):** consulta, guarda e organiza as NFS-e prestadas e tomadas que estão
-  no Ambiente de Dados Nacional (ADN), com o certificado digital ou a procuração que você
-  configurar. Essas consultas são só de leitura.
-- **Emissor de NFS-e:** emite e cancela notas pelo Sistema Nacional da NFS-e, sempre com os dados
-  que você preencher e confirmar.
-- **Notas de entrada (NF-e):** captura as NF-e de mercadorias destinadas às suas empresas pela
-  Distribuição de DF-e da SEFAZ. Veja a seção 5, sobre a Ciência da Operação.
-- **Exportação e integração:** arquivos XML e PDF, planilhas e uma API para sistemas do cliente.
-- **Assistente de IA (opcional):** emite, consulta e cancela notas conversando, sempre com a
-  confirmação do usuário antes de qualquer emissão ou cancelamento. Regras no contrato (cláusula 9).
-- **Consulta tributária:** orientação sobre os códigos da reforma tributária (IBS e CBS) e as
-  retenções de um serviço. É apoio à decisão e não substitui a análise do contador.
+- **Notas de serviço (NFS-e):** consulta, guarda e organiza as NFS-e prestadas e tomadas disponíveis no Ambiente de Dados Nacional (ADN), com o certificado digital ou a procuração eletrônica que o usuário configurar. Essas consultas são somente de leitura.
+- **Emissor de NFS-e:** emite e cancela notas pelo Sistema Nacional da NFS-e, sempre com os dados preenchidos e confirmados pelo usuário.
+- **Notas de entrada (NF-e):** captura as NF-e de mercadorias destinadas às empresas cadastradas, pela Distribuição de DF-e da SEFAZ. Veja a seção 5.
+- **Busca no ISSNet do DF (em teste):** consulta, somente para leitura, as NFS-e do ISSNet que não chegam ao ADN, nas empresas com certificado próprio ou procuração confirmada.
+- **Exportação e integração:** arquivos XML e PDF, planilhas, fechamento do mês e uma API para os sistemas do cliente.
+- **Assistente de IA (opcional):** consulta, emite e cancela notas por conversa, sempre com a confirmação do usuário antes de qualquer emissão ou cancelamento. Regras na cláusula 10 do contrato.
+- **Consulta tributária:** orientação sobre os códigos da reforma tributária (IBS e CBS) e as retenções de um serviço. É apoio à decisão e não substitui a análise de um contador.
 
 ## 3. Conta, acesso e certificados
 
-1. Há dois tipos de conta: **Contador** (escritório com várias empresas) e **Empresa** (um CNPJ).
-2. Você só pode cadastrar empresas das quais tenha autorização para cuidar: certificado digital
-   da própria empresa ou procuração eletrônica válida. O sistema nunca consulta, emite ou
-   manifesta notas de empresas fora do seu cadastro.
-3. O certificado digital A1 e a senha dele são guardados cifrados. Nunca aparecem em tela,
-   relatório ou registro do sistema. Eles são usados só para as funções descritas nestes termos.
-4. Você responde pelo sigilo da sua senha de acesso e pelos usuários que convidar.
+1. A conta pode ser do tipo **Contador** (escritório com várias empresas) ou **Empresa** (um CNPJ, ou até 3 ou 5 nos planos Empresa Plus e Pro).
+2. Só é permitido cadastrar empresas para as quais o usuário tenha autorização, por certificado digital da própria empresa ou procuração eletrônica válida. O sistema não consulta, emite nem manifesta notas de empresas fora do cadastro do usuário.
+3. O certificado digital A1 e a senha dele são guardados cifrados. Não aparecem em telas, relatórios ou registros do sistema e são usados somente para as funções descritas nestes termos.
+4. O usuário responde pelo sigilo da sua senha, pelos usuários que convidar e pelo que for feito com o acesso dele.
 
 ## 4. Emissão de notas
 
-O Contask NF transmite as notas exatamente com os dados que você informar. O conteúdo da nota
-(tomador, valores, tributos, retenções, descrição) é de responsabilidade de quem emite. O
-cancelamento segue as regras e os prazos do município e do Sistema Nacional.
+O Contask NF transmite as notas exatamente com os dados informados pelo usuário. O conteúdo da nota (tomador, valores, tributos, retenções e descrição) é de responsabilidade de quem emite. O cancelamento segue as regras e os prazos do município e do Sistema Nacional.
 
 ## 5. Notas de entrada e Ciência da Operação
 
-1. **O que é.** Pela regra da SEFAZ, o destinatário de uma NF-e recebe primeiro só um resumo da
-   nota. O XML completo só é liberado depois que o destinatário registra um evento de
-   manifestação. O evento usado é a **Ciência da Operação** (código 210210), previsto no Ajuste
-   SINIEF 07/05.
-2. **O que o Contask NF faz.** Nas empresas em que a captura de notas de entrada estiver ligada,
-   o sistema **registra a Ciência da Operação automaticamente**, em nome da empresa destinatária
-   e com o certificado digital dela, em cada NF-e nova que chegar. Depois disso, baixa o XML
-   completo. Essa é a mesma prática dos sistemas de captura de XML do mercado.
-3. **O que a ciência significa.** A Ciência da Operação **não é manifestação conclusiva**. Ela
-   não confirma nem recusa a compra. Apenas informa à SEFAZ que a empresa tomou conhecimento de
-   que a nota foi emitida.
-4. **O que continua com você.** As manifestações conclusivas são Confirmação da Operação,
-   Desconhecimento da Operação e Operação não Realizada. Elas são de responsabilidade da empresa
-   destinatária. O Contask NF só registra uma delas quando um usuário pede e confirma na tela.
-   - Pelo Ajuste SINIEF 14/2026, vigente desde 01/06/2026, o prazo é de 90 dias contados da
-     autorização da NF-e.
-   - Sem manifestação conclusiva nesse prazo, a operação é considerada realizada, com os mesmos
-     efeitos da Confirmação. Isso acontece com ou sem a Ciência registrada.
-   - Para notas que não reconhecer (por exemplo, emitidas indevidamente contra o seu CNPJ),
-     registre o Desconhecimento dentro do prazo.
-5. **Como desligar.** A captura e a ciência automática podem ser desligadas a qualquer momento,
-   empresa por empresa. Com elas desligadas, nenhuma ciência é registrada, e as notas novas ficam
-   só com o resumo.
+1. **O que é.** Pela regra da SEFAZ, o destinatário de uma NF-e recebe primeiro só um resumo da nota. O XML completo só é liberado depois que o destinatário registra um evento de manifestação. O evento usado é a **Ciência da Operação** (código 210210), previsto no Ajuste SINIEF 07/05.
+2. **O que o Contask NF faz.** Nas empresas em que a captura de notas de entrada estiver ligada, o sistema registra a Ciência da Operação automaticamente, em nome da empresa destinatária e com o certificado digital dela, em cada NF-e nova. Em seguida, baixa o XML completo.
+3. **O que a ciência significa.** A Ciência da Operação não é manifestação conclusiva. Não confirma nem recusa a operação; só informa à SEFAZ que a empresa tomou conhecimento da emissão da nota.
+4. **Manifestações conclusivas.** Confirmação da Operação, Desconhecimento da Operação e Operação não Realizada são de responsabilidade da empresa destinatária. O Contask NF só registra uma delas quando o usuário pede e confirma na tela.
+   - Pelo Ajuste SINIEF 14/2026, em vigor desde 01/06/2026, o prazo é de 90 dias contados da autorização da NF-e.
+   - Sem manifestação conclusiva nesse prazo, a operação é considerada realizada, com os mesmos efeitos da Confirmação, com ou sem a Ciência registrada.
+   - Notas não reconhecidas, como as emitidas indevidamente contra o CNPJ da empresa, devem receber o Desconhecimento dentro do prazo.
+5. **Desligamento.** A captura e a ciência automática podem ser desligadas a qualquer momento, empresa por empresa. Desligadas, nenhuma ciência é registrada e as notas novas ficam só com o resumo.
 6. **Limites da SEFAZ.**
    - A SEFAZ disponibiliza apenas as notas dos últimos 90 dias.
-   - Ela exige um certificado da mesma raiz de CNPJ da empresa. Procuração eletrônica não vale
-     para esse serviço.
-   - A SEFAZ limita a frequência das consultas por CNPJ. Se a empresa usar outro sistema de
-     captura ao mesmo tempo, os dois dividem esse limite, e a SEFAZ pode bloquear as consultas por
-     1 hora. Nesse caso a captura atrasa, sem perda de notas dentro dos 90 dias.
-7. **Autorização.** Ao ligar a captura de uma empresa, você declara ter poderes para autorizar,
-   em nome dela, o registro da Ciência da Operação e o download dos XMLs.
+   - Ela exige certificado da mesma raiz de CNPJ da empresa. Procuração eletrônica não vale para esse serviço.
+   - A SEFAZ limita a frequência de consultas por CNPJ. Se a empresa usar outro sistema de captura ao mesmo tempo, os dois dividem esse limite, e a SEFAZ pode bloquear as consultas por 1 hora. A captura atrasa, sem perda de notas dentro dos 90 dias.
+7. **Autorização.** Ao ligar a captura de uma empresa, o usuário declara ter poderes para autorizar, em nome dela, o registro da Ciência da Operação e o download dos XMLs.
 
-## 6. Planos, limites e pagamento
+## 6. Planos, teste grátis e pagamento
 
-Os planos, preços e limites (como o número de CNPJs de cada plano) estão na página de vendas e no contrato. Não há limite de XMLs.
-O teste grátis tem limites próprios, informados no cadastro.
+1. Os planos, preços e limites estão no contrato (cláusula 6) e na página de vendas. Os planos limitam o número de CNPJs ativos; não há limite de XMLs.
+2. O teste grátis dura 30 dias, sem cobrança, com os limites informados no cadastro. Terminado o teste, o acesso fica restrito à tela de pagamento até a escolha de um plano.
+3. A mensalidade é paga pelo Asaas (boleto, Pix ou cartão de crédito), com vencimento todo dia 15. O Contask NF não vê nem guarda dados de cartão.
+4. Mensalidade em aberto por mais de 5 dias depois do vencimento restringe o acesso à tela de pagamento. Os dados continuam guardados, e o acesso volta assim que o pagamento é confirmado.
 
 ## 7. Dados pessoais (LGPD)
 
-1. Em relação aos dados das notas, o Contask NF atua como **operador**, e o cliente é o
-   **controlador** (Lei 13.709/2018).
-2. Os dados são usados só para prestar o serviço. Não são vendidos nem cedidos a terceiros, exceto
-   quando a lei ou uma autoridade exigir.
-3. Os servidores ficam no Brasil.
-4. As gravações de uso da tela mascaram os dados dos clientes.
-5. As funções de IA usam provedores de inteligência artificial contratados pelo Contask NF, que
-   recebem só os dados necessários para responder a cada pedido: **[LISTA DE PROVEDORES DE IA]**.
-6. Pedidos sobre dados pessoais vão para **[E-MAIL]**.
+1. Em relação aos dados das notas e das empresas cadastradas, o Contask NF atua como **operador**, e o cliente como **controlador**, nos termos da Lei 13.709/2018 (LGPD). Em relação aos dados de cadastro e de cobrança dos próprios usuários, o Contask NF é controlador.
+2. Os dados são usados somente para prestar o serviço, cobrar a mensalidade, dar suporte e cumprir obrigações legais. Não são vendidos nem cedidos a terceiros, salvo quando a lei ou uma autoridade exigir.
+3. O sistema, o banco de dados e os backups ficam em servidores no Brasil.
+4. Para prestar o serviço, o Contask NF usa estes fornecedores, que recebem só os dados necessários:
+   - **Hostinger:** servidor do sistema e envio de e-mails.
+   - **Asaas Gestão Financeira:** cobrança da mensalidade (nome, CPF ou CNPJ e e-mail do pagador).
+   - **Provedores de inteligência artificial**, só para quem usa o assistente de IA: hoje a DeepSeek. Podem ser usados também Anthropic, OpenAI, xAI ou OpenRouter, com aviso prévio. Esses provedores processam os pedidos fora do Brasil (transferência internacional, art. 33 da LGPD) e não podem usar os dados para treinar modelos.
+5. As gravações de uso da tela, usadas para suporte e melhoria do sistema, mascaram os dados dos clientes.
+6. Pedidos sobre dados pessoais (acesso, correção, exclusão e outros direitos do art. 18 da LGPD) vão para **notas@contasknf.com.br**.
 
 ## 8. Disponibilidade e responsabilidade
 
-1. O Contask NF depende de serviços do governo (ADN, Sefin Nacional, SEFAZ e prefeituras). Quando
-   eles ficam fora do ar ou mudam as regras, o sistema pode atrasar ou parar funções sem aviso
-   prévio. Corrigimos o mais rápido possível.
-2. O sistema é uma ferramenta de apoio. A escrituração fiscal, a apuração de tributos e as
-   obrigações acessórias continuam sendo responsabilidade do contribuinte e do seu contador.
-3. A responsabilidade do Contask NF fica limitada ao valor pago nos últimos 12 meses, exceto nos
-   casos em que a lei não permite essa limitação.
+1. O Contask NF depende de serviços do governo (ADN, Sefin Nacional, SEFAZ e prefeituras). Quando eles ficam fora do ar ou mudam as regras, o sistema pode atrasar ou interromper funções sem aviso prévio. As correções são feitas o mais rápido possível.
+2. O sistema é uma ferramenta de apoio. A escrituração fiscal, a apuração de tributos e as obrigações acessórias continuam sendo responsabilidade do contribuinte e do seu contador.
+3. A responsabilidade do Contask NF fica limitada ao valor pago pelo cliente nos últimos 12 meses, exceto nos casos em que a lei não permite essa limitação.
 
 ## 9. Encerramento
 
-Você pode encerrar a conta quando quiser. Os XMLs ficam disponíveis para exportação por
-**[30]** dias depois do encerramento. Depois disso, são apagados, junto com os certificados.
+O cliente pode cancelar a assinatura e encerrar a conta quando quiser, sem multa. O acesso continua até o fim do período já pago. Os XMLs ficam disponíveis para exportação por 30 dias depois do encerramento; depois desse prazo, são apagados, junto com os certificados.
 
-## 10. Mudanças nestes termos
+## 10. Alterações nestes termos
 
-Mudanças relevantes são avisadas por e-mail e no sistema com pelo menos 15 dias de antecedência.
-Quando a nova versão entra em vigor, o sistema pede o aceite de cada usuário, que só volta a usar
-o sistema depois de aceitar. O aceite fica registrado com data, hora, IP e a versão aceita.
+Alterações relevantes são comunicadas por e-mail e no sistema. Quando uma nova versão entra em vigor, o sistema pede o aceite de cada usuário, que só volta a usar a plataforma depois de aceitar. Quem não concordar pode encerrar a conta, nas condições da seção 9. O aceite fica registrado com data, hora, IP, navegador e a versão aceita.
 
 ## 11. Foro
 
-Fica eleito o foro de **[CIDADE/UF]**.
+Estes termos seguem a lei brasileira. Fica eleito o foro de Brasília/DF, ressalvado o foro do domicílio do cliente quando a lei garantir esse direito.
