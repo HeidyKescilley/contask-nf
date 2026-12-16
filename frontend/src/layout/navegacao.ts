@@ -1,4 +1,4 @@
-import { Activity, CalendarCheck2, Calculator, AlertOctagon, BarChart3, Bot, Code2, Database, MessagesSquare, ArrowDownToLine, Inbox, ArrowUpFromLine, PackageOpen, Building2, FileArchive, LayoutDashboard, ReceiptText, Settings, ScrollText, ShieldCheck, UserCog, type LucideIcon } from "lucide-react";
+import { Activity, CalendarCheck2, Calculator, AlertOctagon, BarChart3, Bot, Code2, Database, MessagesSquare, ArrowDownToLine, Inbox, ArrowUpFromLine, PackageOpen, Building2, FileArchive, LayoutDashboard, Receipt, ReceiptText, Settings, ScrollText, ShieldCheck, UserCog, type LucideIcon } from "lucide-react";
 
 export interface ItemNav {
   rota: string;
@@ -44,6 +44,7 @@ export const NAVEGACAO_EMPRESA: ItemNav[] = [
 export const NAVEGACAO_ADMIN: ItemNav[] = [
   { rota: "/admin", rotulo: "Clientes", icone: ShieldCheck, descricao: "Escritórios, usuários, plano e mensalidade" },
   { rota: "/admin/volume", rotulo: "Volume", icone: Database, descricao: "XMLs capturados e notas emitidas" },
+  { rota: "/admin/cobrancas", rotulo: "Cobranças", icone: Receipt, descricao: "Mensalidades, boletos e pagamentos pelo Asaas" },
   { rota: "/admin/leads", rotulo: "Leads", icone: Inbox, descricao: "Pedidos de teste grátis do site" },
   { rota: "/admin/acessos", rotulo: "Acessos do site", icone: BarChart3, descricao: "Visitas, canais e conversão do site" },
   { rota: "/admin/erros", rotulo: "Erros de emissão", icone: AlertOctagon, descricao: "Rejeições da Sefin e do ISSNet, com a solução" },

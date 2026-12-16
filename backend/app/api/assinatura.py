@@ -63,7 +63,8 @@ def ver(request: Request, db: Session = Depends(sessao)):
 @router.post("")
 def contratar(d: Contratar, request: Request, db: Session = Depends(sessao)):
     esc = _conta(request, db)
-    cobranca.contratar(db, esc, request.state.usuario, d.plano, d.forma, d.cpf_cnpj)
+    u = request.state.usuario
+    cobranca.contratar(db, esc, u, d.plano, d.forma, d.cpf_cnpj, u.email)
     return _estado(db, esc)
 
 

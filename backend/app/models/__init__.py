@@ -74,6 +74,9 @@ class Assinatura(Base):
     valor: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     forma: Mapped[str] = mapped_column(String(12))  # PIX | BOLETO | CREDIT_CARD
     cpf_cnpj: Mapped[str] = mapped_column(String(14))
+    # Dados de cobrança mudados pelo suporte (vazio: nome do escritório e e-mail do primeiro usuário)
+    nome_cobranca: Mapped[str | None] = mapped_column(String(200))
+    email_cobranca: Mapped[str | None] = mapped_column(String(200))
     cliente_asaas: Mapped[str] = mapped_column(String(40))
     assinatura_asaas: Mapped[str | None] = mapped_column(String(40), index=True)
     # aguardando (primeira cobrança em aberto) | ativa | atrasada | cancelada
@@ -83,6 +86,28 @@ class Assinatura(Base):
     link_pagamento: Mapped[str | None] = mapped_column(String(300))
     vencimento: Mapped[date | None] = mapped_column(Date)
     ultimo_pagamento_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class Cobranca(Base):
+    """Cobrança do Asaas (boleto, Pix ou cartão): mensalidade da assinatura ou avulsa, gerada pelo suporte.
+    Atualizada pelo webhook; é o que a tela Administração > Cobranças mostra."""
+    __tablename__ = "cobranca"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)  # id da cobrança no Asaas
+    escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"), index=True)
+    cliente_asaas: Mapped[str | None] = mapped_column(String(40))
+    tipo: Mapped[str] = mapped_column(String(12), default="mensalidade")  # mensalidade | avulsa
+    descricao: Mapped[str | None] = mapped_column(String(300))
+    valor: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    vencimento: Mapped[date] = mapped_column(Date, index=True)
+    forma: Mapped[str | None] = mapped_column(String(12))
+    # Situação do Asaas: PENDING | OVERDUE | RECEIVED | CONFIRMED | RECEIVED_IN_CASH | REFUNDED | DELETED ...
+    situacao: Mapped[str] = mapped_column(String(30), default="PENDING")
+    link: Mapped[str | None] = mapped_column(String(300))  # fatura (boleto, Pix e cartão)
+    boleto: Mapped[str | None] = mapped_column(String(300))  # PDF do boleto
+    pago_em: Mapped[date | None] = mapped_column(Date)
+    email_enviado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
 

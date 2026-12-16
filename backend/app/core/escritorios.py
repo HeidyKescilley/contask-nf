@@ -39,8 +39,12 @@ def motivo_bloqueio(esc: Escritorio | None) -> str | None:
     if esc.situacao == "suspenso":
         return "O acesso do seu escritório está suspenso. Fale com o suporte do Contask NF."
     if esc.situacao == "teste" and esc.teste_ate is not None and esc.teste_ate < hoje():
-        return f"O período de teste do seu escritório terminou. {CONTRATE}"
-    if esc.situacao == "ativo" and esc.proximo_vencimento is not None and _assinatura_asaas(esc):
+        # Já escolheu o plano: usa até o primeiro vencimento (dia 15) mais a tolerância, sem esperar o pagamento
+        a = _assinatura_asaas(esc)
+        if not (a is not None and a.situacao == "aguardando" and a.vencimento is not None
+                and a.vencimento + timedelta(days=config().pagamento_tolerancia_dias) >= hoje()):
+            return f"O período de teste do seu escritório terminou. {CONTRATE}"
+    if esc.situacao == "ativo" and esc.proximo_vencimento is not None and _assinatura_asaas(esc) is not None:
         # Só quem assina pelo Asaas: a mensalidade controlada à mão pela administração não trava sozinha
         if esc.proximo_vencimento + timedelta(days=config().pagamento_tolerancia_dias) < hoje():
             return (f"A mensalidade do Contask NF que venceu em {esc.proximo_vencimento:%d/%m/%Y} está em aberto. "
@@ -48,11 +52,11 @@ def motivo_bloqueio(esc: Escritorio | None) -> str | None:
     return None
 
 
-def _assinatura_asaas(esc: Escritorio) -> bool:
+def _assinatura_asaas(esc: Escritorio):
     from sqlalchemy.orm import object_session
     from app.models import Assinatura
     db = object_session(esc)
-    return db is not None and db.get(Assinatura, esc.id) is not None
+    return db.get(Assinatura, esc.id) if db is not None else None
 
 
 def pagamento_pendente(esc: Escritorio | None) -> str | None:

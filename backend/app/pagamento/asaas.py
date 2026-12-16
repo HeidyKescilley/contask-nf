@@ -86,3 +86,20 @@ def cancelar_assinatura(assinatura_id: str) -> None:
 def cobrancas(assinatura_id: str) -> list[dict]:
     """Cobranças já geradas da assinatura (as futuras ainda não aparecem)."""
     return _requisicao("GET", f"/subscriptions/{assinatura_id}/payments", params={"limit": 100}).get("data") or []
+
+
+def criar_cobranca(cliente_id: str, forma: str, valor: float, vencimento: str, descricao: str,
+                   referencia: str) -> dict:
+    """Cobrança avulsa (fora da assinatura)."""
+    return _requisicao("POST", "/payments", {
+        "customer": cliente_id, "billingType": forma, "value": valor, "dueDate": vencimento,
+        "description": descricao[:500], "externalReference": referencia,
+    })
+
+
+def cobranca(cobranca_id: str) -> dict:
+    return _requisicao("GET", f"/payments/{cobranca_id}")
+
+
+def cancelar_cobranca(cobranca_id: str) -> None:
+    _requisicao("DELETE", f"/payments/{cobranca_id}")

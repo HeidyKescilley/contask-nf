@@ -158,7 +158,7 @@ class Agendador:
             self._thread.join(timeout=5)
 
     def rodada(self) -> None:
-        for tarefa in (vigiar_backup, enviar_resumos, _limpar):
+        for tarefa in (vigiar_backup, enviar_resumos, lembrar_cobrancas, _limpar):
             try:
                 with self._sf() as db:
                     tarefa(db)
@@ -171,6 +171,21 @@ class Agendador:
         while not self._parar.is_set():
             self.rodada()
             self._parar.wait(self._intervalo)
+
+
+def lembrar_cobrancas(db: Session) -> int:
+    """Clientes: lembrete no dia do vencimento de cobrança do Asaas ainda não paga (app/pagamento)."""
+    from app.pagamento import cobranca
+    if not email.configurado():
+        return 0
+    n = 0
+    for para, assunto, texto in cobranca.lembrar_vencimentos(db):
+        try:
+            email.enviar(para, assunto, texto)
+            n += 1
+        except email.ErroEmail as e:
+            log.warning("Lembrete de vencimento não enviado: %s", e)
+    return n
 
 
 def _limpar(db: Session) -> None:

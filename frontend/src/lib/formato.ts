@@ -35,6 +35,8 @@ export function cnpjValido(v: string) {
 
 export function formatarData(iso: string | null | undefined) {
   if (!iso) return "—";
+  // Só a data (aaaa-mm-dd): sem converter de fuso, senão vira o dia anterior no Brasil
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso.split("-").reverse().join("/");
   const d = new Date(iso);
   return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("pt-BR");
 }

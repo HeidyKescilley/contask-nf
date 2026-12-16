@@ -4,10 +4,10 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.core import escritorios
+from app.core import escritorios, planos
 from app.core.db import nova_sessao
 from app.models import Assinatura, Escritorio, EscritorioEvento
-from app.pagamento import asaas
+from app.pagamento import asaas, cobranca
 from tests.conftest import SENHA_TESTE
 
 TOKEN = "token-do-webhook-de-teste-com-mais-de-32-caracteres"
@@ -31,11 +31,16 @@ class AsaasFalso:
         if metodo == "POST" and caminho == "/subscriptions":
             sid = f"sub_{len(self.assinaturas) + 1}"
             self.assinaturas[sid] = dict(corpo, status="ACTIVE")
-            pid = f"pay_{len(self.cobrancas) + 1}"
-            self.cobrancas[pid] = {"id": pid, "subscription": sid, "status": "PENDING", "value": corpo["value"],
-                                   "dueDate": corpo["nextDueDate"], "billingType": corpo["billingType"],
-                                   "invoiceUrl": f"https://sandbox.asaas.com/i/{pid}"}
+            self._nova(corpo["customer"], corpo["value"], corpo["nextDueDate"], corpo["billingType"], sid)
             return {"id": sid}
+        if metodo == "POST" and caminho == "/payments":
+            return dict(self._nova(corpo["customer"], corpo["value"], corpo["dueDate"], corpo["billingType"], None,
+                                   corpo["description"]))
+        if metodo == "GET" and partes[0] == "payments":
+            return self.cobrancas[partes[1]]
+        if metodo == "DELETE" and partes[0] == "payments":
+            self.cobrancas[partes[1]]["deleted"] = True
+            return {"deleted": True}
         if metodo == "PUT" and partes[0] == "subscriptions":
             self.assinaturas[partes[1]].update(corpo)
             return {"id": partes[1]}
@@ -43,8 +48,16 @@ class AsaasFalso:
             self.assinaturas[partes[1]]["status"] = "DELETED"
             return {"deleted": True, "id": partes[1]}
         if metodo == "GET" and partes[0] == "subscriptions" and partes[2] == "payments":
-            return {"data": [p for p in self.cobrancas.values() if p["subscription"] == partes[1]]}
+            return {"data": [p for p in self.cobrancas.values() if p["subscription"] == partes[1] and not p.get("deleted")]}
         raise AssertionError(f"chamada inesperada {metodo} {caminho}")
+
+    def _nova(self, cliente, valor, venc, forma, sid, descricao=None):
+        pid = f"pay_{len(self.cobrancas) + 1}"
+        self.cobrancas[pid] = {"id": pid, "customer": cliente, "subscription": sid, "status": "PENDING", "value": valor,
+                               "dueDate": venc, "billingType": forma, "description": descricao,
+                               "invoiceUrl": f"https://sandbox.asaas.com/i/{pid}",
+                               "bankSlipUrl": f"https://sandbox.asaas.com/b/pdf/{pid}"}
+        return self.cobrancas[pid]
 
 
 @pytest.fixture()
@@ -102,7 +115,7 @@ def test_contratar_no_teste_vence_depois_do_teste(asaas_ligado, cliente):
     d = r.json()
     a = d["assinatura"]
     assert a["situacao"] == "aguardando" and a["valor"] == 59.9 and a["link_pagamento"].startswith("https://")
-    assert a["vencimento"] == (e.teste_ate + timedelta(days=1)).isoformat()
+    assert a["vencimento"] == cobranca.dia_15(e.teste_ate + timedelta(days=1)).isoformat()
     sub = next(iter(asaas_ligado.assinaturas.values()))
     assert sub["cycle"] == "MONTHLY" and sub["billingType"] == "PIX" and sub["value"] == 59.9
     assert next(iter(asaas_ligado.clientes.values()))["notificationDisabled"] is True
@@ -126,7 +139,7 @@ def test_pagamento_confirmado_libera_e_nao_conta_duas_vezes(asaas_ligado, client
     e = _esc(esc)
     venc = date.fromisoformat(pag["dueDate"])
     assert e.situacao == "ativo" and e.plano == "contador_plus" and float(e.mensalidade) == 79.9
-    assert e.proximo_vencimento == escritorios.mes_seguinte(venc, venc.day)
+    assert e.proximo_vencimento == escritorios.mes_seguinte(venc, 15) and e.proximo_vencimento.day == 15
     # repetido (mesmo evento) e confirmado depois (outro evento da mesma cobrança): uma vez só
     assert _webhook(cliente, "PAYMENT_RECEIVED", pag, "evt_1").status_code == 200
     assert _webhook(cliente, "PAYMENT_CONFIRMED", pag, "evt_2").status_code == 200
@@ -148,7 +161,7 @@ def test_teste_vencido_entra_so_na_tela_de_pagamento(asaas_ligado, cliente):
     assert "período de teste" in cliente.get("/api/auth/eu").json()["pagamento_pendente"]
     assert cliente.get("/api/empresas").status_code == 402
     r = cliente.post("/api/assinatura", json={"plano": "contador_basic", "forma": "CREDIT_CARD", "cpf_cnpj": CPF})
-    assert r.status_code == 200 and r.json()["assinatura"]["vencimento"] == escritorios.hoje().isoformat()
+    assert r.status_code == 200 and r.json()["assinatura"]["vencimento"] == cobranca.dia_15(escritorios.hoje()).isoformat()
     # "Já paguei": confere no Asaas sem esperar o webhook
     for p in asaas_ligado.cobrancas.values():
         p["status"] = "CONFIRMED"
@@ -222,3 +235,160 @@ def test_assinatura_removida_no_asaas(asaas_ligado, cliente):
     assert r.status_code == 200
     with nova_sessao() as db:
         assert db.get(Assinatura, esc).situacao == "cancelada"
+
+
+# ---------------------------------------------------------------------------
+# Vencimento no dia 15, gestão de cobranças na administração e e-mails
+# ---------------------------------------------------------------------------
+
+def test_vencimento_sempre_no_dia_15():
+    assert cobranca.dia_15(date(2026, 12, 16)) == date(2027, 1, 15)
+    assert cobranca.dia_15(date(2026, 12, 15)) == date(2026, 12, 15)
+    assert cobranca.dia_15(date(2026, 12, 1)) == date(2026, 12, 15)
+    assert cobranca.dia_15(date(2027, 1, 31)) == date(2027, 2, 15)
+
+
+@pytest.fixture()
+def emails(monkeypatch):
+    enviados = []
+    from app.core import email
+    monkeypatch.setattr(email, "configurado", lambda: True)
+    monkeypatch.setattr(email, "enviar", lambda para, assunto, texto, *a, **k: enviados.append((para, assunto, texto)))
+    return enviados
+
+
+def _admin(cliente):
+    from tests.conftest import entrar_admin
+    entrar_admin(cliente)
+
+
+def test_suporte_gera_assinatura_e_o_boleto_vai_por_email(asaas_ligado, cliente, emails):
+    esc = _esc_id(cliente)
+    _admin(cliente)
+    r = cliente.post("/api/admin/cobrancas/assinatura", json={"escritorio_id": esc, "plano": "contador_plus", "cpf_cnpj": CPF})
+    assert r.status_code == 200, r.text
+    assert r.json()["enviados"] == 1
+    sub = next(iter(asaas_ligado.assinaturas.values()))
+    assert sub["billingType"] == "BOLETO" and sub["nextDueDate"].endswith("-15")
+    assert next(iter(asaas_ligado.clientes.values()))["email"] == "teste@contask.local"
+    para, assunto, texto = emails[0]
+    assert para == ["teste@contask.local"] and "Boleto" in assunto and "/b/pdf/" in texto
+    lista = cliente.get("/api/admin/cobrancas").json()
+    assert lista["resumo"]["abertas"] == 1 and lista["cobrancas"][0]["tipo"] == "mensalidade"
+    # o aviso do Asaas da mesma cobrança não manda o e-mail de novo
+    pag = next(iter(asaas_ligado.cobrancas.values()))
+    _webhook(cliente, "PAYMENT_CREATED", pag, "evt_c1")
+    assert len(emails) == 1
+    # reenviar pelo suporte
+    assert cliente.post(f"/api/admin/cobrancas/{pag['id']}/reenviar").status_code == 200
+    assert len(emails) == 2
+
+
+def test_cobranca_avulsa_paga_nao_mexe_no_acesso(asaas_ligado, cliente, emails):
+    esc = _esc_id(cliente)
+    _admin(cliente)
+    venc = (escritorios.hoje() + timedelta(days=10)).isoformat()
+    r = cliente.post("/api/admin/cobrancas/avulsa", json={"escritorio_id": esc, "valor": "120.00", "vencimento": venc,
+                                                          "descricao": "Implantação", "cpf_cnpj": CPF})
+    assert r.status_code == 200, r.text
+    c = r.json()
+    assert c["tipo"] == "avulsa" and c["valor"] == 120.0 and c["boleto"]
+    assert len(emails) == 1 and "Implantação" in emails[0][2]
+    pag = dict(asaas_ligado.cobrancas[c["id"]], status="RECEIVED", paymentDate=escritorios.hoje().isoformat())
+    assert _webhook(cliente, "PAYMENT_RECEIVED", pag, "evt_a1").status_code == 200
+    assert _esc(esc).situacao == "teste"  # avulsa não ativa a conta
+    pagas = cliente.get("/api/admin/cobrancas?situacao=pagas").json()["cobrancas"]
+    assert pagas[0]["id"] == c["id"] and pagas[0]["pago_em"] == escritorios.hoje().isoformat()
+    assert "Pagamento confirmado" in emails[-1][1]
+    # validações
+    assert cliente.post("/api/admin/cobrancas/avulsa", json={"escritorio_id": esc, "valor": "3", "vencimento": venc,
+                                                             "cpf_cnpj": CPF}).status_code == 422
+    ontem = (escritorios.hoje() - timedelta(days=1)).isoformat()
+    assert cliente.post("/api/admin/cobrancas/avulsa", json={"escritorio_id": esc, "valor": "30", "vencimento": ontem,
+                                                             "cpf_cnpj": CPF}).status_code == 422
+
+
+def test_lembrete_no_dia_do_vencimento_uma_vez(asaas_ligado, cliente, emails, monkeypatch):
+    esc = _esc_id(cliente)
+    _admin(cliente)
+    hoje = escritorios.hoje()
+    cliente.post("/api/admin/cobrancas/avulsa", json={"escritorio_id": esc, "valor": "59.90", "vencimento": hoje.isoformat(),
+                                                      "cpf_cnpj": CPF})
+    emails.clear()
+    from datetime import datetime as dt_real
+    import app.pagamento.cobranca as mod
+
+    class Relogio(dt_real):
+        @classmethod
+        def now(cls, tz=None):
+            return dt_real(hoje.year, hoje.month, hoje.day, 9, 0, tzinfo=tz)
+    monkeypatch.setattr(mod, "datetime", Relogio)
+    from app.jobs import alertas
+    with nova_sessao() as db:
+        assert alertas.lembrar_cobrancas(db) == 1
+        assert alertas.lembrar_cobrancas(db) == 0
+    assert "vence hoje" in emails[0][1]
+
+
+def test_suporte_cancela_cobranca_e_assinatura(asaas_ligado, cliente, emails):
+    esc = _esc_id(cliente)
+    _admin(cliente)
+    cliente.post("/api/admin/cobrancas/assinatura", json={"escritorio_id": esc, "plano": "contador_basic", "cpf_cnpj": CPF})
+    pid = next(iter(asaas_ligado.cobrancas))
+    r = cliente.post(f"/api/admin/cobrancas/{pid}/cancelar")
+    assert r.status_code == 200 and r.json()["situacao"] == "DELETED"
+    assert asaas_ligado.cobrancas[pid]["deleted"] is True
+    assert cliente.post(f"/api/admin/cobrancas/{pid}/cancelar").status_code == 409
+    assert cliente.post(f"/api/admin/cobrancas/assinatura/{esc}/cancelar").status_code == 200
+    assert cliente.post("/api/admin/cobrancas/atualizar").status_code == 200
+
+
+def test_cobrancas_so_na_administracao(asaas_ligado, cliente):
+    assert cliente.get("/api/admin/cobrancas").status_code == 401
+
+
+def test_quem_escolheu_o_plano_usa_ate_o_primeiro_vencimento(asaas_ligado, cliente, monkeypatch):
+    """Teste acabou, mas o primeiro boleto (dia 15) ainda não venceu: acesso continua."""
+    esc = _esc_id(cliente)
+    with nova_sessao() as db:
+        e = db.get(Escritorio, esc)
+        e.teste_ate = escritorios.hoje() - timedelta(days=1)
+        db.commit()
+    assert cliente.get("/api/empresas").status_code == 402
+    assert cliente.post("/api/assinatura", json={"plano": "contador_basic", "forma": "BOLETO", "cpf_cnpj": CPF}).status_code == 200
+    with nova_sessao() as db:
+        a = db.get(Assinatura, esc)
+        a.vencimento = escritorios.hoje() + timedelta(days=10)
+        db.commit()
+    assert cliente.get("/api/empresas").status_code == 200
+    with nova_sessao() as db:
+        db.get(Assinatura, esc).vencimento = escritorios.hoje() - timedelta(days=6)
+        db.commit()
+    assert cliente.get("/api/empresas").status_code == 402
+
+
+def test_suporte_muda_plano_e_dados_de_cobranca(asaas_ligado, cliente, emails):
+    esc = _esc_id(cliente)
+    _admin(cliente)
+    r = cliente.put(f"/api/admin/cobrancas/assinatura/{esc}", json={"plano": "contador_basic", "cpf_cnpj": CPF,
+                                                                    "nome_cobranca": "Fulano Contabilidade ME",
+                                                                    "email_cobranca": "Financeiro@Exemplo.test"})
+    assert r.status_code == 200, r.text
+    assert r.json()["assinatura"]["email_cobranca"] == "financeiro@exemplo.test"
+    cli = next(iter(asaas_ligado.clientes.values()))
+    assert cli["name"] == "Fulano Contabilidade ME" and cli["email"] == "financeiro@exemplo.test"
+    assert emails[-1][0] == ["financeiro@exemplo.test"]
+    # troca de plano e de forma: o Asaas recebe o valor novo
+    r = cliente.put(f"/api/admin/cobrancas/assinatura/{esc}", json={"plano": "contador_plus", "cpf_cnpj": CPF, "forma": "PIX",
+                                                                    "nome_cobranca": "Fulano Contabilidade ME",
+                                                                    "email_cobranca": "financeiro@exemplo.test"})
+    assert r.status_code == 200 and r.json()["assinatura"]["plano"] == "contador_plus"
+    sub = next(iter(asaas_ligado.assinaturas.values()))
+    assert sub["billingType"] == "PIX" and sub["value"] == float(planos.PLANOS["contador_plus"].preco)
+    # e-mail vazio volta para os usuários da conta
+    cliente.put(f"/api/admin/cobrancas/assinatura/{esc}", json={"plano": "contador_plus", "cpf_cnpj": CPF, "forma": "PIX",
+                                                                "email_cobranca": ""})
+    with nova_sessao() as db:
+        assert cobranca.emails_da_conta(db, esc) == ["teste@contask.local"]
+    assert cliente.put(f"/api/admin/cobrancas/assinatura/{esc}", json={"plano": "contador_plus", "cpf_cnpj": CPF,
+                                                                       "email_cobranca": "sem-arroba"}).status_code == 422
