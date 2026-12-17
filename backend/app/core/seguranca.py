@@ -20,9 +20,11 @@ ROTAS_PUBLICAS = {
     "/api/auth/eu", "/api/auth/entrar", "/api/auth/sair", "/api/auth/cadastrar", "/api/ping", "/api/saude",
     "/api/status-nfse", "/api/termos/vigente",
     "/api/publico/teste", "/api/publico/black-friday", "/api/publico/visita", "/api/publico/evento",
+    "/api/publico/produtos",  # consulta de produtos da página /reforma-tributaria do site (limite por IP)
     "/api/publico/asaas",  # webhook do Asaas: autenticado pelo token do cabeçalho asaas-access-token
 }
-ROTAS_SITE = {"/api/publico/teste", "/api/publico/black-friday", "/api/publico/visita", "/api/publico/evento"}
+ROTAS_SITE = {"/api/publico/teste", "/api/publico/black-friday", "/api/publico/visita", "/api/publico/evento",
+              "/api/publico/produtos"}
 ROTAS_TROCA_SENHA = ROTAS_PUBLICAS | {"/api/auth/senha"}
 # Administração: área separada, com login e cookie próprios (core/autenticacao.COOKIE_ADMIN)
 PREFIXO_ADMIN = "/api/admin/"

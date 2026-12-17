@@ -26,7 +26,11 @@ import tempfile
 from pathlib import Path
 
 DESTINO = Path(__file__).with_name("rtc.json")
+DESTINO_PRODUTOS = Path(__file__).with_name("rtc_produtos.json")
 TRIBUTOS = {2: "cbs", 3: "ibs_uf", 4: "ibs_mun"}
+# Situações tributárias só do Imposto Seletivo: os cClassTrib delas repetem códigos do IBS/CBS (000001, 200003...)
+# e ficam de fora, senão a descrição e a alíquota de um substituem as do outro.
+SO_SELETIVO = "select TRST_SITR_ID from TRIBUTO_SITUACAO_TRIBUTARIA where TRST_TBTO_ID = 1"
 
 
 def montar_banco(repo: Path, destino: Path) -> None:
@@ -96,7 +100,8 @@ def exportar(db: Path, repo: Path) -> dict:
             "t.CLTR_IN_APROPRIACAO_CREDITOS_ADQUIRENTES_CBS, t.CLTR_IN_APROPRIACAO_CREDITOS_ADQUIRENTES_IBS, "
             "t.CLTR_CREDITO_OPERACAO_ANTECEDENTE "
             "from CLASSIFICACAO_TRIBUTARIA t join SITUACAO_TRIBUTARIA s on s.SITR_ID = t.CLTR_SITR_ID "
-            "where t.CLTR_FIM_VIGENCIA is null or t.CLTR_FIM_VIGENCIA > t.CLTR_INICIO_VIGENCIA"):
+            "where (t.CLTR_FIM_VIGENCIA is null or t.CLTR_FIM_VIGENCIA > t.CLTR_INICIO_VIGENCIA) "
+            f"and t.CLTR_SITR_ID not in ({SO_SELETIVO})"):
         por_id[cid] = cd
         cclass[cd] = {"descricao": " ".join(desc.split()), "cst": sitr_cd, "cst_descricao": sitr_desc,
                       "tipo_aliquota": tipo_aliq, "nomenclatura": nomencl, "ini": ini, "fim": fim,
@@ -134,12 +139,54 @@ def exportar(db: Path, repo: Path) -> dict:
     }
 
 
+def _texto_ncm(v: str | None) -> str:
+    v = re.sub(r"<[^>]+>", "", v or "")
+    return " ".join(v.split()).strip()
+
+
+def exportar_produtos(db: Path) -> dict:
+    """Base da consulta de produtos (Reforma tributária): NCM com descrição, NCMs dos anexos da LC 214/2025
+    (NCM_APLICAVEL, por prefixo, com as exceções), o texto de cada item dos anexos e o Imposto Seletivo por NCM.
+
+    Um NCM pode estar em mais de uma classificação (ex.: alíquota zero da cesta básica e redução de 60%), e a
+    maioria depende de uma condição do anexo: a consulta mostra todas e a tributação integral como alternativa.
+    """
+    c = sqlite3.connect(db)
+    q = lambda s, *a: c.execute(s, a).fetchall()  # noqa: E731
+    ncm = {cd: _texto_ncm(desc) for cd, desc in q("select NCM_CD, NCM_DESCRICAO from NCM where NCM_FIM_VIGENCIA >= date('now')"
+                                                    " or NCM_FIM_VIGENCIA is null")}
+    excecoes: dict[int, list[str]] = {}
+    for cd, ncma in q("select ENCM_NCM_CD, ENCM_NCMA_ID from EXCECAO_NCM_APLICAVEL where ENCM_FIM_VIGENCIA is null"):
+        excecoes.setdefault(ncma, []).append(cd)
+    anexos: dict[str, str] = {}
+    aplicaveis = []
+    for nid, cd, cls, anx, item, texto, ini in q(
+            "select a.NCMA_ID, a.NCMA_NCM_CD, t.CLTR_CD, x.ANXO_NUMERO, x.ANXO_NUMERO_ITEM, x.ANXO_TEXTO_ITEM, a.NCMA_INICIO_VIGENCIA "
+            "from NCM_APLICAVEL a join CLASSIFICACAO_TRIBUTARIA t on t.CLTR_ID = a.NCMA_CLTR_ID "
+            "left join ANEXO x on x.ANXO_ID = a.NCMA_ANXO_ID where a.NCMA_FIM_VIGENCIA is null "
+            f"and t.CLTR_SITR_ID not in ({SO_SELETIVO}) order by a.NCMA_ID"):
+        ref = f"{anx}-{item}" if anx else None
+        if ref:
+            anexos[ref] = " ".join((texto or "").split())
+        aplicaveis.append([cd, cls, ref, sorted(excecoes.get(nid, [])), ini])
+    seletivo = {}
+    for cd, valor, ini in q("select p.AAVP_NCM_CD, v.AADV_VALOR, p.AAVP_INICIO_VIGENCIA from ALIQUOTA_AD_VALOREM_PRODUTO p "
+                            "join ALIQUOTA_AD_VALOREM v on v.AADV_ID = p.AAVP_AADV_ID "
+                            "where v.AADV_TBTO_ID = 1 and p.AAVP_FIM_VIGENCIA is null"):
+        seletivo[cd] = {"aliquota": valor, "inicio": ini}
+    c.close()
+    return {"ncm": ncm, "aplicaveis": aplicaveis, "anexos": anexos, "seletivo": seletivo}
+
+
 def main(repo: str) -> None:
     repo_p = Path(repo)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         db = Path(tmp) / "calculadora.db"
         montar_banco(repo_p, db)
         dados = exportar(db, repo_p)
+        produtos = exportar_produtos(db)
+    produtos["fonte"] = dados["fonte"]
+    DESTINO_PRODUTOS.write_text(json.dumps(produtos, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     DESTINO.write_text(json.dumps(dados, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"{DESTINO.name}: {len(dados['correlacao'])} correlações, {len(dados['cclasstrib'])} cClassTrib, "
           f"{len(dados['nbs'])} NBS ({DESTINO.stat().st_size // 1024} KB)")

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="pt-BR" data-conta="contador">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reforma tributária: simulador 2027, NCM e fornecedores | Contask NF</title>
+<meta name="description" content="Consulte a CBS e o IBS de um produto pelo NCM, simule o imposto de 2027 com os XMLs de um ano e avalie o risco dos fornecedores. Ferramentas do Contask NF para a reforma tributária.">
+<meta property="og:title" content="Reforma tributária: simulador 2027, NCM e fornecedores | Contask NF">
+<meta property="og:description" content="Consulta de produtos pela tabela oficial, simulador de CBS e IBS com os XMLs do ano e check-up de fornecedores.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<link rel="canonical" href="https://contasknf.com.br/reforma-tributaria/">
+<meta property="og:url" content="https://contasknf.com.br/reforma-tributaria/">
+<meta property="og:site_name" content="Contask NF">
+<meta property="og:image" content="https://contasknf.com.br/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/brand/contasknf-icone-app-180.png">
+<meta name="theme-color" content="#1E1B4B">
+<link rel="preload" href="/fontes/DMSans-variavel-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/estilo.css?v=6">
+<style>
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .consulta { background: var(--superficie); border: 1px solid var(--borda); border-radius: 20px; padding: 24px; box-shadow: 0 24px 48px -24px rgb(30 27 75 / .25); }
+  .consulta h2 { font-size: 20px; line-height: 28px; margin: 0 0 4px; }
+  .consulta > p { margin: 0 0 16px; color: var(--texto-2); font-size: 15px; }
+  .busca { display: flex; gap: 8px; }
+  .busca input { flex: 1; min-width: 0; height: 48px; border: 1px solid var(--borda); border-radius: 12px; padding: 0 14px; font: inherit; font-size: 16px; color: var(--texto); background: var(--fundo, #fff); }
+  .busca input:focus-visible { outline: 2px solid var(--destaque); outline-offset: 1px; }
+  .busca .botao { height: 48px; }
+  .exemplos { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; font-size: 13px; color: var(--texto-2); align-items: center; }
+  .exemplos button { font: inherit; font-size: 13px; border: 1px solid var(--borda); background: transparent; color: var(--texto); border-radius: 8px; padding: 6px 10px; min-height: 32px; cursor: pointer; }
+  .exemplos button:hover { border-color: var(--destaque); color: var(--destaque); }
+  #resultado { margin-top: 16px; display: grid; gap: 10px; max-height: 460px; overflow-y: auto; }
+  #resultado:empty { display: none; }
+  .produto { border: 1px solid var(--borda); border-radius: 14px; padding: 14px; }
+  .produto .ncm { font-weight: 700; color: var(--destaque); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .produto h3 { font-size: 15px; line-height: 22px; margin: 2px 0 6px; }
+  .produto .ctx { font-size: 12px; color: var(--texto-2); margin: 0 0 8px; }
+  .produto .classe { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 13px; padding-top: 8px; border-top: 1px dashed var(--borda); margin-top: 8px; }
+  .produto .classe b { font-variant-numeric: tabular-nums; }
+  .produto .classe small { grid-column: 1 / -1; color: var(--texto-2); }
+  .msg { font-size: 14px; color: var(--texto-2); margin: 0; }
+  .msg.erro { color: var(--erro); }
+  .linha-tempo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; list-style: none; padding: 0; margin: 0; }
+  .linha-tempo li { background: var(--superficie); border: 1px solid var(--borda); border-radius: 16px; padding: 20px; }
+  .linha-tempo .ano { font-size: 28px; font-weight: 700; color: var(--destaque); font-variant-numeric: tabular-nums; }
+  .linha-tempo p { margin: 6px 0 0; color: var(--texto-2); font-size: 15px; line-height: 22px; }
+  .aviso-legal { font-size: 14px; color: var(--texto-2); max-width: 760px; }
+  @media (max-width: 900px) { .linha-tempo { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 560px) { .busca { flex-direction: column; } .busca input { flex: none; } .busca .botao { width: 100%; justify-content: center; } .linha-tempo { grid-template-columns: 1fr; } .consulta { padding: 18px; } }
+</style>
+</head>
+<body>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-9"/></symbol>
+  <symbol id="i-badge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 6v6c0 5 3.8 9.4 9 10 5.2-.6 9-5 9-10V6l-9-4z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><path d="M16 14h.01"/></symbol>
+</svg>
+
+<header class="topo">
+  <div class="container">
+    <a class="marca" href="/" aria-label="Contask NF, início"><img src="/brand/contasknf-logo-horizontal.svg" alt="Contask NF" width="160" height="34"></a>
+    <nav class="links" aria-label="Seções">
+      <a href="#consulta">Consulta de produtos</a>
+      <a href="#ferramentas">Ferramentas</a>
+      <a href="#calendario">O que muda</a>
+      <a href="/">Para contadores</a>
+      <a href="/emissor/">Para empresas</a>
+    </nav>
+    <div class="acoes-topo">
+      <a class="botao secundario" href="https://app.contasknf.com.br/entrar">Entrar</a>
+      <a class="botao oferta" href="/30-dias-gratis/#teste">30 dias grátis</a>
+    </div>
+  </div>
+</header>
+
+<main id="conteudo">
+  <section class="hero" id="consulta">
+    <div class="container">
+      <div>
+        <span class="selo">Reforma tributária · em teste</span>
+        <h1>Prepare as empresas para a CBS e o IBS <em>com os números delas.</em></h1>
+        <p class="lead">Ferramentas do Contask NF para escritórios de contabilidade e empresas se prepararem para a reforma: consulta pela tabela oficial da Receita, simulador com os XMLs do ano e check-up de fornecedores.</p>
+        <div class="acoes">
+          <a class="botao primario grande" href="/30-dias-gratis/#teste">Testar 30 dias grátis <svg aria-hidden="true"><use href="#i-seta"/></svg></a>
+          <a class="botao secundario grande" href="#ferramentas">Ver as ferramentas</a>
+        </div>
+        <ul class="garantias">
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Tabela oficial da calculadora da Receita</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Regras da LC 214/2025</li>
+        </ul>
+      </div>
+      <div class="consulta">
+        <h2>Consulte um produto agora</h2>
+        <p>Digite o NCM ou o nome do produto. Sem cadastro.</p>
+        <form class="busca" id="form-consulta">
+          <label class="sr-only" for="q">NCM ou nome do produto</label>
+          <input id="q" name="q" autocomplete="off" maxlength="80" placeholder="Ex.: 1905.90.90 ou pão francês" required minlength="2">
+          <button class="botao primario" type="submit"><svg width="18" height="18" aria-hidden="true"><use href="#i-search"/></svg> Consultar</button>
+        </form>
+        <div class="exemplos"><span>Exemplos:</span>
+          <button type="button">pão francês</button><button type="button">arroz</button><button type="button">refrigerante</button><button type="button">medicamento</button>
+        </div>
+        <div id="resultado" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloco alt" id="ferramentas" aria-labelledby="t-ferramentas">
+    <div class="container">
+      <div class="titulo-secao">
+        <span class="sobre">Dentro do sistema</span>
+        <h2 id="t-ferramentas">Quatro ferramentas para chegar a 2027 com os números na mão</h2>
+        <p>Elas usam as notas que o Contask NF já busca das suas empresas. O que não está no sistema entra por XML.</p>
+      </div>
+      <div class="recursos">
+        <div class="recurso principal"><div class="icone"><svg aria-hidden="true"><use href="#i-chart"/></svg></div><h3>Simulador 2027</h3><p>Envie as notas de um ano (compras, vendas, NFC-e e serviços). O sistema separa revenda, insumo, ativo e uso e consumo, aplica as reduções e compara o PIS e a COFINS de hoje com a CBS e o IBS, mês a mês. Sai em PDF.</p></div>
+        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-box"/></svg></div><h3>Consulta de produtos</h3><p>cClassTrib, CST, redução, alíquota zero da cesta básica e Imposto Seletivo de cada NCM, com o anexo e a condição da lei.</p></div>
+        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-badge"/></svg></div><h3>Check-up de fornecedor</h3><p>Nota de 0 a 100 com certidão, tempo de empresa, regime, sanções e capital. Na reforma, o crédito depende do fornecedor pagar o imposto.</p></div>
+        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-wallet"/></svg></div><h3>Monitor de créditos</h3><p>CBS e IBS destacados nas compras de cada fornecedor e quanto está em fornecedores de risco. Prévia, até a Receita liberar a apuração assistida.</p></div>
+        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-search"/></svg></div><h3>Pontos de atenção</h3><p>O simulador aponta o que pesa no resultado: compras do Simples, uso e consumo que passa a dar crédito, reduções do setor e a escolha do Simples entre o DAS e o regime regular.</p></div>
+        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-check"/></svg></div><h3>Você revisa tudo</h3><p>Cada item agrupado mostra quem classificou (CFOP, regra do setor ou IA) e pode ser trocado antes do cálculo.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloco" id="calendario" aria-labelledby="t-calendario">
+    <div class="container">
+      <div class="titulo-secao">
+        <span class="sobre">O que muda</span>
+        <h2 id="t-calendario">A transição, ano a ano</h2>
+        <p>A CBS substitui o PIS e a COFINS; o IBS substitui, aos poucos, o ICMS e o ISS. O crédito passa a valer para quase toda compra, desde que o imposto tenha sido pago pelo fornecedor.</p>
+      </div>
+      <ol class="linha-tempo">
+        <li><span class="ano">2026</span><p>Ano de teste: CBS de 0,9% e IBS de 0,1% destacados na nota, sem cobrança.</p></li>
+        <li><span class="ano">2027</span><p>A CBS passa a valer e o PIS e a COFINS acabam. O IBS segue simbólico até 2028.</p></li>
+        <li><span class="ano">2029 a 2032</span><p>O ICMS e o ISS diminuem a cada ano e o IBS sobe na mesma medida.</p></li>
+        <li><span class="ano">2033</span><p>Só CBS e IBS (e o Imposto Seletivo em alguns produtos).</p></li>
+      </ol>
+      <p class="aviso-legal" style="margin-top:32px">As ferramentas são estimativas com as regras conhecidas da LC 214/2025 e as alíquotas de referência; não substituem a análise de um contador.</p>
+      <div class="acoes" style="margin-top:24px">
+        <a class="botao primario grande" href="/30-dias-gratis/#teste">Testar 30 dias grátis <svg aria-hidden="true"><use href="#i-seta"/></svg></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="container">
+    <div><img class="logo-rodape" src="/brand/contasknf-logo-horizontal-dark.svg" alt="Contask NF" width="160" height="34">© <span id="ano">2026</span> Contask NF<br><small class="empresa-rodape">Contask NF é uma marca da VERTICE FOUR LTDA · CNPJ 57.606.932/0001-08 · Brasília/DF</small></div>
+    <nav aria-label="Rodapé">
+      <a href="/30-dias-gratis/">30 dias grátis</a>
+      <a href="/">Para contadores</a>
+      <a href="/emissor/">Para empresas</a>
+      <a href="https://app.contasknf.com.br/termos">Termos de Uso</a>
+      <a href="https://app.contasknf.com.br/entrar">Entrar no sistema</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+  document.getElementById("ano").textContent = new Date().getFullYear();
+  (() => {
+    const form = document.getElementById("form-consulta");
+    const campo = document.getElementById("q");
+    const saida = document.getElementById("resultado");
+    const pct = (v) => (v === null || v === undefined ? "—" : v.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + "%");
+    const el = (tag, cls, texto) => { const e = document.createElement(tag); if (cls) e.className = cls; if (texto !== undefined) e.textContent = texto; return e; };
+    const mensagem = (texto, erro) => { saida.replaceChildren(el("p", "msg" + (erro ? " erro" : ""), texto)); };
+    async function consultar(q) {
+      mensagem("Consultando…");
+      try {
+        const r = await fetch("/api/publico/produtos?q=" + encodeURIComponent(q), { headers: { Accept: "application/json" } });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) return mensagem(typeof d.detail === "string" ? d.detail : "Não foi possível consultar agora. Tente de novo.", true);
+        if (!d.itens.length) return mensagem("Nenhum produto encontrado. Confira o NCM ou tente um nome mais simples.");
+        const cartoes = d.itens.map((i) => {
+          const c = el("article", "produto");
+          c.append(el("span", "ncm", "NCM " + i.ncm_formatado));
+          const generico = /^outr[oa]s$/i.test((i.descricao || "").trim());
+          c.append(el("h3", "", generico && i.contexto ? i.contexto + " (outros)" : i.descricao));
+          if (i.contexto && !generico) c.append(el("p", "ctx", i.contexto));
+          i.classificacoes.filter((k) => !k.alternativa).forEach((k) => {
+            const linha = el("div", "classe");
+            linha.append(el("span", "", "cClassTrib " + k.codigo + " · CST " + k.cst));
+            linha.append(el("b", "", "2027: " + pct(k.total_2027)));
+            linha.append(el("small", "", k.descricao + (k.anexo ? " · Anexo " + k.anexo + (k.item_anexo ? ", item " + k.item_anexo : "") : "") + (k.reducao ? " · redução de " + pct(k.reducao) : "")));
+            c.append(linha);
+          });
+          if (i.imposto_seletivo) c.append(el("p", "ctx", "Imposto Seletivo de " + pct(i.imposto_seletivo.aliquota) + "."));
+          return c;
+        });
+        const fim = el("p", "msg", d.total > d.itens.length ? `Mostrando ${d.itens.length} de ${d.total}. No sistema a consulta é completa, com a condição de cada anexo.` : "No sistema você vê a condição de cada anexo e a tributação integral.");
+        saida.replaceChildren(...cartoes, fim);
+      } catch {
+        mensagem("Não foi possível consultar agora. Verifique a conexão e tente de novo.", true);
+      }
+    }
+    form.addEventListener("submit", (e) => { e.preventDefault(); const q = campo.value.trim(); if (q.length >= 2) consultar(q); });
+    document.querySelectorAll(".exemplos button").forEach((b) => b.addEventListener("click", () => { campo.value = b.textContent; consultar(b.textContent); }));
+  })();
+</script>
+<script src="/medicao.js?v=5" defer></script>
+</body>
+</html>

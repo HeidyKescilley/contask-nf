@@ -49,6 +49,12 @@ const AssistenteIA = tela(() => import("@/features/admin/AssistenteIA"), "Assist
 const ErrosEmissao = tela(() => import("@/features/admin/ErrosEmissao"), "ErrosEmissao");
 const Assistente = tela(() => import("@/features/assistente/Assistente"), "Assistente");
 const ConsultaTributaria = tela(() => import("@/features/consulta/ConsultaTributaria"), "ConsultaTributaria");
+const Reforma = tela(() => import("@/features/reforma/Reforma"), "Reforma");
+const ReformaProdutos = tela(() => import("@/features/reforma/Produtos"), "Produtos");
+const ReformaSimulador = tela(() => import("@/features/reforma/Simulador"), "Simulador");
+const ReformaSimulacao = tela(() => import("@/features/reforma/Simulador"), "SimulacaoDetalhe");
+const ReformaFornecedores = tela(() => import("@/features/reforma/Fornecedores"), "Fornecedores");
+const ReformaCreditos = tela(() => import("@/features/reforma/Creditos"), "Creditos");
 const Perfil = tela(() => import("@/features/assistente/Perfil"), "Perfil");
 const CertificadoApi = tela(() => import("@/features/desenvolvedor/Desenvolvedor"), "CertificadoApi");
 const ChavesApi = tela(() => import("@/features/desenvolvedor/Desenvolvedor"), "ChavesApi");
@@ -123,6 +129,12 @@ const rotas = createBrowserRouter([
       { path: "perfil", element: <Perfil /> },
       { path: "assinatura", element: <Assinatura /> },
       { path: "consulta", element: <ConsultaTributaria /> },
+      { path: "reforma", element: <Reforma /> },
+      { path: "reforma/produtos", element: <ReformaProdutos /> },
+      { path: "reforma/simulador", element: <ReformaSimulador /> },
+      { path: "reforma/simulador/:id", element: <ReformaSimulacao /> },
+      { path: "reforma/fornecedores", element: <ReformaFornecedores /> },
+      { path: "reforma/creditos", element: <ReformaCreditos /> },
       { path: "desenvolvedor", element: <InicioDesenvolvedor /> },
       { path: "desenvolvedor/chaves", element: <ChavesApi /> },
       { path: "desenvolvedor/certificado", element: <CertificadoApi /> },

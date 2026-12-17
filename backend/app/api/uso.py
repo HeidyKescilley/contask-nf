@@ -93,6 +93,15 @@ ACOES = [
     ("POST", re.compile(r"^/api/perfil/mcp/tokens$"), "mcp_token"),
     ("POST", re.compile(r"^/api/desenvolvedor/chaves$"), "api_chave"),
     ("PUT", re.compile(r"^/api/desenvolvedor/empresas/\d+/(padroes|envio-mensal|certificado)$"), "api_configurada"),
+    ("GET", re.compile(r"^/api/reforma/produtos$"), "reforma_produto"),
+    ("POST", re.compile(r"^/api/reforma/produtos/ia$"), "reforma_produto_ia"),
+    ("POST", re.compile(r"^/api/reforma/simulacoes$"), "reforma_simulacao"),
+    ("POST", re.compile(r"^/api/reforma/simulacoes/\d+/arquivos$"), "reforma_xmls"),
+    ("POST", re.compile(r"^/api/reforma/simulacoes/\d+/ia$"), "reforma_ia"),
+    ("POST", re.compile(r"^/api/reforma/simulacoes/\d+/calcular$"), "reforma_calculo"),
+    ("GET", re.compile(r"^/api/reforma/simulacoes/\d+/pdf$"), "reforma_pdf"),
+    ("POST", re.compile(r"^/api/reforma/fornecedores$"), "reforma_checkup"),
+    ("PUT", re.compile(r"^/api/reforma/fornecedores/\d+/cnd$"), "reforma_cnd"),
 ]
 
 

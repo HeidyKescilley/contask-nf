@@ -1,6 +1,7 @@
 # Contrato de Prestação de Serviços do Contask NF
 
-> Versão 2, de 16/12/2026. Contrato de adesão aceito eletronicamente no sistema. Os Termos de Uso
+> Versão 3 (rascunho, ainda não publicada): inclui as ferramentas da reforma tributária. A versão em
+> vigor é a 2, de 16/12/2026. Contrato de adesão aceito eletronicamente no sistema. Os Termos de Uso
 > (TERMOS_DE_USO.md) fazem parte deste contrato. Revisão jurídica recomendada.
 
 **CONTRATADA:** VERTICE FOUR LTDA, sociedade empresária limitada inscrita no CNPJ sob o nº 57.606.932/0001-08, com sede na Avenida ADE Águas Claras, Conjunto 19, Lote 11, Parte 1A, Arniqueira, Brasília/DF, CEP 71989-000, titular da marca e do sistema Contask NF. Contato: notas@contasknf.com.br.
@@ -14,7 +15,8 @@ Licença de uso, por assinatura mensal, do sistema Contask NF, com as funções 
 - emissor de NFS-e;
 - captura de notas de entrada (NF-e);
 - fechamento do mês, exportações e API;
-- assistente de IA e consulta tributária, nos planos que os incluem.
+- assistente de IA e consulta tributária, nos planos que os incluem;
+- ferramentas da reforma tributária (em teste): consulta de produtos, simulador, check-up de fornecedor e monitor de créditos.
 
 ## Cláusula 2: Certificados digitais e procurações
 
@@ -77,6 +79,7 @@ Licença de uso, por assinatura mensal, do sistema Contask NF, com as funções 
 
 1. A responsabilidade da CONTRATADA fica limitada ao valor pago nos últimos 12 meses.
 2. A CONTRATADA não responde por indisponibilidade ou mudança de regras dos serviços do governo (ADN, Sefin Nacional, SEFAZ, prefeituras) nem por bloqueios da SEFAZ causados por outros sistemas que consultem os mesmos CNPJs.
+3. As simulações, projeções, notas de fornecedor e classificações sugeridas (inclusive por IA) das ferramentas da reforma tributária são estimativas para apoiar decisões. A decisão tributária e o planejamento são da CONTRATANTE e do contador dela; a CONTRATADA não responde por decisões tomadas só com base nessas estimativas.
 
 ## Cláusula 9: Dados pessoais e confidencialidade
 

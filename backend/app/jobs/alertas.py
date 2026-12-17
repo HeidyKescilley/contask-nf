@@ -158,7 +158,7 @@ class Agendador:
             self._thread.join(timeout=5)
 
     def rodada(self) -> None:
-        for tarefa in (vigiar_backup, enviar_resumos, lembrar_cobrancas, _limpar):
+        for tarefa in (vigiar_backup, enviar_resumos, lembrar_cobrancas, vigiar_fornecedores, _limpar):
             try:
                 with self._sf() as db:
                     tarefa(db)
@@ -171,6 +171,29 @@ class Agendador:
         while not self._parar.is_set():
             self.rodada()
             self._parar.wait(self._intervalo)
+
+
+def vigiar_fornecedores(db: Session) -> int:
+    """Reforma tributária: refaz o check-up dos fornecedores vigiados a cada 30 dias e avisa quem pediu quando a
+    nota cai 10 pontos ou mais, ou a faixa piora."""
+    from app.models import Usuario
+    from app.reforma import fornecedor
+    n = 0
+    for c, antes in fornecedor.revisar_vigiados(db):
+        if antes is None or c.nota is None or c.nota > antes - 10 or not email.configurado():
+            continue
+        u = db.get(Usuario, c.criado_por_id) if c.criado_por_id else None
+        if u is None or not u.ativo:
+            continue
+        base = (config().app_url or "").rstrip("/")
+        texto = (f"A nota do fornecedor {c.nome or c.cnpj} caiu de {antes} para {c.nota} (faixa {c.faixa}) no Check-up "
+                 f"de fornecedor do Contask NF.\n\nVeja o que mudou: {base}/reforma/fornecedores\n")
+        try:
+            email.enviar(u.email, f"Fornecedor com nota menor: {c.nome or c.cnpj}", texto)
+            n += 1
+        except email.ErroEmail as e:
+            log.warning("Aviso de fornecedor não enviado: %s", e)
+    return n
 
 
 def lembrar_cobrancas(db: Session) -> int:

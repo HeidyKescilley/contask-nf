@@ -68,6 +68,9 @@ class Config(BaseSettings):
     asaas_webhook_token: SecretStr | None = None
     # Dias depois do vencimento até o acesso travar, quando a mensalidade pelo Asaas não foi paga
     pagamento_tolerancia_dias: int = 5
+    # Reforma tributária, Check-up de fornecedor: chave gratuita da API do Portal da Transparência (CEIS e CNEP).
+    # Vazio: o fator "sanções" aparece como não consultado.
+    transparencia_chave: SecretStr | None = None
 
     # Motor de busca
     adn_url: str = "https://adn.nfse.gov.br"

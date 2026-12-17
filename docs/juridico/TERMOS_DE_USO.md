@@ -1,7 +1,8 @@
 # Termos de Uso do Contask NF
 
-> Versão 2, de 16/12/2026. Substitui a versão 1, de 14/12/2026. Texto publicado em Administração >
-> Termos e contrato; este arquivo é a fonte da próxima versão. Revisão jurídica recomendada.
+> Versão 3 (rascunho, ainda não publicada): inclui as ferramentas da reforma tributária. A versão em
+> vigor é a 2, de 16/12/2026. Texto publicado em Administração > Termos e contrato; este arquivo é a
+> fonte da próxima versão. Revisão jurídica recomendada.
 
 Estes Termos de Uso regulam todo acesso e uso do Contask NF, incluindo o site contasknf.com.br e o sistema app.contasknf.com.br. Ao criar uma conta ou usar o sistema, você declara que leu estes termos e o Contrato de Prestação de Serviços (aba Contrato) e concorda com eles. Quem não aceitar a versão em vigor não consegue usar o sistema.
 
@@ -20,6 +21,10 @@ Estes Termos de Uso regulam todo acesso e uso do Contask NF, incluindo o site co
 - **Exportação e integração:** arquivos XML e PDF, planilhas, fechamento do mês e uma API para os sistemas do cliente.
 - **Assistente de IA (opcional):** consulta, emite e cancela notas por conversa, sempre com a confirmação do usuário antes de qualquer emissão ou cancelamento. Regras na cláusula 10 do contrato.
 - **Consulta tributária:** orientação sobre os códigos da reforma tributária (IBS e CBS) e as retenções de um serviço. É apoio à decisão e não substitui a análise de um contador.
+- **Reforma tributária (em teste):** consulta de produtos pelo NCM, simulador da CBS e do IBS a partir das notas de um ano, check-up de fornecedores e monitor de créditos.
+  - O simulador e o monitor são **estimativas**, feitas com as regras conhecidas da LC 214/2025, alíquotas de referência e premissas que o usuário pode mudar. Não são apuração de tributo, não substituem a análise de um contador e podem mudar com a regulamentação.
+  - Os XMLs enviados ao simulador ficam guardados só na simulação, no escritório do usuário, e saem quando ela é apagada.
+  - O check-up de fornecedor usa dados públicos (cadastro do CNPJ na Receita, cadastros de sanções do Portal da Transparência) e a certidão que o próprio usuário informa. A nota é um indicador de risco, não uma afirmação sobre a idoneidade da empresa avaliada, e serve só para a decisão de compra do usuário.
 
 ## 3. Conta, acesso e certificados
 

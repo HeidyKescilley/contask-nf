@@ -55,6 +55,12 @@ FUNCOES = [
     ("conta", "Configurações e perfil", ["/configuracoes", "/perfil"], []),
     ("assinatura", "Plano e pagamento", ["/assinatura"], ["assinatura", "assinatura_cancelada"]),
     ("novidades", "Janela de novidades", [], ["novidades", "novidade_experimentou"]),
+    ("reforma", "Reforma tributária (início)", ["/reforma"], []),
+    ("reforma_produtos", "Reforma: consulta de produtos", ["/reforma/produtos"], ["reforma_produto", "reforma_produto_ia"]),
+    ("reforma_simulador", "Reforma: simulador 2027", ["/reforma/simulador"],
+     ["reforma_simulacao", "reforma_xmls", "reforma_ia", "reforma_calculo", "reforma_pdf"]),
+    ("reforma_fornecedores", "Reforma: check-up de fornecedor", ["/reforma/fornecedores"], ["reforma_checkup", "reforma_cnd"]),
+    ("reforma_creditos", "Reforma: monitor de créditos", ["/reforma/creditos"], []),
 ]
 # Só na adoção: é medida pelo cadastro do escritório, sem a pessoa que preencheu
 FUNCOES_DO_CADASTRO = [("servico_nome", "Nome curto do serviço")]
@@ -66,6 +72,8 @@ LANCADAS_EM = {
     "importacao_xml": date(2026, 12, 6), "novidades": date(2026, 12, 8), "lote": date(2026, 12, 11),
     "consulta": date(2026, 12, 11), "servico_nome": date(2026, 12, 11),
     "issnet": date(2026, 12, 12), "fechamento": date(2026, 12, 13), "assinatura": date(2026, 12, 16),
+    "reforma": date(2026, 12, 17), "reforma_produtos": date(2026, 12, 17), "reforma_simulador": date(2026, 12, 17),
+    "reforma_fornecedores": date(2026, 12, 17), "reforma_creditos": date(2026, 12, 17),
 }
 DIAS_NOVA = 60  # até quando a função aparece como nova na adoção
 DIAS_REGISTRO_API = 30  # api_requisicao guarda 30 dias; antes disso valem as notas emitidas pela API

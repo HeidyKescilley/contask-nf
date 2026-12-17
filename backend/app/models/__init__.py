@@ -5,7 +5,7 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 
 from sqlalchemy import (
-    JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text,
+    JSON, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, Numeric, String, Text,
     UniqueConstraint, text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -1090,6 +1090,73 @@ class NfeEvento(Base):
 # ---------------------------------------------------------------------------
 # Termos de Uso e contrato: versões publicadas pela administração e o aceite de cada usuário.
 # ---------------------------------------------------------------------------
+
+class ReformaSimulacao(Base):
+    """Simulador 2027 (Reforma tributária): o movimento de um ano refeito com CBS/IBS. Ver app/reforma/simulador.py."""
+    __tablename__ = "reforma_simulacao"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"), index=True)
+    empresa_id: Mapped[int | None] = mapped_column(ForeignKey("empresa.id", ondelete="SET NULL"))
+    cnpj: Mapped[str] = mapped_column(String(14))
+    nome: Mapped[str] = mapped_column(String(200))
+    ano: Mapped[int] = mapped_column(Integer)
+    regime: Mapped[str] = mapped_column(String(12))  # simples|presumido|real
+    atividade: Mapped[str | None] = mapped_column(String(200))  # CNAE principal (código e descrição)
+    premissas: Mapped[dict | None] = mapped_column(JSON)
+    resultado: Mapped[dict | None] = mapped_column(JSON)
+    situacao: Mapped[str] = mapped_column(String(12), default="montando")  # montando|revisao|pronta
+    criado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class ReformaItem(Base):
+    """Um item de nota (produto ou serviço) usado na simulação."""
+    __tablename__ = "reforma_item"
+    __table_args__ = (Index("ix_reforma_item_sim_grupo", "simulacao_id", "grupo"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    simulacao_id: Mapped[int] = mapped_column(ForeignKey("reforma_simulacao.id", ondelete="CASCADE"), index=True)
+    origem: Mapped[str] = mapped_column(String(10))  # sistema|arquivo
+    documento: Mapped[str] = mapped_column(String(6))  # nfe|nfce|nfse
+    papel: Mapped[str] = mapped_column(String(10))  # venda|compra
+    chave: Mapped[str] = mapped_column(String(50))
+    data: Mapped[date] = mapped_column(Date)
+    contraparte_doc: Mapped[str | None] = mapped_column(String(14))
+    contraparte_nome: Mapped[str | None] = mapped_column(String(200))
+    contraparte_simples: Mapped[bool | None] = mapped_column(Boolean)
+    codigo: Mapped[str | None] = mapped_column(String(12))  # NCM, ou item da LC 116 / NBS
+    descricao: Mapped[str] = mapped_column(String(200))
+    cfop: Mapped[str | None] = mapped_column(String(4))
+    cst_pis: Mapped[str | None] = mapped_column(String(2))
+    cclasstrib: Mapped[str | None] = mapped_column(String(6))  # da nota, quando já vem
+    valor: Mapped[Decimal] = mapped_column(Numeric(15, 2))
+    grupo: Mapped[str] = mapped_column(String(64))  # itens iguais são revisados juntos
+    classe: Mapped[str] = mapped_column(String(14))  # ver simulador.CLASSES
+    classe_origem: Mapped[str] = mapped_column(String(8))  # regra|ia|pessoa
+    reducao: Mapped[float | None] = mapped_column(Float)  # % de redução da CBS que vale para o item
+    reducao_origem: Mapped[str | None] = mapped_column(String(8))  # nota|ncm|pessoa
+
+
+class FornecedorCheckup(Base):
+    """Check-up de fornecedor (Reforma tributária): nota de 0 a 100 por CNPJ. Ver app/reforma/fornecedor.py."""
+    __tablename__ = "fornecedor_checkup"
+    __table_args__ = (UniqueConstraint("escritorio_id", "cnpj", name="uq_fornecedor_checkup"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"), index=True)
+    cnpj: Mapped[str] = mapped_column(String(14))
+    nome: Mapped[str | None] = mapped_column(String(200))
+    nota: Mapped[int | None] = mapped_column(Integer)
+    faixa: Mapped[str | None] = mapped_column(String(1))
+    parcial: Mapped[bool] = mapped_column(Boolean, default=False)
+    fatores: Mapped[list | None] = mapped_column(JSON)
+    dados: Mapped[dict | None] = mapped_column(JSON)
+    cnd: Mapped[dict | None] = mapped_column(JSON)  # {"resultado", "data", "validade", "fonte"}
+    historico: Mapped[list | None] = mapped_column(JSON)  # [{"data", "nota"}]
+    vigiar: Mapped[bool] = mapped_column(Boolean, default=False)
+    consultado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    criado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
 
 class TermoVersao(Base):
     """Versão dos Termos de Uso e do contrato. Rascunho enquanto publicado_em é vazio; publicada, não muda mais.
