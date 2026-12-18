@@ -242,13 +242,13 @@ def importar_sistema(sim_id: int, u: Usuario = Depends(_usuario), db: Session = 
 
 
 @router.post("/simulacoes/{sim_id}/arquivos")
-async def enviar_arquivos(sim_id: int, arquivos: list[UploadFile] = File(...), u: Usuario = Depends(_usuario),
-                          db: Session = Depends(sessao)):
+def enviar_arquivos(sim_id: int, arquivos: list[UploadFile] = File(...), u: Usuario = Depends(_usuario),
+                    db: Session = Depends(sessao)):
     from app.fiscal.importacao import ErroArquivo
     s = _sim(db, sim_id, u)
     lidos, total = [], 0
     for a in arquivos[:20]:
-        dados = await a.read(MAX_ENVIO + 1)
+        dados = a.file.read(MAX_ENVIO + 1)  # rota síncrona: ler os XMLs não para as outras telas
         total += len(dados)
         if len(dados) > MAX_ENVIO or total > MAX_ENVIO:
             raise HTTPException(413, "Os arquivos passam de 20 MB. Envie em partes.")
