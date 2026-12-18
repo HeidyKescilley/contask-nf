@@ -24,8 +24,6 @@ echo "==> Reiniciando (alguns segundos fora do ar)"
 subir_danfse
 subir_app
 esperar_saude
-# A demonstração é separada: se ela falhar, a publicação do sistema segue
-{ construir_demo && subir_demo; } || echo "AVISO: a demonstração (contask-demo) não subiu."
 docker image prune -f >/dev/null
 
 # O site de vendas é lido direto da pasta site/; só os sites do Contask na borda são republicados

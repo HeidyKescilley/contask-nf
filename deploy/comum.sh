@@ -29,11 +29,9 @@ carregar_conf() {
 
 # Endereço próprio do produto só da reforma: entra no ar sozinho quando o DNS dele aponta para este servidor.
 # Antes disso não é publicado, para a borda não pedir certificado de um nome que não existe.
-reforma_no_ar() { aponta_para_ca reforma; }
-demo_no_ar() { aponta_para_ca demo; }
-aponta_para_ca() {
+reforma_no_ar() {
   local ip
-  ip="$(getent ahostsv4 "$1.$DOMINIO_BASE" 2>/dev/null | awk 'NR==1 {print $1}')"
+  ip="$(getent ahostsv4 "reforma.$DOMINIO_BASE" 2>/dev/null | awk 'NR==1 {print $1}')"
   [ -n "$ip" ] && [ "$ip" = "$(getent ahostsv4 "$SUBDOMINIO.$DOMINIO_BASE" 2>/dev/null | awk 'NR==1 {print $1}')" ]
 }
 
@@ -88,29 +86,6 @@ subir_danfse() {
   docker run -d --name "$DANFSE_CONTEINER" --restart unless-stopped --network "$REDE" --memory 256m     --read-only --cap-drop ALL --security-opt no-new-privileges     -e LOG_LEVEL=warn --log-opt max-size=10m --log-opt max-file=3     "$DANFSE_IMAGEM" >/dev/null
 }
 
-# Demonstração online (deploy/demo): empresas fictícias, numa rede só dela com a borda, sem saída para a internet,
-# sem segredos e sem volume. Reinicia toda madrugada, e os dados voltam ao começo.
-DEMO=contask-demo
-construir_demo() {
-  tar -C "$CODIGO" -c deploy/demo/Dockerfile ferramentas/demos/instancia.py \
-    backend/tests/__init__.py backend/tests/adn_simulado.py backend/tests/certs.py \
-    | docker build -q -t "$DEMO" -f deploy/demo/Dockerfile - >/dev/null
-}
-
-subir_demo() {
-  carregar_conf
-  docker network inspect "$DEMO" >/dev/null 2>&1 || docker network create --internal "$DEMO" >/dev/null
-  # A borda entra na rede agora e, se for recriada, pelo borda.conf
-  grep -q "^REDES=.*$DEMO" "$BORDA/borda.conf" || sed -i "s/^REDES=\"\(.*\)\"/REDES=\"\1 $DEMO\"/" "$BORDA/borda.conf"
-  docker network connect "$DEMO" borda-caddy 2>/dev/null || true
-  docker rm -f "$DEMO" >/dev/null 2>&1 || true
-  docker run -d --name "$DEMO" --restart unless-stopped --network "$DEMO" --memory 768m --cpus 1 --pids-limit 200 \
-    --read-only --tmpfs /tmp:size=256m,mode=1777 --cap-drop ALL --security-opt no-new-privileges \
-    -e DEMOS_HOST="demo.$DOMINIO_BASE" --log-opt max-size=5m --log-opt max-file=2 "$DEMO" >/dev/null
-  echo "0 7 * * * root docker restart $DEMO >/dev/null 2>&1" > /etc/cron.d/contask-demo
-  chmod 644 /etc/cron.d/contask-demo
-}
-
 esperar_saude() {
   for _ in $(seq 1 90); do
     if docker exec "$CONTEINER" python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/ping', timeout=2)" >/dev/null 2>&1; then
@@ -145,9 +120,6 @@ publicar_na_borda() {
   sed -e "s/__DOMINIO_BASE__/$DOMINIO_BASE/g" -e "s/__SUBDOMINIO__/$SUBDOMINIO/g" "$CODIGO/deploy/contask.caddy" > "$destino.novo"
   if reforma_no_ar; then
     sed -e "s/__DOMINIO_BASE__/$DOMINIO_BASE/g" "$CODIGO/deploy/reforma.caddy" >> "$destino.novo"
-  fi
-  if demo_no_ar; then
-    sed -e "s/__DOMINIO_BASE__/$DOMINIO_BASE/g" "$CODIGO/deploy/demo/demo.caddy" >> "$destino.novo"
   fi
   mv "$destino.novo" "$destino"
   if ! bash "$BORDA/borda.sh" recarregar; then

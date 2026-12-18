@@ -13,14 +13,13 @@ from cryptography.fernet import Fernet
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 PASTA = pathlib.Path(os.environ.get("DEMOS_DIR") or pathlib.Path(tempfile.gettempdir()) / "contask-demos")
 PORTA = int(os.environ.get("DEMOS_PORTA", "8799"))
-ONLINE = os.environ.get("DEMOS_HOST", "")  # endereço público da demonstração (deploy/demo); vazio = só neste computador
 shutil.rmtree(PASTA / "dados", ignore_errors=True)
 PASTA.mkdir(parents=True, exist_ok=True)
 os.environ.update({
     "CONTASK_DADOS_DIR": str(PASTA / "dados"), "CONTASK_CHAVE_MESTRA": Fernet.generate_key().decode(),
     "CONTASK_FILA_ATIVA": "false", "CONTASK_PORTA": str(PORTA), "CONTASK_EMISSOR_PRODUCAO": "true",
-    "CONTASK_FRONTEND_DIST": str(RAIZ / "frontend" / "dist"), "CONTASK_HOSTS": ONLINE, "CONTASK_COOKIE_SECURE": "false", "CONTASK_TESTE": "false",
-    "CONTASK_APP_URL": f"https://{ONLINE or 'app.contasknf.com.br'}", "CONTASK_SMTP_HOST": "", "CONTASK_EMAIL_REMETENTE": "", "CONTASK_DANFSE_URL": "", "CONTASK_LIMITE_XMLS_MES": "0",
+    "CONTASK_FRONTEND_DIST": str(RAIZ / "frontend" / "dist"), "CONTASK_HOSTS": "", "CONTASK_TESTE": "false",
+    "CONTASK_APP_URL": "https://app.contasknf.com.br", "CONTASK_SMTP_HOST": "", "CONTASK_EMAIL_REMETENTE": "", "CONTASK_DANFSE_URL": "", "CONTASK_LIMITE_XMLS_MES": "0",
 })
 sys.path.insert(0, str(RAIZ / "backend"))
 
@@ -369,26 +368,20 @@ _lote.Trabalhadores(nova_sessao, pausa_s=0.3).iniciar()
 definir_gerenciador(G); G.iniciar(); definir_exportador(Exportador(nova_sessao))
 status_nfse.verificar_todos(lambda s: (True, False, 120))
 
-# Conta compartilhada na internet: ninguém troca a senha dos outros nem envia certificado de verdade
-FECHADAS = re.compile(r"/api/(auth/(senha|cadastrar)|admin|contabilidade|desenvolvedor|.*certificad|(importacao/)?empresas/?$)")
-NOVAS: list[str] = []
-
 def conta_nova() -> str:
     """Cliente que acabou de começar o teste grátis da reforma: nada preenchido."""
     from app.core.escritorios import iniciar_teste
-    if len(NOVAS) >= 200: return secrets.choice(NOVAS)  # até o próximo reinício
     email = f"novo-{secrets.token_hex(4)}@cliente.exemplo"
     with nova_sessao() as db:
         u = auth.criar_usuario(db, email, "Cliente Novo", SENHA, trocar_senha=False, tipo="contador")
         e = db.get(Escritorio, u.escritorio_id); e.produto = "reforma"; iniciar_teste(e, 7); db.commit()
-    NOVAS.append(email)
     return email
 
 ESCOLHA = """<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contask NF: ver como cliente</title>
 <style>:root{color-scheme:light dark;--f:#f8f8fc;--t:#1c1844;--m:#5c5a78;--c:#fff;--b:#dcdbea;--p:#4338ca}@media(prefers-color-scheme:dark){:root{--f:#12101f;--t:#f1f0fa;--m:#aeabc6;--c:#1c1930;--b:#37334f;--p:#a5a0f5}}
 body{margin:0;background:var(--f);color:var(--t);font:16px/1.55 "DM Sans",system-ui,sans-serif}main{max-width:680px;margin:0 auto;padding:48px 20px}h1{font-size:28px;margin:0 0 8px}p{margin:0;color:var(--m)}
 a.o{display:block;margin-top:16px;padding:20px;background:var(--c);border:1px solid var(--b);border-radius:16px;color:inherit;text-decoration:none}a.o:hover,a.o:focus-visible{border-color:var(--p)}a.o b{color:var(--p);font-size:18px}footer{margin-top:28px;font-size:14px}footer a{color:var(--p)}</style>
-<main><h1>Ver o sistema como cliente</h1><p>Empresas, notas e certidões são inventadas. Nada é consultado nem cobrado, e os dados voltam ao início __QUANDO__.</p>
+<main><h1>Ver o sistema como cliente</h1><p>Empresas, notas e certidões são inventadas. Nada é consultado nem cobrado, e os dados voltam ao início quando você abre de novo.</p>
 <a class="o" href="/demo/entrar?conta=reforma&para=/reforma"><b>Cliente só da reforma</b><p>Conta já em uso: simulação pronta e check-up feito.</p></a>
 <a class="o" href="/demo/entrar?conta=nova&para=/reforma"><b>Cliente novo da reforma</b><p>Primeiro acesso no teste grátis de 7 dias, sem nada preenchido.</p></a>
 <a class="o" href="/demo/entrar?para=/dashboard"><b>Escritório de contabilidade</b><p>O Contask NF completo, com várias empresas, e a reforma no menu.</p></a>
@@ -397,21 +390,14 @@ a.o{display:block;margin-top:16px;padding:20px;background:var(--c);border:1px so
 @app.middleware("http")
 async def atalhos(req: Request, prox):
     """Só na instância de demonstração: entra sem senha e faz aparecer as NF-e depois de ligar a captura."""
-    if ONLINE:
-        if req.url.path in ("/", "/entrar", "/cadastrar") or req.url.path.startswith("/admin"):
-            return RedirectResponse("/demo")
-        if FECHADAS.match(req.url.path) and req.method not in ("GET", "HEAD"):
-            from fastapi.responses import JSONResponse
-            return JSONResponse({"detail": "Na demonstração, senha, certificado e cadastro de empresa ficam desligados."}, status_code=403)
     if req.url.path == "/demo":
         from fastapi.responses import HTMLResponse
-        return HTMLResponse(ESCOLHA.replace("__QUANDO__", "toda madrugada. Todos veem as mesmas contas: não envie dados nem notas reais" if ONLINE else "quando você abre de novo"))
+        return HTMLResponse(ESCOLHA)
     if req.url.path == "/demo/entrar":
         conta = req.query_params.get("conta")
         email = conta_nova() if conta == "nova" else "reforma@padaria.exemplo" if conta == "reforma" else "ana@modelocontabilidade.exemplo"
         with nova_sessao() as db: _, tok = auth.entrar(db, email, SENHA, "127.0.0.1"); db.commit()
-        para = req.query_params.get("para", "/dashboard")
-        r = RedirectResponse(para if re.match(r"/(?![/\\])", para) else "/dashboard"); r.set_cookie(auth.COOKIE, tok, httponly=True, path="/", secure=bool(ONLINE), samesite="lax"); return r
+        r = RedirectResponse(req.query_params.get("para", "/dashboard")); r.set_cookie(auth.COOKIE, tok, httponly=True, path="/"); return r
     if req.url.path == "/demo/compras.zip":
         from fastapi.responses import Response
         return Response(COMPRAS, media_type="application/zip")
@@ -428,5 +414,4 @@ async def atalhos(req: Request, prox):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0" if ONLINE else "127.0.0.1", port=PORTA, log_level="warning",
-                proxy_headers=True, forwarded_allow_ips="*" if ONLINE else "127.0.0.1", server_header=False)
+    uvicorn.run(app, host="127.0.0.1", port=PORTA, log_level="warning")
