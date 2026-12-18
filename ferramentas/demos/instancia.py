@@ -368,11 +368,35 @@ _lote.Trabalhadores(nova_sessao, pausa_s=0.3).iniciar()
 definir_gerenciador(G); G.iniciar(); definir_exportador(Exportador(nova_sessao))
 status_nfse.verificar_todos(lambda s: (True, False, 120))
 
+def conta_nova() -> str:
+    """Cliente que acabou de começar o teste grátis da reforma: nada preenchido."""
+    from app.core.escritorios import iniciar_teste
+    email = f"novo-{secrets.token_hex(4)}@cliente.exemplo"
+    with nova_sessao() as db:
+        u = auth.criar_usuario(db, email, "Cliente Novo", SENHA, trocar_senha=False, tipo="contador")
+        e = db.get(Escritorio, u.escritorio_id); e.produto = "reforma"; iniciar_teste(e, 7); db.commit()
+    return email
+
+ESCOLHA = """<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contask NF: ver como cliente</title>
+<style>:root{color-scheme:light dark;--f:#f8f8fc;--t:#1c1844;--m:#5c5a78;--c:#fff;--b:#dcdbea;--p:#4338ca}@media(prefers-color-scheme:dark){:root{--f:#12101f;--t:#f1f0fa;--m:#aeabc6;--c:#1c1930;--b:#37334f;--p:#a5a0f5}}
+body{margin:0;background:var(--f);color:var(--t);font:16px/1.55 "DM Sans",system-ui,sans-serif}main{max-width:680px;margin:0 auto;padding:48px 20px}h1{font-size:28px;margin:0 0 8px}p{margin:0;color:var(--m)}
+a.o{display:block;margin-top:16px;padding:20px;background:var(--c);border:1px solid var(--b);border-radius:16px;color:inherit;text-decoration:none}a.o:hover,a.o:focus-visible{border-color:var(--p)}a.o b{color:var(--p);font-size:18px}footer{margin-top:28px;font-size:14px}footer a{color:var(--p)}</style>
+<main><h1>Ver o sistema como cliente</h1><p>Empresas, notas e certidões são inventadas. Nada é consultado nem cobrado, e os dados voltam ao início quando você abre de novo.</p>
+<a class="o" href="/demo/entrar?conta=reforma&para=/reforma"><b>Cliente só da reforma</b><p>Conta já em uso: simulação pronta e check-up feito.</p></a>
+<a class="o" href="/demo/entrar?conta=nova&para=/reforma"><b>Cliente novo da reforma</b><p>Primeiro acesso no teste grátis de 7 dias, sem nada preenchido.</p></a>
+<a class="o" href="/demo/entrar?para=/dashboard"><b>Escritório de contabilidade</b><p>O Contask NF completo, com várias empresas, e a reforma no menu.</p></a>
+<footer><p>Para testar o check-up em lote, baixe os <a href="/demo/compras.zip" download="compras.zip">XMLs de compra de exemplo</a> e importe em Check-up de fornecedor. Para trocar de conta, volte a esta página.</p></footer></main></html>"""
+
 @app.middleware("http")
 async def atalhos(req: Request, prox):
     """Só na instância de demonstração: entra sem senha e faz aparecer as NF-e depois de ligar a captura."""
+    if req.url.path == "/demo":
+        from fastapi.responses import HTMLResponse
+        return HTMLResponse(ESCOLHA)
     if req.url.path == "/demo/entrar":
-        with nova_sessao() as db: _, tok = auth.entrar(db, "reforma@padaria.exemplo" if req.query_params.get("conta") == "reforma" else "ana@modelocontabilidade.exemplo", SENHA, "127.0.0.1"); db.commit()
+        conta = req.query_params.get("conta")
+        email = conta_nova() if conta == "nova" else "reforma@padaria.exemplo" if conta == "reforma" else "ana@modelocontabilidade.exemplo"
+        with nova_sessao() as db: _, tok = auth.entrar(db, email, SENHA, "127.0.0.1"); db.commit()
         r = RedirectResponse(req.query_params.get("para", "/dashboard")); r.set_cookie(auth.COOKIE, tok, httponly=True, path="/"); return r
     if req.url.path == "/demo/compras.zip":
         from fastapi.responses import Response

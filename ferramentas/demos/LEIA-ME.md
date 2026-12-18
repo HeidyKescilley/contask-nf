@@ -3,6 +3,11 @@
 Os vídeos de `site/demos` são gravações do próprio sistema, feitas por estes scripts numa instância com empresas fictícias.
 Regrave quando as telas mudarem de forma visível.
 
+## Ver como cliente
+
+`ver-como-cliente.bat`, na raiz, sobe esta instância e abre `/demo`, com a escolha da conta: só da reforma (em uso ou nova) ou escritório.
+Cada início volta os dados ao começo.
+
 ## Regravar
 
 1. Gere o sistema: `cd frontend && npm run build`.
