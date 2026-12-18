@@ -223,7 +223,10 @@ def test_regras_da_nota():
     r = _avaliar("nao_liberada")
     assert r["nota"] == 40 and r["faixa"] == "D" and "débitos" not in r["limite_nota"]
     assert _avaliar("positiva_efeito_negativa")["nota"] == 75
-    assert _avaliar("negativa_nao_renovada")["nota"] == 75 and _avaliar("efeito_negativa_nao_renovada")["nota"] == 70
+    # dentro do prazo, a nova que não saiu no site da Receita não tira pontos
+    r = _avaliar("negativa_nao_renovada")
+    assert r["nota"] == 100 and not r["limite_nota"] and "até 16/06/2027" in r["fatores"][0]["explicacao"]
+    assert _avaliar("efeito_negativa_nao_renovada")["nota"] == 75
     # empresa nova não tem nota alta, mesmo sem débito
     assert _avaliar(data_inicio_atividade="2026-09-01", data_situacao_cadastral="2026-09-01")["nota"] <= 45
     assert _avaliar(data_inicio_atividade="2026-03-01", data_situacao_cadastral="2026-03-01")["nota"] <= 60

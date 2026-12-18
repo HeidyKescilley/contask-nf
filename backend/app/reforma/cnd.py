@@ -6,7 +6,7 @@
   consultas ao mesmo tempo não passarem do limite. Apagar o check-up não devolve a vaga.
 - Primeiro lê a certidão que já existe, depois pede uma nova (até 2 consultas na FiscalAPI, 1 no plano do cliente):
   a antiga continua "válida" por 180 dias mesmo que a empresa tenha ficado devendo depois. A ordem importa: se a nova
-  é recusada, a FiscalAPI guarda a recusa e esconde a válida (empresa grande costuma emitir direto com a Receita).
+  é recusada, a FiscalAPI guarda a recusa e esconde a válida.
 - A certidão sai no CNPJ da matriz e vale para as filiais.
 - A chave fica em segredos/fiscalapi.env no servidor (CONTASK_FISCALAPI_CHAVE), nunca em log ou resposta.
 """
@@ -41,7 +41,7 @@ STATUS = {"negativa": "negativa", "positiva_com_efeitos_de_negativa": "positiva_
           "positiva": "positiva", "nao_contribuinte": "nao_contribuinte"}
 
 
-# A certidão anterior ainda vale, mas a Receita não liberou uma nova hoje
+# A certidão anterior ainda vale, mas o site da Receita não emitiu uma nova hoje (não tira pontos)
 RENOVACAO_RECUSADA = {"negativa": "negativa_nao_renovada", "positiva_efeito_negativa": "efeito_negativa_nao_renovada"}
 
 

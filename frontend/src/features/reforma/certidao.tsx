@@ -21,8 +21,8 @@ interface Resultado { id: string; tom: "ok" | "alerta" | "erro" | "neutro" | "de
 const RESULTADOS: Record<string, Resultado> = {
   negativa: { id: "negativa", tom: "ok", icone: FileCheck2, rotulo: "Negativa", texto: "Sem débitos federais" },
   positiva_efeito_negativa: { id: "positiva_efeito_negativa", tom: "alerta", icone: FileWarning, rotulo: "Positiva com efeitos de negativa", texto: "Deve, mas está parcelado ou suspenso" },
-  negativa_nao_renovada: { id: "negativa_nao_renovada", tom: "alerta", icone: FileClock, rotulo: "Negativa, não renovada", texto: "Ainda vale, mas a Receita não liberou uma nova" },
-  efeito_negativa_nao_renovada: { id: "efeito_negativa_nao_renovada", tom: "alerta", icone: FileClock, rotulo: "Positiva com efeitos, não renovada", texto: "Ainda vale, mas a Receita não liberou uma nova" },
+  negativa_nao_renovada: { id: "negativa", tom: "ok", icone: FileCheck2, rotulo: "Negativa", texto: "Sem débitos federais, dentro do prazo" },
+  efeito_negativa_nao_renovada: { id: "positiva_efeito_negativa", tom: "alerta", icone: FileWarning, rotulo: "Positiva com efeitos de negativa", texto: "Deve, mas está parcelado ou suspenso" },
   positiva: { id: "positiva", tom: "erro", icone: FileX2, rotulo: "Positiva", texto: "Com débitos federais em aberto" },
   nao_liberada: { id: "nao_liberada", tom: "erro", icone: FileX2, rotulo: "Não liberada", texto: "Há pendência; a Receita não informa qual" },
   nao_contribuinte: { id: "nao_contribuinte", tom: "neutro", icone: CircleMinus, rotulo: "Não contribuinte", texto: "A Receita não trata este CNPJ como contribuinte" },
@@ -36,8 +36,8 @@ const OUTROS: Record<string, Resultado> = {
   sem: { id: "sem", tom: "neutro", icone: CircleDashed, rotulo: "Sem certidão", texto: "Faça o check-up" },
 };
 /** Ordem do filtro: do que pede mais atenção para o que está certo. */
-export const ORDEM_CERTIDAO = ["positiva", "nao_liberada", "vencida", "falhou", "positiva_efeito_negativa", "efeito_negativa_nao_renovada",
-  "negativa_nao_renovada", "negativa", "nao_contribuinte", "dispensada", "sem", "fila", "emitindo"];
+export const ORDEM_CERTIDAO = ["positiva", "nao_liberada", "vencida", "falhou", "positiva_efeito_negativa", "negativa",
+  "nao_contribuinte", "dispensada", "sem", "fila", "emitindo"];
 export const rotuloCertidao = (id: string) => (RESULTADOS[id] ?? OUTROS[id])?.rotulo ?? id;
 
 export function resultadoCertidao(c: ComCertidao | null, fila?: string | null): Resultado {

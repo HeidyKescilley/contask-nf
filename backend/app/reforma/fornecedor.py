@@ -12,9 +12,11 @@ A nota só usa o que dá para comprovar em fonte pública:
 Regras que impedem nota alta sem motivo:
 - sem certidão válida não há nota: o resto sozinho não mostra se a empresa paga imposto;
 - o que não foi informado vale zero, nunca é redistribuído para os outros critérios;
-- tetos: certidão positiva, no máximo 25; certidão que a Receita não liberou, 40; certidão
-  válida que a Receita não renovou hoje, 75 ou 70; positiva com efeitos de negativa, 75; empresa com menos de 6 meses,
+- tetos: certidão positiva, no máximo 25; certidão que a Receita não liberou, 40; positiva com
+  efeitos de negativa, 75; empresa com menos de 6 meses,
   45; menos de 1 ano (ou sem data de abertura), 60;
+- certidão dentro do prazo vale os pontos cheios, mesmo que a nova não tenha saído hoje pelo site da Receita. Só
+  perde quando ela vence e a nova não sai (aí vira "não liberada");
 - nota zero: situação cadastral diferente de ativa, ou sanção no CEIS ou no CNEP (Portal da Transparência).
 
 O regime tributário não entra na nota: ele diz quanto crédito a compra gera, não se o fornecedor é confiável.
@@ -47,8 +49,9 @@ SIGNIFICADO = {"A": "Baixo risco", "B": "Risco moderado", "C": "Atenção", "D":
 CND_RESULTADOS = {
     "negativa": ("Certidão negativa: sem débitos", 50, 100),
     "positiva_efeito_negativa": ("Positiva com efeitos de negativa: deve, mas está parcelado ou suspenso", 35, 75),
-    "negativa_nao_renovada": ("Certidão negativa válida, mas a Receita não liberou uma nova hoje", 40, 75),
-    "efeito_negativa_nao_renovada": ("Positiva com efeitos de negativa válida, mas a Receita não liberou uma nova hoje", 30, 70),
+    "negativa_nao_renovada": ("Certidão negativa dentro do prazo: sem débitos", 50, 100),
+    "efeito_negativa_nao_renovada": (
+        "Positiva com efeitos de negativa dentro do prazo: deve, mas está parcelado ou suspenso", 35, 75),
     "positiva": ("Certidão positiva: com débitos", 0, 25),
     "nao_liberada": ("A Receita não liberou a certidão: há pendência", 0, 40),
 }
@@ -154,21 +157,22 @@ def avaliar(dados: dict, cert: dict | None, sancoes: list[dict] | None, hoje: da
     vig = _cnd_vigente(cert, hoje)
     if vig:
         nome, pts, teto = CND_RESULTADOS[vig["resultado"]]
-        emitida = _iso(vig.get("data"))
+        emitida, validade = _iso(vig.get("data")), _iso(vig.get("validade"))
         fator("cnd", "Certidão de débitos federais (CND)", pts, nome,
-              f"Consultada na Receita e na PGFN{f' em {emitida:%d/%m/%Y}' if emitida else ''}. " + (
+              f"{'Consultada na Receita e na' if vig['resultado'] == 'nao_liberada' else 'Emitida pela Receita e pela'} PGFN"
+              f"{f' em {emitida:%d/%m/%Y}' if emitida else ''}. " + (
                   "A Receita informou que os dados são insuficientes para emitir a certidão pela internet. Pode ser "
                   "débito, declaração em atraso ou cadastro desatualizado: peça a certidão ao fornecedor antes de comprar."
                   if vig["resultado"] == "nao_liberada" else
-                  "A certidão encontrada ainda está no prazo, mas o pedido de uma nova foi recusado: pode haver pendência "
-                  "recente. Empresas grandes às vezes só emitem direto com a Receita. Confirme com o fornecedor."
+                  f"Continua valendo{f' até {validade:%d/%m/%Y}' if validade else ''}. O site da Receita não emitiu uma nova "
+                  "nesta consulta, e isso não tira pontos enquanto a atual estiver no prazo. Se ela vencer sem que a nova "
+                  "saia, a nota cai."
                   if vig["resultado"] in cnd.RENOVACAO_RECUSADA.values() else
                   "Débito com a Receita é o maior sinal de que o fornecedor pode não pagar a CBS e o seu crédito não "
                   "ser liberado."))
         if teto < 100:
             tetos.append((teto, {"positiva": "empresa com débitos federais",
-                                 "nao_liberada": "a Receita não liberou a certidão",
-                                 **dict.fromkeys(cnd.RENOVACAO_RECUSADA.values(), "a Receita não liberou uma certidão nova")}.get(
+                                 "nao_liberada": "a Receita não liberou a certidão"}.get(
                                      vig["resultado"], "débitos federais parcelados ou suspensos")))
     else:
         fator("cnd", "Certidão de débitos federais (CND)", None,
