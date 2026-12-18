@@ -39,6 +39,7 @@
 - Emissor: nenhum campo da nota pode sumir da tela. O que é opcional fica recolhido (`Recolhivel`) e abre sozinho quando o serviço exige ou já está preenchido.
 - Métricas de uso (docs/MONITORAMENTO.md): toda função ou tela nova entra em `FUNCOES` e `LANCADAS_EM` (app/monitoramento.py) e, com ação própria, em `ACOES` (app/api/uso.py), para aparecer em Monitoramento > Adoção.
 - Demonstrações da página inicial (`site/demos`): gravações do sistema real com empresas fictícias, feitas por `ferramentas/demos` (LEIA-ME lá). Mudou uma tela mostrada no site, regrave. Função nova entra também em `site/index.html`. Nunca gravar com dados de cliente.
+- Demonstração online (`deploy/demo`, demo.contasknf.com.br): a instância fictícia de `ferramentas/demos` num contêiner separado (`contask-demo`), sem segredos, sem volume e sem internet; entrada sem senha por `/demo`. Reinicia toda madrugada. Trocar senha, enviar certificado e cadastrar empresa ficam fechados nela (`FECHADAS`). Nunca pôr dado de cliente ali. No computador: `ver-como-cliente.bat`.
 - A chave-mestra é CONTASK_CHAVE_MESTRA. Sem ela a API não sobe. Testes com dados reais: use uma instância isolada (CONTASK_DADOS_DIR próprio), nunca o banco real.
 
 ## Comandos
