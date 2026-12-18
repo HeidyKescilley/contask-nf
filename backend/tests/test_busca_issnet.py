@@ -90,6 +90,9 @@ class IssnetSimulado:
 def pronto(base, cliente, monkeypatch):  # noqa: F811
     """C1 e C2 (DF) com o acesso confirmado pelo ADN; hoje = 12/12/2026."""
     monkeypatch.setattr(issnet, "hoje", lambda: date(2026, 12, 12))
+    # O relógio acompanha o "hoje" do teste: com o real, a folga dos tomados passava dele depois de alguns dias
+    folga = datetime.now(timezone.utc) - datetime(2026, 12, 12, 15, tzinfo=timezone.utc)
+    monkeypatch.setattr(issnet, "agora", lambda: datetime.now(timezone.utc) - folga)
     adn = ADNSimulado()
     for c in (C1, C2):
         assert _rodar(adn, base[c]) == "concluido"

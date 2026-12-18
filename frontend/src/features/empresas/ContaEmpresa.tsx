@@ -8,6 +8,7 @@ import { useContaEmpresa, useSessao, useVariosCnpjs } from "@/lib/sessao";
 export function Inicio() {
   const { data, isLoading } = useSessao();
   if (isLoading) return <Esqueleto className="h-64 w-full" />;
+  if (data?.escritorio?.produto === "reforma") return <Navigate to="/reforma" replace />;
   return <Navigate to={data?.escritorio?.tipo === "empresa" ? "/emissor" : "/dashboard"} replace />;
 }
 

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, Eye, EyeOff, FileArchive, FileSearch, Loader2, LogIn, ReceiptText, ShieldCheck } from "lucide-react";
+import { Calculator, CircleCheck, Eye, EyeOff, FileArchive, FileSearch, Loader2, LogIn, PackageSearch, ReceiptText, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Esqueleto } from "@/components/estados";
@@ -12,7 +12,13 @@ import { useCorDaConta } from "@/lib/tema";
 import { Marca } from "@/layout/BarraLateral";
 import { MenuTema } from "@/layout/MenuTema";
 
-const PONTOS = [
+/** Endereço próprio da reforma (reforma.contasknf.com.br): a entrada fala só das ferramentas dela. */
+const NA_REFORMA = window.location.hostname.startsWith("reforma.");
+const PONTOS = NA_REFORMA ? [
+  { icone: ShieldCheck, texto: "Certidão e nota de risco de cada fornecedor" },
+  { icone: Calculator, texto: "Simulador 2027 com as notas do ano, em PDF" },
+  { icone: PackageSearch, texto: "Classificação dos produtos pela tabela oficial" },
+] : [
   { icone: FileSearch, texto: "Notas prestadas e tomadas buscadas no ADN, por competência" },
   { icone: ReceiptText, texto: "Emissão de NFS-e pelo Sistema Nacional, com DANFSe" },
   { icone: FileArchive, texto: "Exportação dos XMLs com relatório, mês a mês" },
@@ -49,7 +55,7 @@ export function Moldura({ titulo, descricao, children, area }: { titulo: string;
         {!area && (
           <div>
             <p className="max-w-lg text-[40px] font-bold leading-[48px] tracking-[-0.02em] text-white [text-wrap:balance]">
-              Notas de serviço buscadas, emitidas e organizadas num lugar só.
+              {NA_REFORMA ? "Prepare a empresa para a CBS e o IBS de 2027." : "Notas de serviço buscadas, emitidas e organizadas num lugar só."}
             </p>
             <FolhasEmpilhadas />
             <ul className="mt-10 space-y-3">
@@ -147,7 +153,7 @@ export function Entrar() {
     entrar.mutate();
   };
   return (
-    <Moldura titulo="Entrar" descricao={perfil === "empresa"
+    <Moldura titulo="Entrar" descricao={NA_REFORMA ? "Acesse as ferramentas da Reforma tributária." : perfil === "empresa"
       ? "Emita as notas fiscais de serviço da sua empresa e acompanhe as que você emitiu e recebeu."
       : "Acesse as notas fiscais das empresas do seu escritório."}>
       <form onSubmit={enviar} className="space-y-4" noValidate={false}>
@@ -165,7 +171,7 @@ export function Entrar() {
         {sessao.data?.cadastro === "fechado" ? (
           sessao.data?.teste_url ? (
             <p className="text-center text-sm text-texto-2">
-              Não tem conta? <a href={sessao.data.teste_url} className="text-destaque hover:underline">Teste 30 dias grátis</a>
+              Não tem conta? <a href={NA_REFORMA ? "/#teste" : sessao.data.teste_url} className="text-destaque hover:underline">{NA_REFORMA ? "Teste 7 dias grátis" : "Teste 30 dias grátis"}</a>
             </p>
           ) : (
             <p className="text-center text-sm text-texto-2">Não tem conta? Peça o acesso ao suporte do Contask NF.</p>

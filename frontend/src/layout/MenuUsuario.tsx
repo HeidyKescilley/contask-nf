@@ -8,7 +8,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { api } from "@/lib/api";
-import { useSessao } from "@/lib/sessao";
+import { useSessao, useSoReforma } from "@/lib/sessao";
 
 /** Conta da sessão: e-mail e saída. */
 export function MenuUsuario() {
@@ -24,6 +24,7 @@ export function MenuUsuario() {
     },
     onError: (e) => toast.error((e as Error).message),
   });
+  const soReforma = useSoReforma();
   const u = data?.usuario;
   if (!u) return null;
   return (
@@ -39,10 +40,10 @@ export function MenuUsuario() {
           <div className="truncate text-xs font-normal text-texto-2">{u.email}</div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => navegar("/perfil")}><UserRound /> Meu perfil</DropdownMenuItem>
+        {!soReforma && <DropdownMenuItem onSelect={() => navegar("/perfil")}><UserRound /> Meu perfil</DropdownMenuItem>}
         <DropdownMenuItem onSelect={() => navegar("/assinatura")}><CreditCard /> Plano e pagamento</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => navegar("/perfil?aba=assistente")}><Plug /> Assistente e MCP</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => abrirNovidades()}><Sparkles /> Novidades</DropdownMenuItem>
+        {!soReforma && <DropdownMenuItem onSelect={() => navegar("/perfil?aba=assistente")}><Plug /> Assistente e MCP</DropdownMenuItem>}
+        {!soReforma && <DropdownMenuItem onSelect={() => abrirNovidades()}><Sparkles /> Novidades</DropdownMenuItem>}
         <DropdownMenuItem onSelect={() => navegar("/trocar-senha")}><KeyRound /> Trocar senha</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => sair.mutate()} disabled={sair.isPending}><LogOut /> Sair</DropdownMenuItem>
       </DropdownMenuContent>

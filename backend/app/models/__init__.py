@@ -41,6 +41,8 @@ class Escritorio(Base):
     # teste (teste grátis, até teste_ate) | ativo | suspenso (ninguém entra; buscas e recorrências param)
     situacao: Mapped[str] = mapped_column(String(10), default="ativo", server_default="ativo")
     teste_ate: Mapped[date | None] = mapped_column(Date)
+    # O que a conta contratou: completo (todo o Contask NF) | reforma (só as ferramentas da reforma tributária)
+    produto: Mapped[str] = mapped_column(String(10), default="completo", server_default="completo")
     # Limite de XMLs novos por mês; vazio = o padrão do sistema (CONTASK_LIMITE_XMLS_MES), 0 = sem limite
     limite_xmls_mes: Mapped[int | None] = mapped_column(Integer)
     # Plano contratado (core/planos.py: número de CNPJs e IA); vazio = conta antiga, sem plano escolhido
@@ -131,7 +133,7 @@ class Lead(Base):
     telefone: Mapped[str] = mapped_column(String(20))
     origem: Mapped[str | None] = mapped_column(String(300))  # página e campanha (utm)
     ip: Mapped[str | None] = mapped_column(String(64))
-    # conta_criada | email_existente | oferta | plano_personalizado
+    # conta_criada | email_existente | oferta | plano_personalizado | lista_espera (reforma, antes de abrir)
     resultado: Mapped[str] = mapped_column(String(20))
     escritorio_id: Mapped[int | None] = mapped_column(ForeignKey("escritorio.id", ondelete="SET NULL"))
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
@@ -142,7 +144,7 @@ class Lead(Base):
     # novo | em_contato | cliente | perdido (acompanhamento comercial)
     etapa: Mapped[str] = mapped_column(String(12), default="novo", server_default="novo")
     observacoes: Mapped[str | None] = mapped_column(Text)
-    # Campanha do formulário: None (teste grátis) | black_friday (oferta paga, sem conta criada na hora)
+    # Campanha do formulário: None (teste grátis) | black_friday (oferta paga, sem conta criada na hora) | reforma
     campanha: Mapped[str | None] = mapped_column(String(30))
     contato: Mapped[str | None] = mapped_column(String(200))  # nome da pessoa, quando o formulário pede
     # ate_100 | 100_500 | 500_1000 | acima_1000
@@ -1150,12 +1152,31 @@ class FornecedorCheckup(Base):
     parcial: Mapped[bool] = mapped_column(Boolean, default=False)
     fatores: Mapped[list | None] = mapped_column(JSON)
     dados: Mapped[dict | None] = mapped_column(JSON)
-    cnd: Mapped[dict | None] = mapped_column(JSON)  # {"resultado", "data", "validade", "fonte"}
+    cnd: Mapped[dict | None] = mapped_column(JSON)  # {"resultado", "data", "validade", "protocolo", "consulta_id"}
     historico: Mapped[list | None] = mapped_column(JSON)  # [{"data", "nota"}]
     vigiar: Mapped[bool] = mapped_column(Boolean, default=False)
     consultado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     criado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class CndConsulta(Base):
+    """Consulta de certidão (CND) feita na FiscalAPI: é por aqui que o limite do plano é contado. Ver app/reforma/cnd.py."""
+    __tablename__ = "cnd_consulta"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"), index=True)
+    cnpj: Mapped[str] = mapped_column(String(14), index=True)
+    origem: Mapped[str] = mapped_column(String(12))  # pessoa | vigilancia
+    situacao: Mapped[str] = mapped_column(String(12))  # consultando | ok (conta no limite) | falhou (não conta)
+    teste: Mapped[bool] = mapped_column(Boolean, default=False)
+    resultado: Mapped[str | None] = mapped_column(String(30))
+    emissao: Mapped[date | None] = mapped_column(Date)
+    validade: Mapped[date | None] = mapped_column(Date)
+    protocolo: Mapped[str | None] = mapped_column(String(40))
+    tem_pdf: Mapped[bool] = mapped_column(Boolean, default=False)
+    erro: Mapped[str | None] = mapped_column(String(300))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    concluido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class TermoVersao(Base):

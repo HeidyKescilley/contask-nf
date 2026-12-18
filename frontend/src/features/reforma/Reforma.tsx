@@ -2,6 +2,8 @@ import { ArrowRight, Calculator, PackageSearch, ShieldCheck, Wallet, type Lucide
 import { Link } from "react-router-dom";
 import { Cabecalho } from "@/components/estados";
 import { Aviso } from "@/components/ui/campos";
+import { useSoReforma } from "@/lib/sessao";
+import { cn } from "@/lib/utils";
 import { NavReforma, SeloTeste } from "./comum";
 
 const FERRAMENTAS: { rota: string; icone: LucideIcon; titulo: string; texto: string; quando: string }[] = [
@@ -12,7 +14,7 @@ const FERRAMENTAS: { rota: string; icone: LucideIcon; titulo: string; texto: str
     texto: "Busque pelo NCM ou pelo nome do produto: classificação (cClassTrib), CST do IBS e da CBS, redução, alíquota zero e Imposto Seletivo, pela tabela oficial da Receita.",
     quando: "Cadastro de produtos e conferência de notas" },
   { rota: "/reforma/fornecedores", icone: ShieldCheck, titulo: "Check-up de fornecedor",
-    texto: "Nota de 0 a 100 para cada fornecedor, com certidão (CND), tempo de empresa, regime, sanções e capital. Na reforma, o crédito depende do fornecedor pagar o imposto.",
+    texto: "A certidão de débitos (CND) sai sozinha e vira uma nota de risco, junto com o tempo de empresa, o cadastro e o capital. Na reforma, o seu crédito depende de o fornecedor pagar o imposto.",
     quando: "Antes de fechar compras grandes" },
   { rota: "/reforma/creditos", icone: Wallet, titulo: "Monitor de créditos",
     texto: "CBS e IBS destacados nas notas de entrada de cada fornecedor e quanto está em fornecedores de risco. Quando a Receita liberar a apuração assistida, mostra o crédito já liberado.",
@@ -20,14 +22,17 @@ const FERRAMENTAS: { rota: string; icone: LucideIcon; titulo: string; texto: str
 ];
 
 export function Reforma() {
+  const soReforma = useSoReforma();
+  // O monitor usa as notas que o Contask NF busca: a conta só da reforma não tem empresas
+  const ferramentas = soReforma ? ["/reforma/fornecedores", "/reforma/simulador", "/reforma/produtos"].map((r) => FERRAMENTAS.find((f) => f.rota === r)!) : FERRAMENTAS;
   return (
     <>
       <Cabecalho titulo="Reforma tributária"
         descricao="Ferramentas para preparar as empresas para a CBS e o IBS: o que muda no imposto, nos produtos e nos fornecedores."
         acoes={<SeloTeste />} />
       <NavReforma />
-      <div className="grid gap-4 md:grid-cols-2">
-        {FERRAMENTAS.map((f) => (
+      <div className={cn("grid gap-4 md:grid-cols-2", soReforma && "xl:grid-cols-3")}>
+        {ferramentas.map((f) => (
           <Link key={f.rota} to={f.rota}
             className="group flex flex-col rounded-2xl border border-borda bg-superficie p-5 transition-[border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-destaque/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destaque">
             <div className="mb-3 flex items-center gap-3">
@@ -48,7 +53,7 @@ export function Reforma() {
       </div>
       <div className="mt-6">
         <Aviso tom="info">
-          <strong>Módulo em teste.</strong> Em 2026 a CBS (0,9%) e o IBS (0,1%) são só destacados na nota, sem cobrança. Em 2027 a
+          <strong>{soReforma ? "Como usar os resultados." : "Módulo em teste."}</strong> Em 2026 a CBS (0,9%) e o IBS (0,1%) são só destacados na nota, sem cobrança. Em 2027 a
           CBS passa a valer de verdade e o PIS e a COFINS acabam. As ferramentas usam a tabela oficial da Receita (calculadora de
           tributos) e as regras da LC 214/2025; os resultados são estimativas para orientar, não substituem a análise de um contador.
         </Aviso>

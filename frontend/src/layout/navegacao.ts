@@ -1,4 +1,4 @@
-import { Activity, CalendarCheck2, Calculator, AlertOctagon, BarChart3, Bot, Code2, Database, MessagesSquare, ArrowDownToLine, Inbox, ArrowUpFromLine, PackageOpen, Building2, FileArchive, LayoutDashboard, Landmark, Link2, Receipt, ReceiptText, Settings, ScrollText, ShieldCheck, UserCog, type LucideIcon } from "lucide-react";
+import { Activity, CreditCard, PackageSearch, CalendarCheck2, Calculator, AlertOctagon, BarChart3, Bot, Code2, Database, MessagesSquare, ArrowDownToLine, Inbox, ArrowUpFromLine, PackageOpen, Building2, FileArchive, LayoutDashboard, Landmark, Link2, Receipt, ReceiptText, Settings, ScrollText, ShieldCheck, UserCog, type LucideIcon } from "lucide-react";
 
 export interface ItemNav {
   rota: string;
@@ -40,6 +40,15 @@ export const NAVEGACAO_EMPRESA: ItemNav[] = [
   { rota: "/minha-empresa", rotulo: "Minha empresa", icone: Building2, descricao: "Dados e certificado digital" },
   { rota: "/desenvolvedor", rotulo: "Desenvolvedor", icone: Code2, descricao: "API, chaves e envio mensal dos XMLs" },
   { rota: "/configuracoes", rotulo: "Configurações", icone: Settings, descricao: "Sistema e preferências" },
+];
+
+/** Conta só da reforma tributária: poucas telas, todas da reforma. */
+export const NAVEGACAO_REFORMA: ItemNav[] = [
+  { rota: "/reforma", rotulo: "Início", icone: Landmark, descricao: "As ferramentas da reforma" },
+  { rota: "/reforma/fornecedores", rotulo: "Fornecedores", icone: ShieldCheck, descricao: "Certidão e nota de risco" },
+  { rota: "/reforma/simulador", rotulo: "Simulador 2027", icone: Calculator, descricao: "CBS e IBS com os créditos" },
+  { rota: "/reforma/produtos", rotulo: "Consulta de produtos", icone: PackageSearch, descricao: "cClassTrib, CST e reduções" },
+  { rota: "/assinatura", rotulo: "Plano e pagamento", icone: CreditCard, descricao: "Plano, certidões e mensalidade" },
 ];
 
 /** Administração (ambiente separado, em /admin): gestão dos clientes, sem as telas do sistema. */

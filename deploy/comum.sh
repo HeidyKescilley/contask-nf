@@ -27,6 +27,14 @@ carregar_conf() {
   source "$CONF"
 }
 
+# Endereço próprio do produto só da reforma: entra no ar sozinho quando o DNS dele aponta para este servidor.
+# Antes disso não é publicado, para a borda não pedir certificado de um nome que não existe.
+reforma_no_ar() {
+  local ip
+  ip="$(getent ahostsv4 "reforma.$DOMINIO_BASE" 2>/dev/null | awk 'NR==1 {print $1}')"
+  [ -n "$ip" ] && [ "$ip" = "$(getent ahostsv4 "$SUBDOMINIO.$DOMINIO_BASE" 2>/dev/null | awk 'NR==1 {print $1}')" ]
+}
+
 # Variáveis do sistema: as de contask.conf (públicas) + a chave-mestra (segredos/chave.env, só root lê)
 subir_app() {
   carregar_conf
@@ -36,10 +44,18 @@ subir_app() {
   [ -f "$SEGREDOS/email.env" ] && segredo_email=(--env-file "$SEGREDOS/email.env")
   # Mensalidade pelo Asaas (CONTASK_ASAAS_CHAVE e CONTASK_ASAAS_WEBHOOK_TOKEN): segredos/asaas.env, só root lê
   [ -f "$SEGREDOS/asaas.env" ] && segredo_email+=(--env-file "$SEGREDOS/asaas.env")
+  # Certidão (CND) automática pela FiscalAPI (CONTASK_FISCALAPI_CHAVE): segredos/fiscalapi.env, só root lê
+  [ -f "$SEGREDOS/fiscalapi.env" ] && segredo_email+=(--env-file "$SEGREDOS/fiscalapi.env")
+  local hosts="$SUBDOMINIO.$DOMINIO_BASE" reforma_url=""
+  if reforma_no_ar; then
+    hosts="$hosts,reforma.$DOMINIO_BASE"
+    reforma_url="https://reforma.$DOMINIO_BASE"
+  fi
   docker rm -f "$CONTEINER" >/dev/null 2>&1 || true
   docker run -d --name "$CONTEINER" --restart unless-stopped --network "$REDE" --memory "$MEMORIA" \
     --env-file "$SEGREDOS/chave.env" "${segredo_email[@]}" \
-    -e CONTASK_HOSTS="$SUBDOMINIO.$DOMINIO_BASE" \
+    -e CONTASK_HOSTS="$hosts" \
+    -e CONTASK_REFORMA_URL="$reforma_url" \
     -e CONTASK_SITE_URL="https://$DOMINIO_BASE" \
     -e CONTASK_APP_URL="https://$SUBDOMINIO.$DOMINIO_BASE" \
     -e CONTASK_CADASTRO="${CADASTRO:-fechado}" \
@@ -102,6 +118,9 @@ publicar_na_borda() {
   local destino="$BORDA/sites/contask.caddy"
   [ -f "$destino" ] && cp "$destino" "$destino.anterior"
   sed -e "s/__DOMINIO_BASE__/$DOMINIO_BASE/g" -e "s/__SUBDOMINIO__/$SUBDOMINIO/g" "$CODIGO/deploy/contask.caddy" > "$destino.novo"
+  if reforma_no_ar; then
+    sed -e "s/__DOMINIO_BASE__/$DOMINIO_BASE/g" "$CODIGO/deploy/reforma.caddy" >> "$destino.novo"
+  fi
   mv "$destino.novo" "$destino"
   if ! bash "$BORDA/borda.sh" recarregar; then
     [ -f "$destino.anterior" ] && mv "$destino.anterior" "$destino"

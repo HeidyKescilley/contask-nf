@@ -98,7 +98,7 @@ def listar(situacao: str = Query("abertas", pattern="^(abertas|vencidas|pagas|to
     contas = []
     for e in db.scalars(select(Escritorio).order_by(Escritorio.nome)):
         a = assin.get(e.id)
-        contas.append({"id": e.id, "nome": e.nome, "tipo": e.tipo, "situacao": e.situacao, "plano": e.plano,
+        contas.append({"id": e.id, "nome": e.nome, "tipo": e.tipo, "produto": e.produto, "situacao": e.situacao, "plano": e.plano,
                        "cnpjs": planos.cnpjs_em_uso(db, e.id), "cpf_cnpj": (a.cpf_cnpj if a else None) or cnpj.get(e.id) or "",
                        "email": next(iter(cobranca.emails_da_conta(db, e.id)), None),
                        "assinatura": cobranca.resumo(a)})

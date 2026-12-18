@@ -127,7 +127,7 @@ def contratar(db: Session, esc: Escritorio, autor: Usuario | None, codigo: str, 
     `email_cliente` vai no cadastro do Asaas (padrão: o primeiro usuário da conta). O suporte pode mudar
     `nome_cobranca` (nome no boleto) e `email_cobranca` (para onde vão boletos e avisos); "" volta ao padrão."""
     p = planos.PLANOS.get(codigo or "")
-    if p is None or p.tipo != esc.tipo:
+    if p is None or not planos.serve(p, esc):
         raise HTTPException(422, "Escolha um dos planos da conta.")
     if forma not in asaas.FORMAS:
         raise HTTPException(422, "Escolha Pix, boleto ou cartão de crédito.")

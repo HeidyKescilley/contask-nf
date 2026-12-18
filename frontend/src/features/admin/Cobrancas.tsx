@@ -25,10 +25,13 @@ interface ResumoAssinatura {
   cpf_cnpj: string; vencimento: string | null; nome_cobranca: string | null; email_cobranca: string | null;
 }
 interface Conta {
-  id: number; nome: string; tipo: "contador" | "empresa"; situacao: string; plano: string | null; cnpjs: number;
+  id: number; nome: string; tipo: "contador" | "empresa"; produto: string; situacao: string; plano: string | null; cnpjs: number;
   cpf_cnpj: string; email: string | null; assinatura: ResumoAssinatura | null;
 }
-interface Plano { codigo: string; nome: string; tipo: string; max_cnpjs: number; preco: number }
+interface Plano { codigo: string; nome: string; tipo: string; produto: string; max_cnpjs: number; cnds: number; preco: number }
+/** Planos que a conta pode contratar: os do produto dela e, no sistema completo, os do tipo. */
+const serve = (p: Plano, c?: Conta) => !!c && p.produto === c.produto && (c.produto === "reforma" || p.tipo === c.tipo);
+const inclui = (p: Plano) => p.produto === "reforma" ? `${p.cnds} certidões por mês` : `até ${p.max_cnpjs} CNPJ${p.max_cnpjs === 1 ? "" : "s"}`;
 interface Resposta {
   disponivel: boolean; ambiente_testes: boolean; email_configurado: boolean; dia_vencimento: number;
   resumo: { abertas: number; valor_aberto: number; vencidas: number; valor_vencido: number; pagas_mes: number; valor_pago_mes: number };
@@ -219,14 +222,14 @@ function NovaCobranca({ d, inicial, aoFechar }: { d: Resposta; inicial: { conta?
   const [valor, setValor] = useState(c0?.assinatura ? c0.assinatura.valor.toFixed(2).replace(".", ",") : "");
   const [vencimento, setVencimento] = useState(c0 ? proximoDia15(d.dia_vencimento) : "");
   const [descricao, setDescricao] = useState(c0?.assinatura ? `Mensalidade Contask NF - plano ${c0.assinatura.plano_nome}` : "");
-  const planos = d.planos.filter((p) => conta && p.tipo === conta.tipo);
+  const planos = d.planos.filter((p) => serve(p, conta));
 
   const escolherConta = (id: string) => {
     setContaId(id);
     const c = d.contas.find((x) => String(x.id) === id);
     setDoc(c?.cpf_cnpj ? formatarDoc(c.cpf_cnpj) : "");
-    const atual = d.planos.find((p) => p.codigo === c?.plano && p.tipo === c?.tipo);
-    setPlano(atual?.codigo ?? d.planos.find((p) => p.tipo === c?.tipo && p.max_cnpjs >= (c?.cnpjs ?? 0))?.codigo ?? "");
+    const atual = d.planos.find((p) => p.codigo === c?.plano && serve(p, c));
+    setPlano(atual?.codigo ?? d.planos.find((p) => serve(p, c) && p.max_cnpjs >= (c?.cnpjs ?? 0))?.codigo ?? "");
   };
   const enviar = useMutation({
     mutationFn: () => tipo === "mensalidade"
@@ -259,7 +262,7 @@ function NovaCobranca({ d, inicial, aoFechar }: { d: Resposta; inicial: { conta?
         </Campo>
         {conta && (
           <div className="rounded-lg bg-superficie-2 px-3 py-2 text-sm text-texto-2">
-            {conta.tipo === "empresa" ? "Conta de empresa" : "Conta de contador"} · {conta.cnpjs} CNPJ{conta.cnpjs === 1 ? "" : "s"} ativo{conta.cnpjs === 1 ? "" : "s"}
+            {conta.produto === "reforma" ? "Só Reforma tributária" : conta.tipo === "empresa" ? "Conta de empresa" : "Conta de contador"} · {conta.cnpjs} CNPJ{conta.cnpjs === 1 ? "" : "s"} ativo{conta.cnpjs === 1 ? "" : "s"}
             {" · "}{conta.email ? `boleto para ${conta.email}` : "sem usuário ativo para receber o e-mail"}
             {conta.assinatura && <> · assinatura atual: {conta.assinatura.plano_nome}, {moeda(conta.assinatura.valor)} ({conta.assinatura.situacao_nome.toLowerCase()})</>}
           </div>
@@ -275,7 +278,7 @@ function NovaCobranca({ d, inicial, aoFechar }: { d: Resposta; inicial: { conta?
           </Campo>
         </div>
         {tipo === "mensalidade" ? (
-          <Campo rotulo="Plano" obrigatorio ajuda={p ? `${moeda(p.preco)} por mês, até ${p.max_cnpjs} CNPJ${p.max_cnpjs === 1 ? "" : "s"}, vencimento todo dia ${d.dia_vencimento}.` : undefined}>
+          <Campo rotulo="Plano" obrigatorio ajuda={p ? `${moeda(p.preco)} por mês, ${inclui(p)}, vencimento todo dia ${d.dia_vencimento}.` : undefined}>
             {(cp) => <Select {...cp} value={plano} onChange={(e) => setPlano(e.target.value)} disabled={!conta}>
               <option value="">{conta ? "Escolha o plano" : "Escolha o cliente primeiro"}</option>
               {planos.map((x) => <option key={x.codigo} value={x.codigo}>{x.nome} · {moeda(x.preco)}</option>)}
@@ -389,7 +392,7 @@ function ListaClientes({ contas, busca, disponivel, aoAlterar, aoGerar, aoCancel
 function AlterarAssinatura({ d, conta, aoFechar }: { d: Resposta; conta: Conta; aoFechar: () => void }) {
   const qc = useQueryClient();
   const a = conta.assinatura && conta.assinatura.situacao !== "cancelada" ? conta.assinatura : null;
-  const planos = d.planos.filter((p) => p.tipo === conta.tipo);
+  const planos = d.planos.filter((p) => serve(p, conta));
   const [plano, setPlano] = useState(a?.plano ?? planos.find((p) => p.codigo === conta.plano)?.codigo ?? planos.find((p) => p.max_cnpjs >= conta.cnpjs)?.codigo ?? "");
   const [forma, setForma] = useState(a?.forma ?? "BOLETO");
   const [doc, setDoc] = useState(formatarDoc(a?.cpf_cnpj || conta.cpf_cnpj || ""));
@@ -411,7 +414,7 @@ function AlterarAssinatura({ d, conta, aoFechar }: { d: Resposta; conta: Conta; 
     <DialogContent titulo={a ? "Alterar plano e dados" : "Criar assinatura"} descricao={conta.nome} largo>
       <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); salvar.mutate(); }}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Campo rotulo="Plano" obrigatorio ajuda={p ? `${moeda(p.preco)} por mês, até ${p.max_cnpjs} CNPJ${p.max_cnpjs === 1 ? "" : "s"}.` : undefined}
+          <Campo rotulo="Plano" obrigatorio ajuda={p ? `${moeda(p.preco)} por mês, ${inclui(p)}.` : undefined}
             erro={excede ? `A conta tem ${conta.cnpjs} CNPJs ativos.` : undefined}>
             {(cp) => <Select {...cp} value={plano} onChange={(e) => setPlano(e.target.value)}>
               <option value="">Escolha o plano</option>

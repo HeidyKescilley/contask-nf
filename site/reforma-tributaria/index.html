@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Reforma tributária: simulador 2027, NCM e fornecedores | Contask NF</title>
-<meta name="description" content="Consulte a CBS e o IBS de um produto pelo NCM, simule o imposto de 2027 com os XMLs de um ano e avalie o risco dos fornecedores. Ferramentas do Contask NF para a reforma tributária.">
-<meta property="og:title" content="Reforma tributária: simulador 2027, NCM e fornecedores | Contask NF">
-<meta property="og:description" content="Consulta de produtos pela tabela oficial, simulador de CBS e IBS com os XMLs do ano e check-up de fornecedores.">
+<title>Reforma tributária: certidão e risco do fornecedor, simulador 2027 | Contask NF</title>
+<meta name="description" content="Confira se o fornecedor paga imposto antes de comprar: certidão de débitos (CND) emitida na hora e nota de risco. Simule a CBS e o IBS de 2027 com os seus XMLs. A partir de R$ 49,90 por mês.">
+<meta property="og:title" content="Reforma tributária: certidão e risco do fornecedor, simulador 2027 | Contask NF">
+<meta property="og:description" content="Certidão e nota de risco do fornecedor, simulador de CBS e IBS com os seus XMLs e consulta de produtos. 7 dias grátis.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="pt_BR">
 <link rel="canonical" href="https://contasknf.com.br/reforma-tributaria/">
@@ -44,19 +44,72 @@
   .produto .classe small { grid-column: 1 / -1; color: var(--texto-2); }
   .msg { font-size: 14px; color: var(--texto-2); margin: 0; }
   .msg.erro { color: var(--erro); }
+  .cartao-form { background: var(--superficie); border: 1px solid var(--borda); border-radius: 24px; padding: 32px; box-shadow: var(--sombra); scroll-margin-top: 100px; }
+  .cartao-form h2 { font-size: 28px; line-height: 36px; margin: 0 0 4px; }
+  .cartao-form .sub { color: var(--texto-2); margin: 0 0 24px; }
+  .campo { display: grid; gap: 6px; margin-bottom: 18px; }
+  .campo > label, .campo > legend { font-size: 14px; line-height: 20px; font-weight: 500; padding: 0; }
+  .campo > legend { margin-bottom: 6px; }
+  fieldset.campo { border: 0; margin: 0 0 18px; padding: 0; min-width: 0; }
+  .campo input[type=text], .campo input[type=email], .campo input[type=tel] { height: 48px; width: 100%; border-radius: 10px; border: 1px solid var(--borda-forte);
+    background: var(--superficie); color: var(--texto); padding: 0 14px; font: inherit; font-size: 16px; outline: none; transition: border-color .15s, box-shadow .15s; }
+  .campo input::placeholder { color: var(--texto-2); opacity: 1; }
+  .campo input:focus { border-color: var(--destaque); box-shadow: 0 0 0 3px color-mix(in srgb, var(--foco) 35%, transparent); }
+  .campo input[aria-invalid=true] { border-color: var(--erro); }
+  .opcoes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .opcoes label { position: relative; display: flex; align-items: center; justify-content: center; text-align: center; min-height: 48px; padding: 6px 10px;
+    border-radius: 10px; border: 1px solid var(--borda-forte); background: var(--superficie); font-size: 14px; font-weight: 500; line-height: 1.25; cursor: pointer; transition: border-color .15s, background .15s; }
+  .opcoes label:hover { border-color: var(--destaque); }
+  .opcoes input { position: absolute; opacity: 0; pointer-events: none; }
+  .opcoes label:has(input:checked) { border-color: var(--destaque); background: var(--destaque-suave); color: var(--destaque); box-shadow: inset 0 0 0 1px var(--destaque); }
+  .opcoes label:has(input:focus-visible) { outline: 2px solid var(--foco); outline-offset: 2px; }
+  .duas-col { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  .armadilha { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .cartao-form .enviar { width: 100%; min-height: 52px; font-size: 16px; margin-top: 4px; }
+  .cartao-form .enviar[disabled] { opacity: .65; cursor: progress; }
+  .cartao-form .letra-miuda { font-size: 13px; color: var(--texto-2); margin: 12px 0 0; }
+  .msg-erro { display: none; margin: 0 0 16px; padding: 12px 16px; border-radius: 10px; font-size: 14px; color: var(--erro); background: var(--erro-suave); }
+  .msg-erro.visivel { display: block; }
+  .sucesso .icone-ok { width: 56px; height: 56px; border-radius: 16px; background: var(--ok-suave); color: var(--ok); display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
+  .sucesso .icone-ok svg { width: 28px; height: 28px; }
+  .sucesso p { color: var(--texto-2); margin: 0 0 12px; }
+  .sucesso b { color: var(--texto); }
+  .girando { width: 18px; height: 18px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: gira .7s linear infinite; }
+  @keyframes gira { to { transform: rotate(360deg); } }
+  .exemplo-nota { display: flex; align-items: center; gap: 14px; }
+  .exemplo-nota .selo-nota { flex: none; border-radius: 14px; padding: 10px 16px; text-align: center; font-weight: 700; }
+  .exemplo-nota .selo-nota strong { display: block; font-size: 32px; line-height: 36px; font-variant-numeric: tabular-nums; }
+  .exemplo-nota .selo-nota span { font-size: 12px; }
+  .selo-nota.risco { color: var(--erro); background: var(--erro-suave); }
+  .selo-nota.bom { color: var(--ok); background: var(--ok-suave); }
+  .exemplo-nota b { display: block; font-size: 17px; line-height: 24px; } .exemplo-nota small { color: var(--texto-2); font-size: 13px; line-height: 18px; display: block; }
+  .lado-a-lado { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .dossie { background: var(--superficie); border: 1px solid var(--borda); border-radius: 24px; padding: 28px; }
+  .dossie ul { list-style: none; margin: 20px 0 0; padding: 0; }
+  .dossie li { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid var(--borda); font-size: 15px; line-height: 22px; }
+  .dossie li b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .dossie p { margin: 16px 0 0; font-size: 14px; line-height: 20px; color: var(--texto-2); }
+  .duas-partes { display: grid; grid-template-columns: 1fr 520px; gap: 64px; align-items: start; }
+  .duas-partes .lead { margin-bottom: 20px; }
+  .comeco { list-style: none; counter-reset: p; padding: 0; margin: 0; display: grid; gap: 20px; }
+  .comeco li { counter-increment: p; display: grid; grid-template-columns: 36px 1fr; gap: 14px; }
+  .comeco li::before { content: counter(p); width: 36px; height: 36px; border-radius: 10px; background: var(--destaque-suave); color: var(--destaque); font-weight: 700; display: grid; place-items: center; }
+  .comeco b { display: block; } .comeco span { color: var(--texto-2); font-size: 15px; line-height: 22px; }
   .linha-tempo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; list-style: none; padding: 0; margin: 0; }
   .linha-tempo li { background: var(--superficie); border: 1px solid var(--borda); border-radius: 16px; padding: 20px; }
   .linha-tempo .ano { font-size: 28px; font-weight: 700; color: var(--destaque); font-variant-numeric: tabular-nums; }
   .linha-tempo p { margin: 6px 0 0; color: var(--texto-2); font-size: 15px; line-height: 22px; }
   .aviso-legal { font-size: 14px; color: var(--texto-2); max-width: 760px; }
-  @media (max-width: 900px) { .linha-tempo { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 560px) { .busca { flex-direction: column; } .busca input { flex: none; } .busca .botao { width: 100%; justify-content: center; } .linha-tempo { grid-template-columns: 1fr; } .consulta { padding: 18px; } }
+  @media (max-width: 1020px) { .duas-partes { grid-template-columns: 1fr; gap: 40px; } .cartao-form { max-width: 600px; } }
+  @media (max-width: 900px) { .linha-tempo { grid-template-columns: 1fr 1fr; } .lado-a-lado { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .cartao-form, .dossie { padding: 22px 18px; } .duas-col { grid-template-columns: 1fr; } .busca { flex-direction: column; } .busca input { flex: none; } .busca .botao { width: 100%; justify-content: center; } .linha-tempo { grid-template-columns: 1fr; } .consulta { padding: 18px; } }
 </style>
 </head>
 <body>
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-whats" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></symbol>
   <symbol id="i-seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
@@ -68,40 +121,109 @@
 
 <header class="topo">
   <div class="container">
-    <a class="marca" href="/" aria-label="Contask NF, início"><img src="/brand/contasknf-logo-horizontal.svg" alt="Contask NF" width="160" height="34"></a>
+    <a class="marca" href="https://contasknf.com.br/" aria-label="Contask NF, início"><img src="/brand/contasknf-logo-horizontal.svg" alt="Contask NF" width="160" height="34"></a>
     <nav class="links" aria-label="Seções">
-      <a href="#consulta">Consulta de produtos</a>
+      <a href="#nota">Nota do fornecedor</a>
       <a href="#ferramentas">Ferramentas</a>
-      <a href="#calendario">O que muda</a>
-      <a href="/">Para contadores</a>
-      <a href="/emissor/">Para empresas</a>
+      <a href="#consulta">Consultar produto</a>
+      <a href="#preco">Planos</a>
+      <a href="#duvidas">Dúvidas</a>
     </nav>
     <div class="acoes-topo">
-      <a class="botao secundario" href="https://app.contasknf.com.br/entrar">Entrar</a>
-      <a class="botao oferta" href="/30-dias-gratis/#teste">30 dias grátis</a>
+      <a class="botao secundario" href="https://app.contasknf.com.br/entrar" data-entrar>Entrar</a>
+      <a class="botao oferta" href="#teste" data-cta="curto">7 dias grátis</a>
     </div>
   </div>
 </header>
 
 <main id="conteudo">
-  <section class="hero" id="consulta">
+  <section class="hero">
     <div class="container">
       <div>
-        <span class="selo">Reforma tributária · em teste</span>
-        <h1>Prepare as empresas para a CBS e o IBS <em>com os números delas.</em></h1>
-        <p class="lead">Ferramentas do Contask NF para escritórios de contabilidade e empresas se prepararem para a reforma: consulta pela tabela oficial da Receita, simulador com os XMLs do ano e check-up de fornecedores.</p>
+        <span class="selo">CBS a partir de janeiro de 2027</span>
+        <h1>Seu fornecedor não paga o imposto? <em>O seu crédito fica parado.</em></h1>
+        <p class="lead">Na reforma tributária, o crédito da sua compra depende de o fornecedor pagar a CBS. Digite o CNPJ: o sistema emite a certidão de débitos federais e mostra o risco antes de você fechar a compra.</p>
         <div class="acoes">
-          <a class="botao primario grande" href="/30-dias-gratis/#teste">Testar 30 dias grátis <svg aria-hidden="true"><use href="#i-seta"/></svg></a>
-          <a class="botao secundario grande" href="#ferramentas">Ver as ferramentas</a>
+          <a class="botao primario grande" href="#teste"><span data-cta="longo">Testar 7 dias grátis</span> <svg aria-hidden="true"><use href="#i-seta"/></svg></a>
+          <a class="botao secundario grande" href="#preco">Ver os planos</a>
         </div>
         <ul class="garantias">
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Tabela oficial da calculadora da Receita</li>
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Regras da LC 214/2025</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Certidão emitida sozinha, com PDF</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg> A partir de R$ 49,90 por mês</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Sem cartão de crédito no teste</li>
         </ul>
       </div>
+      <div class="dossie" role="img" aria-label="Exemplo de check-up: fornecedor fictício com nota 25, faixa E, porque a certidão saiu com débitos">
+        <div class="exemplo-nota">
+          <div class="selo-nota risco"><strong>25</strong><span>faixa E</span></div>
+          <div><b>Atacado Exemplo Ltda</b><small>12 anos de empresa, capital de R$ 800.000,00</small></div>
+        </div>
+        <ul>
+          <li><span>Certidão federal: com débitos</span><b>0 de 50</b></li>
+          <li><span>Tempo de CNPJ: 12 anos</span><b>25 de 25</b></li>
+          <li><span>Cadastro estável desde a abertura</span><b>15 de 15</b></li>
+          <li><span>Capital social</span><b>10 de 10</b></li>
+        </ul>
+        <p>Os critérios somam 50, mas a nota para em 25: empresa com débitos federais. Exemplo fictício.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloco alt" id="nota" aria-labelledby="t-nota">
+    <div class="container">
+      <div class="titulo-secao">
+        <span class="sobre">Nota do fornecedor</span>
+        <h2 id="t-nota">Uma nota que não dá para maquiar</h2>
+        <p>Só entra o que tem fonte pública. O que não foi informado vale zero, e um problema sério derruba a nota, mesmo que o resto esteja bom.</p>
+      </div>
+      <div class="lado-a-lado">
+        <div class="dossie">
+          <h3>O que soma pontos</h3>
+          <ul>
+            <li><span>Certidão de débitos federais (Receita e PGFN)</span><b>até 50</b></li>
+            <li><span>Tempo de CNPJ</span><b>até 25</b></li>
+            <li><span>Cadastro sem mudança recente de situação</span><b>até 15</b></li>
+            <li><span>Capital social declarado</span><b>até 10</b></li>
+          </ul>
+          <p>85 ou mais é faixa A, baixo risco. Abaixo de 30 é faixa E.</p>
+        </div>
+        <div class="dossie">
+          <h3>O que trava a nota</h3>
+          <ul>
+            <li><span>Sem certidão válida</span><b>sem nota</b></li>
+            <li><span>Certidão com débitos</span><b>no máximo 25</b></li>
+            <li><span>Empresa aberta há menos de 6 meses</span><b>no máximo 45</b></li>
+            <li><span>Débitos parcelados ou suspensos</span><b>no máximo 75</b></li>
+            <li><span>CNPJ baixado, inapto ou suspenso</span><b>zero</b></li>
+          </ul>
+          <p>O regime do fornecedor aparece à parte: ele muda o tamanho do crédito, não a confiança.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloco" id="ferramentas" aria-labelledby="t-ferramentas">
+    <div class="container">
+      <div class="titulo-secao">
+        <span class="sobre">O que está incluído</span>
+        <h2 id="t-ferramentas">Três ferramentas, um login, nada além disso</h2>
+        <p>Um sistema só para a reforma: sem instalar, sem certificado digital e sem telas que você não vai usar.</p>
+      </div>
+      <div class="recursos">
+        <div class="recurso principal"><div class="icone"><svg aria-hidden="true"><use href="#i-badge"/></svg></div><h3>Check-up de fornecedor</h3><p>A certidão sai em até 1 minuto, com PDF para guardar. Marque os fornecedores importantes: todo mês uma certidão nova é emitida e você recebe um e-mail se a nota cair.</p></div>
+        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-chart"/></svg></div><h3>Simulador 2027</h3><p>Envie os XMLs de um ano em ZIP. O sistema compara o PIS e a COFINS de hoje com a CBS e o IBS, mês a mês, e gera um PDF.</p></div>
+        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-box"/></svg></div><h3>Consulta de produtos</h3><p>cClassTrib, CST, redução, cesta básica e Imposto Seletivo de cada NCM, pela tabela oficial da Receita.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloco alt" id="consulta" aria-labelledby="t-consulta">
+    <div class="container duas-partes">
+      <div>
+        <h2 id="t-consulta">Consulte um produto agora, sem cadastro</h2>
+        <p class="lead">Veja quanto de CBS e IBS incide em 2027 pelo NCM ou pelo nome. É a mesma base usada dentro do sistema, com as regras da LC 214/2025.</p>
+      </div>
       <div class="consulta">
-        <h2>Consulte um produto agora</h2>
-        <p>Digite o NCM ou o nome do produto. Sem cadastro.</p>
         <form class="busca" id="form-consulta">
           <label class="sr-only" for="q">NCM ou nome do produto</label>
           <input id="q" name="q" autocomplete="off" maxlength="80" placeholder="Ex.: 1905.90.90 ou pão francês" required minlength="2">
@@ -115,20 +237,109 @@
     </div>
   </section>
 
-  <section class="bloco alt" id="ferramentas" aria-labelledby="t-ferramentas">
+  <section class="bloco" id="preco" aria-labelledby="t-preco">
     <div class="container">
       <div class="titulo-secao">
-        <span class="sobre">Dentro do sistema</span>
-        <h2 id="t-ferramentas">Quatro ferramentas para chegar a 2027 com os números na mão</h2>
-        <p>Elas usam as notas que o Contask NF já busca das suas empresas. O que não está no sistema entra por XML.</p>
+        <span class="sobre">Planos</span>
+        <h2 id="t-preco">Pague pelo número de certidões por mês</h2>
+        <p>Cada fornecedor conferido usa 1 certidão. O simulador e a consulta de produtos são ilimitados em todos os planos.</p>
       </div>
-      <div class="recursos">
-        <div class="recurso principal"><div class="icone"><svg aria-hidden="true"><use href="#i-chart"/></svg></div><h3>Simulador 2027</h3><p>Envie as notas de um ano (compras, vendas, NFC-e e serviços). O sistema separa revenda, insumo, ativo e uso e consumo, aplica as reduções e compara o PIS e a COFINS de hoje com a CBS e o IBS, mês a mês. Sai em PDF.</p></div>
-        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-box"/></svg></div><h3>Consulta de produtos</h3><p>cClassTrib, CST, redução, alíquota zero da cesta básica e Imposto Seletivo de cada NCM, com o anexo e a condição da lei.</p></div>
-        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-badge"/></svg></div><h3>Check-up de fornecedor</h3><p>Nota de 0 a 100 com certidão, tempo de empresa, regime, sanções e capital. Na reforma, o crédito depende do fornecedor pagar o imposto.</p></div>
-        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-wallet"/></svg></div><h3>Monitor de créditos</h3><p>CBS e IBS destacados nas compras de cada fornecedor e quanto está em fornecedores de risco. Prévia, até a Receita liberar a apuração assistida.</p></div>
-        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-search"/></svg></div><h3>Pontos de atenção</h3><p>O simulador aponta o que pesa no resultado: compras do Simples, uso e consumo que passa a dar crédito, reduções do setor e a escolha do Simples entre o DAS e o regime regular.</p></div>
-        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-check"/></svg></div><h3>Você revisa tudo</h3><p>Cada item agrupado mostra quem classificou (CFOP, regra do setor ou IA) e pode ser trocado antes do cálculo.</p></div>
+      <div class="planos">
+        <article class="plano" aria-label="Plano Reforma 50">
+          <div class="nome">Reforma 50</div>
+          <div class="valor"><strong>R$&nbsp;49,90</strong><span>/mês</span></div>
+          <ul>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> <b>50 certidões por mês</b></li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> R$ 1,00 por fornecedor conferido</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Nota de risco, histórico e PDF da certidão</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Vigilância mensal com aviso por e-mail</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Simulador 2027 e consulta de produtos sem limite</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Usuários ilimitados e suporte pelo WhatsApp</li>
+          </ul>
+          <a class="botao secundario" href="#teste" data-cta="longo">Testar 7 dias grátis</a>
+        </article>
+        <article class="plano destaque" aria-label="Plano Reforma 100">
+          <div class="nome">Reforma 100<span class="plano-selo">Melhor para começar</span></div>
+          <div class="valor"><strong>R$&nbsp;79,90</strong><span>/mês</span></div>
+          <ul>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> <b>100 certidões por mês</b></li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> R$ 0,80 por fornecedor conferido</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Nota de risco, histórico e PDF da certidão</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Vigilância mensal com aviso por e-mail</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Simulador 2027 e consulta de produtos sem limite</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Usuários ilimitados e suporte pelo WhatsApp</li>
+          </ul>
+          <a class="botao primario" href="#teste" data-cta="longo">Testar 7 dias grátis</a>
+        </article>
+        <article class="plano" aria-label="Plano Reforma 200">
+          <div class="nome">Reforma 200</div>
+          <div class="valor"><strong>R$&nbsp;129,90</strong><span>/mês</span></div>
+          <ul>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> <b>200 certidões por mês</b></li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> R$ 0,65 por fornecedor conferido</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Nota de risco, histórico e PDF da certidão</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Vigilância mensal com aviso por e-mail</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Simulador 2027 e consulta de produtos sem limite</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Usuários ilimitados e suporte pelo WhatsApp</li>
+          </ul>
+          <a class="botao secundario" href="#teste" data-cta="longo">Testar 7 dias grátis</a>
+        </article>
+      </div>
+      <p class="planos-nota">Precisa de mais de 200 certidões por mês? <a data-whats="Olá! Preciso de mais de 200 certidões por mês nas ferramentas da Reforma tributária." href="https://wa.me/5561996543664">Fale com a gente pelo WhatsApp</a>. Já usa o Contask NF? As ferramentas da reforma já estão no menu do sistema.</p>
+    </div>
+  </section>
+
+  <section class="bloco alt" aria-labelledby="t-teste">
+    <div class="container duas-partes">
+      <div>
+        <h2 id="t-teste">Comece pelos fornecedores em que você mais compra</h2>
+        <p class="lead">No teste você usa tudo por 7 dias, com 5 certidões para conferir os seus maiores fornecedores.</p>
+        <ol class="comeco">
+          <li><div><b>Receba o acesso por e-mail</b><span>Entre pelo navegador, no computador ou no celular.</span></div></li>
+          <li><div><b>Digite o CNPJ de um fornecedor</b><span>Ou envie os XMLs de compra e escolha na lista, do maior valor para o menor.</span></div></li>
+          <li><div><b>Veja a certidão e a nota</b><span>Guarde o PDF e ligue a vigilância mensal dos que importam.</span></div></li>
+        </ol>
+      </div>
+      <div class="cartao-form" id="teste">
+        <form id="form-teste" novalidate>
+          <h2 data-cta="titulo">Teste 7 dias grátis</h2>
+          <p class="sub" data-cta="sub">O acesso chega no seu e-mail. Sem cartão de crédito.</p>
+          <p class="msg-erro" id="erro-form" role="alert"></p>
+          <div class="campo">
+            <label for="f-nome">Nome da empresa ou do escritório</label>
+            <input type="text" id="f-nome" name="nome" autocomplete="organization" required minlength="2" maxlength="200" placeholder="Ex.: Mercado Silva">
+          </div>
+          <fieldset class="campo">
+            <legend>Você vai usar para</legend>
+            <div class="opcoes">
+              <label><input type="radio" name="segmento" value="nenhum" required> A minha empresa</label>
+              <label><input type="radio" name="segmento" value="contabilidade"> Clientes da contabilidade</label>
+            </div>
+          </fieldset>
+          <div class="duas-col">
+            <div class="campo">
+              <label for="f-email">E-mail</label>
+              <input type="email" id="f-email" name="email" autocomplete="email" required maxlength="200" placeholder="voce@empresa.com.br">
+            </div>
+            <div class="campo">
+              <label for="f-telefone">WhatsApp</label>
+              <input type="tel" id="f-telefone" name="telefone" autocomplete="tel-national" inputmode="tel" required maxlength="16" placeholder="(61) 99999-9999">
+            </div>
+          </div>
+          <div class="armadilha" aria-hidden="true">
+            <label for="f-site">Deixe em branco</label>
+            <input type="text" id="f-site" name="site" tabindex="-1" autocomplete="off">
+          </div>
+          <button class="botao primario enviar" type="submit" id="enviar"><span data-cta="enviar">Quero testar 7 dias grátis</span> <svg aria-hidden="true"><use href="#i-seta"/></svg></button>
+          <p class="letra-miuda">Usamos seus dados só para criar o acesso e falar com você sobre a ferramenta, por e-mail ou WhatsApp.</p>
+        </form>
+        <div class="sucesso" id="sucesso" hidden tabindex="-1">
+          <div class="icone-ok"><svg aria-hidden="true"><use href="#i-check"/></svg></div>
+          <h2 id="sucesso-titulo">Pronto! Seu teste começou.</h2>
+          <p id="sucesso-texto"></p>
+          <p id="sucesso-ajuda">Não chegou em alguns minutos? Confira a caixa de spam ou <a data-whats="Olá! Pedi o teste das ferramentas da Reforma tributária e não recebi o acesso." href="https://wa.me/5561996543664">chame no WhatsApp</a>.</p>
+          <a class="botao secundario" href="https://app.contasknf.com.br/entrar" data-entrar id="sucesso-entrar">Ir para o login</a>
+        </div>
       </div>
     </div>
   </section>
@@ -147,8 +358,23 @@
         <li><span class="ano">2033</span><p>Só CBS e IBS (e o Imposto Seletivo em alguns produtos).</p></li>
       </ol>
       <p class="aviso-legal" style="margin-top:32px">As ferramentas são estimativas com as regras conhecidas da LC 214/2025 e as alíquotas de referência; não substituem a análise de um contador.</p>
-      <div class="acoes" style="margin-top:24px">
-        <a class="botao primario grande" href="/30-dias-gratis/#teste">Testar 30 dias grátis <svg aria-hidden="true"><use href="#i-seta"/></svg></a>
+    </div>
+  </section>
+
+  <section class="bloco alt" id="duvidas" aria-labelledby="t-faq">
+    <div class="container">
+      <div class="titulo-secao">
+        <span class="sobre">Dúvidas</span>
+        <h2 id="t-faq">Perguntas frequentes</h2>
+      </div>
+      <div class="faq">
+        <details><summary>Por que preciso olhar o fornecedor?</summary><p>Pela LC 214/2025, o crédito de CBS e IBS de quem compra depende, em regra, de o imposto da nota ter sido pago. Se o fornecedor não paga, o seu crédito pode demorar ou não sair, e a compra fica mais cara do que parecia.</p></details>
+        <details><summary>O que é a certidão que vocês emitem?</summary><p>É a certidão de débitos relativos a tributos federais e à dívida ativa da União (CND), da Receita Federal e da PGFN. Ela é emitida no CNPJ da matriz e vale para as filiais. O PDF fica guardado no check-up.</p></details>
+        <details><summary>O que acontece quando as certidões do mês acabam?</summary><p>O simulador e a consulta de produtos continuam funcionando. As certidões voltam ao total no dia 1º, ou na hora, se você mudar de plano. Não há cobrança extra. Certidões não usadas não passam para o mês seguinte.</p></details>
+        <details><summary>E se a Receita estiver fora do ar?</summary><p>A consulta que não devolve a certidão não é descontada do seu plano. O check-up mostra o motivo e você tenta de novo.</p></details>
+        <details><summary>A nota garante que o fornecedor vai pagar?</summary><p>Não. Ela mostra o risco com base em dados públicos na data da consulta. É um apoio para decidir, não uma garantia nem um parecer.</p></details>
+        <details><summary>Preciso de certificado digital?</summary><p>Não. Basta o e-mail e a senha que você recebe ao começar o teste.</p></details>
+        <details><summary>Sou cliente do Contask NF. Preciso contratar à parte?</summary><p>Não. As ferramentas da reforma já estão no menu do sistema.</p></details>
       </div>
     </div>
   </section>
@@ -158,11 +384,10 @@
   <div class="container">
     <div><img class="logo-rodape" src="/brand/contasknf-logo-horizontal-dark.svg" alt="Contask NF" width="160" height="34">© <span id="ano">2026</span> Contask NF<br><small class="empresa-rodape">Contask NF é uma marca da VERTICE FOUR LTDA · CNPJ 57.606.932/0001-08 · Brasília/DF</small></div>
     <nav aria-label="Rodapé">
-      <a href="/30-dias-gratis/">30 dias grátis</a>
-      <a href="/">Para contadores</a>
-      <a href="/emissor/">Para empresas</a>
+      <a href="https://contasknf.com.br/">Contask NF completo</a>
+      <a href="https://contasknf.com.br/emissor/">Emissor de NFS-e</a>
       <a href="https://app.contasknf.com.br/termos">Termos de Uso</a>
-      <a href="https://app.contasknf.com.br/entrar">Entrar no sistema</a>
+      <a href="https://app.contasknf.com.br/entrar" data-entrar>Entrar no sistema</a>
     </nav>
   </div>
 </footer>
@@ -208,6 +433,93 @@
     form.addEventListener("submit", (e) => { e.preventDefault(); const q = campo.value.trim(); if (q.length >= 2) consultar(q); });
     document.querySelectorAll(".exemplos button").forEach((b) => b.addEventListener("click", () => { campo.value = b.textContent; consultar(b.textContent); }));
   })();
+</script>
+<script>
+  // No endereço próprio (reforma.contasknf.com.br) o login é no mesmo domínio
+  if (location.hostname.startsWith("reforma.")) document.querySelectorAll("[data-entrar]").forEach((a) => { a.href = "/entrar"; });
+  const form = document.getElementById("form-teste");
+  const erro = document.getElementById("erro-form");
+  const botao = document.getElementById("enviar");
+  let textoBotao = botao.innerHTML;
+  const tel = document.getElementById("f-telefone");
+
+  // Antes de o teste abrir, os botões dizem a verdade: é uma lista de espera
+  const ESPERA = { curto: "Lista de espera", longo: "Entrar na lista de espera", titulo: "Entre na lista de espera",
+    sub: "Os testes abrem nos próximos dias. Avisamos você por e-mail e WhatsApp.", enviar: "Quero receber o aviso" };
+  fetch("/api/publico/reforma").then((r) => r.json()).then((d) => {
+    if (d.aberto !== false) return;
+    document.querySelectorAll("[data-cta]").forEach((e) => { e.textContent = ESPERA[e.dataset.cta]; });
+    textoBotao = botao.innerHTML;
+  }).catch(() => {});
+
+  // Máscara do WhatsApp: (61) 99999-9999
+  tel.addEventListener("input", () => {
+    let d = tel.value.replace(/\D/g, "");
+    if (d.length > 11 && d.startsWith("55")) d = d.slice(2);
+    d = d.slice(0, 11);
+    tel.value = d.length > 6 ? `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}`
+      : d.length > 2 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : d;
+  });
+
+  function mostrarErro(msg, campo) {
+    erro.textContent = msg;
+    erro.classList.add("visivel");
+    form.querySelectorAll("[aria-invalid]").forEach((c) => c.removeAttribute("aria-invalid"));
+    if (campo) { campo.setAttribute("aria-invalid", "true"); campo.focus(); }
+  }
+
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    erro.classList.remove("visivel");
+    const dados = Object.fromEntries(new FormData(form));
+    const nome = (dados.nome || "").trim();
+    const digitos = (dados.telefone || "").replace(/\D/g, "");
+    if (nome.length < 2) return mostrarErro("Informe o nome da empresa ou do escritório.", document.getElementById("f-nome"));
+    if (!dados.segmento) return mostrarErro("Escolha se é para a sua empresa ou para clientes.", form.querySelector("input[name=segmento]"));
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test((dados.email || "").trim())) return mostrarErro("Informe um e-mail válido.", document.getElementById("f-email"));
+    if (digitos.length < 10 || digitos.length > 11) return mostrarErro("Informe o WhatsApp com DDD, por exemplo (61) 99999-9999.", tel);
+    botao.disabled = true;
+    botao.innerHTML = '<span class="girando" aria-hidden="true"></span> Criando seu acesso…';
+    const ref = document.referrer && !document.referrer.startsWith(location.origin) ? ` (de ${new URL(document.referrer).hostname})` : "";
+    try {
+      const r = await fetch("/api/publico/teste", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nome, segmento: dados.segmento, email: dados.email.trim(), telefone: digitos, produto: "reforma",
+                               origem: ((window.contaskOrigem ? window.contaskOrigem() : location.pathname + location.search) + ref).slice(0, 300), site: dados.site || null }),
+      });
+      const corpo = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(r.status >= 500 ? "Não foi possível criar o acesso agora. Tente de novo em instantes ou chame no WhatsApp."
+        : typeof corpo.detail === "string" ? corpo.detail : "Confira os dados e tente de novo.");
+      const ate = corpo.teste_ate ? corpo.teste_ate.split("-").reverse().join("/") : null;
+      const espera = corpo.envio === "espera";
+      if (espera) {
+        document.getElementById("sucesso-titulo").textContent = "Pedido recebido!";
+        document.getElementById("sucesso-ajuda").hidden = true;
+        document.getElementById("sucesso-entrar").hidden = true;
+      }
+      document.getElementById("sucesso-texto").innerHTML = (espera
+        ? "Os testes abrem nos próximos dias e você está na lista. Avisamos em <b></b> e no seu WhatsApp assim que o seu acesso for liberado."
+        : corpo.envio === "equipe" ? "Sua conta foi criada. Nossa equipe envia o acesso para <b></b> em seguida."
+        : "Enviamos o acesso para <b></b>. No primeiro login, o sistema pede uma senha nova.")
+        + (ate ? ` O teste vai até ${ate}.` : "");
+      document.querySelector("#sucesso-texto b").textContent = corpo.email;
+      window.contaskEvento && window.contaskEvento("generate_lead", { formulario: "reforma", segmento: dados.segmento });
+      form.hidden = true;
+      const ok = document.getElementById("sucesso");
+      ok.hidden = false;
+      ok.focus();
+    } catch (e) {
+      mostrarErro(e instanceof TypeError ? "Sem conexão com o servidor. Verifique a internet e tente de novo." : e.message);
+    } finally {
+      botao.disabled = false;
+      botao.innerHTML = textoBotao;
+    }
+  });
+  document.querySelectorAll("[data-whats]").forEach((a) => {
+    a.href = "https://wa.me/5561996543664?text=" + encodeURIComponent(a.dataset.whats);
+    a.target = "_blank";
+    a.rel = "noopener";
+  });
 </script>
 <script src="/medicao.js?v=5" defer></script>
 </body>

@@ -1,17 +1,22 @@
-"""Check-up de fornecedor: nota de 0 a 100 (faixas A a E) para o risco de o fornecedor não gerar crédito de CBS.
+"""Check-up de fornecedor: nota de 0 a 100 (faixas A a E) para o risco de o fornecedor não pagar a CBS.
 
 A CBS só vira crédito para quem compra quando o fornecedor paga o imposto (apuração assistida, a partir de 2027).
-Os fatores medem a chance de ele pagar em dia:
+A nota só usa o que dá para comprovar em fonte pública:
 
-| Fator | Peso | Fonte |
-| CND federal (Receita e PGFN) | 35 | informada pela pessoa (o site da Receita tem captcha) ou consulta contratada |
-| Tempo de CNPJ | 25 | dados públicos do CNPJ (BrasilAPI) |
-| Regime tributário | 15 | dados públicos do CNPJ e do Simples |
-| Histórico de pagamento | 15 | apuração assistida, a partir de 2027 (ainda sem dados) |
-| Capital social | 10 | dados públicos do CNPJ |
+| Critério | Pontos | Fonte |
+| Certidão de débitos federais (CND) | 50 | Receita e PGFN, emitida na hora (app/reforma/cnd.py) |
+| Tempo de CNPJ | 25 | cadastro do CNPJ |
+| Cadastro estável | 15 | data da última mudança de situação no CNPJ |
+| Capital social | 10 | cadastro do CNPJ (declarado pela empresa, por isso pesa pouco) |
 
-Eliminatórios (nota 0): situação cadastral diferente de ativa e sanção no CEIS ou no CNEP (Portal da Transparência).
-Fator sem dado fica de fora e a nota é proporcional aos que existem ("nota parcial").
+Regras que impedem nota alta sem motivo:
+- sem certidão válida não há nota: o resto sozinho não mostra se a empresa paga imposto;
+- o que não foi informado vale zero, nunca é redistribuído para os outros critérios;
+- tetos: certidão positiva, no máximo 25; positiva com efeitos de negativa, 75; empresa com menos de 6 meses,
+  45; menos de 1 ano (ou sem data de abertura), 60;
+- nota zero: situação cadastral diferente de ativa, ou sanção no CEIS ou no CNEP (Portal da Transparência).
+
+O regime tributário não entra na nota: ele diz quanto crédito a compra gera, não se o fornecedor é confiável.
 """
 from __future__ import annotations
 
@@ -24,34 +29,42 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core import brasilapi
+from app.core import escritorios as regras
 from app.core.config import config
-from app.models import Empresa, FornecedorCheckup, NfeEntrada, Nota
+from app.models import (
+    CndConsulta, Empresa, FornecedorCheckup, NfeEntrada, Nota, ReformaItem, ReformaSimulacao,
+)
+from app.reforma import cnd
 
 log = logging.getLogger(__name__)
 
-PESOS = {"cnd": 35, "tempo": 25, "regime": 15, "historico": 15, "capital": 10}
+PESOS = {"cnd": 50, "tempo": 25, "estabilidade": 15, "capital": 10}
 FAIXAS = [(85, "A"), (70, "B"), (50, "C"), (30, "D"), (0, "E")]
 SIGNIFICADO = {"A": "Baixo risco", "B": "Risco moderado", "C": "Atenção", "D": "Risco alto", "E": "Evitar"}
+# resultado da certidão: (nome, pontos, teto da nota)
 CND_RESULTADOS = {
-    "negativa": ("Certidão negativa", 35),
-    "positiva_efeito_negativa": ("Positiva com efeitos de negativa", 20),
-    "positiva": ("Certidão positiva (com débitos)", 0),
-    "nao_emitida": ("A certidão não sai pelo site", 0),
+    "negativa": ("Certidão negativa: sem débitos", 50, 100),
+    "positiva_efeito_negativa": ("Positiva com efeitos de negativa: deve, mas está parcelado ou suspenso", 35, 75),
+    "positiva": ("Com débitos: a Receita não libera a certidão", 0, 25),
 }
-VALIDADE_CND_DIAS = 180
-URL_EMITIR_CND = "https://servicos.receitafederal.gov.br/servico/certidoes/#/home/cnpj"
+REAPROVEITA_DIAS = 30  # check-up repetido usa a certidão deste prazo, sem gastar outra
 URL_TRANSPARENCIA = "https://api.portaldatransparencia.gov.br/api-de-dados/{base}"
 REVISAR_DIAS = 30
 
 # Injetáveis nos testes
 consultar_cnpj: Callable[[str], dict] = brasilapi.consultar
-# Consulta automática de CND contratada (Serpro ou intermediário): cnpj -> {"resultado", "validade", "fonte"}.
-# None até haver contrato: a pessoa informa o resultado que viu no site da Receita.
-consultar_cnd: Callable[[str], dict | None] | None = None
 
 
 def faixa(nota: int) -> str:
     return next(f for limite, f in FAIXAS if nota >= limite)
+
+
+def _encerrada(fim) -> bool:
+    """Sanção com data de fim (dd/mm/aaaa) já passada não reprova o fornecedor."""
+    try:
+        return datetime.strptime(str(fim or ""), "%d/%m/%Y").date() < regras.hoje()
+    except ValueError:
+        return False
 
 
 def _sancoes(cnpj: str) -> list[dict] | None:
@@ -67,6 +80,8 @@ def _sancoes(cnpj: str) -> list[dict] | None:
                 if r.status_code != 200:
                     return None
                 for s in r.json() or []:
+                    if _encerrada(s.get("dataFimSancao")):
+                        continue
                     achadas.append({"cadastro": base.upper(),
                                     "tipo": ((s.get("tipoSancao") or {}).get("descricaoResumida") or "Sanção")[:120],
                                     "orgao": ((s.get("orgaoSancionador") or {}).get("nome") or "")[:120],
@@ -84,20 +99,41 @@ def _anos(inicio: str | None, hoje: date) -> float | None:
     return (hoje - d).days / 365.25
 
 
-def _cnd_vigente(cnd: dict | None, hoje: date) -> dict | None:
-    if not cnd or cnd.get("resultado") not in CND_RESULTADOS:
-        return None
+def _iso(v) -> date | None:
     try:
-        validade = date.fromisoformat(cnd.get("validade") or "")
+        return date.fromisoformat(str(v)[:10]) if v else None
     except ValueError:
-        validade = None
-    if validade and validade < hoje:
         return None
-    return cnd
 
 
-def avaliar(dados: dict, cnd: dict | None, sancoes: list[dict] | None, hoje: date) -> dict:
-    fatores = []
+def _cnd_vigente(cert: dict | None, hoje: date) -> dict | None:
+    """Só vale a certidão que o sistema consultou e que ainda está no prazo."""
+    if not cert or cert.get("resultado") not in CND_RESULTADOS or not cert.get("consulta_id"):
+        return None
+    # A positiva não tem validade: vale como retrato do dia por 30 dias
+    validade = _iso(cert.get("validade")) or (_iso(cert.get("data")) or hoje) + timedelta(days=REAPROVEITA_DIAS)
+    return cert if validade >= hoje else None
+
+
+def _reais(v: float) -> str:
+    return f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _credito(dados: dict) -> dict:
+    """Quanto crédito a compra deste fornecedor gera (não entra na nota)."""
+    if dados.get("opcao_pelo_mei"):
+        return {"nivel": "baixo", "regime": "MEI", "texto": "Compra de MEI gera pouco ou nenhum crédito de CBS e IBS."}
+    if dados.get("opcao_pelo_simples"):
+        return {"nivel": "parcial", "regime": "Simples Nacional",
+                "texto": "O crédito é só o que o fornecedor recolhe no DAS, salvo se ele optar por pagar a CBS e o IBS por "
+                         "fora. Pergunte ao fornecedor."}
+    return {"nivel": "integral", "regime": "Fora do Simples",
+            "texto": "O cadastro público não mostra opção pelo Simples: a compra gera crédito da CBS e do IBS destacados "
+                     "na nota. Confirme o regime com o fornecedor."}
+
+
+def avaliar(dados: dict, cert: dict | None, sancoes: list[dict] | None, hoje: date) -> dict:
+    fatores, tetos = [], []
 
     def fator(chave, nome, pontos, resultado, explicacao):
         fatores.append({"chave": chave, "nome": nome, "peso": PESOS.get(chave, 0), "pontos": pontos,
@@ -110,70 +146,77 @@ def avaliar(dados: dict, cnd: dict | None, sancoes: list[dict] | None, hoje: dat
     if sancoes:
         eliminatorio = eliminatorio or "Empresa com sanção no cadastro de inidôneas ou punidas (CEIS/CNEP)."
 
-    vig = _cnd_vigente(cnd, hoje)
+    vig = _cnd_vigente(cert, hoje)
     if vig:
-        nome, pts = CND_RESULTADOS[vig["resultado"]]
-        quando = vig.get("data") and date.fromisoformat(vig["data"]).strftime("%d/%m/%Y")
-        fonte = "informada por quem consultou" if vig.get("fonte") == "pessoa" else (vig.get("fonte") or "consulta")
-        fator("cnd", "Certidão negativa federal (CND)", pts, nome,
-              f"{nome}{f' em {quando}' if quando else ''} ({fonte}). Débito com a Receita é o maior sinal de que o "
-              "fornecedor pode não pagar a CBS e o crédito não ser liberado.")
+        nome, pts, teto = CND_RESULTADOS[vig["resultado"]]
+        emitida = _iso(vig.get("data"))
+        fator("cnd", "Certidão de débitos federais (CND)", pts, nome,
+              f"Consultada na Receita e na PGFN{f' em {emitida:%d/%m/%Y}' if emitida else ''}. Débito com a Receita é o "
+              "maior sinal de que o fornecedor pode não pagar a CBS e o seu crédito não ser liberado.")
+        if teto < 100:
+            tetos.append((teto, "empresa com débitos federais" if vig["resultado"] == "positiva" else
+                          "débitos federais parcelados ou suspensos"))
     else:
-        fator("cnd", "Certidão negativa federal (CND)", None,
-              "Vencida" if cnd else "Não consultada",
-              "Emita a certidão no site da Receita e informe o resultado aqui. É o fator de maior peso.")
+        fator("cnd", "Certidão de débitos federais (CND)", None,
+              "Não consultada" if not cert or not cert.get("consulta_id") else
+              "Vencida" if cert["resultado"] in CND_RESULTADOS else "A Receita não trata este CNPJ como contribuinte",
+              "Sem a certidão não dá para saber se a empresa paga os impostos, então não há nota.")
 
+    abertura = _iso(dados.get("data_inicio_atividade"))
     anos = _anos(dados.get("data_inicio_atividade"), hoje)
     if anos is None:
-        fator("tempo", "Tempo de CNPJ", None, "Sem data de abertura", "A data de abertura não veio nos dados públicos.")
+        fator("tempo", "Tempo de CNPJ", 0, "Sem data de abertura", "A data de abertura não veio no cadastro público.")
+        tetos.append((60, "data de abertura desconhecida"))
     else:
-        pts = 0 if anos < 0.5 else 8 if anos < 1 else 15 if anos < 2 else 22 if anos < 5 else 25
-        texto = f"{int(anos * 12)} meses" if anos < 2 else f"{anos:.0f} anos".replace(".", ",")
-        fator("tempo", "Tempo de CNPJ", pts, f"Aberto há {texto}",
-              "Empresa com menos de 2 anos tem pouco histórico de pagamento e pede mais atenção." if anos < 2 else
-              "Tempo de empresa reduz o risco de inadimplência.")
+        pts = 0 if anos < 0.5 else 5 if anos < 1 else 10 if anos < 2 else 17 if anos < 5 else 22 if anos < 10 else 25
+        texto = f"{int(anos * 12)} meses" if anos < 2 else f"{int(anos)} anos"
+        fator("tempo", "Tempo de CNPJ", pts, f"Aberta há {texto}",
+              "Empresa com menos de 2 anos tem pouco histórico e pede mais atenção." if anos < 2 else
+              "Quanto mais tempo em atividade, menor o risco. A pontuação máxima é a partir de 10 anos.")
+        if anos < 1:
+            tetos.append((45, "empresa aberta há menos de 6 meses") if anos < 0.5 else (60, "empresa aberta há menos de 1 ano"))
 
-    mei, simples = dados.get("opcao_pelo_mei"), dados.get("opcao_pelo_simples")
-    if mei:
-        fator("regime", "Regime tributário", 3, "MEI", "MEI gera pouco crédito de CBS e IBS para quem compra.")
-    elif simples:
-        fator("regime", "Regime tributário", 6, "Simples Nacional",
-              "No Simples, o crédito para quem compra é só o que o fornecedor recolhe no DAS, salvo se ele optar por "
-              "recolher a CBS e o IBS por fora. Pergunte ao fornecedor.")
-    elif simples is False:
-        fator("regime", "Regime tributário", 15, "Regime regular (Lucro Presumido ou Real)",
-              "Gera crédito integral da CBS e do IBS destacados na nota.")
+    desde, mudou = _iso(dados.get("data_situacao_cadastral")), _anos(dados.get("data_situacao_cadastral"), hoje)
+    if desde is None:
+        fator("estabilidade", "Cadastro estável", 0, "Sem informação", "O cadastro público não traz a data da situação atual.")
+    elif abertura is not None and (desde - abertura).days <= 30:
+        fator("estabilidade", "Cadastro estável", 15 if anos >= 1 else 5, "Ativa desde a abertura",
+              "Sem mudança de situação no cadastro da Receita desde a abertura.")
     else:
-        fator("regime", "Regime tributário", None, "Não informado", "Os dados públicos não informam o regime.")
+        pts = 3 if mudou < 1 else 8 if mudou < 3 else 12 if mudou < 5 else 15
+        fator("estabilidade", "Cadastro estável", pts, f"Situação atual desde {desde:%d/%m/%Y}",
+              "A situação do CNPJ mudou há pouco tempo: pode ter sido reativado depois de suspenso ou inapto."
+              if mudou < 3 else "Sem mudança recente na situação do CNPJ.")
 
-    fator("historico", "Histórico de pagamento da CBS", None, "Começa em 2027",
-          "Com a apuração assistida, o Contask vai mostrar se os débitos deste fornecedor foram pagos.")
-
-    capital = dados.get("capital_social")
-    if capital is None:
-        fator("capital", "Capital social", None, "Não informado", "Os dados públicos não informam o capital.")
+    capital = float(dados.get("capital_social") or 0)
+    if not capital:
+        fator("capital", "Capital social", 0, "Não informado", "O cadastro público não informa capital social.")
     else:
-        capital = float(capital or 0)
-        pts = 10 if capital >= 100_000 else 6 if capital >= 10_000 else 3 if capital > 0 else 0
-        fator("capital", "Capital social", pts, f"R$ {capital:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."),
-              "Capital baixo não é problema sozinho, mas reduz a garantia de quem compra.")
+        pts = 10 if capital >= 500_000 else 8 if capital >= 100_000 else 5 if capital >= 20_000 else 2
+        fator("capital", "Capital social", pts, _reais(capital),
+              "É declarado pela própria empresa, por isso pesa pouco. A pontuação máxima é a partir de R$ 500 mil.")
 
     if sancoes is None:
-        fatores.append({"chave": "sancoes", "nome": "Sanções (CEIS e CNEP)", "peso": 0, "pontos": None,
-                        "resultado": "Não consultado", "explicacao": "A consulta ao Portal da Transparência não está ligada."})
+        fator("sancoes", "Sanções (CEIS e CNEP)", None, "Não consultado",
+              "A consulta ao Portal da Transparência não está disponível agora. Não altera a nota.")
     else:
-        fatores.append({"chave": "sancoes", "nome": "Sanções (CEIS e CNEP)", "peso": 0, "pontos": None,
-                        "resultado": f"{len(sancoes)} sanção(ões)" if sancoes else "Nenhuma",
-                        "explicacao": "; ".join(f"{s['cadastro']}: {s['tipo']} ({s['orgao']})" for s in sancoes[:3]) or
-                                      "Sem registro de empresa inidônea ou punida."})
+        fator("sancoes", "Sanções (CEIS e CNEP)", None, f"{len(sancoes)} sanção(ões)" if sancoes else "Nenhuma",
+              "; ".join(f"{s['cadastro']}: {s['tipo']} ({s['orgao']})" for s in sancoes[:3]) or
+              "Sem registro de empresa inidônea ou punida.")
 
-    com_dado = [f for f in fatores if f["peso"] and f["pontos"] is not None]
-    peso_total = sum(f["peso"] for f in com_dado)
-    nota = 0 if eliminatorio else round(sum(f["pontos"] for f in com_dado) / peso_total * 100) if peso_total else 0
-    parcial = any(f["peso"] and f["pontos"] is None and f["chave"] != "historico" for f in fatores)
-    f = faixa(nota)
-    return {"nota": nota, "faixa": f, "significado": SIGNIFICADO[f], "parcial": parcial, "eliminatorio": eliminatorio,
-            "fatores": fatores}
+    nota, limite = None, None
+    if eliminatorio:
+        nota = 0
+    elif vig:
+        nota = sum(f["pontos"] or 0 for f in fatores if f["peso"])
+        if tetos and nota > min(tetos)[0]:
+            teto, motivo = min(tetos)
+            limite = f"Os critérios somam {nota}, mas a nota para em {teto}: {motivo}."
+            nota = teto
+    letra = faixa(nota) if nota is not None else None
+    return {"nota": nota, "faixa": letra, "significado": SIGNIFICADO[letra] if letra else "Sem nota: falta a certidão",
+            "parcial": nota is None, "limite_nota": limite, "eliminatorio": eliminatorio, "fatores": fatores,
+            "credito": _credito(dados)}
 
 
 def _historico_local(db: Session, escritorio_id: int, cnpj: str) -> dict:
@@ -193,24 +236,16 @@ def _dados_publicos(bruto: dict) -> dict:
 
 
 def checar(db: Session, escritorio_id: int, cnpj: str, usuario_id: int | None, hoje: date | None = None) -> FornecedorCheckup:
-    hoje = hoje or datetime.now(timezone.utc).date()
+    """Atualiza os dados públicos e a nota. Não consulta a certidão (concluir_certidao): aqui nada tem custo."""
+    hoje = hoje or regras.hoje()
+    dados = _dados_publicos(consultar_cnpj(cnpj)["bruto"])  # BrasilApiErro sobe para a rota
+    dados["sancoes"] = _sancoes(cnpj)
+    dados["no_contask"] = _historico_local(db, escritorio_id, cnpj)
     c = db.scalar(select(FornecedorCheckup).where(FornecedorCheckup.escritorio_id == escritorio_id,
                                                   FornecedorCheckup.cnpj == cnpj))
-    bruto = consultar_cnpj(cnpj)["bruto"]  # BrasilApiErro sobe para a rota
-    dados = _dados_publicos(bruto)
     if c is None:
         c = FornecedorCheckup(escritorio_id=escritorio_id, cnpj=cnpj, criado_por_id=usuario_id, historico=[])
         db.add(c)
-    if consultar_cnd is not None:
-        try:
-            auto = consultar_cnd(cnpj)
-            if auto:
-                c.cnd = {**auto, "data": hoje.isoformat()}
-        except Exception:  # noqa: BLE001 - a consulta contratada falhar não impede o check-up
-            log.warning("Consulta automática de CND falhou para um fornecedor")
-    sancoes = _sancoes(cnpj)
-    dados["sancoes"] = sancoes
-    dados["no_contask"] = _historico_local(db, escritorio_id, cnpj)
     _aplicar(c, dados, hoje)
     db.commit()
     return c
@@ -221,37 +256,63 @@ def _aplicar(c: FornecedorCheckup, dados: dict, hoje: date) -> None:
     c.nome = (dados.get("razao_social") or c.nome or "")[:200] or None
     c.dados, c.fatores = dados, r["fatores"]
     c.nota, c.faixa, c.parcial = r["nota"], r["faixa"], r["parcial"]
-    c.dados = {**dados, "eliminatorio": r["eliminatorio"]}
-    hist = list(c.historico or [])
-    if not hist or hist[-1]["data"] != hoje.isoformat():
-        hist.append({"data": hoje.isoformat(), "nota": r["nota"]})
-    else:
-        hist[-1]["nota"] = r["nota"]
-    c.historico = hist[-24:]
+    if r["nota"] is not None:
+        antes = [h for h in (c.historico or []) if h["data"] != hoje.isoformat()]
+        c.historico = [*antes, {"data": hoje.isoformat(), "nota": r["nota"]}][-24:]
     c.consultado_em = datetime.now(timezone.utc)
 
 
-def informar_cnd(db: Session, c: FornecedorCheckup, resultado: str, data_emissao: date, validade: date | None,
-                 hoje: date | None = None) -> FornecedorCheckup:
-    if resultado not in CND_RESULTADOS:
-        raise ValueError("Resultado de certidão desconhecido.")
-    hoje = hoje or datetime.now(timezone.utc).date()
-    validade = validade or (data_emissao + timedelta(days=VALIDADE_CND_DIAS) if resultado != "nao_emitida" else hoje + timedelta(days=30))
-    c.cnd = {"resultado": resultado, "data": data_emissao.isoformat(), "validade": validade.isoformat(), "fonte": "pessoa"}
-    _aplicar(c, {k: v for k, v in (c.dados or {}).items() if k != "eliminatorio"}, hoje)
+def precisa_certidao(c: FornecedorCheckup, forcar: bool = False) -> bool:
+    """Não gasta certidão à toa: empresa já reprovada, certidão de hoje ou (sem forçar) dos últimos 30 dias."""
+    d, hoje = c.dados or {}, regras.hoje()
+    if d.get("sancoes") or (d.get("descricao_situacao_cadastral") or "ATIVA").upper() != "ATIVA":
+        return False
+    consultada = _iso((c.cnd or {}).get("consultada_em"))
+    if consultada is None:
+        return True
+    return (hoje - consultada).days >= (1 if forcar else REAPROVEITA_DIAS)
+
+
+def concluir_certidao(db: Session, consulta_id: int) -> FornecedorCheckup | None:
+    """Faz a consulta reservada e recalcula a nota (roda depois da resposta, em segundo plano)."""
+    q = cnd.executar(db, consulta_id)
+    if q is None:
+        return None
+    c = db.scalar(select(FornecedorCheckup).where(FornecedorCheckup.escritorio_id == q.escritorio_id,
+                                                  FornecedorCheckup.cnpj == q.cnpj))
+    if c is None or q.situacao != "ok":
+        return c
+    hoje = regras.hoje()
+    c.cnd = {"resultado": q.resultado, "data": (q.emissao or hoje).isoformat(), "consultada_em": hoje.isoformat(),
+             "validade": q.validade.isoformat() if q.validade else None, "protocolo": q.protocolo,
+             "consulta_id": q.id, "tem_pdf": q.tem_pdf}
+    _aplicar(c, c.dados or {}, hoje)
     db.commit()
     return c
 
 
-def json_checkup(c: FornecedorCheckup) -> dict:
-    d = c.dados or {}
-    return {"id": c.id, "cnpj": c.cnpj, "nome": c.nome, "nome_fantasia": d.get("nome_fantasia"), "nota": c.nota,
-            "faixa": c.faixa, "significado": SIGNIFICADO.get(c.faixa or "", ""), "parcial": c.parcial,
-            "eliminatorio": d.get("eliminatorio"), "fatores": c.fatores or [], "cnd": c.cnd, "historico": c.historico or [],
+def situacao_atual(c: FornecedorCheckup) -> tuple[int | None, str | None]:
+    """Nota e faixa de hoje: a certidão pode ter vencido depois do último check-up."""
+    r = avaliar(c.dados or {}, c.cnd, (c.dados or {}).get("sancoes"), regras.hoje())
+    return r["nota"], r["faixa"]
+
+
+def json_checkup(c: FornecedorCheckup, consulta: CndConsulta | None = None) -> dict:
+    d, hoje = c.dados or {}, regras.hoje()
+    consultando = cnd.em_andamento(consulta)
+    parou = consulta is not None and not consultando and consulta.situacao != "ok"
+    cert = None
+    if c.cnd and c.cnd.get("consulta_id"):
+        nome = CND_RESULTADOS[c.cnd["resultado"]][0] if c.cnd["resultado"] in CND_RESULTADOS else "A Receita não trata este CNPJ como contribuinte"
+        cert = {**c.cnd, "nome": nome, "vencida": c.cnd["resultado"] in CND_RESULTADOS and _cnd_vigente(c.cnd, hoje) is None}
+    return {"id": c.id, "cnpj": c.cnpj, "nome": c.nome, "nome_fantasia": d.get("nome_fantasia"),
+            **avaliar(d, c.cnd, d.get("sancoes"), hoje), "cnd": cert, "cnd_consultando": consultando,
+            "cnd_erro": (consulta.erro or "A consulta da certidão foi interrompida. Tente de novo.") if parou else None,
+            "historico": [{**h, "faixa": faixa(h["nota"])} for h in c.historico or []],
             "vigiar": c.vigiar, "consultado_em": c.consultado_em.isoformat() if c.consultado_em else None,
             "situacao": d.get("descricao_situacao_cadastral"), "abertura": d.get("data_inicio_atividade"),
             "atividade": d.get("cnae_fiscal_descricao"), "cidade": " / ".join(x for x in (d.get("municipio"), d.get("uf")) if x),
-            "no_contask": d.get("no_contask"), "url_cnd": URL_EMITIR_CND}
+            "no_contask": d.get("no_contask")}
 
 
 def fornecedores_das_notas(db: Session, escritorio_id: int, limite: int = 200) -> list[dict]:
@@ -271,20 +332,38 @@ def fornecedores_das_notas(db: Session, escritorio_id: int, limite: int = 200) -
             x = soma.setdefault(doc, {"cnpj": doc, "nome": nome, "notas": 0, "valor": 0.0})
             x["notas"] += n
             x["valor"] += float(v or 0)
+    # Compras dos XMLs enviados ao simulador: só quem ainda não apareceu nas notas do sistema
+    do_sistema = set(soma)
+    for doc, nome, n, v in db.execute(select(ReformaItem.contraparte_doc, func.max(ReformaItem.contraparte_nome),
+                                             func.count(func.distinct(ReformaItem.chave)), func.sum(ReformaItem.valor))
+                                      .join(ReformaSimulacao, ReformaSimulacao.id == ReformaItem.simulacao_id)
+                                      .where(ReformaSimulacao.escritorio_id == escritorio_id, ReformaItem.papel == "compra")
+                                      .group_by(ReformaItem.contraparte_doc)):
+        if doc and len(doc) == 14 and doc not in proprios and doc not in do_sistema:
+            soma[doc] = {"cnpj": doc, "nome": nome, "notas": n, "valor": float(v or 0)}
     return sorted(soma.values(), key=lambda x: -x["valor"])[:limite]
 
 
 def revisar_vigiados(db: Session, limite: int = 20) -> list[tuple[FornecedorCheckup, int | None]]:
-    """Refaz o check-up dos fornecedores vigiados há mais de 30 dias. Devolve [(check-up, nota anterior)]."""
+    """Refaz o check-up dos fornecedores vigiados há mais de 30 dias, com certidão nova (gasta 1 do plano).
+    Devolve [(check-up, nota anterior)]. Conta bloqueada (teste vencido, mensalidade em aberto) não gasta nada."""
     corte = datetime.now(timezone.utc) - timedelta(days=REVISAR_DIAS)
-    alvos = list(db.scalars(select(FornecedorCheckup).where(
-        FornecedorCheckup.vigiar.is_(True), FornecedorCheckup.consultado_em < corte).limit(limite)))
+    q = select(FornecedorCheckup).where(FornecedorCheckup.vigiar.is_(True), FornecedorCheckup.consultado_em < corte)
+    fora = regras.ids_bloqueados(db)
+    if fora:
+        q = q.where(FornecedorCheckup.escritorio_id.not_in(fora))
+    alvos = [(c.id, c.escritorio_id, c.cnpj, c.nota) for c in db.scalars(q.limit(limite))]
+    db.commit()
     feitos = []
-    for c in alvos:
-        antes = c.nota
+    for cid, esc_id, doc, antes in alvos:
         try:
-            checar(db, c.escritorio_id, c.cnpj, None)
-            feitos.append((c, antes))
+            c = checar(db, esc_id, doc, None)
+            if cnd.ligada() and precisa_certidao(c, forcar=True):
+                try:
+                    concluir_certidao(db, cnd.reservar(db, esc_id, doc, "vigilancia").id)
+                except cnd.LimiteCnd as e:
+                    cnd.registrar_falta(db, esc_id, doc, f"A certidão deste mês não foi renovada. {e}")
+            feitos.append((db.get(FornecedorCheckup, cid), antes))
         except brasilapi.BrasilApiErro:
             db.rollback()
     return feitos

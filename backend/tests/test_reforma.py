@@ -5,7 +5,7 @@ import zipfile
 import pytest
 
 from app.consulta import tributaria
-from app.reforma import fornecedor, produtos
+from app.reforma import cnd, fornecedor, produtos
 
 EMPRESA = "11222333000181"
 CLIENTE_PJ = "44555666000177"
@@ -125,7 +125,7 @@ def test_simples_mostra_a_escolha_do_das(cliente):
 
 
 DADOS_PUBLICOS = {"razao_social": "FORNECEDOR EXEMPLO LTDA", "descricao_situacao_cadastral": "ATIVA",
-                  "data_inicio_atividade": "2015-01-10", "opcao_pelo_simples": False, "opcao_pelo_mei": False,
+                  "data_inicio_atividade": "2015-01-10", "data_situacao_cadastral": "2015-01-10", "opcao_pelo_simples": False, "opcao_pelo_mei": False,
                   "capital_social": 200000, "cnae_fiscal_descricao": "Comércio atacadista", "municipio": "BRASILIA", "uf": "DF"}
 
 
@@ -136,28 +136,197 @@ def cnpj_publico(monkeypatch):
     return dados
 
 
-def test_checkup_de_fornecedor(cliente, cnpj_publico):
-    r = cliente.post("/api/reforma/fornecedores", json={"cnpj": "33.444.555/0001-66"})
+@pytest.fixture()
+def certidao(monkeypatch):
+    """Troca a FiscalAPI por respostas na memória: {cnpj: Certidao ou ErroCnd}; o padrão é negativa."""
+    from datetime import date, timedelta
+    estado = {"resposta": cnd.Certidao("negativa", date.today(), date.today() + timedelta(days=180), "AAAA.BBBB", b"%PDF-1.4 x"),
+              "chamadas": []}
+
+    def consultar(cnpj):
+        estado["chamadas"].append(cnpj)
+        if isinstance(estado["resposta"], Exception):
+            raise estado["resposta"]
+        return estado["resposta"]
+    monkeypatch.setattr(cnd, "consultar", consultar)
+    return estado
+
+
+def _checkup(cliente, cnpj=FORN_REGULAR):
+    r = cliente.post("/api/reforma/fornecedores", json={"cnpj": cnpj})
     assert r.status_code == 201, r.text
-    c = r.json()
-    assert c["nota"] == 100 and c["faixa"] == "A" and c["parcial"]  # sem CND: nota parcial
-    cnd = next(f for f in c["fatores"] if f["chave"] == "cnd")
-    assert cnd["pontos"] is None and cnd["resultado"] == "Não consultada"
-    # a pessoa emitiu a certidão no site da Receita e ela saiu positiva
-    r = cliente.put(f"/api/reforma/fornecedores/{c['id']}/cnd", json={"resultado": "positiva", "data": "2026-12-10"})
-    c = r.json()
-    assert c["nota"] == round(50 / 85 * 100) and c["faixa"] == "C" and not c["parcial"]
-    # empresa nova e do Simples pesa mais
-    cnpj_publico.update(data_inicio_atividade="2026-09-01", opcao_pelo_simples=True)
-    c = cliente.post(f"/api/reforma/fornecedores/{c['id']}/atualizar").json()
-    assert c["nota"] < 30 and c["faixa"] == "E"
-    # baixada: eliminatório
+    return cliente.get(f"/api/reforma/fornecedores/{r.json()['id']}").json() | {"aviso": r.json()["aviso"]}
+
+
+def test_sem_certidao_nao_ha_nota(cliente, cnpj_publico):
+    c = _checkup(cliente)
+    assert c["nota"] is None and c["faixa"] is None and "ainda não está ligada" in c["aviso"]
+    assert c["significado"].startswith("Sem nota")
+    assert cliente.put(f"/api/reforma/fornecedores/{c['id']}/cnd", json={"resultado": "negativa"}).status_code in (404, 405)
+
+
+def test_checkup_com_certidao_automatica(cliente, cnpj_publico, certidao):
+    c = _checkup(cliente)
+    assert certidao["chamadas"] == [FORN_REGULAR]
+    assert c["cnd"]["resultado"] == "negativa" and not c["cnd_consultando"] and c["nota"] >= 85 and c["faixa"] == "A"
+    assert cliente.get("/api/reforma/fornecedores").json()["certidoes"]["usadas"] == 1
+    r = cliente.get(f"/api/reforma/fornecedores/{c['id']}/cnd.pdf")
+    assert r.status_code == 200 and r.content.startswith(b"%PDF")
+    # repetir o check-up (ou pedir outra no mesmo dia) não gasta de novo
+    _checkup(cliente)
+    r = cliente.post(f"/api/reforma/fornecedores/{c['id']}/atualizar").json()
+    assert "já foi consultada hoje" in r["aviso"] and len(certidao["chamadas"]) == 1
+
+
+def test_certidao_que_falha_nao_gasta_nem_da_nota(cliente, cnpj_publico, certidao):
+    certidao["resposta"] = cnd.ErroCnd("A Receita está demorando.")
+    c = _checkup(cliente)
+    assert c["nota"] is None and c["cnd_erro"] == "A Receita está demorando."
+    assert cliente.get("/api/reforma/fornecedores").json()["certidoes"]["usadas"] == 0
+
+
+def test_empresa_baixada_tem_nota_zero_sem_gastar_certidao(cliente, cnpj_publico, certidao):
     cnpj_publico.update(descricao_situacao_cadastral="BAIXADA")
-    c = cliente.post(f"/api/reforma/fornecedores/{c['id']}/atualizar").json()
-    assert c["nota"] == 0 and "baixada" in c["eliminatorio"]
-    assert len(c["historico"]) == 1  # mesmo dia: uma linha só
-    assert cliente.put(f"/api/reforma/fornecedores/{c['id']}/vigiar", json={"vigiar": True}).json()["vigiar"]
-    assert cliente.post("/api/reforma/fornecedores", json={"cnpj": "123"}).status_code == 422
+    c = _checkup(cliente)
+    assert c["nota"] == 0 and c["faixa"] == "E" and "baixada" in c["eliminatorio"] and certidao["chamadas"] == []
+
+
+def test_limite_de_certidoes_do_plano(cliente, cnpj_publico, certidao, monkeypatch):
+    from app.core import planos
+    monkeypatch.setattr(planos, "CNDS_SEM_PLANO", 1)
+    _checkup(cliente)
+    c = _checkup(cliente, FORN_SIMPLES)
+    assert "acabaram" in c["aviso"] and c["nota"] is None and len(certidao["chamadas"]) == 1
+    # apagar o check-up não devolve a vaga
+    feito = next(x for x in cliente.get("/api/reforma/fornecedores").json()["checkups"] if x["cnpj"] == FORN_REGULAR)
+    cliente.delete(f"/api/reforma/fornecedores/{feito['id']}")
+    assert cliente.get("/api/reforma/fornecedores").json()["certidoes"]["restantes"] == 0
+
+
+def _avaliar(resultado="negativa", **dados):
+    from datetime import date
+    hoje = date(2026, 12, 18)
+    cert = {"resultado": resultado, "data": "2026-12-18", "validade": "2027-06-16", "consulta_id": 1} if resultado else None
+    base = {"descricao_situacao_cadastral": "ATIVA", "data_inicio_atividade": "2005-03-01",
+            "data_situacao_cadastral": "2005-03-01", "capital_social": 1_000_000}
+    return fornecedor.avaliar(base | dados, cert, [], hoje)
+
+
+def test_regras_da_nota():
+    assert sum(fornecedor.PESOS.values()) == 100
+    assert _avaliar()["nota"] == 100
+    assert _avaliar(None)["nota"] is None
+    # com débito, nem uma empresa antiga e grande passa de 25
+    r = _avaliar("positiva")
+    assert r["nota"] == 25 and r["faixa"] == "E" and "débitos federais" in r["limite_nota"]
+    assert _avaliar("positiva_efeito_negativa")["nota"] == 75
+    # empresa nova não tem nota alta, mesmo sem débito
+    assert _avaliar(data_inicio_atividade="2026-09-01", data_situacao_cadastral="2026-09-01")["nota"] <= 45
+    assert _avaliar(data_inicio_atividade="2026-03-01", data_situacao_cadastral="2026-03-01")["nota"] <= 60
+    # reativada há pouco perde pontos; o que não veio vale zero, não some da conta
+    assert _avaliar(data_situacao_cadastral="2026-08-01")["nota"] == 88
+    assert _avaliar(data_inicio_atividade=None, data_situacao_cadastral=None, capital_social=None)["nota"] == 50
+    # o regime não muda a nota, só o crédito
+    r = _avaliar(opcao_pelo_simples=True)
+    assert r["nota"] == 100 and r["credito"]["nivel"] == "parcial"
+    assert fornecedor.avaliar({"descricao_situacao_cadastral": "ATIVA"}, None, [{"cadastro": "CEIS", "tipo": "x", "orgao": "y"}],
+                              __import__("datetime").date(2026, 12, 18))["nota"] == 0
+
+
+def test_certidao_vencida_tira_a_nota():
+    from datetime import date
+    cert = {"resultado": "negativa", "data": "2026-01-10", "validade": "2026-07-09", "consulta_id": 1}
+    r = fornecedor.avaliar({"descricao_situacao_cadastral": "ATIVA"}, cert, None, date(2026, 12, 18))
+    assert r["nota"] is None and r["fatores"][0]["resultado"] == "Vencida"
+
+
+def test_vigilancia_renova_a_certidao_e_ve_a_queda(cliente, cnpj_publico, certidao):
+    from datetime import timedelta
+    from app.core.db import nova_sessao
+    from app.models import FornecedorCheckup, agora
+    c = _checkup(cliente)
+    cliente.put(f"/api/reforma/fornecedores/{c['id']}/vigiar", json={"vigiar": True})
+    certidao["resposta"] = cnd.Certidao("positiva")
+    with nova_sessao() as db:
+        f = db.get(FornecedorCheckup, c["id"])
+        f.consultado_em = agora() - timedelta(days=31)
+        f.cnd = {**f.cnd, "consultada_em": "2026-01-01"}
+        db.commit()
+        feitos = fornecedor.revisar_vigiados(db)
+        assert [(x.nota, antes) for x, antes in feitos] == [(25, c["nota"])]
+
+
+def test_fiscalapi_espera_a_emissao_e_le_a_certidao(app_teste, monkeypatch):
+    import base64
+    import httpx
+    from app.core import config as cfg
+    monkeypatch.setenv("CONTASK_FISCALAPI_CHAVE", "fapi_teste")
+    cfg.config.cache_clear()
+    monkeypatch.setattr(cnd.time, "sleep", lambda s: None)
+    pedidos = []
+
+    def responder(req):
+        pedidos.append(req)
+        if len(pedidos) == 1:
+            return httpx.Response(200, headers={"Retry-After": "15"}, json={"source_status": {"error_code": "EM_PROCESSAMENTO"}, "result": None})
+        return httpx.Response(200, json={"source_status": {"status": "success"}, "result": {
+            "tipo": "cnd_federal", "status": "positiva_com_efeitos_de_negativa", "validade_iso": "2027-06-16", "emissao_iso": "2026-12-18",
+            "protocolo": "A1B2.C3D4.E5F6.A7B8", "pdf_base64": base64.b64encode(b"%PDF-1.4 certidao").decode()}})
+    # filial: a consulta vai pelo CNPJ da matriz
+    r = cnd._consultar("11222333000262", httpx.Client(transport=httpx.MockTransport(responder)))
+    assert r.resultado == "positiva_efeito_negativa" and r.validade.isoformat() == "2027-06-16" and r.pdf.startswith(b"%PDF")
+    assert len(pedidos) == 2 and pedidos[0].url.params["cnpj"] == EMPRESA and pedidos[0].headers["x-api-key"] == "fapi_teste"
+    for codigo, nossa in ((402, True), (500, False)):
+        with pytest.raises(cnd.ErroCnd) as e:
+            cnd._consultar(FORN_REGULAR, httpx.Client(transport=httpx.MockTransport(lambda q, c=codigo: httpx.Response(c))))
+        assert e.value.nossa is nossa and "fapi" not in str(e.value)
+    cfg.config.cache_clear()
+
+
+def test_conta_so_da_reforma(app_teste, certidao, cnpj_publico, monkeypatch):
+    """Formulário do site: conta de 7 dias, 5 certidões, só as rotas da reforma e só os planos dela."""
+    from fastapi.testclient import TestClient
+    from app.api import leads
+    from app.core import autenticacao as auth
+    monkeypatch.setattr(leads, "enviar_acesso", lambda *a: "enviado")
+    monkeypatch.setattr(auth, "senha_aleatoria", lambda: "Senha-Provisoria-9")
+    with TestClient(app_teste, base_url="http://127.0.0.1:8765") as c:
+        pedido = {"nome": "Mercado Exemplo", "segmento": "nenhum", "email": "r@exemplo.test", "telefone": "61999990000", "produto": "reforma"}
+        assert c.post("/api/publico/teste", json=pedido).status_code == 201
+        c.post("/api/auth/entrar", json={"email": "r@exemplo.test", "senha": "Senha-Provisoria-9"})
+        c.post("/api/auth/senha", json={"senha_atual": "Senha-Provisoria-9", "senha_nova": "Outra-Senha-2026"})
+        esc = c.get("/api/auth/eu").json()["escritorio"]
+        assert esc["produto"] == "reforma"
+        assert c.get("/api/uso").json()["periodo_teste"]["dias_restantes"] == 7
+        for rota in ("/api/empresas", "/api/emissor/notas", "/api/buscas", "/api/consulta/tributaria"):
+            assert c.get(rota).status_code == 403, rota
+        assert c.get("/api/reforma/fornecedores").json()["certidoes"] == {"limite": 5, "usadas": 0, "restantes": 5, "teste": True, "ativa": True}
+        e = c.get("/api/assinatura").json()
+        assert [(p["codigo"], p["preco"], p["cnds"]) for p in e["planos"]] == [
+            ("reforma_50", 49.9, 50), ("reforma_100", 79.9, 100), ("reforma_200", 129.9, 200)]
+
+
+def test_antes_da_certidao_ligada_o_pedido_vira_lista_de_espera(app_teste):
+    from fastapi.testclient import TestClient
+    from app.core.db import nova_sessao
+    from app.models import Lead, Usuario
+    with TestClient(app_teste, base_url="http://127.0.0.1:8765") as c:
+        assert c.get("/api/publico/reforma").json() == {"aberto": False}
+        for _ in range(2):
+            r = c.post("/api/publico/teste", json={"nome": "Mercado Exemplo", "segmento": "nenhum", "email": "r@exemplo.test",
+                                                   "telefone": "61999990000", "produto": "reforma"})
+            assert r.status_code == 201 and r.json()["envio"] == "espera"
+    with nova_sessao() as db:
+        leads = db.query(Lead).filter_by(email="r@exemplo.test").all()
+        assert [(x.campanha, x.resultado) for x in leads] == [("reforma", "lista_espera")]
+        assert db.query(Usuario).filter_by(email="r@exemplo.test").count() == 0
+
+
+def test_fornecedores_dos_xmls_do_simulador(cliente):
+    sid = cliente.post("/api/reforma/simulacoes", json={"cnpj": EMPRESA, "nome": "X", "regime": "real"}).json()["id"]
+    cliente.post(f"/api/reforma/simulacoes/{sid}/arquivos", files=[("arquivos", ("n.zip", _zip(), "application/zip"))])
+    docs = {f["cnpj"] for f in cliente.get("/api/reforma/fornecedores/das-notas").json()["fornecedores"]}
+    assert {FORN_SIMPLES, FORN_REGULAR} <= docs and EMPRESA not in docs
 
 
 def test_isolamento_entre_escritorios(app_teste, cliente, cnpj_publico):

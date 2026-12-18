@@ -14,7 +14,7 @@ import { formatarData, formatarDoc } from "@/lib/formato";
 import { moeda } from "@/lib/notas";
 import { cn } from "@/lib/utils";
 
-interface PlanoVenda { codigo: string; nome: string; tipo: string; max_cnpjs: number; ia: boolean; preco: number }
+interface PlanoVenda { codigo: string; nome: string; tipo: string; max_cnpjs: number; ia: boolean; preco: number; cnds: number; produto: string }
 interface AssinaturaAtual {
   plano: string; plano_nome: string; valor: number; forma: string; forma_nome: string;
   situacao: "aguardando" | "ativa" | "atrasada" | "cancelada"; situacao_nome: string; cpf_cnpj: string;
@@ -23,7 +23,9 @@ interface AssinaturaAtual {
 interface Estado {
   disponivel: boolean;
   ambiente_testes: boolean;
-  conta: { tipo: "contador" | "empresa"; situacao: "teste" | "ativo" | "suspenso"; teste_ate: string | null; plano: string | null; pago_ate: string | null; cnpjs: number };
+  /** a emissão automática de certidão (CND) está ligada */
+  certidoes_ativas: boolean;
+  conta: { tipo: "contador" | "empresa"; produto?: "completo" | "reforma"; situacao: "teste" | "ativo" | "suspenso"; teste_ate: string | null; plano: string | null; pago_ate: string | null; cnpjs: number };
   bloqueio: string | null;
   assinatura: AssinaturaAtual | null;
   planos: PlanoVenda[];
@@ -112,6 +114,7 @@ export function PainelAssinatura() {
   if (q.isLoading) return <Esqueleto className="h-96 w-full" />;
   if (q.isError || !e) return <EstadoErro mensagem={(q.error as Error)?.message ?? "Não foi possível carregar."} tentarDeNovo={() => q.refetch()} />;
 
+  const soReforma = e.conta.produto === "reforma";
   const ativa = !!a && a.situacao !== "cancelada";
   const escolhido = e.planos.find((p) => p.codigo === plano);
   const mudou = !ativa || a.plano !== plano || a.forma !== forma;
@@ -133,7 +136,7 @@ export function PainelAssinatura() {
           <SituacaoConta e={e} />
         </div>
         <p className="mt-2 text-sm text-texto-2">
-          {e.conta.cnpjs} CNPJ{e.conta.cnpjs === 1 ? "" : "s"} ativo{e.conta.cnpjs === 1 ? "" : "s"}
+          {soReforma ? "Ferramentas da Reforma tributária" : `${e.conta.cnpjs} CNPJ${e.conta.cnpjs === 1 ? "" : "s"} ativo${e.conta.cnpjs === 1 ? "" : "s"}`}
           {a && <> · Assinatura: plano {a.plano_nome}, {formaNaFrase(a.forma, a.forma_nome)}, {moeda(a.valor)} por mês ({a.situacao_nome.toLowerCase()})</>}
         </p>
         {temCobranca && a && (
@@ -178,8 +181,17 @@ export function PainelAssinatura() {
                       onChange={() => setPlano(p.codigo)} className="sr-only" />
                     <span className="text-sm font-bold">{p.nome}</span>
                     <span className="mt-1 font-num text-xl font-bold">{moeda(p.preco)}<span className="text-xs font-medium text-texto-2"> /mês</span></span>
+                    {soReforma ? (
+                      <>
+                        <span className="mt-2 text-sm font-medium">{p.cnds} certidões por mês</span>
+                        <span className="text-xs text-texto-2">{moeda(p.preco / p.cnds)} por fornecedor conferido</span>
+                        <span className="text-xs text-texto-2">Simulador 2027 e consulta de produtos à vontade</span>
+                      </>
+                    ) : <>
                     <span className="mt-2 text-xs text-texto-2">Até {p.max_cnpjs} CNPJ{p.max_cnpjs === 1 ? "" : "s"}</span>
+                    {e.certidoes_ativas && <span className="text-xs text-texto-2">{p.cnds} certidões de fornecedor por mês</span>}
                     <span className="text-xs text-texto-2">{p.ia ? <><Sparkles className="inline size-3" aria-hidden /> Com IA e MCP</> : "Sem IA e MCP"}</span>
+                    </>}
                     {!cabe && <span className="mt-1 text-xs text-cancelada">A conta tem {e.conta.cnpjs} CNPJs</span>}
                   </label>
                 );
@@ -237,6 +249,7 @@ export function PainelAssinatura() {
 }
 
 function sugerirPlano(e: Estado) {
+  if (e.conta.produto === "reforma") return e.planos[0]?.codigo ?? "";
   return e.planos.find((p) => p.max_cnpjs >= Math.max(e.conta.cnpjs, 1))?.codigo ?? e.planos[e.planos.length - 1]?.codigo ?? "";
 }
 

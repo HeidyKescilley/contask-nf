@@ -1,7 +1,8 @@
-"""Planos à venda (site: /#preco e /emissor/#preco) e o que cada um libera.
+"""Planos à venda (site: /#preco, /emissor/#preco e a página da reforma) e o que cada um libera.
 
 O plano limita quantos CNPJs a conta cadastra e libera (ou não) o assistente de IA e a conexão MCP.
-Não há limite de XMLs. Escritório sem plano escolhido (contas antigas) segue como antes: sem limite de
+Não há limite de XMLs. `cnds`: certidões de fornecedor (CND) por mês; cada uma tem custo (app/reforma/cnd.py).
+Os planos do produto "reforma" são das contas que só usam as ferramentas da reforma tributária (sem empresas). Escritório sem plano escolhido (contas antigas) segue como antes: sem limite de
 CNPJs e o assistente conforme a liberação da administração. No teste grátis vale o que o teste permite.
 """
 from __future__ import annotations
@@ -24,22 +25,47 @@ class Plano:
     max_cnpjs: int
     ia: bool
     preco: Decimal
+    cnds: int = 0
+    produto: str = "completo"  # completo | reforma (Escritorio.produto)
 
 
 PLANOS: dict[str, Plano] = {p.codigo: p for p in [
-    Plano("empresa_individual", "Empresa Individual", "empresa", 1, False, Decimal("29.90")),
-    Plano("empresa_plus", "Empresa Plus", "empresa", 3, False, Decimal("49.90")),
-    Plano("empresa_pro", "Empresa Pro", "empresa", 5, True, Decimal("64.90")),
-    Plano("contador_basic", "Contador Basic", "contador", 20, False, Decimal("59.90")),
-    Plano("contador_plus", "Contador Plus", "contador", 50, True, Decimal("79.90")),
-    Plano("contador_pro", "Contador Pro", "contador", 150, True, Decimal("99.90")),
+    Plano("empresa_individual", "Empresa Individual", "empresa", 1, False, Decimal("29.90"), 5),
+    Plano("empresa_plus", "Empresa Plus", "empresa", 3, False, Decimal("49.90"), 10),
+    Plano("empresa_pro", "Empresa Pro", "empresa", 5, True, Decimal("64.90"), 15),
+    Plano("contador_basic", "Contador Basic", "contador", 20, False, Decimal("59.90"), 15),
+    Plano("contador_plus", "Contador Plus", "contador", 50, True, Decimal("79.90"), 30),
+    Plano("contador_pro", "Contador Pro", "contador", 150, True, Decimal("99.90"), 50),
+    Plano("reforma_50", "Reforma 50", "contador", 0, True, Decimal("49.90"), 50, "reforma"),
+    Plano("reforma_100", "Reforma 100", "contador", 0, True, Decimal("79.90"), 100, "reforma"),
+    Plano("reforma_200", "Reforma 200", "contador", 0, True, Decimal("129.90"), 200, "reforma"),
 ]}
+
+CNDS_TESTE = 5  # no teste grátis inteiro
+CNDS_SEM_PLANO = 10  # contas antigas, sem plano escolhido
 
 MSG_IA = "O assistente de IA e a conexão MCP fazem parte dos planos Empresa Pro, Contador Plus e Contador Pro."
 
 
 def do_escritorio(esc: Escritorio | None) -> Plano | None:
     return PLANOS.get(esc.plano) if esc is not None and esc.plano else None
+
+
+def serve(p: Plano, esc: Escritorio) -> bool:
+    """O plano pode ser contratado por esta conta. Na conta só da reforma não há contador nem empresa."""
+    return p.produto == esc.produto and (esc.produto == "reforma" or p.tipo == esc.tipo)
+
+
+def limite_cnds(esc: Escritorio | None) -> int:
+    """Certidões (CND) por mês; no teste grátis, para o teste inteiro."""
+    if esc is None:
+        return 0
+    if esc.situacao == "teste":
+        return CNDS_TESTE
+    p = do_escritorio(esc)
+    if p is not None:
+        return p.cnds
+    return 0 if esc.produto == "reforma" else CNDS_SEM_PLANO
 
 
 def cnpjs_em_uso(db: Session, escritorio_id: int) -> int:
@@ -83,10 +109,10 @@ def resumo(db: Session, escritorio_id: int) -> dict | None:
     p = do_escritorio(esc)
     if p is None:
         return None
-    return {"codigo": p.codigo, "nome": p.nome, "max_cnpjs": p.max_cnpjs, "ia": p.ia,
+    return {"codigo": p.codigo, "nome": p.nome, "max_cnpjs": p.max_cnpjs, "ia": p.ia, "cnds": p.cnds,
             "cnpjs": cnpjs_em_uso(db, escritorio_id), "vale_agora": esc.situacao != "teste"}
 
 
 def catalogo() -> list[dict]:
     return [{"codigo": p.codigo, "nome": p.nome, "tipo": p.tipo, "max_cnpjs": p.max_cnpjs, "ia": p.ia,
-             "preco": float(p.preco)} for p in PLANOS.values()]
+             "preco": float(p.preco), "cnds": p.cnds, "produto": p.produto} for p in PLANOS.values()]

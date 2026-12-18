@@ -22,6 +22,7 @@ BRASILIA = timezone(timedelta(hours=-3))
 SITUACOES = {"teste", "ativo", "suspenso"}
 TIPOS = {"contador", "empresa"}
 TIPO_ROTULO = {"contador": "Contador", "empresa": "Empresa"}
+PRODUTO_ROTULO = {"completo": "Contask NF completo", "reforma": "só Reforma tributária"}
 # Conta de empresa: um CNPJ só (o da própria empresa, cadastrado como empresa principal da conta)
 MSG_CONTA_EMPRESA = ("Sua conta é da sua empresa e tem um CNPJ só. Para cuidar de mais CNPJs, "
                      "fale com o suporte do Contask NF sobre os planos Empresa Plus e Empresa Pro.")
@@ -65,6 +66,13 @@ def pagamento_pendente(esc: Escritorio | None) -> str | None:
     from app.pagamento import asaas
     m = motivo_bloqueio(esc)
     return m if m and esc.situacao != "suspenso" and asaas.configurado() else None
+
+
+def url_do_sistema(esc: Escritorio | None) -> str:
+    """Endereço para os e-mails: a conta só da reforma tem o dela, quando já está no ar."""
+    c = config()
+    url = c.reforma_url if esc is not None and esc.produto == "reforma" and c.reforma_url else c.app_url
+    return url.rstrip("/")
 
 
 def bloqueado(db: Session, escritorio_id: int) -> bool:

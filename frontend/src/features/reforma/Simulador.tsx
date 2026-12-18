@@ -14,6 +14,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { formatarData, formatarDoc, mascararCnpj, limparCnpj } from "@/lib/formato";
 import { moeda } from "@/lib/notas";
+import { useSoReforma } from "@/lib/sessao";
 import { cn } from "@/lib/utils";
 import { AVISO_SIMULACAO, MESES, NavReforma, SeloTeste, pct } from "./comum";
 
@@ -106,6 +107,7 @@ export function Simulador() {
 }
 
 function NovaSimulacao({ lista }: { lista: Lista }) {
+  const soReforma = useSoReforma();
   const [aberto, setAberto] = useState(false);
   const [empresa, setEmpresa] = useState<string>("");
   const [cnpj, setCnpj] = useState("");
@@ -128,7 +130,7 @@ function NovaSimulacao({ lista }: { lista: Lista }) {
     <Dialog open={aberto} onOpenChange={setAberto}>
       <Button variante="primario" onClick={() => setAberto(true)}><Plus /> Nova simulação</Button>
       <DialogContent titulo="Nova simulação"
-        descricao="Usamos as notas de 2026. Se a empresa está no Contask, as notas que já temos entram sozinhas; depois você pode enviar mais XMLs.">
+        descricao={soReforma ? "Depois você envia os XMLs de 2026 (vendas, compras e serviços), em ZIP ou RAR." : "Usamos as notas de 2026. Se a empresa está no Contask, as notas que já temos entram sozinhas; depois você pode enviar mais XMLs."}>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (pronto) criar.mutate(); }}>
           <Campo rotulo="Empresa">
             {(p) => (
@@ -179,6 +181,7 @@ function NovaSimulacao({ lista }: { lista: Lista }) {
 type Etapa = "notas" | "revisao" | "resultado";
 
 export function SimulacaoDetalhe() {
+  const soReforma = useSoReforma();
   const { id } = useParams();
   const qc = useQueryClient();
   const navegar = useNavigate();
@@ -196,7 +199,7 @@ export function SimulacaoDetalhe() {
     onSuccess: (n) => { qc.setQueryData(["reforma", "simulacao", id], n); qc.invalidateQueries({ queryKey: ["reforma", "simulacoes"] }); setEtapa("resultado"); },
   });
   const apagar = async () => {
-    if (!s || !(await confirmar({ titulo: "Apagar a simulação?", mensagem: `${s.nome}: as notas enviadas e o resultado somem. As notas do sistema continuam no Contask.`, acao: "Apagar", perigo: true }))) return;
+    if (!s || !(await confirmar({ titulo: "Apagar a simulação?", mensagem: `${s.nome}: as notas enviadas e o resultado somem.${soReforma ? "" : " As notas do sistema continuam no Contask."}`, acao: "Apagar", perigo: true }))) return;
     await api(`/api/reforma/simulacoes/${id}`, { method: "DELETE" });
     qc.invalidateQueries({ queryKey: ["reforma", "simulacoes"] });
     navegar("/reforma/simulador");
@@ -236,6 +239,7 @@ export function SimulacaoDetalhe() {
 }
 
 function EtapaNotas({ sim, aoMudar, seguir }: { sim: Sim; aoMudar: () => void; seguir: () => void }) {
+  const soReforma = useSoReforma();
   const [arquivos, setArquivos] = useState<File[]>([]);
   const [arrastando, setArrastando] = useState(false);
   const entrada = useRef<HTMLInputElement>(null);
@@ -266,7 +270,7 @@ function EtapaNotas({ sim, aoMudar, seguir }: { sim: Sim; aoMudar: () => void; s
   return (
     <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-2xl border border-borda bg-superficie p-4 sm:p-5">
+        {!soReforma && <section className="rounded-2xl border border-borda bg-superficie p-4 sm:p-5">
           <h2 className="font-bold">Notas que já estão no Contask</h2>
           <p className="mt-1 text-sm text-texto-2">
             NFS-e prestadas e tomadas e NF-e de entrada de {sim.ano} das empresas com este CNPJ. {sim.itens_sistema.toLocaleString("pt-BR")} itens incluídos.
@@ -284,8 +288,8 @@ function EtapaNotas({ sim, aoMudar, seguir }: { sim: Sim; aoMudar: () => void; s
             </p>
           )}
           {sistema.isError && <div className="mt-3"><EstadoErro mensagem={(sistema.error as Error).message} /></div>}
-        </section>
-        <section className="rounded-2xl border border-borda bg-superficie p-4 sm:p-5">
+        </section>}
+        <section className={cn("rounded-2xl border border-borda bg-superficie p-4 sm:p-5", soReforma && "lg:col-span-2")}>
           <h2 className="font-bold">Enviar XMLs</h2>
           <p className="mt-1 text-sm text-texto-2">
             NF-e de venda e de compra, NFC-e e NFS-e de {sim.ano}, em XML, ZIP ou RAR (até 20 MB por vez; mais que isso, envie em partes). Notas repetidas e de outros anos ficam de fora.

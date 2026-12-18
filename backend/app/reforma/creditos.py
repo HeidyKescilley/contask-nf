@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import config
 from app.models import Empresa, FornecedorCheckup, NfeEntrada, Nota
+from app.reforma.fornecedor import situacao_atual
 
 ESTADO_API = ("As APIs da apuração assistida da CBS estão em produção restrita na Receita. Quando forem liberadas, "
               "o monitor mostra aqui o crédito já liberado e o parado por fornecedor.")
@@ -86,9 +87,10 @@ def resumo(db: Session, escritorio_id: int, empresa_id: int | None, inicio: date
     fornecedores = []
     for doc, x in por.items():
         c = checkups.get(doc)
+        nota, letra = situacao_atual(c) if c else (None, None)
         fornecedores.append({"cnpj": doc, "nome": x["nome"], "notas": x["notas"], "valor": round(x["valor"], 2),
                              "cbs": round(x["cbs"], 2), "ibs": round(x["ibs"], 2), "sem_destaque": x["sem_destaque"],
-                             "faixa": c.faixa if c else None, "nota": c.nota if c else None,
+                             "faixa": letra, "nota": nota,
                              "checkup_id": c.id if c else None})
     fornecedores.sort(key=lambda f: (-(f["cbs"] + f["ibs"]), -f["valor"]))
     credito = sum(f["cbs"] + f["ibs"] for f in fornecedores)

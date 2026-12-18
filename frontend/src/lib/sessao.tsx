@@ -21,7 +21,7 @@ export type TipoConta = "contador" | "empresa";
 export interface Sessao {
   usuario: Usuario | null;
   /** tipo: contador (escritório com várias empresas) | empresa (a própria empresa, um CNPJ só) */
-  escritorio: { id: number; nome: string; tipo: TipoConta; plano?: PlanoConta | null } | null;
+  escritorio: { id: number; nome: string; tipo: TipoConta; produto?: "completo" | "reforma"; plano?: PlanoConta | null } | null;
   tem_contabilidade: boolean;
   empresas: number;
   /** versão vigente dos Termos de Uso ainda não aceita por este usuário: o sistema fica travado até aceitar */
@@ -79,6 +79,11 @@ export function useVariosCnpjs() {
 
 export function useContaEmpresa() {
   return useSessao().data?.escritorio?.tipo === "empresa";
+}
+
+/** Conta que contratou só as ferramentas da reforma tributária: menu próprio, sem as outras telas. */
+export function useSoReforma() {
+  return useSessao().data?.escritorio?.produto === "reforma";
 }
 
 /** Disparado pelo cliente da API quando o servidor responde 401/403 de sessão. */

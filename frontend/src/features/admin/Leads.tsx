@@ -32,7 +32,7 @@ interface Lead {
   email: string;
   telefone: string;
   origem: string | null;
-  resultado: "conta_criada" | "email_existente" | "oferta" | "plano_personalizado";
+  resultado: "conta_criada" | "email_existente" | "oferta" | "plano_personalizado" | "lista_espera";
   etapa: Etapa;
   observacoes: string | null;
   email_status: "pendente" | "enviado" | "erro" | "sem_envio";
@@ -64,6 +64,7 @@ function diasAte(iso: string) {
 function SituacaoConta({ l }: { l: Lead }) {
   if (l.resultado === "plano_personalizado") return <Selo tom="alerta" icone={MessageCircle}>Plano personalizado: chamar</Selo>;
   if (l.resultado === "oferta") return <Selo tom="destaque" icone={Clock}>Aguardando pagamento</Selo>;
+  if (l.resultado === "lista_espera") return <Selo tom="alerta" icone={Clock}>Lista de espera: avisar quando abrir</Selo>;
   if (l.resultado === "email_existente") return <Selo tom="neutro" icone={UserRoundCheck}>Conta já existia</Selo>;
   const e = l.escritorio;
   if (!e) return <Selo tom="neutro" icone={UserRoundX}>Conta removida</Selo>;
@@ -129,7 +130,7 @@ export function Leads() {
             <Indicador rotulo="Leads" valor={leads.length} />
             <Indicador rotulo="Últimos 7 dias" valor={conta((l) => new Date(l.criado_em).getTime() >= semana)} />
             <Indicador rotulo="Em teste agora" valor={emTeste} />
-            <Indicador rotulo="Black Friday" valor={conta((l) => l.campanha === "black_friday")} />
+            <Indicador rotulo="Reforma tributária" valor={conta((l) => l.campanha === "reforma")} />
           </div>
           <div className="mb-3 flex flex-col gap-2 sm:flex-row">
             <div className="relative sm:w-80">
@@ -143,6 +144,7 @@ export function Leads() {
             <Select value={campanha} onChange={(e) => setCampanha(e.target.value)} aria-label="Origem do pedido" className="sm:w-44">
               <option value="">Todos os pedidos</option>
               <option value="teste">Teste grátis</option>
+              <option value="reforma">Reforma tributária</option>
               <option value="black_friday">Black Friday</option>
             </Select>
           </div>
@@ -180,6 +182,7 @@ function CartaoLead({ l, aoNotas, aoReenviar, podeEnviar }: { l: Lead; aoNotas: 
   const saudacao = l.contato ? `Olá, ${l.contato.split(" ")[0]}!` : "Olá!";
   const zap = `https://wa.me/55${l.telefone}?text=${encodeURIComponent(l.campanha === "black_friday"
     ? `${saudacao} Aqui é do Contask NF. Recebemos seu pedido da oferta de Black Friday para ${l.nome}.`
+    : l.campanha === "reforma" ? `Olá! Aqui é do Contask NF. Vi que você pediu o teste das ferramentas da Reforma tributária para ${l.nome}.`
     : `Olá! Aqui é do Contask NF. Vi que você pediu o teste grátis para ${l.nome}.`)}`;
   return (
     <li className="rounded-2xl border border-borda bg-superficie shadow-1 p-4">

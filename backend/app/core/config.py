@@ -71,6 +71,12 @@ class Config(BaseSettings):
     # Reforma tributária, Check-up de fornecedor: chave gratuita da API do Portal da Transparência (CEIS e CNEP).
     # Vazio: o fator "sanções" aparece como não consultado.
     transparencia_chave: SecretStr | None = None
+    # Certidão (CND) automática pela FiscalAPI (app/reforma/cnd.py). Sem a chave, o check-up fica sem nota e o
+    # teste grátis do produto só da reforma não abre.
+    fiscalapi_chave: SecretStr | None = None
+    # Produto só da reforma: endereço próprio (reforma.contasknf.com.br); vazio = o mesmo do sistema
+    reforma_url: str = ""
+    reforma_teste_dias: int = 7
 
     # Motor de busca
     adn_url: str = "https://adn.nfse.gov.br"

@@ -1,30 +1,35 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertTriangle, BadgeCheck, Bell, BellOff, ExternalLink, FileCheck2, Loader2, RefreshCw, Search, ShieldCheck, Trash2,
+  AlertTriangle, BadgeCheck, Bell, BellOff, Download, FileCheck2, FileX2, Loader2, RefreshCw, Search, ShieldCheck, Trash2,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { toast } from "sonner";
 import { confirmar } from "@/components/confirmar";
 import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
 import { Selo } from "@/components/selos";
 import { Segmentado } from "@/components/ui/abas";
 import { Button } from "@/components/ui/button";
-import { Aviso, Campo, Input, Select } from "@/components/ui/campos";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Aviso, Input } from "@/components/ui/campos";
 import { api } from "@/lib/api";
 import { cnpjValido, formatarData, formatarDoc, limparCnpj, mascararCnpj } from "@/lib/formato";
 import { moeda } from "@/lib/notas";
+import { useSoReforma } from "@/lib/sessao";
 import { cn } from "@/lib/utils";
 import { NavReforma, SeloTeste, TOM_FAIXA } from "./comum";
 
 interface Fator { chave: string; nome: string; peso: number; pontos: number | null; resultado: string; explicacao: string }
 interface Checkup {
   id: number; cnpj: string; nome: string | null; nome_fantasia: string | null; nota: number | null; faixa: string | null;
-  significado: string; parcial: boolean; eliminatorio: string | null; fatores: Fator[];
-  cnd: { resultado: string; data: string; validade: string; origem: string } | null;
+  significado: string; parcial: boolean; eliminatorio: string | null; limite_nota: string | null; fatores: Fator[];
+  credito: { nivel: "integral" | "parcial" | "baixo"; regime: string; texto: string };
+  cnd: { resultado: string; nome: string; data: string; validade: string | null; protocolo: string | null; tem_pdf: boolean; vencida: boolean } | null;
+  cnd_consultando: boolean; cnd_erro: string | null; aviso?: string | null;
   historico: { data: string; nota: number; faixa: string }[]; vigiar: boolean; consultado_em: string | null;
-  situacao: string | null; abertura: string | null; atividade: string | null; cidade: string; url_cnd: string;
+  situacao: string | null; abertura: string | null; atividade: string | null; cidade: string;
 }
-interface Lista { checkups: Checkup[]; resultados_cnd: Record<string, string>; url_cnd: string; cnd_automatica: boolean }
+interface Certidoes { limite: number; usadas: number; restantes: number; teste: boolean; ativa: boolean }
+interface Lista { checkups: Checkup[]; certidoes: Certidoes }
 interface DasNotas { fornecedores: { cnpj: string; nome: string | null; notas: number; valor: number; checkup: { id: number; nota: number | null; faixa: string | null } | null }[] }
 
 export function Fornecedores() {
@@ -32,22 +37,34 @@ export function Fornecedores() {
   const [aba, setAba] = useState<"checkups" | "notas">("checkups");
   const [cnpj, setCnpj] = useState("");
   const [aberto, setAberto] = useState<number | null>(null);
-  const r = useQuery({ queryKey: ["reforma", "fornecedores"], queryFn: () => api<Lista>("/api/reforma/fornecedores") });
+  const r = useQuery({
+    queryKey: ["reforma", "fornecedores"], queryFn: () => api<Lista>("/api/reforma/fornecedores"),
+    // A certidão sai em segundo plano: confere a cada 4 s enquanto houver alguma a caminho
+    refetchInterval: (q) => q.state.data?.checkups.some((c) => c.cnd_consultando) ? 4000 : false,
+  });
+  const consultando = !!r.data?.checkups.some((c) => c.cnd_consultando);
+  const antes = useRef(false);
+  useEffect(() => {
+    if (antes.current && !consultando) qc.invalidateQueries({ queryKey: ["reforma", "das-notas"] });
+    antes.current = consultando;
+  }, [consultando, qc]);
   const checar = useMutation({
     mutationFn: (doc: string) => api<Checkup>("/api/reforma/fornecedores", { method: "POST", body: JSON.stringify({ cnpj: doc }) }),
     onSuccess: (c) => {
       qc.invalidateQueries({ queryKey: ["reforma", "fornecedores"] });
       qc.invalidateQueries({ queryKey: ["reforma", "das-notas"] });
       setCnpj(""); setAba("checkups"); setAberto(c.id);
+      if (c.aviso) toast.warning(c.aviso);
     },
   });
   const valido = cnpjValido(cnpj);
   return (
     <>
       <Cabecalho titulo="Check-up de fornecedor"
-        descricao="Nota de 0 a 100 para o risco de comprar e não aproveitar o crédito: certidão, tempo de empresa, regime, sanções e capital."
+        descricao="Digite o CNPJ: a certidão de débitos federais (CND) é emitida na hora e vira uma nota de 0 a 100 para o risco de comprar e perder o crédito."
         acoes={<SeloTeste />} />
       <NavReforma />
+      {r.data && <SaldoCertidoes c={r.data.certidoes} />}
       <form className="mb-5 flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); if (valido) checar.mutate(limparCnpj(cnpj)); }}>
         <div className="relative flex-1 sm:max-w-md">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-texto-2" aria-hidden />
@@ -67,18 +84,12 @@ export function Fornecedores() {
         : r.isError ? <EstadoErro mensagem={(r.error as Error).message} tentarDeNovo={() => r.refetch()} />
         : r.data!.checkups.length === 0 ? (
           <EstadoVazio icone={ShieldCheck} titulo="Nenhum check-up ainda">
-            Digite o CNPJ de um fornecedor ou veja os fornecedores que aparecem nas notas de entrada das suas empresas.
+            Digite o CNPJ de um fornecedor ou escolha um dos que aparecem nas notas de compra, na aba ao lado.
           </EstadoVazio>
         ) : (
           <div className="space-y-3">
-            {!r.data!.cnd_automatica && (
-              <Aviso tom="info">
-                A certidão (CND) da Receita tem verificação contra robôs, então ela é informada por você: emita no site da Receita e
-                registre o resultado no check-up. Sem a certidão a nota fica parcial.
-              </Aviso>
-            )}
             {r.data!.checkups.map((c) => (
-              <CartaoCheckup key={c.id} c={c} lista={r.data!} aberto={aberto === c.id} alternar={() => setAberto(aberto === c.id ? null : c.id)} />
+              <CartaoCheckup key={c.id} c={c} certidoes={r.data!.certidoes} aberto={aberto === c.id} alternar={() => setAberto(aberto === c.id ? null : c.id)} />
             ))}
           </div>
         )}
@@ -86,8 +97,32 @@ export function Fornecedores() {
   );
 }
 
-function Nota({ c }: { c: Pick<Checkup, "nota" | "faixa"> }) {
-  if (c.nota === null || !c.faixa) return <span className="text-sm text-texto-2">—</span>;
+/** Certidões do mês (ou do teste): cada check-up novo usa uma. */
+function SaldoCertidoes({ c }: { c: Certidoes }) {
+  if (!c.ativa) return (
+    <div className="mb-5"><Aviso tom="alerta">A emissão automática da certidão ainda não está ligada. O check-up mostra os dados públicos, mas fica sem nota.</Aviso></div>
+  );
+  const pct = c.limite ? Math.min(100, (c.usadas / c.limite) * 100) : 100;
+  return (
+    <div className="mb-5 flex flex-col gap-2 rounded-2xl border border-borda bg-superficie p-4 sm:flex-row sm:items-center sm:gap-5">
+      <p className="text-sm"><strong className="font-num">{c.restantes}</strong> de <span className="font-num">{c.limite}</span> certidões {c.teste ? "do teste grátis" : "deste mês"} disponíveis</p>
+      <div className="h-2 flex-1 overflow-hidden rounded-full bg-superficie-2" aria-hidden>
+        <div className={cn("h-full rounded-full", c.restantes === 0 ? "bg-cancelada" : "bg-destaque")} style={{ width: `${pct}%` }} />
+      </div>
+      {c.restantes <= c.limite * 0.2
+        ? <Link to="/assinatura" className="text-sm font-medium text-destaque hover:underline">{c.teste ? "Escolher plano" : "Ver planos com mais certidões"}</Link>
+        : <span className="text-xs text-texto-2">{c.teste ? "Valem para o teste inteiro" : "Voltam ao total no dia 1º"}</span>}
+    </div>
+  );
+}
+
+function Nota({ c }: { c: Pick<Checkup, "nota" | "faixa"> & { cnd_consultando?: boolean } }) {
+  if (c.cnd_consultando) return (
+    <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl bg-destaque-suave px-3 py-2 text-xs font-bold text-destaque sm:self-center">
+      <Loader2 className="size-3.5 animate-spin" aria-hidden /> emitindo
+    </span>
+  );
+  if (c.nota === null || !c.faixa) return <span className="inline-flex shrink-0 self-start rounded-xl bg-superficie-2 px-3 py-2 text-xs font-bold text-texto-2 sm:self-center">sem nota</span>;
   const tom = TOM_FAIXA[c.faixa] ?? "neutro";
   return (
     <span className={cn("inline-flex shrink-0 items-baseline gap-1.5 self-start rounded-xl px-3 py-1.5 sm:self-center",
@@ -98,10 +133,11 @@ function Nota({ c }: { c: Pick<Checkup, "nota" | "faixa"> }) {
   );
 }
 
-function CartaoCheckup({ c, lista, aberto, alternar }: { c: Checkup; lista: Lista; aberto: boolean; alternar: () => void }) {
+function CartaoCheckup({ c, certidoes, aberto, alternar }: { c: Checkup; certidoes: Certidoes; aberto: boolean; alternar: () => void }) {
   const qc = useQueryClient();
   const invalidar = () => { qc.invalidateQueries({ queryKey: ["reforma", "fornecedores"] }); qc.invalidateQueries({ queryKey: ["reforma", "das-notas"] }); };
-  const atualizar = useMutation({ mutationFn: () => api<Checkup>(`/api/reforma/fornecedores/${c.id}/atualizar`, { method: "POST" }), onSuccess: invalidar });
+  const atualizar = useMutation({ mutationFn: () => api<Checkup>(`/api/reforma/fornecedores/${c.id}/atualizar`, { method: "POST" }),
+    onSuccess: (r) => { invalidar(); if (r.aviso) toast.warning(r.aviso); } });
   const vigiar = useMutation({
     mutationFn: () => api<Checkup>(`/api/reforma/fornecedores/${c.id}/vigiar`, { method: "PUT", body: JSON.stringify({ vigiar: !c.vigiar }) }),
     onSuccess: invalidar,
@@ -119,37 +155,45 @@ function CartaoCheckup({ c, lista, aberto, alternar }: { c: Checkup; lista: List
         <Nota c={c} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-bold">{c.nome ?? "Fornecedor"}</p>
-          <p className="text-sm text-texto-2">{formatarDoc(c.cnpj)}{c.cidade ? ` · ${c.cidade}` : ""} · {c.significado}</p>
+          <p className="text-sm text-texto-2">{formatarDoc(c.cnpj)}{c.cidade ? ` · ${c.cidade}` : ""} · {c.cnd_consultando ? "Emitindo a certidão na Receita" : c.significado}</p>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {c.eliminatorio && <Selo tom="erro" icone={AlertTriangle}>Impeditivo</Selo>}
-          {c.parcial && !c.eliminatorio && <Selo tom="neutro" icone={FileCheck2}>Sem certidão</Selo>}
+          {c.cnd && !c.cnd.vencida && c.cnd.resultado === "positiva" && <Selo tom="erro" icone={FileX2}>Com débitos</Selo>}
+          {c.cnd?.vencida && !c.cnd_consultando && <Selo tom="alerta" icone={FileX2}>Certidão vencida</Selo>}
           {c.vigiar && <Selo tom="destaque" icone={Bell}>Vigiando</Selo>}
         </div>
       </button>
       {aberto && (
         <div className="space-y-4 border-t border-borda p-4">
           {c.eliminatorio && <Aviso tom="erro">{c.eliminatorio}</Aviso>}
+          <BlocoCertidao c={c} />
+          {c.limite_nota && <Aviso tom="alerta">{c.limite_nota}</Aviso>}
           <ul className="grid gap-2 md:grid-cols-2">
-            {c.fatores.map((f) => (
+            {c.fatores.filter((f) => f.chave !== "cnd" || f.pontos !== null).map((f) => (
               <li key={f.chave} className="rounded-xl bg-fundo p-3">
                 <div className="flex items-baseline justify-between gap-2">
                   <p className="text-sm font-bold">{f.nome}</p>
-                  <p className="font-num text-sm">{f.pontos === null ? <span className="text-texto-2">{f.peso ? `— de ${f.peso}` : "—"}</span> : <>{f.pontos} de {f.peso}</>}</p>
+                  <p className="shrink-0 font-num text-sm">{f.pontos === null ? <span className="text-texto-2">{f.peso ? `— de ${f.peso}` : "—"}</span> : <>{f.pontos} de {f.peso}</>}</p>
                 </div>
                 <p className="mt-0.5 text-sm">{f.resultado}</p>
                 <p className="mt-0.5 text-xs leading-relaxed text-texto-2">{f.explicacao}</p>
               </li>
             ))}
           </ul>
+          <div className="rounded-xl border border-borda p-3">
+            <p className="text-sm font-bold">Crédito que a compra gera: {c.credito.nivel} <span className="font-medium text-texto-2">({c.credito.regime})</span></p>
+            <p className="mt-0.5 text-xs leading-relaxed text-texto-2">{c.credito.texto} Não entra na nota: regime não diz se o fornecedor é confiável.</p>
+          </div>
           {c.historico.length > 1 && (
             <p className="text-sm text-texto-2">Histórico: {c.historico.slice(-6).map((h) => `${formatarData(h.data)} ${h.nota} (${h.faixa})`).join(" · ")}</p>
           )}
           {erro && <EstadoErro mensagem={(erro as Error).message} />}
           <div className="flex flex-wrap gap-2">
-            <InformarCnd c={c} lista={lista} />
-            <Button onClick={() => atualizar.mutate()} disabled={atualizar.isPending}>
-              {atualizar.isPending ? <Loader2 className="animate-spin" /> : <RefreshCw />} Consultar de novo
+            <Button variante={c.nota === null && certidoes.ativa ? "primario" : "secundario"} onClick={() => atualizar.mutate()}
+              disabled={atualizar.isPending || c.cnd_consultando}>
+              {atualizar.isPending || c.cnd_consultando ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+              {c.eliminatorio || !certidoes.ativa ? "Atualizar dados" : c.cnd ? "Emitir nova certidão (usa 1)" : "Emitir certidão (usa 1)"}
             </Button>
             <Button onClick={() => vigiar.mutate()} disabled={vigiar.isPending}>
               {c.vigiar ? <><BellOff /> Parar de vigiar</> : <><Bell /> Vigiar todo mês</>}
@@ -157,8 +201,9 @@ function CartaoCheckup({ c, lista, aberto, alternar }: { c: Checkup; lista: List
             <Button variante="fantasma" onClick={apagar}><Trash2 /> Apagar</Button>
           </div>
           <p className="text-xs text-texto-2">
-            Consultado em {formatarData(c.consultado_em)}. Dados públicos da Receita (cadastro do CNPJ) e do Portal da Transparência. Vigiando, o
-            check-up é refeito a cada 30 dias e você recebe um e-mail se a nota cair.
+            Consultado em {formatarData(c.consultado_em)}. Fontes: certidão da Receita e da PGFN, cadastro público do CNPJ e Portal da Transparência.
+            Vigiando, uma certidão nova é emitida a cada 30 dias (usa 1 do plano) e você recebe um e-mail se a nota cair. A nota é uma
+            estimativa de risco e não garante o pagamento do imposto pelo fornecedor.
           </p>
         </div>
       )}
@@ -166,50 +211,45 @@ function CartaoCheckup({ c, lista, aberto, alternar }: { c: Checkup; lista: List
   );
 }
 
-function InformarCnd({ c, lista }: { c: Checkup; lista: Lista }) {
-  const qc = useQueryClient();
-  const [aberto, setAberto] = useState(false);
-  const [resultado, setResultado] = useState(c.cnd?.resultado ?? "negativa");
-  const [data, setData] = useState(c.cnd?.data ?? new Date().toISOString().slice(0, 10));
-  const [validade, setValidade] = useState(c.cnd?.validade ?? "");
-  const salvar = useMutation({
-    mutationFn: () => api<Checkup>(`/api/reforma/fornecedores/${c.id}/cnd`, { method: "PUT", body: JSON.stringify({ resultado, data, validade: validade || null }) }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["reforma", "fornecedores"] }); setAberto(false); },
-  });
+function BlocoCertidao({ c }: { c: Checkup }) {
+  if (c.cnd_consultando) return (
+    <div className="flex items-start gap-3 rounded-xl bg-destaque-suave p-3 text-sm" role="status">
+      <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin text-destaque" aria-hidden />
+      <p><strong>Emitindo a certidão na Receita.</strong> Leva até 1 minuto. Pode sair desta tela: a nota aparece sozinha.</p>
+    </div>
+  );
   return (
-    <Dialog open={aberto} onOpenChange={setAberto}>
-      <Button variante="primario" onClick={() => setAberto(true)}><FileCheck2 /> {c.cnd ? "Atualizar certidão" : "Informar certidão (CND)"}</Button>
-      <DialogContent titulo="Certidão de débitos federais"
-        descricao={<>Emita a certidão do CNPJ {formatarDoc(c.cnpj)} no site da Receita e registre aqui o resultado. <a className="inline-flex items-center gap-1 font-medium text-destaque underline" href={lista.url_cnd} target="_blank" rel="noreferrer">Emitir no site da Receita <ExternalLink className="size-3.5" aria-hidden /></a></>}>
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); salvar.mutate(); }}>
-          <Campo rotulo="Resultado">
-            {(p) => <Select {...p} value={resultado} onChange={(e) => setResultado(e.target.value)}>
-              {Object.entries(lista.resultados_cnd).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </Select>}
-          </Campo>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Campo rotulo="Emitida em">{(p) => <Input {...p} type="date" value={data} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setData(e.target.value)} />}</Campo>
-            <Campo rotulo="Válida até" ajuda="Se ficar vazio: 180 dias.">{(p) => <Input {...p} type="date" value={validade} onChange={(e) => setValidade(e.target.value)} />}</Campo>
+    <>
+      {c.cnd_erro && <Aviso tom="alerta">{c.cnd_erro}</Aviso>}
+      {c.cnd ? (
+        <div className="flex flex-col gap-3 rounded-xl border border-borda p-3 sm:flex-row sm:items-center">
+          <FileCheck2 className={cn("hidden size-5 shrink-0 sm:block", c.cnd.resultado === "negativa" && !c.cnd.vencida ? "text-autorizada" : "text-texto-2")} aria-hidden />
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="font-bold">{c.cnd.nome}</p>
+            <p className="text-texto-2">
+              Emitida em {formatarData(c.cnd.data)}{c.cnd.validade ? `, ${c.cnd.vencida ? "venceu em" : "válida até"} ${formatarData(c.cnd.validade)}` : ""}
+              {c.cnd.protocolo ? ` · código ${c.cnd.protocolo}` : ""}
+            </p>
           </div>
-          {salvar.isError && <EstadoErro mensagem={(salvar.error as Error).message} />}
-          <div className="flex justify-end gap-2">
-            <Button type="button" variante="fantasma" onClick={() => setAberto(false)}>Cancelar</Button>
-            <Button type="submit" variante="primario" disabled={!data || salvar.isPending}>{salvar.isPending && <Loader2 className="animate-spin" />} Salvar</Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+          {c.cnd.tem_pdf && <Button asChild tamanho="pequeno"><a href={`/api/reforma/fornecedores/${c.id}/cnd.pdf`} download><Download /> Baixar certidão</a></Button>}
+        </div>
+      ) : !c.eliminatorio && !c.cnd_erro && (
+        <Aviso tom="info"><strong>Sem nota.</strong> Falta a certidão de débitos federais: sem ela não dá para saber se o fornecedor paga os impostos.</Aviso>
+      )}
+    </>
   );
 }
 
 function DasNotasLista({ checar, abrir, ocupado }: { checar: (cnpj: string) => void; abrir: (id: number) => void; ocupado: boolean }) {
+  const soReforma = useSoReforma();
   const r = useQuery({ queryKey: ["reforma", "das-notas"], queryFn: () => api<DasNotas>("/api/reforma/fornecedores/das-notas") });
   if (r.isLoading) return <Esqueleto className="h-64" />;
   if (r.isError) return <EstadoErro mensagem={(r.error as Error).message} tentarDeNovo={() => r.refetch()} />;
   const lista = r.data!.fornecedores;
   if (!lista.length) return (
     <EstadoVazio icone={ShieldCheck} titulo="Nenhum fornecedor nas notas">
-      Os fornecedores aparecem aqui quando as empresas têm NF-e de entrada ou serviços tomados no Contask.
+      {soReforma ? "Envie os XMLs de compra no Simulador 2027: os fornecedores dessas notas aparecem aqui, do maior valor para o menor."
+        : "Os fornecedores aparecem aqui quando as empresas têm NF-e de entrada ou serviços tomados, ou quando você envia XMLs de compra no Simulador 2027."}
     </EstadoVazio>
   );
   return (

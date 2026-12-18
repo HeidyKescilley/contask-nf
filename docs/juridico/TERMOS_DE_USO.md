@@ -24,7 +24,7 @@ Estes Termos de Uso regulam todo acesso e uso do Contask NF, incluindo o site co
 - **Reforma tributária (em teste):** consulta de produtos pelo NCM, simulador da CBS e do IBS a partir das notas de um ano, check-up de fornecedores e monitor de créditos.
   - O simulador e o monitor são **estimativas**, feitas com as regras conhecidas da LC 214/2025, alíquotas de referência e premissas que o usuário pode mudar. Não são apuração de tributo, não substituem a análise de um contador e podem mudar com a regulamentação.
   - Os XMLs enviados ao simulador ficam guardados só na simulação, no escritório do usuário, e saem quando ela é apagada.
-  - O check-up de fornecedor usa dados públicos (cadastro do CNPJ na Receita, cadastros de sanções do Portal da Transparência) e a certidão que o próprio usuário informa. A nota é um indicador de risco, não uma afirmação sobre a idoneidade da empresa avaliada, e serve só para a decisão de compra do usuário.
+  - O check-up de fornecedor usa dados públicos (cadastro do CNPJ na Receita, cadastros de sanções do Portal da Transparência) e a certidão de débitos federais (CND) emitida a pedido do usuário por um prestador especializado. Cada certidão emitida conta no limite mensal do plano; a consulta que não devolve a certidão não conta, e o saldo não passa para o mês seguinte. A nota é um indicador de risco, não uma afirmação sobre a idoneidade da empresa avaliada, e serve só para a decisão de compra do usuário.
 
 ## 3. Conta, acesso e certificados
 
@@ -55,8 +55,8 @@ O Contask NF transmite as notas exatamente com os dados informados pelo usuário
 
 ## 6. Planos, teste grátis e pagamento
 
-1. Os planos, preços e limites estão no contrato (cláusula 6) e na página de vendas. Os planos limitam o número de CNPJs ativos; não há limite de XMLs.
-2. O teste grátis dura 30 dias, sem cobrança, com os limites informados no cadastro. Terminado o teste, o acesso fica restrito à tela de pagamento até a escolha de um plano.
+1. Os planos, preços e limites estão no contrato (cláusula 6) e na página de vendas. Os planos limitam o número de CNPJs ativos e de certidões de fornecedor por mês; não há limite de XMLs. A conta **só da Reforma tributária** usa apenas as ferramentas da reforma, sem empresas, notas nem emissor.
+2. O teste grátis dura 30 dias (7 dias na conta só da Reforma tributária), sem cobrança, com os limites informados no cadastro. Terminado o teste, o acesso fica restrito à tela de pagamento até a escolha de um plano.
 3. A mensalidade é paga pelo Asaas (boleto, Pix ou cartão de crédito), com vencimento todo dia 15. O Contask NF não vê nem guarda dados de cartão.
 4. Mensalidade em aberto por mais de 5 dias depois do vencimento restringe o acesso à tela de pagamento. Os dados continuam guardados, e o acesso volta assim que o pagamento é confirmado.
 
@@ -68,6 +68,7 @@ O Contask NF transmite as notas exatamente com os dados informados pelo usuário
 4. Para prestar o serviço, o Contask NF usa estes fornecedores, que recebem só os dados necessários:
    - **Hostinger:** servidor do sistema e envio de e-mails.
    - **Asaas Gestão Financeira:** cobrança da mensalidade (nome, CPF ou CNPJ e e-mail do pagador).
+   - **FiscalAPI:** emissão da certidão de débitos federais (recebe só o CNPJ consultado).
    - **Provedores de inteligência artificial**, só para quem usa o assistente de IA: hoje a DeepSeek. Podem ser usados também Anthropic, OpenAI, xAI ou OpenRouter, com aviso prévio. Esses provedores processam os pedidos fora do Brasil (transferência internacional, art. 33 da LGPD) e não podem usar os dados para treinar modelos.
 5. As gravações de uso da tela, usadas para suporte e melhoria do sistema, mascaram os dados dos clientes.
 6. Pedidos sobre dados pessoais (acesso, correção, exclusão e outros direitos do art. 18 da LGPD) vão para **notas@contasknf.com.br**.

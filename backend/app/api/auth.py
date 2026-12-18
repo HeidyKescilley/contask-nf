@@ -56,7 +56,8 @@ def _eu(db: Session, u) -> dict:
     tem = db.scalar(select(Empresa.id).where(Empresa.escritorio_id == u.escritorio_id, Empresa.is_contabilidade))
     return {
         "usuario": _usuario_json(u),
-        "escritorio": {"id": esc.id, "nome": esc.nome, "tipo": esc.tipo, "plano": planos.resumo(db, esc.id)} if esc else None,
+        "escritorio": {"id": esc.id, "nome": esc.nome, "tipo": esc.tipo, "produto": esc.produto,
+                       "plano": planos.resumo(db, esc.id)} if esc else None,
         "tem_contabilidade": tem is not None,
         "empresas": empresas,
         "termos_pendentes": termos.pendente(db, u),

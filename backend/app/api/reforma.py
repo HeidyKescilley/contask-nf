@@ -6,7 +6,7 @@ import re
 from datetime import date, datetime, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -14,9 +14,9 @@ from sqlalchemy.orm import Session
 
 from app.core import autenticacao as auth
 from app.core import brasilapi
-from app.core.db import sessao
-from app.models import Empresa, Escritorio, FornecedorCheckup, ReformaItem, ReformaSimulacao, Usuario
-from app.reforma import creditos, fornecedor, ia, produtos, relatorio, simulador
+from app.core.db import nova_sessao, sessao
+from app.models import CndConsulta, Empresa, Escritorio, FornecedorCheckup, ReformaItem, ReformaSimulacao, Usuario
+from app.reforma import cnd, creditos, fornecedor, ia, produtos, relatorio, simulador
 
 router = APIRouter(prefix="/api/reforma", tags=["reforma"])
 publico = APIRouter(prefix="/api/publico", tags=["site"])
@@ -55,6 +55,12 @@ def consultar_produto(q: str = Query("", max_length=120), u: Usuario = Depends(_
 @router.get("/produtos/sugestoes")
 def sugestoes_produto(q: str = Query("", max_length=120), u: Usuario = Depends(_usuario)):
     return {"sugestoes": produtos.sugerir(q)}
+
+
+@publico.get("/reforma")
+def situacao_da_venda():
+    """O teste grátis só abre com a certidão automática ligada; antes disso o formulário vira lista de espera."""
+    return {"aberto": cnd.ligada()}
 
 
 @publico.get("/produtos")
@@ -351,36 +357,60 @@ def _checkup(db: Session, cid: int, u: Usuario) -> FornecedorCheckup:
     return c
 
 
+def _json(db: Session, c: FornecedorCheckup, aviso: str | None = None) -> dict:
+    return {**fornecedor.json_checkup(c, cnd.ultima(db, c.escritorio_id, c.cnpj)), "aviso": aviso}
+
+
 @router.get("/fornecedores")
 def listar_checkups(u: Usuario = Depends(_usuario), db: Session = Depends(sessao)):
     itens = db.scalars(select(FornecedorCheckup).where(FornecedorCheckup.escritorio_id == u.escritorio_id)
                        .order_by(FornecedorCheckup.consultado_em.desc()))
-    return {"checkups": [fornecedor.json_checkup(c) for c in itens], "pesos": fornecedor.PESOS,
-            "resultados_cnd": {k: v[0] for k, v in fornecedor.CND_RESULTADOS.items()}, "url_cnd": fornecedor.URL_EMITIR_CND,
-            "cnd_automatica": fornecedor.consultar_cnd is not None}
+    consultas = cnd.ultimas(db, u.escritorio_id)
+    return {"checkups": [fornecedor.json_checkup(c, consultas.get(c.cnpj)) for c in itens],
+            "certidoes": cnd.consumo(db, u.escritorio_id)}
 
 
 class PedidoCheckup(BaseModel):
     cnpj: str = Field(max_length=20)
 
 
-def _rodar_checkup(db: Session, u: Usuario, cnpj: str) -> FornecedorCheckup:
+def _terminar_certidao(consulta_id: int) -> None:
+    with nova_sessao() as db:
+        fornecedor.concluir_certidao(db, consulta_id)
+
+
+def _rodar_checkup(db: Session, u: Usuario, cnpj: str, tarefas: BackgroundTasks, forcar: bool = False) -> dict:
+    """Dados públicos na hora; a certidão (que tem custo e demora até 1 minuto) sai em segundo plano."""
     chave = f"esc:{u.escritorio_id}"
     if limite_checkup.bloqueado(chave):
         raise HTTPException(429, "Muitos check-ups nesta hora. Tente de novo mais tarde.")
     limite_checkup.falhou(chave)
     try:
-        return fornecedor.checar(db, u.escritorio_id, cnpj, u.id)
+        c = fornecedor.checar(db, u.escritorio_id, cnpj, u.id)
     except brasilapi.BrasilApiErro as ex:
         db.rollback()
         raise HTTPException(404 if ex.nao_encontrado else 502,
                             "CNPJ não encontrado nos dados públicos." if ex.nao_encontrado else
                             "A consulta de CNPJ não respondeu agora. Tente de novo em instantes.") from None
+    aviso = None
+    if cnd.em_andamento(cnd.ultima(db, u.escritorio_id, cnpj)):
+        pass  # já está a caminho
+    elif fornecedor.precisa_certidao(c, forcar):
+        if not cnd.ligada():
+            aviso = "A consulta automática de certidão ainda não está ligada: o check-up fica sem nota."
+        else:
+            try:
+                tarefas.add_task(_terminar_certidao, cnd.reservar(db, u.escritorio_id, cnpj, "pessoa").id)
+            except cnd.LimiteCnd as ex:
+                aviso = str(ex)
+    elif forcar and c.cnd and not (c.nota == 0):
+        aviso = "A certidão deste fornecedor já foi consultada hoje. Os outros dados foram atualizados."
+    return _json(db, c, aviso)
 
 
 @router.post("/fornecedores", status_code=201)
-def novo_checkup(d: PedidoCheckup, u: Usuario = Depends(_usuario), db: Session = Depends(sessao)):
-    return fornecedor.json_checkup(_rodar_checkup(db, u, _cnpj(d.cnpj)))
+def novo_checkup(d: PedidoCheckup, tarefas: BackgroundTasks, u: Usuario = Depends(_usuario), db: Session = Depends(sessao)):
+    return _rodar_checkup(db, u, _cnpj(d.cnpj), tarefas)
 
 
 @router.get("/fornecedores/das-notas")
@@ -389,34 +419,30 @@ def fornecedores_das_notas(u: Usuario = Depends(_usuario), db: Session = Depends
     feitos = {c.cnpj: c for c in db.scalars(select(FornecedorCheckup).where(FornecedorCheckup.escritorio_id == u.escritorio_id))}
     for f in lista:
         c = feitos.get(f["cnpj"])
-        f["checkup"] = {"id": c.id, "nota": c.nota, "faixa": c.faixa} if c else None
+        nota, letra = fornecedor.situacao_atual(c) if c else (None, None)
+        f["checkup"] = {"id": c.id, "nota": nota, "faixa": letra} if c else None
     return {"fornecedores": lista}
 
 
 @router.get("/fornecedores/{cid}")
 def ver_checkup(cid: int, u: Usuario = Depends(_usuario), db: Session = Depends(sessao)):
-    return fornecedor.json_checkup(_checkup(db, cid, u))
+    return _json(db, _checkup(db, cid, u))
 
 
 @router.post("/fornecedores/{cid}/atualizar")
-def atualizar_checkup(cid: int, u: Usuario = Depends(_usuario), db: Session = Depends(sessao)):
+def atualizar_checkup(cid: int, tarefas: BackgroundTasks, u: Usuario = Depends(_usuario), db: Session = Depends(sessao)):
+    """Dados públicos e certidão novos (gasta 1 certidão do plano, salvo se a última for de hoje)."""
+    return _rodar_checkup(db, u, _checkup(db, cid, u).cnpj, tarefas, forcar=True)
+
+
+@router.get("/fornecedores/{cid}/cnd.pdf")
+def baixar_certidao(cid: int, u: Usuario = Depends(_usuario), db: Session = Depends(sessao)):
     c = _checkup(db, cid, u)
-    return fornecedor.json_checkup(_rodar_checkup(db, u, c.cnpj))
-
-
-class DadosCnd(BaseModel):
-    resultado: Literal["negativa", "positiva_efeito_negativa", "positiva", "nao_emitida"]
-    data: date
-    validade: date | None = None
-
-
-@router.put("/fornecedores/{cid}/cnd")
-def informar_cnd(cid: int, d: DadosCnd, u: Usuario = Depends(_usuario), db: Session = Depends(sessao)):
-    c = _checkup(db, cid, u)
-    hoje = datetime.now(timezone.utc).date()
-    if d.data > hoje:
-        raise HTTPException(422, "A data da certidão não pode ser no futuro.")
-    return fornecedor.json_checkup(fornecedor.informar_cnd(db, c, d.resultado, d.data, d.validade))
+    q = db.get(CndConsulta, (c.cnd or {}).get("consulta_id") or 0)
+    if q is None or q.escritorio_id != u.escritorio_id or not q.tem_pdf or not cnd.arquivo(q).is_file():
+        raise HTTPException(404, "O PDF desta certidão não está disponível.")
+    return Response(cnd.arquivo(q).read_bytes(), media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="CND-{c.cnpj}.pdf"'})
 
 
 class Vigiar(BaseModel):
@@ -428,7 +454,7 @@ def vigiar(cid: int, d: Vigiar, u: Usuario = Depends(_usuario), db: Session = De
     c = _checkup(db, cid, u)
     c.vigiar = d.vigiar
     db.commit()
-    return fornecedor.json_checkup(c)
+    return _json(db, c)
 
 
 @router.delete("/fornecedores/{cid}", status_code=204)

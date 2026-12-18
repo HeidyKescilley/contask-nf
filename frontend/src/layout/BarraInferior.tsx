@@ -1,6 +1,6 @@
-import { ArrowDownToLine, ArrowUpFromLine, LayoutDashboard, Menu, ReceiptText, type LucideIcon } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Calculator, Landmark, LayoutDashboard, Menu, PackageSearch, ReceiptText, ShieldCheck, type LucideIcon } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
-import { useContaEmpresa } from "@/lib/sessao";
+import { useContaEmpresa, useSoReforma } from "@/lib/sessao";
 import { cn } from "@/lib/utils";
 
 interface Atalho { rota: string; rotulo: string; icone: LucideIcon }
@@ -17,20 +17,30 @@ const EMPRESA: Atalho[] = [
   { rota: "/tomados", rotulo: "Recebidas", icone: ArrowDownToLine },
   { rota: "/dashboard", rotulo: "Visão geral", icone: LayoutDashboard },
 ];
+const REFORMA: Atalho[] = [
+  { rota: "/reforma", rotulo: "Início", icone: Landmark },
+  { rota: "/reforma/fornecedores", rotulo: "Fornecedor", icone: ShieldCheck },
+  { rota: "/reforma/simulador", rotulo: "Simulador", icone: Calculator },
+  { rota: "/reforma/produtos", rotulo: "Produtos", icone: PackageSearch },
+];
 
 const ITEM = "flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors duration-150";
 
 /** Celular: as telas mais usadas ao alcance do polegar; "Menu" abre a gaveta com o resto. */
 export function BarraInferior({ abrirMenu }: { abrirMenu: () => void }) {
   const { pathname, search } = useLocation();
-  const atalhos = useContaEmpresa() ? EMPRESA : CONTADOR;
-  const algumAtivo = atalhos.some((a) => pathname === a.rota || pathname.startsWith(`${a.rota}/`));
+  const contaEmpresa = useContaEmpresa();
+  const atalhos = useSoReforma() ? REFORMA : contaEmpresa ? EMPRESA : CONTADOR;
+  const casa = (r: string) => pathname === r || pathname.startsWith(`${r}/`);
+  // "/reforma" só acende na própria tela, não nas ferramentas dentro dela
+  const acende = (r: string) => casa(r) && !atalhos.some((o) => o.rota !== r && o.rota.startsWith(`${r}/`) && casa(o.rota));
+  const algumAtivo = atalhos.some((a) => acende(a.rota));
   return (
     <nav aria-label="Atalhos"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-borda bg-superficie pb-[env(safe-area-inset-bottom)] md:hidden">
       <div className="flex h-16 items-stretch px-1">
         {atalhos.map(({ rota, rotulo, icone: Icone }) => {
-          const ativa = pathname === rota || pathname.startsWith(`${rota}/`);
+          const ativa = acende(rota);
           return (
             <NavLink key={rota} to={{ pathname: rota, search }} aria-current={ativa ? "page" : undefined}
               className={cn(ITEM, ativa ? "text-destaque" : "text-texto-2 active:text-texto")}>

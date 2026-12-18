@@ -12,6 +12,7 @@ import csv
 import io
 import re
 from datetime import date, datetime, timezone
+from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
@@ -23,9 +24,11 @@ from app.api.auth import ip_cliente
 from app.core import autenticacao as auth
 from app.core import email as correio
 from app.core import escritorios as regras
+from app.core import planos
 from app.core.config import config
 from app.core.db import nova_sessao, sessao
 from app.models import Escritorio, EscritorioEvento, Lead, Usuario, agora
+from app.reforma import cnd
 
 publico = APIRouter(prefix="/api/publico", tags=["site"])
 painel = APIRouter(prefix="/api/admin/leads", tags=["admin"])
@@ -34,7 +37,7 @@ SEGMENTOS = {"contabilidade": "Contabilidade", "bpo": "BPO", "financeiro": "Fina
 # Contabilidade, BPO e financeiro cuidam de vários CNPJs: conta de contador. Os demais: conta da empresa.
 TIPO_DA_CONTA = {"contabilidade": "contador", "bpo": "contador", "financeiro": "contador", "nenhum": "empresa"}
 ETAPAS = {"novo": "Novo", "em_contato": "Em contato", "cliente": "Cliente", "perdido": "Perdido"}
-CAMPANHAS = {"black_friday": "Black Friday"}
+CAMPANHAS = {"black_friday": "Black Friday", "reforma": "Reforma tributária"}
 NOTAS_MES = {"ate_100": "Até 100 notas/mês", "100_500": "100 a 500 notas/mês", "500_1000": "500 a 1.000 notas/mês",
              "acima_1000": "Mais de 1.000 notas/mês"}
 # Black Friday: 12 meses por R$ 29,90, até 1.000 notas/mês. Acima disso vira plano personalizado (contato manual).
@@ -50,6 +53,7 @@ class PedidoTeste(BaseModel):
     email: str = Field(max_length=200)
     telefone: str = Field(max_length=30)
     origem: str | None = Field(None, max_length=300)
+    produto: Literal["completo", "reforma"] = "completo"  # reforma: conta só das ferramentas da reforma
     # Campo escondido no formulário: só robô preenche
     site: str | None = None
 
@@ -65,14 +69,19 @@ def _app_url() -> str:
     return f"https://{c.lista_hosts[0]}" if c.lista_hosts else f"http://127.0.0.1:{c.porta}"
 
 
-def _texto_acesso(nome: str, email: str, senha: str, ate: date | None) -> tuple[str, str, str]:
-    url = f"{_app_url()}/entrar"
+def _texto_acesso(nome: str, email: str, senha: str, ate: date | None, reforma: bool = False) -> tuple[str, str, str]:
+    url = f"{(config().reforma_url.rstrip('/') if reforma else '') or _app_url()}/entrar"
     prazo = f"O teste vai até {_br(ate)}, com tudo liberado." if ate else "O teste tem tudo liberado."
     assunto = "Seu acesso ao Contask NF: 30 dias grátis"
+    comeco = "Para começar, cadastre o certificado digital A1 (.pfx) e o sistema busca as notas no Ambiente Nacional."
+    if reforma:
+        prazo = f"O teste vai até {_br(ate)}, com {planos.CNDS_TESTE} certidões de fornecedor incluídas." if ate else prazo
+        assunto = "Seu acesso às ferramentas da Reforma tributária"
+        comeco = "Para começar, consulte o CNPJ de um fornecedor ou envie os XMLs de um ano no Simulador 2027."
     texto = (f"Olá, {nome}!\n\nSeu acesso ao Contask NF está pronto. {prazo}\n\n"
              f"Endereço: {url}\nE-mail: {email}\nSenha provisória: {senha}\n\n"
              "No primeiro acesso o sistema pede uma senha nova, só sua.\n\n"
-             "Para começar, cadastre o certificado digital A1 (.pfx) e o sistema busca as notas no Ambiente Nacional.\n\n"
+             f"{comeco}\n\n"
              f"Dúvidas? Responda este e-mail ou chame no WhatsApp {WHATSAPP_SUPORTE}.\n\nEquipe Contask NF")
     html = f"""<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f7f7fc;font-family:'DM Sans',Arial,Helvetica,sans-serif;color:#1e1b4b">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:28px 12px">
@@ -88,7 +97,7 @@ def _texto_acesso(nome: str, email: str, senha: str, ate: date | None) -> tuple[
 <tr><td style="padding:0 16px 14px;font-weight:bold;font-family:Consolas,monospace;font-size:17px">{_esc(senha)}</td></tr>
 </table>
 <p style="margin:22px 0"><a href="{url}" style="display:inline-block;background:#4338ca;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold">Entrar no Contask NF</a></p>
-<p style="margin:0 0 10px;color:#5b5b76;font-size:14px">No primeiro acesso o sistema pede uma senha nova, só sua. Para começar, cadastre o certificado digital A1 (.pfx) e o sistema busca as notas no Ambiente Nacional.</p>
+<p style="margin:0 0 10px;color:#5b5b76;font-size:14px">No primeiro acesso o sistema pede uma senha nova, só sua. {_esc(comeco)}</p>
 <p style="margin:0;color:#5b5b76;font-size:14px">Dúvidas? Responda este e-mail ou chame no WhatsApp {WHATSAPP_SUPORTE}.</p>
 </td></tr></table></td></tr></table></body></html>"""
     return assunto, texto, html
@@ -105,7 +114,8 @@ def enviar_acesso(lead_id: int, senha: str) -> str:
         if lead is None:
             return "erro"
         esc = db.get(Escritorio, lead.escritorio_id) if lead.escritorio_id else None
-        assunto, texto, html = _texto_acesso(lead.nome, lead.email, senha, esc.teste_ate if esc else None)
+        assunto, texto, html = _texto_acesso(lead.nome, lead.email, senha, esc.teste_ate if esc else None,
+                                             esc is not None and esc.produto == "reforma")
         if not correio.configurado():
             lead.email_status, lead.email_erro = "sem_envio", "O e-mail do sistema não está configurado."
         else:
@@ -136,6 +146,7 @@ def pedir_teste(d: PedidoTeste, request: Request, tarefas: BackgroundTasks, db: 
         raise HTTPException(429, "Muitos pedidos feitos daqui na última hora. Tente de novo mais tarde ou chame no WhatsApp.")
     if d.segmento not in SEGMENTOS:
         raise HTTPException(422, "Escolha se é contabilidade, BPO, financeiro ou nenhum dos dois.")
+    reforma = d.produto == "reforma"
     email = auth.normalizar_email(d.email)
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
         raise HTTPException(422, "Informe um e-mail válido.")
@@ -145,6 +156,15 @@ def pedir_teste(d: PedidoTeste, request: Request, tarefas: BackgroundTasks, db: 
                 origem=(d.origem or request.headers.get("referer") or "")[:300] or None,
                 resultado="conta_criada", email_status="pendente")
     limitador_leads.falhou(ip)  # conta o pedido
+    if reforma:
+        lead.campanha, lead.aceita_whatsapp = "reforma", True
+        # Sem a certidão automática ligada o teste não mostra o principal: fica só o contato, para avisar depois
+        if not cnd.ligada():
+            lead.resultado, lead.email_status = "lista_espera", "sem_envio"
+            if not db.scalar(select(Lead.id).where(Lead.email == email, Lead.resultado == "lista_espera")):
+                db.add(lead)
+                db.commit()
+            return {"situacao": "lista_espera", "email": email, "teste_ate": None, "envio": "espera"}
 
     if db.scalar(select(Usuario.id).where(Usuario.email == email)):
         lead.resultado, lead.email_status = "email_existente", "sem_envio"
@@ -161,9 +181,12 @@ def pedir_teste(d: PedidoTeste, request: Request, tarefas: BackgroundTasks, db: 
         db.rollback()
         raise HTTPException(422, str(e)) from None
     esc = db.get(Escritorio, u.escritorio_id)
-    regras.iniciar_teste(esc, config().lead_teste_dias)
+    if reforma:
+        esc.produto, esc.tipo = "reforma", "contador"  # o tipo não importa nesta conta: ela não tem empresas
+    regras.iniciar_teste(esc, config().reforma_teste_dias if reforma else config().lead_teste_dias)
     db.add(EscritorioEvento(escritorio_id=esc.id, tipo="criado",
-                            descricao=f"Conta de {regras.TIPO_ROTULO[esc.tipo].lower()} criada pelo formulário do site "
+                            descricao=("Conta só da Reforma tributária" if reforma else f"Conta de {regras.TIPO_ROTULO[esc.tipo].lower()}")
+                                      + f" criada pelo formulário do site "
                                       f"({SEGMENTOS[d.segmento]}), teste até {_br(esc.teste_ate)}, usuário {email}"))
     lead.escritorio_id, lead.usuario_id = esc.id, u.id
     db.add(lead)
@@ -280,7 +303,7 @@ def exportar(db: Session = Depends(sessao), _adm: Usuario = Depends(exigir_admin
     envio = {"enviado": "Enviado", "erro": "Erro", "pendente": "Pendente", "sem_envio": "Não enviado"}
     for l in _todos(db):
         e = l["escritorio"]
-        situacao = {"oferta": "Aguardando pagamento", "plano_personalizado": "Plano personalizado"}.get(l["resultado"]) or (
+        situacao = {"oferta": "Aguardando pagamento", "lista_espera": "Lista de espera", "plano_personalizado": "Plano personalizado"}.get(l["resultado"]) or (
             "Conta já existia" if l["resultado"] == "email_existente" else None) or (
             "Teste encerrado" if e and e["bloqueio"] and e["situacao"] == "teste" else situacoes.get(e["situacao"], "-") if e else "-")
         w.writerow([l["criado_em"].astimezone(regras.BRASILIA).strftime("%d/%m/%Y %H:%M"), l["campanha_rotulo"] or "Teste grátis",

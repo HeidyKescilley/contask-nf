@@ -176,7 +176,8 @@ class Agendador:
 def vigiar_fornecedores(db: Session) -> int:
     """Reforma tributária: refaz o check-up dos fornecedores vigiados a cada 30 dias e avisa quem pediu quando a
     nota cai 10 pontos ou mais, ou a faixa piora."""
-    from app.models import Usuario
+    from app.core.escritorios import url_do_sistema
+    from app.models import Escritorio, Usuario
     from app.reforma import fornecedor
     n = 0
     for c, antes in fornecedor.revisar_vigiados(db):
@@ -185,7 +186,7 @@ def vigiar_fornecedores(db: Session) -> int:
         u = db.get(Usuario, c.criado_por_id) if c.criado_por_id else None
         if u is None or not u.ativo:
             continue
-        base = (config().app_url or "").rstrip("/")
+        base = url_do_sistema(db.get(Escritorio, c.escritorio_id))
         texto = (f"A nota do fornecedor {c.nome or c.cnpj} caiu de {antes} para {c.nota} (faixa {c.faixa}) no Check-up "
                  f"de fornecedor do Contask NF.\n\nVeja o que mudou: {base}/reforma/fornecedores\n")
         try:

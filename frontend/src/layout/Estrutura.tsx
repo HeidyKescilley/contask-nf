@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
-import { Link, Outlet, useLocation } from "react-router-dom";
+import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import { monitor } from "@/lib/monitoramento";
 import { useSessao } from "@/lib/sessao";
 import { PesquisaNoApp } from "./Pesquisa";
 import { CentralBuscas } from "@/features/buscas/CentralBuscas";
 import { CentralProvider, useEventosTempoReal } from "@/lib/buscas";
 import { Aviso } from "@/components/ui/campos";
-import { CONTRATE, useContaEmpresa, useUso } from "@/lib/sessao";
+import { CONTRATE, useContaEmpresa, useSoReforma, useUso } from "@/lib/sessao";
 import { gravarLocal, lerLocal } from "@/lib/utils";
 import { BarraInferior } from "./BarraInferior";
 import { BarraLateral } from "./BarraLateral";
-import { TemaNaGaveta } from "./MenuTema";
+import { Menu } from "lucide-react";
+import { MenuTema, TemaNaGaveta } from "./MenuTema";
+import { MenuUsuario } from "./MenuUsuario";
+import { NAVEGACAO_REFORMA } from "./navegacao";
 import { BotaoSuporte } from "./Suporte";
 import { AssistenteFlutuante } from "@/features/assistente/Flutuante";
 import { JanelaNovidades } from "@/features/novidades/Novidades";
@@ -61,11 +64,57 @@ function AvisoUso() {
 }
 
 export function Estrutura() {
+  if (useSoReforma()) return <EstruturaReforma />;
   return (
     <CentralProvider>
       <EstruturaInterna />
       <CentralBuscas />
     </CentralProvider>
+  );
+}
+
+/** Conta só da reforma: menu curto, sem empresas, buscas de nota nem assistente. Outra rota volta para o início. */
+function EstruturaReforma() {
+  const medido = useMonitoramento();
+  const uso = useUso();
+  const [recolhida, setRecolhida] = useState(() => lerLocal(CHAVE) === "1");
+  const alternar = () => setRecolhida((r) => { gravarLocal(CHAVE, r ? "0" : "1"); return !r; });
+  const [menuAberto, setMenuAberto] = useState(false);
+  const { pathname } = useLocation();
+  useEffect(() => { setMenuAberto(false); }, [pathname]);
+  const liberada = NAVEGACAO_REFORMA.some((i) => pathname === i.rota || (i.rota !== "/reforma" && pathname.startsWith(`${i.rota}/`)));
+  const periodo = uso.data?.periodo_teste;
+  return (
+    <div className="flex min-h-screen">
+      <BarraLateral itens={NAVEGACAO_REFORMA} area="Reforma tributária" recolhida={recolhida} alternar={alternar}
+        aberta={menuAberto} fechar={() => setMenuAberto(false)} rodape={<><BotaoSuporte naGaveta /><TemaNaGaveta /></>} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-borda bg-superficie px-3 pt-[env(safe-area-inset-top)] md:px-5">
+          <button onClick={() => setMenuAberto(true)} aria-label="Abrir menu"
+            className="flex size-9 shrink-0 items-center justify-center rounded-xl text-texto-2 hover:bg-superficie-2 md:hidden">
+            <Menu className="size-5" aria-hidden />
+          </button>
+          <span className="min-w-0 flex-1 truncate text-sm font-medium text-texto-2">Reforma tributária</span>
+          <div className="hidden shrink-0 md:block"><BotaoSuporte /></div>
+          <div className="hidden shrink-0 md:block"><MenuTema /></div>
+          <div data-privado className="shrink-0"><MenuUsuario /></div>
+        </header>
+        <main className="respiro-barra-inferior mx-auto w-full min-w-0 max-w-[1280px] flex-1 px-4 pt-4 sm:px-6 sm:pt-8 min-[1800px]:max-w-[1600px]">
+          {periodo && pathname !== "/assinatura" && (
+            <div className="mb-5">
+              <Aviso tom={periodo.dias_restantes <= 2 ? "alerta" : "info"}>
+                <strong>Teste grátis</strong> até {periodo.ate.split("-").reverse().join("/")}{" "}
+                ({periodo.dias_restantes === 1 ? "último dia" : `faltam ${periodo.dias_restantes} dias`}).
+                Para continuar depois, <Link to="/assinatura">escolha um plano</Link>.
+              </Aviso>
+            </div>
+          )}
+          {liberada ? <Outlet /> : <Navigate to="/reforma" replace />}
+        </main>
+        {medido && <PesquisaNoApp />}
+      </div>
+      <BarraInferior abrirMenu={() => setMenuAberto(true)} />
+    </div>
   );
 }
 

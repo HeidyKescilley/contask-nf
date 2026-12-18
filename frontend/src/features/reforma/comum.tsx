@@ -2,10 +2,14 @@ import { FlaskConical } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { AbasNav } from "@/components/ui/abas";
 import { Selo } from "@/components/selos";
+import { useSoReforma } from "@/lib/sessao";
 
 /** Abas do módulo Reforma tributária: a mesma faixa em todas as telas dele. */
 export function NavReforma() {
   const { pathname } = useLocation();
+  // A conta só da reforma já tem as ferramentas no menu
+  const soReforma = useSoReforma();
+  if (soReforma) return null;
   const itens = [
     { chave: "inicio", para: "/reforma", rotulo: "Início" },
     { chave: "simulador", para: "/reforma/simulador", rotulo: "Simulador 2027" },
@@ -20,6 +24,9 @@ export function NavReforma() {
 }
 
 export function SeloTeste() {
+  // Quem contratou só a reforma paga por ela: o aviso de teste é do módulo dentro do sistema completo
+  const soReforma = useSoReforma();
+  if (soReforma) return null;
   return <Selo tom="destaque" icone={FlaskConical}>Em teste</Selo>;
 }
 

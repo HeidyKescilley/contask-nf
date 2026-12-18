@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileCheck2, FileClock,
+import { FileCheck2, FileClock, Landmark,
   AlertTriangle, BadgeCheck, Ban, Building2, CircleDollarSign, FlaskConical, History, KeyRound, Loader2, Pencil, Play, Plus,
   ShieldCheck, UserPlus, UserRoundCheck, UserRoundX,
 } from "lucide-react";
@@ -39,7 +39,11 @@ const TIPOS: { valor: Tipo; rotulo: string; dica: string }[] = [
   { valor: "contador", rotulo: "Contador", dica: "Escritório de contabilidade: cadastra várias empresas clientes." },
   { valor: "empresa", rotulo: "Empresa", dica: "A própria empresa, com foco na emissão de notas: 1 CNPJ, ou até 3 e 5 nos planos Plus e Pro." },
 ];
+type Produto = "completo" | "reforma";
 interface EscritorioAdm {
+  produto: Produto;
+  /** certidões (CND) usadas no mês, ou no teste inteiro */
+  cnds: { limite: number; usadas: number };
   id: number;
   nome: string;
   tipo: Tipo;
@@ -186,13 +190,14 @@ function CartaoEscritorio({ e, euId, aoSenha, aoNovoUsuario, aoPlano, aoPagament
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-medium">{e.nome}</h2>
             <SeloSituacao e={e} />
-            <SeloTipoConta tipo={e.tipo} />
+            {e.produto === "reforma" ? <Selo tom="destaque" icone={Landmark}>Só Reforma tributária</Selo> : <SeloTipoConta tipo={e.tipo} />}
             <SeloTermosEscritorio e={e} />
           </div>
           <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-texto-2">
             <SeloPlano e={e} />
-            {!e.plano && <span>{e.tipo === "empresa" ? (e.empresas ? "CNPJ cadastrado" : "CNPJ ainda não cadastrado") : `${e.empresas} empresa(s)`}</span>}
-            <span>XMLs no mês: <span className="font-num">{e.xmls_no_mes}{e.limite_efetivo > 0 ? ` / ${e.limite_efetivo}` : ""}</span>{pct !== null && ` (${pct}%)`}</span>
+            <span>Certidões: <span className="font-num">{e.cnds.usadas} / {e.cnds.limite}</span></span>
+            {!e.plano && e.produto !== "reforma" && <span>{e.tipo === "empresa" ? (e.empresas ? "CNPJ cadastrado" : "CNPJ ainda não cadastrado") : `${e.empresas} empresa(s)`}</span>}
+            {e.produto !== "reforma" && <span>XMLs no mês: <span className="font-num">{e.xmls_no_mes}{e.limite_efetivo > 0 ? ` / ${e.limite_efetivo}` : ""}</span>{pct !== null && ` (${pct}%)`}</span>}
             <span>Mensalidade: {e.mensalidade !== null ? moeda(e.mensalidade) : "—"}</span>
             <span>Próximo vencimento: {dataBR(e.proximo_vencimento)}</span>
             {e.assinatura && (
@@ -282,7 +287,7 @@ function LinhaUsuario({ u, eu, aoSenha }: { u: UsuarioAdm; eu: boolean; aoSenha:
 // Campos do plano (usados na criação e na edição)
 // ---------------------------------------------------------------------------
 
-interface PlanoVenda { codigo: string; nome: string; tipo: Tipo; max_cnpjs: number; ia: boolean; preco: number }
+interface PlanoVenda { codigo: string; nome: string; tipo: Tipo; produto: Produto; max_cnpjs: number; ia: boolean; preco: number; cnds: number }
 
 function usePlanos() {
   return useQuery({ queryKey: ["admin", "planos"], queryFn: () => api<PlanoVenda[]>("/api/admin/planos"), staleTime: Infinity });
@@ -320,15 +325,17 @@ function problemasPlano(p: FormPlano): string | null {
   return null;
 }
 
-function CamposPlano({ p, setP, comSuspenso, tipo }: { p: FormPlano; setP: (p: FormPlano) => void; comSuspenso: boolean; tipo: Tipo }) {
+function CamposPlano({ p, setP, comSuspenso, tipo, produto }: { p: FormPlano; setP: (p: FormPlano) => void; comSuspenso: boolean; tipo: Tipo; produto: Produto }) {
   const planos = usePlanos();
-  const opcoes = (planos.data ?? []).filter((x) => x.tipo === tipo);
+  const opcoes = (planos.data ?? []).filter((x) => x.produto === produto && (produto === "reforma" || x.tipo === tipo));
   const escolhido = opcoes.find((x) => x.codigo === p.plano);
   return (
     <div className="grid grid-cols-2 gap-3">
       <Campo rotulo="Plano" className="col-span-2"
-        ajuda={planos.isError ? "Não foi possível carregar os planos." : escolhido
-          ? `Até ${escolhido.max_cnpjs} CNPJ${escolhido.max_cnpjs > 1 ? "s" : ""}, ${escolhido.ia ? "com" : "sem"} assistente de IA e MCP. No teste grátis valem as regras do teste.`
+        ajuda={planos.isError ? "Não foi possível carregar os planos." : escolhido?.produto === "reforma"
+          ? `${escolhido.cnds} certidões de fornecedor por mês. No teste grátis são 5 no total.` : produto === "reforma"
+          ? "Sem plano, a conta ativa não emite certidões: escolha um." : escolhido
+          ? `Até ${escolhido.max_cnpjs} CNPJ${escolhido.max_cnpjs > 1 ? "s" : ""}, ${escolhido.ia ? "com" : "sem"} assistente de IA e MCP, ${escolhido.cnds} certidões por mês. No teste grátis valem as regras do teste.`
           : "Sem plano: sem limite de CNPJs, e o assistente segue a liberação em Assistente IA."}>
         {(a) => (
           <Select {...a} value={escolhido ? p.plano : ""} disabled={planos.isLoading}
@@ -337,7 +344,7 @@ function CamposPlano({ p, setP, comSuspenso, tipo }: { p: FormPlano; setP: (p: F
               setP({ ...p, plano: ev.target.value, mensalidade: novo ? novo.preco.toFixed(2).replace(".", ",") : p.mensalidade });
             }}>
             <option value="">{planos.isLoading ? "Carregando…" : "Sem plano escolhido"}</option>
-            {opcoes.map((x) => <option key={x.codigo} value={x.codigo}>{x.nome} · {moeda(x.preco)} · até {x.max_cnpjs} CNPJ{x.max_cnpjs > 1 ? "s" : ""}{x.ia ? " · IA e MCP" : ""}</option>)}
+            {opcoes.map((x) => <option key={x.codigo} value={x.codigo}>{x.nome} · {moeda(x.preco)} · {x.produto === "reforma" ? `${x.cnds} certidões` : `até ${x.max_cnpjs} CNPJ${x.max_cnpjs > 1 ? "s" : ""}${x.ia ? " · IA e MCP" : ""}`}</option>)}
           </Select>
         )}
       </Campo>
@@ -345,7 +352,7 @@ function CamposPlano({ p, setP, comSuspenso, tipo }: { p: FormPlano; setP: (p: F
         {(a) => (
           <Select {...a} value={p.situacao} onChange={(ev) => setP({ ...p, situacao: ev.target.value as Situacao })}>
             <option value="ativo">Ativo</option>
-            <option value="teste">Em teste (1 empresa, PDF, 1 exportação e 1 emissão)</option>
+            <option value="teste">{produto === "reforma" ? "Em teste (5 certidões)" : "Em teste (1 empresa, PDF, 1 exportação e 1 emissão)"}</option>
             {comSuspenso && <option value="suspenso">Suspenso</option>}
           </Select>
         )}
@@ -375,6 +382,19 @@ function CamposPlano({ p, setP, comSuspenso, tipo }: { p: FormPlano; setP: (p: F
   );
 }
 
+function CampoProduto({ produto, setProduto }: { produto: Produto; setProduto: (p: Produto) => void }) {
+  return (
+    <Campo rotulo="O que a conta usa" ajuda={produto === "reforma" ? "Só as ferramentas da reforma: sem empresas, notas nem emissor." : "Todo o sistema, com a reforma tributária incluída."}>
+      {(a) => (
+        <Select {...a} value={produto} onChange={(ev) => setProduto(ev.target.value as Produto)}>
+          <option value="completo">Contask NF completo</option>
+          <option value="reforma">Só Reforma tributária</option>
+        </Select>
+      )}
+    </Campo>
+  );
+}
+
 function CampoTipo({ tipo, setTipo }: { tipo: Tipo; setTipo: (t: Tipo) => void }) {
   return (
     <Campo rotulo="Tipo de conta" ajuda={TIPOS.find((t) => t.valor === tipo)?.dica}>
@@ -393,25 +413,27 @@ function NovoEscritorio({ aberto, aoFechar, aoCriar }: { aberto: boolean; aoFech
   const [email, setEmail] = useState("");
   const [pessoa, setPessoa] = useState("");
   const [tipo, setTipo] = useState<Tipo>("contador");
+  const [produto, setProduto] = useState<Produto>("completo");
   const [p, setP] = useState<FormPlano>(planoVazio());
   const erro = problemasPlano(p);
   const criar = useMutation({
-    mutationFn: () => api<ComSenha>("/api/admin/escritorios", { method: "POST", body: JSON.stringify({ nome, email, nome_usuario: pessoa, tipo, ...corpoDoForm(p) }) }),
+    mutationFn: () => api<ComSenha>("/api/admin/escritorios", { method: "POST", body: JSON.stringify({ nome, email, nome_usuario: pessoa, tipo, produto, ...corpoDoForm(p) }) }),
     onSuccess: (r) => { qc.invalidateQueries({ queryKey: CHAVE }); fechar(); aoCriar(r); },
   });
-  const fechar = () => { setNome(""); setEmail(""); setPessoa(""); setTipo("contador"); setP(planoVazio()); criar.reset(); aoFechar(); };
+  const fechar = () => { setNome(""); setEmail(""); setPessoa(""); setTipo("contador"); setProduto("completo"); setP(planoVazio()); criar.reset(); aoFechar(); };
   const enviar = (ev: FormEvent) => { ev.preventDefault(); if (!erro) criar.mutate(); };
   return (
     <Dialog open={aberto} onOpenChange={(v) => !v && !criar.isPending && fechar()}>
       <DialogContent titulo="Nova conta" descricao="Cria a conta e o primeiro usuário, com senha inicial de troca obrigatória.">
         <form className="space-y-4" onSubmit={enviar}>
-          <CampoTipo tipo={tipo} setTipo={(t) => { setTipo(t); setP({ ...p, plano: "" }); }} />
+          <CampoProduto produto={produto} setProduto={(x) => { setProduto(x); setP({ ...p, plano: "" }); }} />
+          {produto === "completo" && <CampoTipo tipo={tipo} setTipo={(t) => { setTipo(t); setP({ ...p, plano: "" }); }} />}
           <Campo rotulo={tipo === "empresa" ? "Nome da empresa" : "Nome do escritório"} obrigatorio>{(a) => <Input {...a} value={nome} onChange={(e) => setNome(e.target.value)} autoFocus required />}</Campo>
           <div className="grid grid-cols-2 gap-3">
             <Campo rotulo="E-mail do primeiro usuário" obrigatorio>{(a) => <Input {...a} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />}</Campo>
             <Campo rotulo="Nome da pessoa">{(a) => <Input {...a} value={pessoa} onChange={(e) => setPessoa(e.target.value)} />}</Campo>
           </div>
-          <CamposPlano p={p} setP={setP} comSuspenso={false} tipo={tipo} />
+          <CamposPlano p={p} setP={setP} comSuspenso={false} tipo={tipo} produto={produto} />
           {(erro || criar.isError) && <Aviso tom="erro">{erro ?? (criar.error as Error).message}</Aviso>}
           <div className="flex justify-end gap-2">
             <Button type="button" variante="fantasma" onClick={fechar} disabled={criar.isPending}>Cancelar</Button>
@@ -439,21 +461,23 @@ function FormPlanoEdicao({ e, aoFechar }: { e: EscritorioAdm; aoFechar: () => vo
   const qc = useQueryClient();
   const [nome, setNome] = useState(e.nome);
   const [tipo, setTipo] = useState<Tipo>(e.tipo);
+  const [produto, setProduto] = useState<Produto>(e.produto);
   const [p, setP] = useState<FormPlano>(planoDe(e));
   const erro = problemasPlano(p);
   const temAdmin = e.usuarios.some((u) => u.admin_sistema);
   const salvar = useMutation({
-    mutationFn: () => api<EscritorioAdm>(`/api/admin/escritorios/${e.id}`, { method: "PUT", body: JSON.stringify({ nome, tipo, ...corpoDoForm(p) }) }),
+    mutationFn: () => api<EscritorioAdm>(`/api/admin/escritorios/${e.id}`, { method: "PUT", body: JSON.stringify({ nome, tipo, produto, ...corpoDoForm(p) }) }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: CHAVE }); toast.success("Plano salvo."); aoFechar(); },
   });
   return (
     <form className="space-y-4" onSubmit={(ev) => { ev.preventDefault(); if (!erro) salvar.mutate(); }}>
-      <CampoTipo tipo={tipo} setTipo={(t) => { setTipo(t); setP({ ...p, plano: "" }); }} />
+      <CampoProduto produto={produto} setProduto={(x) => { setProduto(x); setP({ ...p, plano: "" }); }} />
+      {produto === "completo" && <CampoTipo tipo={tipo} setTipo={(t) => { setTipo(t); setP({ ...p, plano: "" }); }} />}
       {tipo === "empresa" && e.tipo !== "empresa" && e.empresas > 1 && (
         <Aviso tom="alerta">Esta conta tem {e.empresas} empresas. A conta de empresa vai até 1 CNPJ (Individual), 3 (Plus) ou 5 (Pro): escolha o plano que comporta ou exclua as outras antes de mudar.</Aviso>
       )}
       <Campo rotulo="Nome" obrigatorio>{(a) => <Input {...a} value={nome} onChange={(ev) => setNome(ev.target.value)} required />}</Campo>
-      <CamposPlano p={p} setP={setP} comSuspenso={!temAdmin} tipo={tipo} />
+      <CamposPlano p={p} setP={setP} comSuspenso={!temAdmin} tipo={tipo} produto={produto} />
       {p.situacao === "suspenso" && e.situacao !== "suspenso" && (
         <Aviso tom="alerta">Ao suspender, ninguém do escritório entra e as buscas e notas recorrentes param. Nada é apagado: ao reativar, tudo volta de onde parou.</Aviso>
       )}
@@ -593,6 +617,7 @@ function SeloPlano({ e }: { e: EscritorioAdm }) {
   const p = planos.data?.find((x) => x.codigo === e.plano);
   if (!e.plano) return <span>Sem plano escolhido</span>;
   if (!p) return <span>Plano {e.plano}</span>;
+  if (p.produto === "reforma") return <span>Plano <b className="font-medium text-texto">{p.nome}</b></span>;
   const cheio = e.cnpjs_ativos >= p.max_cnpjs;
   return (
     <span>

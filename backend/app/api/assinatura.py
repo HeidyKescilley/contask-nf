@@ -19,6 +19,7 @@ from app.core.config import config
 from app.core.db import sessao
 from app.core.escritorios import motivo_bloqueio
 from app.models import Assinatura, Empresa, Escritorio
+from app.reforma import cnd
 from app.pagamento import asaas, cobranca
 
 log = logging.getLogger(__name__)
@@ -44,12 +45,13 @@ def _estado(db: Session, esc: Escritorio) -> dict:
     return {
         "disponivel": disponivel,
         "ambiente_testes": disponivel and config().asaas_ambiente != "producao",
-        "conta": {"tipo": esc.tipo, "situacao": esc.situacao, "teste_ate": esc.teste_ate,
+        "conta": {"tipo": esc.tipo, "produto": esc.produto, "situacao": esc.situacao, "teste_ate": esc.teste_ate,
                   "plano": esc.plano, "pago_ate": esc.proximo_vencimento if esc.situacao == "ativo" else None,
                   "cnpjs": planos.cnpjs_em_uso(db, esc.id)},
         "bloqueio": motivo_bloqueio(esc),
         "assinatura": cobranca.resumo(a),
-        "planos": [p for p in planos.catalogo() if p["tipo"] == esc.tipo],
+        "certidoes_ativas": cnd.ligada(),
+        "planos": [p for p in planos.catalogo() if planos.serve(planos.PLANOS[p["codigo"]], esc)],
         "formas": [{"codigo": k, "nome": v} for k, v in asaas.FORMAS.items()],
         "cpf_cnpj_sugerido": sugerido or "",
     }

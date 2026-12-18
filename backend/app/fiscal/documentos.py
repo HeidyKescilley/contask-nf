@@ -29,6 +29,13 @@ def raiz_cnpj(cnpj: str) -> str:
     return limpar_cnpj(cnpj)[:8]
 
 
+def matriz(cnpj: str) -> str:
+    """O CNPJ da matriz (ordem 0001) da mesma raiz."""
+    base = raiz_cnpj(cnpj) + "0001"
+    d1 = _dv(base, _PESOS_DV1)
+    return f"{base}{d1}{_dv(f'{base}{d1}', _PESOS_DV2)}"
+
+
 def cpf_valido(valor: str) -> bool:
     c = re.sub(r"\D", "", valor or "")
     if len(c) != 11 or len(set(c)) == 1:

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from datetime import date, timezone
 from decimal import Decimal
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
@@ -24,6 +25,7 @@ from app.core.db import sessao
 from app.core.uso import inicio_do_mes, xmls_no_mes
 from app.pagamento import cobranca
 from app.api.auth import TrocaSenha
+from app.reforma import cnd
 from app.models import (
     Assinatura,
     BuscaJob, DocumentoDfe, Empresa, Escritorio, EscritorioEvento, NotaEmitida, SessaoUsuario, Usuario,
@@ -114,6 +116,7 @@ class Plano(BaseModel):
 class NovoEscritorio(Plano):
     nome: str = Field(min_length=2, max_length=200)
     tipo: str = "contador"
+    produto: Literal["completo", "reforma"] = "completo"
     email: str
     nome_usuario: str = ""
 
@@ -121,6 +124,7 @@ class NovoEscritorio(Plano):
 class EdicaoEscritorio(Plano):
     nome: str = Field(min_length=2, max_length=200)
     tipo: str | None = None  # vazio = não muda
+    produto: Literal["completo", "reforma"] | None = None  # vazio = não muda
 
 
 class Pagamento(BaseModel):
@@ -162,7 +166,8 @@ def _escritorio_out(db: Session, e: Escritorio, n_emp: int, usuarios: list) -> d
     venc = e.proximo_vencimento
     atraso = (hoje - venc).days if venc is not None and venc < hoje and e.situacao == "ativo" else 0
     return {
-        "id": e.id, "nome": e.nome, "tipo": e.tipo, "empresas": n_emp, "usuarios": usuarios,
+        "id": e.id, "nome": e.nome, "tipo": e.tipo, "produto": e.produto,
+        "cnds": {"limite": catalogo_planos.limite_cnds(e), "usadas": cnd.usadas(db, e)}, "empresas": n_emp, "usuarios": usuarios,
         "situacao": e.situacao, "teste_ate": e.teste_ate, "bloqueio": regras.motivo_bloqueio(e),
         "plano": e.plano, "cnpjs_ativos": catalogo_planos.cnpjs_em_uso(db, e.id),
         "limite_xmls_mes": e.limite_xmls_mes, "limite_efetivo": regras.limite_xmls(db, e.id),
@@ -206,7 +211,10 @@ def _aplicar_plano(db: Session, e: Escritorio, d: Plano, adm: Usuario) -> None:
         p = catalogo_planos.PLANOS.get(codigo)
         if p is None:
             raise HTTPException(422, "Plano inválido.")
-        if p.tipo != e.tipo:
+        if p.produto != e.produto:
+            raise HTTPException(422, f"O plano {p.nome} não é do produto desta conta "
+                                     f"({regras.PRODUTO_ROTULO[e.produto]}).")
+        if not catalogo_planos.serve(p, e):
             raise HTTPException(422, f"O plano {p.nome} é de conta de {regras.TIPO_ROTULO[p.tipo].lower()}; "
                                      f"esta conta é de {regras.TIPO_ROTULO[e.tipo].lower()}.")
         n = catalogo_planos.cnpjs_em_uso(db, e.id) if e.id else 0
@@ -255,6 +263,15 @@ def editar_escritorio(escritorio_id: int, d: EdicaoEscritorio, db: Session = Dep
     if e.nome != d.nome.strip():
         _evento(db, e.id, adm, "plano", f"Nome: {e.nome} para {d.nome.strip()}")
         e.nome = d.nome.strip()
+    if d.produto is not None and d.produto != e.produto:
+        if d.produto == "reforma" and (db.scalar(select(func.count()).select_from(Empresa).where(
+                Empresa.escritorio_id == e.id)) or 0):
+            raise HTTPException(409, "Esta conta tem empresas cadastradas: a conta só da reforma não tem empresas.")
+        a = db.get(Assinatura, e.id)
+        if a is not None and a.situacao != "cancelada":
+            raise HTTPException(409, "Cancele a assinatura atual antes de trocar o produto: os planos são outros.")
+        _evento(db, e.id, adm, "plano", f"Produto: {regras.PRODUTO_ROTULO[e.produto]} para {regras.PRODUTO_ROTULO[d.produto]}")
+        e.produto = d.produto
     if d.tipo is not None and d.tipo != e.tipo:
         if d.tipo not in regras.TIPOS:
             raise HTTPException(422, "Tipo de conta inválido: use contador ou empresa.")
@@ -321,6 +338,7 @@ def criar_escritorio(d: NovoEscritorio, db: Session = Depends(sessao), adm: Usua
         db.rollback()
         raise HTTPException(409 if "Já existe" in str(ex) else 422, str(ex)) from None
     e = db.get(Escritorio, u.escritorio_id)
+    e.produto = d.produto
     e.situacao = d.situacao if d.situacao in regras.SITUACOES else "ativo"  # sem evento de "mudança" na criação
     _aplicar_plano(db, e, d, adm)
     _evento(db, e.id, adm, "criado", f"Conta de {regras.TIPO_ROTULO[e.tipo].lower()} criada ({ROTULOS[e.situacao]}), "

@@ -1,0 +1,27 @@
+
+# Produto só da reforma tributária: a página de venda na raiz e o sistema no mesmo endereço.
+# O comum.sh junta este bloco ao contask.caddy quando o DNS de reforma.__DOMINIO_BASE__ aponta para cá.
+reforma.__DOMINIO_BASE__ {
+	encode zstd gzip
+	import contask_seguranca
+	@pagina path / /index.html
+	handle @pagina {
+		root * /srv/contask/site
+		rewrite * /reforma-tributaria/index.html
+		header Cache-Control "no-cache"
+		file_server
+	}
+	@arquivos path /estilo.css /medicao.js /og.png /icone.svg /fontes/*
+	handle @arquivos {
+		root * /srv/contask/site
+		header Cache-Control "no-cache"
+		file_server
+	}
+	handle {
+		header X-Robots-Tag "noindex, nofollow"
+		request_body {
+			max_size 20MB
+		}
+		reverse_proxy contask-app:8765
+	}
+}
