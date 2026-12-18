@@ -60,6 +60,7 @@ FUNCOES = [
     ("reforma_simulador", "Reforma: simulador 2027", ["/reforma/simulador"],
      ["reforma_simulacao", "reforma_xmls", "reforma_ia", "reforma_calculo", "reforma_pdf"]),
     ("reforma_fornecedores", "Reforma: check-up de fornecedor", ["/reforma/fornecedores"], ["reforma_checkup", "reforma_cnd"]),
+    ("reforma_lote", "Reforma: check-up em lote", [], ["reforma_lote", "reforma_importacao"]),
     ("reforma_creditos", "Reforma: monitor de créditos", ["/reforma/creditos"], []),
 ]
 # Só na adoção: é medida pelo cadastro do escritório, sem a pessoa que preencheu
@@ -74,6 +75,7 @@ LANCADAS_EM = {
     "issnet": date(2026, 12, 12), "fechamento": date(2026, 12, 13), "assinatura": date(2026, 12, 16),
     "reforma": date(2026, 12, 17), "reforma_produtos": date(2026, 12, 17), "reforma_simulador": date(2026, 12, 17),
     "reforma_fornecedores": date(2026, 12, 17), "reforma_creditos": date(2026, 12, 17),
+    "reforma_lote": date(2026, 12, 18),
 }
 DIAS_NOVA = 60  # até quando a função aparece como nova na adoção
 DIAS_REGISTRO_API = 30  # api_requisicao guarda 30 dias; antes disso valem as notas emitidas pela API

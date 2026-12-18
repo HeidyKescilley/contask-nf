@@ -393,3 +393,172 @@ def test_consulta_publica_do_site(app_teste):
             c.get("/api/publico/produtos", params={"q": "arroz"})
         assert c.get("/api/publico/produtos", params={"q": "arroz"}).status_code == 429
     limite_publico._erros.clear()
+
+
+# ------------------------------------------------------------------ check-up em lote e fornecedores por XML
+
+def _rodar_fila():
+    from app.core.db import nova_sessao
+    from app.reforma import lote
+    with nova_sessao() as db:
+        while (item := lote.proximo(db)) is not None:
+            lote.processar(db, item)
+
+
+def _enviar_zip(cliente):
+    return cliente.post("/api/reforma/fornecedores/das-notas/arquivos", files=[("arquivos", ("n.zip", _zip(), "application/zip"))])
+
+
+def _das_notas(cliente):
+    return {f["cnpj"]: f for f in cliente.get("/api/reforma/fornecedores/das-notas").json()["fornecedores"]}
+
+
+def test_importa_fornecedores_pelos_xmls(cliente):
+    r = _enviar_zip(cliente)
+    assert r.status_code == 200, r.text
+    # farinha, freezer e contador; as vendas da própria empresa não a transformam em fornecedora
+    f = _das_notas(cliente)
+    assert set(f) == {FORN_SIMPLES, FORN_REGULAR, CONTADOR} and r.json()["novos"] == 3 and r.json()["fornecedores"] == 3
+    assert f[FORN_REGULAR]["valor"] == 3000 and f[FORN_REGULAR]["notas"] == 1 and f[FORN_REGULAR]["importado"]
+    assert f[FORN_REGULAR]["gasta"] and f[FORN_REGULAR]["checkup"] is None
+    # as mesmas notas não contam de novo
+    d = _enviar_zip(cliente).json()
+    assert d["notas"] == 0 and d["repetidas"] > 0 and _das_notas(cliente)[FORN_REGULAR]["valor"] == 3000
+    r = cliente.post("/api/reforma/fornecedores/das-notas/arquivos", files=[("arquivos", ("x.xml", b"nada", "application/xml"))])
+    assert r.json()["ignorados"] == 1 and r.json()["notas"] == 0
+    assert cliente.delete("/api/reforma/fornecedores/das-notas").status_code == 204 and _das_notas(cliente) == {}
+
+
+def test_checkup_em_lote(cliente, cnpj_publico, certidao):
+    r = cliente.post("/api/reforma/fornecedores/lote", json={"cnpjs": [FORN_REGULAR, FORN_SIMPLES, FORN_REGULAR]})
+    assert r.status_code == 202 and r.json()["na_fila"] == 2
+    assert certidao["chamadas"] == []  # nada é feito durante a requisição
+    _rodar_fila()
+    d = cliente.get("/api/reforma/fornecedores").json()
+    assert d["lote"]["prontos"] == 2 and d["lote"]["andamento"] == 0 and d["certidoes"]["usadas"] == 2
+    assert {c["cnd"]["resultado"] for c in d["checkups"]} == {"negativa"}
+    # repetir em até 30 dias não gasta
+    cliente.post("/api/reforma/fornecedores/lote", json={"cnpjs": [FORN_REGULAR]})
+    _rodar_fila()
+    assert len(certidao["chamadas"]) == 2
+    assert cliente.delete("/api/reforma/fornecedores/lote").status_code == 204
+    assert cliente.get("/api/reforma/fornecedores").json()["lote"] is None
+
+
+def test_lote_que_nao_cabe_no_plano_nao_comeca(cliente, cnpj_publico, certidao, monkeypatch):
+    from app.core import planos
+    monkeypatch.setattr(planos, "CNDS_SEM_PLANO", 1)
+    r = cliente.post("/api/reforma/fornecedores/lote", json={"cnpjs": [FORN_REGULAR, FORN_SIMPLES]})
+    assert r.status_code == 409 and "precisa de 2" in r.json()["detail"]
+    assert cliente.get("/api/reforma/fornecedores").json()["lote"] is None
+    # duas filiais da mesma empresa usam uma certidão só
+    filial = FORN_REGULAR[:8] + "000247"
+    assert cliente.post("/api/reforma/fornecedores/lote", json={"cnpjs": [FORN_REGULAR, filial]}).status_code == 202
+    _rodar_fila()
+    d = cliente.get("/api/reforma/fornecedores").json()
+    assert len(certidao["chamadas"]) == 1 and d["certidoes"]["usadas"] == 1 and d["lote"]["prontos"] == 2
+    assert all(c["nota"] is not None and c["cnd"]["resultado"] == "negativa" for c in d["checkups"])
+    for c in d["checkups"]:
+        assert cliente.get(f"/api/reforma/fornecedores/{c['id']}/cnd.pdf").status_code == 200
+
+
+def test_falha_no_lote_aparece_e_nao_para_os_outros(cliente, cnpj_publico, certidao, monkeypatch):
+    certo = certidao["resposta"]
+
+    def consultar(cnpj):
+        if cnpj == FORN_REGULAR:
+            raise cnd.ErroCnd("A Receita está demorando.")
+        return certo
+    monkeypatch.setattr(cnd, "consultar", consultar)
+    cliente.post("/api/reforma/fornecedores/lote", json={"cnpjs": [FORN_REGULAR, FORN_SIMPLES]})
+    _rodar_fila()
+    d = cliente.get("/api/reforma/fornecedores").json()
+    assert d["lote"]["prontos"] == 1 and d["lote"]["erros"][0]["erro"] == "A Receita está demorando."
+    assert d["certidoes"]["usadas"] == 1
+
+
+def test_lote_parado_e_retomado(cliente, cnpj_publico, certidao):
+    from app.core.db import nova_sessao
+    from app.reforma import lote
+    cliente.post("/api/reforma/fornecedores/lote", json={"cnpjs": [FORN_REGULAR, FORN_SIMPLES]})
+    with nova_sessao() as db:
+        assert lote.proximo(db)
+    cliente.delete("/api/reforma/fornecedores/lote")  # tira só o que não começou
+    assert cliente.get("/api/reforma/fornecedores").json()["lote"]["total"] == 1
+    with nova_sessao() as db:
+        assert lote.proximo(db) is None
+        lote.retomar(db)  # o servidor reiniciou
+    _rodar_fila()
+    assert cliente.get("/api/reforma/fornecedores").json()["lote"]["prontos"] == 1 and len(certidao["chamadas"]) == 1
+
+
+def test_trabalhadores_fazem_a_fila(cliente, cnpj_publico, certidao):
+    import time
+    from app.core.db import nova_sessao
+    from app.reforma import lote
+    t = lote.Trabalhadores(nova_sessao, pausa_s=0.05)
+    t.iniciar()
+    try:
+        cliente.post("/api/reforma/fornecedores/lote", json={"cnpjs": [FORN_REGULAR, FORN_SIMPLES, CONTADOR]})
+        for _ in range(100):
+            r = cliente.get("/api/reforma/fornecedores").json()["lote"]
+            if not r["andamento"]:
+                break
+            time.sleep(0.1)
+        assert r["prontos"] == 3 and len(certidao["chamadas"]) == 3
+    finally:
+        t.parar()
+
+
+def test_resultado_da_certidao_na_lista_das_notas(cliente, cnpj_publico, certidao):
+    from datetime import date
+    _enviar_zip(cliente)
+    for resultado, alvo in (("positiva", FORN_REGULAR), ("positiva_efeito_negativa", FORN_SIMPLES), ("nao_liberada", CONTADOR)):
+        certidao["resposta"] = cnd.Certidao(resultado, date.today())
+        _checkup(cliente, alvo)
+        f = _das_notas(cliente)[alvo]
+        assert f["checkup"]["cnd"]["resultado"] == resultado and not f["gasta"]
+
+
+def test_lote_e_importacao_isolados_por_escritorio(app_teste, cliente, cnpj_publico, certidao):
+    from tests.test_monitoramento import _cliente_ana
+    ana = _cliente_ana(app_teste, cliente)
+    _enviar_zip(cliente)
+    cliente.post("/api/reforma/fornecedores/lote", json={"cnpjs": [FORN_REGULAR]})
+    assert _das_notas(ana) == {} and ana.get("/api/reforma/fornecedores").json()["lote"] is None
+    ana.delete("/api/reforma/fornecedores/lote")
+    ana.delete("/api/reforma/fornecedores/das-notas")
+    assert len(_das_notas(cliente)) == 3
+    assert cliente.get("/api/reforma/fornecedores").json()["lote"]["andamento"] == 1
+
+
+def test_reforma_segue_a_empresa_selecionada(cliente, cnpj_publico, certidao):
+    outra = "99888777000161"
+    cliente.post("/api/reforma/fornecedores/das-notas/arquivos", files=[
+        ("arquivos", ("a.xml", _nfe("1" * 44, FORN_REGULAR, EMPRESA, [("FARINHA", "11010010", "5102", "400.00")]), "application/xml")),
+        ("arquivos", ("b.xml", _nfe("2" * 44, FORN_SIMPLES, outra, [("FARINHA", "11010010", "5102", "900.00")]), "application/xml")),
+        # a EMPRESA também vende para a outra: é fornecedora dela, e só dela
+        ("arquivos", ("c.xml", _nfe("3" * 44, EMPRESA, outra, [("PAO", "19059090", "5101", "50.00")]), "application/xml"))])
+
+    def das(empresa=None):
+        d = cliente.get("/api/reforma/fornecedores/das-notas", params={"empresa": empresa} if empresa else {}).json()
+        return {f["cnpj"] for f in d["fornecedores"]}, {c["cnpj"] for c in d["compradores"]}
+    assert das() == ({FORN_REGULAR, FORN_SIMPLES}, {EMPRESA, outra})
+    assert das(EMPRESA)[0] == {FORN_REGULAR} and das(outra)[0] == {FORN_SIMPLES, EMPRESA}
+
+    def feitos(empresa=None):
+        d = cliente.get("/api/reforma/fornecedores", params={"empresa": empresa} if empresa else {}).json()
+        return {c["cnpj"] for c in d["checkups"]}, d["outros"], d["lote"]
+    # digitado com uma empresa selecionada fica nela, mesmo sem nota; o das notas aparece na empresa que comprou
+    assert cliente.post("/api/reforma/fornecedores", json={"cnpj": CONTADOR, "empresa": EMPRESA}).status_code == 201
+    cliente.post("/api/reforma/fornecedores/lote", json={"cnpjs": [FORN_SIMPLES], "empresa": outra})
+    _rodar_fila()
+    assert feitos()[0] == {CONTADOR, FORN_SIMPLES}
+    assert feitos(EMPRESA)[:2] == ({CONTADOR}, 1) and feitos(outra)[:2] == ({FORN_SIMPLES}, 1)
+    assert len(feitos(EMPRESA)[2]["checkups"]) == 1
+    # a certidão é da conta: pedir o mesmo fornecedor em outra empresa não gasta outra
+    n = len(certidao["chamadas"])
+    cliente.post("/api/reforma/fornecedores", json={"cnpj": CONTADOR, "empresa": outra})
+    assert len(certidao["chamadas"]) == n and CONTADOR in feitos(outra)[0]
+    cliente.delete("/api/reforma/fornecedores/das-notas", params={"empresa": outra})
+    assert das(outra)[0] == set() and das(EMPRESA)[0] == {FORN_REGULAR} and FORN_SIMPLES in feitos(outra)[0]

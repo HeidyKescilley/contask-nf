@@ -296,6 +296,11 @@ def reforma():
     eu, n = cnpj(105), {"k": 0}
     forn = {301: ("ATACADO CENTRAL DE ALIMENTOS LTDA", "3"), 307: ("MOINHO TRIGO BOM LTDA", "3"), 308: ("EMBALAGENS PRATICA LTDA", "1"),
             305: ("TECNOLOGIA E EQUIPAMENTOS SUL LTDA", "3")}
+    # Só nos XMLs que a gravação importa na tela do check-up (/demo/compras.zip)
+    novos = {311: ("LATICINIOS SERRA CLARA LTDA", 48200, "negativa"), 312: ("DISTRIBUIDORA BOM GRAO LTDA", 36900, "positiva"),
+             313: ("GAS E ENERGIA PLANALTO LTDA", 21450, "positiva_efeito_negativa"), 314: ("FRIGORIFICO BOA MESA LTDA", 17300, "negativa"),
+             315: ("LIMPEZA TOTAL PRODUTOS LTDA", 6240, "nao_liberada"), 316: ("GRAFICA CARTAZ E CIA LTDA", 3180, "negativa")}
+    forn |= {k: (v[0], "3") for k, v in novos.items()}
     def nfe(emit, nome, dest, itens, dia, crt="3", mod="55"):
         n["k"] += 1
         det = "".join(f'<det nItem="{i}"><prod><cProd>{i}</cProd><xProd>{x}</xProd><NCM>{ncm}</NCM><CFOP>{cf}</CFOP><vProd>{v:.2f}</vProd></prod>'
@@ -315,14 +320,22 @@ def reforma():
                      nfe(cnpj(308), forn[308][0], eu, [("SACO DE PAPEL PARA PAO", "48194000", "5102", 2100 * g)], f"2026-{m:02d}-09", crt="1")]
             if m == 4: notas.append(nfe(cnpj(305), forn[305][0], eu, [("FORNO TURBO ELETRICO", "84172000", "5102", 18900)], "2026-04-12"))
             for x in notas: z.writestr(f"{n['k']}-{len(z.namelist())}.xml", x)
+    global COMPRAS; cb = io.BytesIO()
+    with zipfile.ZipFile(cb, "w") as z:
+        for k, (nome, valor, _r) in novos.items():
+            for m in (9, 10, 11): z.writestr(f"compra-{k}-{m}.xml", nfe(cnpj(k), nome, eu, [("MERCADORIA PARA REVENDA", "21069090", "5102", round(valor / 3, 2))], f"2026-{m:02d}-14"))
+    COMPRAS = cb.getvalue()
     dados = {"descricao_situacao_cadastral": "ATIVA", "data_inicio_atividade": "2012-03-10", "data_situacao_cadastral": "2012-03-10", "opcao_pelo_simples": False,
              "opcao_pelo_mei": False, "capital_social": 800000, "cnae_fiscal_descricao": "Comércio atacadista", "municipio": "GOIANIA", "uf": "GO"}
     publicos = {cnpj(308): {**dados, "opcao_pelo_simples": True, "capital_social": 20000, "data_inicio_atividade": "2024-06-01"}}
     fornecedor.consultar_cnpj = lambda d: {"bruto": {**publicos.get(d, dados), "razao_social": forn.get(int(d[5:8]), ("FORNECEDOR EXEMPLO LTDA",))[0]}}
     demora = {"s": 0}
     def certidao(d):
-        time.sleep(demora["s"])
-        if d == cnpj(301): return cnd.Certidao("nao_liberada", HOJE)
+        time.sleep(demora["s"])  # no lote, 3 ao mesmo tempo
+        res = {cnpj(k): v[2] for k, v in novos.items()}.get(d, "nao_liberada" if d == cnpj(301) else "negativa")
+        if res == "nao_liberada": return cnd.Certidao(res, HOJE)
+        if res == "positiva": return cnd.Certidao(res, HOJE, None, "F1E2.D3C4.B5A6.0798", b"%PDF-1.4 exemplo")
+        if res != "negativa": return cnd.Certidao(res, HOJE, HOJE + dt.timedelta(days=180), "C3D4.E5F6.A7B8.C9D0", b"%PDF-1.4 exemplo")
         return cnd.Certidao("negativa", HOJE, HOJE + dt.timedelta(days=180), "A1B2.C3D4.E5F6.A7B8", b"%PDF-1.4 exemplo")
     cnd.consultar = certidao
     cnd.configurado = cnd.ligada = lambda: True
@@ -340,7 +353,7 @@ def reforma():
         global SIMULACAO; SIMULACAO = x.id
         c = fornecedor.checar(db, e.id, cnpj(307), u.id)
         fornecedor.concluir_certidao(db, cnd.reservar(db, e.id, cnpj(307), "pessoa").id); db.commit()
-    demora["s"] = 4
+    demora["s"] = 1.6
 
 semear(); extras(); reforma(); novas_no_adn()
 with nova_sessao() as db:  # o cadastro agendou buscas; a gravação começa sem nenhuma
@@ -350,6 +363,8 @@ from app.jobs import definir_exportador, definir_gerenciador  # noqa: E402
 from app.jobs.exportador import Exportador  # noqa: E402
 from app.jobs.fila import Gerenciador  # noqa: E402
 G = Gerenciador(nova_sessao, ADN.fabrica, max_total=2, pausa=0.4, intervalo_h=999, tick=0.3, buscar_ao_abrir=False)
+from app.reforma import lote as _lote  # noqa: E402
+_lote.Trabalhadores(nova_sessao, pausa_s=0.3).iniciar()
 definir_gerenciador(G); G.iniciar(); definir_exportador(Exportador(nova_sessao))
 status_nfse.verificar_todos(lambda s: (True, False, 120))
 
@@ -359,6 +374,9 @@ async def atalhos(req: Request, prox):
     if req.url.path == "/demo/entrar":
         with nova_sessao() as db: _, tok = auth.entrar(db, "reforma@padaria.exemplo" if req.query_params.get("conta") == "reforma" else "ana@modelocontabilidade.exemplo", SENHA, "127.0.0.1"); db.commit()
         r = RedirectResponse(req.query_params.get("para", "/dashboard")); r.set_cookie(auth.COOKIE, tok, httponly=True, path="/"); return r
+    if req.url.path == "/demo/compras.zip":
+        from fastapi.responses import Response
+        return Response(COMPRAS, media_type="application/zip")
     if req.url.path == "/demo/ids":
         from fastapi.responses import JSONResponse
         return JSONResponse({**{str(101 + i): v for i, v in IDS.items()}, "simulacao": SIMULACAO})

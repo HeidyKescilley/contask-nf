@@ -132,6 +132,15 @@
   .preparo b { font-size: 18px; line-height: 28px; } .preparo span { color: var(--texto-2); }
   .fontes { font-size: 14px; line-height: 22px; color: var(--texto-2); max-width: 78ch; margin: 32px 0 0; }
   .titulo-ano { margin: 72px 0 24px; }
+  .medidores { list-style: none; margin: 0 0 24px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .medidores li { background: var(--superficie); border: 1px solid var(--borda); border-radius: 24px; padding: 28px 24px; text-align: center; }
+  .medidores svg { width: 200px; max-width: 100%; height: auto; display: block; margin: 0 auto 16px; }
+  .medidores path { fill: none; stroke: var(--borda); stroke-width: 14; stroke-linecap: round; }
+  .medidores path.erro { stroke: var(--erro); } .medidores path.alerta { stroke: var(--accent-500); } .medidores path.ok { stroke: var(--ok); }
+  .medidores text { text-anchor: middle; } .medidores .n { font-size: 52px; font-weight: 700; letter-spacing: -1.5px; fill: var(--texto); } .medidores .de { font-size: 15px; fill: var(--texto-2); }
+  .medidores b { display: block; font-size: 18px; line-height: 26px; } .medidores b.erro { color: var(--erro); } .medidores b.alerta { color: #b45309; } .medidores b.ok { color: var(--ok); }
+  .medidores span { display: block; margin-top: 4px; color: var(--texto-2); font-size: 15px; line-height: 22px; }
+  @media (max-width: 900px) { .medidores { grid-template-columns: 1fr; gap: 16px; } }
   .produto .condicao { color: var(--texto); font-weight: 500; }
   @media (max-width: 1020px) { .multas { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 900px) { .contas, .preparo { grid-template-columns: 1fr; } }
@@ -186,12 +195,13 @@
         </div>
         <ul class="garantias">
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> Certidão em até 1 minuto, com PDF</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Vários fornecedores de uma vez, pelos XMLs de compra</li>
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> A partir de R$ 49,90 por mês</li>
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> Sem cartão de crédito no teste</li>
         </ul>
       </div>
       <div class="folhas"><figure class="demo" data-demo="fornecedor">
-        <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: o check-up de um fornecedor fictício, da certidão até a nota de risco" width="1380" height="900"><source src="/demos/fornecedor-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/fornecedor.mp4" type="video/mp4"></video>
+        <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: fornecedores fictícios importados dos XMLs de compra e conferidos em lote, com a certidão e a nota de cada um" width="1380" height="900"><source src="/demos/fornecedor-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/fornecedor.mp4" type="video/mp4"></video>
       </figure></div>
     </div>
   </section>
@@ -231,6 +241,20 @@
         <h2 id="t-nota">Uma nota que não dá para maquiar</h2>
         <p>Só entra o que tem fonte pública. O que não foi informado vale zero, e um problema sério derruba a nota, mesmo que o resto esteja bom.</p>
       </div>
+      <ul class="medidores" aria-label="Exemplos de nota">
+        <li>
+          <svg viewBox="0 0 200 112" role="img" aria-label="Nota 25 de 100, faixa E"><path d="M16.00 100.00A84 84 0 0 1 91.04 16.48"/><path class="erro" d="M16.00 100.00A84 84 0 0 1 40.60 40.60"/><path d="M108.96 16.48A84 84 0 0 1 141.85 27.17"/><path d="M156.34 37.69A84 84 0 0 1 184.00 100.00"/><text x="100" y="84" class="n">25</text><text x="100" y="106" class="de">de 100</text></svg>
+          <div><b class="erro">Evitar (faixa E)</b><span>A certidão saiu com débitos em aberto.</span></div>
+        </li>
+        <li>
+          <svg viewBox="0 0 200 112" role="img" aria-label="Nota 60 de 100, faixa C"><path d="M16.00 100.00A84 84 0 0 1 91.04 16.48"/><path class="erro" d="M16.00 100.00A84 84 0 0 1 91.04 16.48"/><path d="M108.96 16.48A84 84 0 0 1 141.85 27.17"/><path class="alerta" d="M108.96 16.48A84 84 0 0 1 125.96 20.11"/><path d="M156.34 37.69A84 84 0 0 1 184.00 100.00"/><text x="100" y="84" class="n">60</text><text x="100" y="106" class="de">de 100</text></svg>
+          <div><b class="alerta">Atenção (faixa C)</b><span>Os débitos estão parcelados e a empresa é nova.</span></div>
+        </li>
+        <li>
+          <svg viewBox="0 0 200 112" role="img" aria-label="Nota 100 de 100, faixa A"><path d="M16.00 100.00A84 84 0 0 1 91.04 16.48"/><path class="erro" d="M16.00 100.00A84 84 0 0 1 91.04 16.48"/><path d="M108.96 16.48A84 84 0 0 1 141.85 27.17"/><path class="alerta" d="M108.96 16.48A84 84 0 0 1 141.85 27.17"/><path d="M156.34 37.69A84 84 0 0 1 184.00 100.00"/><path class="ok" d="M156.34 37.69A84 84 0 0 1 184.00 100.00"/><text x="100" y="84" class="n">100</text><text x="100" y="106" class="de">de 100</text></svg>
+          <div><b class="ok">Baixo risco (faixa A)</b><span>Certidão sem débitos e mais de 10 anos de empresa.</span></div>
+        </li>
+      </ul>
       <div class="lado-a-lado">
         <div class="dossie">
           <h3>O que soma pontos</h3>
@@ -341,7 +365,7 @@
       <div class="titulo-secao">
         <span class="sobre">Planos</span>
         <h2 id="t-preco">Pague pelo número de certidões por mês</h2>
-        <p>Cada fornecedor conferido usa 1 certidão. O simulador e a consulta de produtos são ilimitados em todos os planos.</p>
+        <p>Cada fornecedor conferido usa 1 certidão, e matriz e filiais usam a mesma. O simulador e a consulta de produtos são ilimitados em todos os planos.</p>
       </div>
       <div class="planos">
         <article class="plano" aria-label="Plano Reforma 50">
@@ -395,7 +419,7 @@
         <p class="lead">No teste você usa tudo por 7 dias, com 5 certidões para conferir os seus maiores fornecedores.</p>
         <ol class="comeco">
           <li><div><b>Receba o acesso por e-mail</b><span>Entre pelo navegador, no computador ou no celular.</span></div></li>
-          <li><div><b>Digite o CNPJ de um fornecedor</b><span>Ou envie os XMLs de compra e escolha na lista, do maior valor para o menor.</span></div></li>
+          <li><div><b>Digite o CNPJ de um fornecedor</b><span>Ou importe os XMLs de compra, marque os fornecedores na lista e confira todos em lote.</span></div></li>
           <li><div><b>Veja a certidão e a nota</b><span>Guarde o PDF e ligue a vigilância mensal dos que importam.</span></div></li>
         </ol>
       </div>
@@ -632,7 +656,7 @@
     a.rel = "noopener";
   });
 </script>
-<script src="/demos.js?v=2" defer></script>
+<script src="/demos.js?v=3" defer></script>
 <script src="/medicao.js?v=5" defer></script>
 </body>
 </html>

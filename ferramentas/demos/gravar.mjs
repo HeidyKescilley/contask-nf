@@ -87,11 +87,15 @@ export const ROTEIRO = {
   },
   // Conta só da reforma
   async fornecedor(c) {
-    await c.ir("/reforma/fornecedores"); c.iniciar(); await dormir(1000);
-    await c.clicar({ texto: "Fornecedores das notas", em: "button" }, 1500);
-    await c.js(`document.querySelectorAll("[data-fornecedor]").forEach(l=>{if(l.offsetWidth&&/ATACADO/.test(l.innerText))l.querySelector("button").dataset.alvo="1"})`);
-    await c.clicar({ css: "button[data-alvo]" }, 2200); await c.texto("Certidão não liberada"); await dormir(900);
-    await c.rolar(c.movel ? 300 : 250, 1000); await dormir(600); await c.marcarCapa(); await dormir(2000); await c.rolar(c.movel ? 520 : 230, 1600); await c.parar(2400);
+    await c.ir("/reforma/fornecedores"); c.iniciar(); await dormir(700);
+    await c.clicar({ texto: "Fornecedores das notas", em: "button" }, 900);
+    // A janela de arquivos do sistema operacional não aparece na gravação: o ZIP entra como se fosse solto na área
+    await c.js(`(async()=>{const b=await (await fetch("/demo/compras.zip")).blob();const d=new DataTransfer();d.items.add(new File([b],"compras.zip",{type:"application/zip"}));
+      const i=document.querySelector('input[aria-label="XMLs de compra"]');i.files=d.files;i.dispatchEvent(new Event("change",{bubbles:true}))})()`);
+    await c.texto("notas de compra lidas"); await dormir(1300);
+    await c.clicar({ css: "[data-lote] input" }, 900); await c.clicar({ css: "[data-lote] button:last-child" }, 800); await c.clicar({ texto: "Começar", em: "button" }, 600);
+    await c.texto("Lote terminado"); await dormir(900);
+    await c.rolar(c.movel ? 900 : 560, 1600); await dormir(500); await c.marcarCapa(); await dormir(2200); await c.rolar(c.movel ? 700 : 300, 1600); await c.parar(2200);
   },
   async simulador(c) {
     await c.ir("/reforma/simulador"); c.iniciar(); await dormir(1300);

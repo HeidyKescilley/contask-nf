@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import logging
 from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
 from typing import Callable
 
 import httpx
@@ -33,7 +34,7 @@ from app.core import brasilapi
 from app.core import escritorios as regras
 from app.core.config import config
 from app.models import (
-    CndConsulta, Empresa, FornecedorCheckup, NfeEntrada, Nota, ReformaItem, ReformaSimulacao,
+    CndConsulta, Empresa, FornecedorCheckup, FornecedorNota, NfeEntrada, Nota, ReformaItem, ReformaSimulacao,
 )
 from app.reforma import cnd
 
@@ -248,7 +249,8 @@ def _dados_publicos(bruto: dict) -> dict:
     return {k: bruto.get(k) for k in campos}
 
 
-def checar(db: Session, escritorio_id: int, cnpj: str, usuario_id: int | None, hoje: date | None = None) -> FornecedorCheckup:
+def checar(db: Session, escritorio_id: int, cnpj: str, usuario_id: int | None, hoje: date | None = None,
+           empresa: str | None = None) -> FornecedorCheckup:
     """Atualiza os dados públicos e a nota. Não consulta a certidão (concluir_certidao): aqui nada tem custo."""
     hoje = hoje or regras.hoje()
     dados = _dados_publicos(consultar_cnpj(cnpj)["bruto"])  # BrasilApiErro sobe para a rota
@@ -259,6 +261,8 @@ def checar(db: Session, escritorio_id: int, cnpj: str, usuario_id: int | None, h
     if c is None:
         c = FornecedorCheckup(escritorio_id=escritorio_id, cnpj=cnpj, criado_por_id=usuario_id, historico=[])
         db.add(c)
+    if empresa and empresa not in (c.empresas or []):
+        c.empresas = [*(c.empresas or []), empresa]
     _aplicar(c, dados, hoje)
     db.commit()
     return c
@@ -286,6 +290,33 @@ def precisa_certidao(c: FornecedorCheckup, forcar: bool = False) -> bool:
     return (hoje - consultada).days >= (1 if forcar else REAPROVEITA_DIAS)
 
 
+def _certidoes_recentes(escritorio_id: int):
+    return select(CndConsulta).where(CndConsulta.escritorio_id == escritorio_id, CndConsulta.situacao == "ok",
+                                     CndConsulta.criado_em >= datetime.now(timezone.utc) - timedelta(days=REAPROVEITA_DIAS))
+
+
+def raizes_com_certidao(db: Session, escritorio_id: int) -> set[str]:
+    return {q.cnpj[:8] for q in db.scalars(_certidoes_recentes(escritorio_id))}
+
+
+def aproveitar_certidao(db: Session, c: FornecedorCheckup) -> bool:
+    """A certidão sai no CNPJ da matriz e vale para as filiais: usa a que a conta já pediu há menos de 30 dias."""
+    q = db.scalar(_certidoes_recentes(c.escritorio_id).where(CndConsulta.cnpj.startswith(c.cnpj[:8]))
+                  .order_by(CndConsulta.id.desc()).limit(1))
+    if q is None:
+        return False
+    _guardar_certidao(c, q, q.criado_em.replace(tzinfo=timezone.utc).astimezone(regras.BRASILIA).date())
+    db.commit()
+    return True
+
+
+def _guardar_certidao(c: FornecedorCheckup, q: CndConsulta, consultada: date) -> None:
+    c.cnd = {"resultado": q.resultado, "data": (q.emissao or consultada).isoformat(), "consultada_em": consultada.isoformat(),
+             "validade": q.validade.isoformat() if q.validade else None, "protocolo": q.protocolo,
+             "consulta_id": q.id, "tem_pdf": q.tem_pdf}
+    _aplicar(c, c.dados or {}, regras.hoje())
+
+
 def concluir_certidao(db: Session, consulta_id: int) -> FornecedorCheckup | None:
     """Faz a consulta reservada e recalcula a nota (roda depois da resposta, em segundo plano)."""
     q = cnd.executar(db, consulta_id)
@@ -295,11 +326,7 @@ def concluir_certidao(db: Session, consulta_id: int) -> FornecedorCheckup | None
                                                   FornecedorCheckup.cnpj == q.cnpj))
     if c is None or q.situacao != "ok":
         return c
-    hoje = regras.hoje()
-    c.cnd = {"resultado": q.resultado, "data": (q.emissao or hoje).isoformat(), "consultada_em": hoje.isoformat(),
-             "validade": q.validade.isoformat() if q.validade else None, "protocolo": q.protocolo,
-             "consulta_id": q.id, "tem_pdf": q.tem_pdf}
-    _aplicar(c, c.dados or {}, hoje)
+    _guardar_certidao(c, q, regras.hoje())
     db.commit()
     return c
 
@@ -328,32 +355,104 @@ def json_checkup(c: FornecedorCheckup, consulta: CndConsulta | None = None) -> d
             "no_contask": d.get("no_contask")}
 
 
-def fornecedores_das_notas(db: Session, escritorio_id: int, limite: int = 200) -> list[dict]:
-    """Fornecedores que aparecem nas notas de entrada e nos serviços tomados do escritório, dos que mais venderam."""
+def _compra(xml: bytes) -> tuple | None:
+    """(primeiro item, valor) da nota de compra de empresa para empresa. Nota para pessoa física, cupom sem CNPJ,
+    devolução, remessa e evento devolvem None."""
+    from app.reforma.simulador import papel_e_classe
+    from app.reforma.xmls import ler
+    itens = []
+    for i in ler(xml):
+        if len(i.emitente_doc or "") != 14 or len(i.destinatario_doc or "") != 14 or i.emitente_doc == i.destinatario_doc:
+            return None
+        papel, classe, _origem = papel_e_classe(i, i.destinatario_doc, "") or ("", "", "")
+        if papel == "compra" and classe != "ignorar":
+            itens.append(i)
+    return (itens[0], sum((i.valor for i in itens), Decimal("0"))) if itens else None
+
+
+def importar_xmls(db: Session, escritorio_id: int, arquivos: list[tuple[str, bytes]]) -> dict:
+    """Fornecedores das notas de compra enviadas (XML, ZIP ou RAR). Guarda só fornecedor, comprador, data e valor."""
+    from app.fiscal.importacao import _Contador, extrair
+    vistas = set(db.scalars(select(FornecedorNota.chave).where(FornecedorNota.escritorio_id == escritorio_id)))
+    antes = {f["cnpj"] for f in fornecedores_das_notas(db, escritorio_id, None)}
+    db.commit()
+    cont, lidos, repetidas, fora, novas = _Contador(), 0, 0, 0, []
+    for nome, dados in arquivos:
+        for _n, xml in extrair(nome, dados, 0, cont):
+            lidos += 1
+            achada = _compra(xml)
+            if achada is None:
+                fora += 1
+                continue
+            n, valor = achada
+            if n.chave[:50] in vistas:
+                repetidas += 1
+                continue
+            vistas.add(n.chave[:50])
+            novas.append(FornecedorNota(escritorio_id=escritorio_id, chave=n.chave[:50], cnpj=n.emitente_doc,
+                                        nome=(n.emitente_nome or "")[:200] or None, comprador=n.destinatario_doc,
+                                        comprador_nome=(n.destinatario_nome or "")[:200] or None, data=n.data, valor=valor))
+    db.add_all(novas)
+    db.commit()
+    depois = {f["cnpj"] for f in fornecedores_das_notas(db, escritorio_id, None)}
+    return {"xmls": lidos, "notas": len(novas), "repetidas": repetidas, "ignorados": fora, "novos": len(depois - antes),
+            "fornecedores": len({n.cnpj for n in novas} & depois), "compradores": sorted({n.comprador for n in novas})}
+
+
+def compradores(db: Session, escritorio_id: int) -> list[dict]:
+    """Empresas que compram nos XMLs enviados (aqui ou no simulador): a conta só da reforma escolhe entre elas."""
+    nomes: dict[str, str | None] = {}
+    for doc, nome in db.execute(select(ReformaSimulacao.cnpj, ReformaSimulacao.nome).where(ReformaSimulacao.escritorio_id == escritorio_id)):
+        nomes.setdefault(doc, nome)
+    for doc, nome in db.execute(select(FornecedorNota.comprador, func.max(FornecedorNota.comprador_nome)).where(
+            FornecedorNota.escritorio_id == escritorio_id).group_by(FornecedorNota.comprador)):
+        nomes[doc] = nomes.get(doc) or nome
+    return sorted(({"cnpj": d, "nome": n} for d, n in nomes.items()), key=lambda x: x["nome"] or x["cnpj"])
+
+
+def fornecedores_das_notas(db: Session, escritorio_id: int, limite: int | None = 500, empresa: str | None = None) -> list[dict]:
+    """Fornecedores das notas de entrada, dos serviços tomados e dos XMLs enviados, dos que mais venderam.
+    `empresa` (CNPJ): só as compras dela. Sem ela, as de todas as empresas da conta."""
     empresas = select(Empresa.id).where(Empresa.escritorio_id == escritorio_id)
-    proprios = set(db.scalars(select(Empresa.cnpj).where(Empresa.escritorio_id == escritorio_id)))
+    if empresa:
+        empresas = empresas.where(Empresa.cnpj == empresa)
+        # Outra empresa da conta pode ser fornecedora desta: só ela mesma fica de fora
+        fora = {empresa}
+    else:
+        fora = set(db.scalars(select(Empresa.cnpj).where(Empresa.escritorio_id == escritorio_id)))
     soma: dict[str, dict] = {}
     for doc, nome, n, v in db.execute(select(NfeEntrada.emitente_doc, func.max(NfeEntrada.emitente_nome), func.count(),
                                              func.sum(NfeEntrada.valor_total)).where(NfeEntrada.empresa_id.in_(empresas))
                                       .group_by(NfeEntrada.emitente_doc)):
-        if doc and len(doc) == 14 and doc not in proprios:
+        if doc and len(doc) == 14 and doc not in fora:
             soma[doc] = {"cnpj": doc, "nome": nome, "notas": n, "valor": float(v or 0)}
     for doc, nome, n, v in db.execute(select(Nota.prestador_doc, func.max(Nota.emitente_nome), func.count(),
                                              func.sum(Nota.valor_servico)).where(
             Nota.empresa_id.in_(empresas), Nota.papel == "tomada", Nota.status == "autorizada").group_by(Nota.prestador_doc)):
-        if doc and len(doc) == 14 and doc not in proprios:
+        if doc and len(doc) == 14 and doc not in fora:
             x = soma.setdefault(doc, {"cnpj": doc, "nome": nome, "notas": 0, "valor": 0.0})
             x["notas"] += n
             x["valor"] += float(v or 0)
     # Compras dos XMLs enviados ao simulador: só quem ainda não apareceu nas notas do sistema
     do_sistema = set(soma)
-    for doc, nome, n, v in db.execute(select(ReformaItem.contraparte_doc, func.max(ReformaItem.contraparte_nome),
-                                             func.count(func.distinct(ReformaItem.chave)), func.sum(ReformaItem.valor))
-                                      .join(ReformaSimulacao, ReformaSimulacao.id == ReformaItem.simulacao_id)
-                                      .where(ReformaSimulacao.escritorio_id == escritorio_id, ReformaItem.papel == "compra")
-                                      .group_by(ReformaItem.contraparte_doc)):
-        if doc and len(doc) == 14 and doc not in proprios and doc not in do_sistema:
+    q = (select(ReformaItem.contraparte_doc, func.max(ReformaItem.contraparte_nome), func.count(func.distinct(ReformaItem.chave)),
+                func.sum(ReformaItem.valor)).join(ReformaSimulacao, ReformaSimulacao.id == ReformaItem.simulacao_id)
+         .where(ReformaSimulacao.escritorio_id == escritorio_id, ReformaItem.papel == "compra").group_by(ReformaItem.contraparte_doc))
+    for doc, nome, n, v in db.execute(q.where(ReformaSimulacao.cnpj == empresa) if empresa else q):
+        if doc and len(doc) == 14 and doc not in fora and doc not in do_sistema:
             soma[doc] = {"cnpj": doc, "nome": nome, "notas": n, "valor": float(v or 0)}
+    # XMLs enviados na tela do check-up. Quem também compra nas notas enviadas é a própria empresa, não fornecedor
+    da_conta = FornecedorNota.escritorio_id == escritorio_id
+    if not empresa:
+        fora |= set(db.scalars(select(FornecedorNota.comprador).where(da_conta).distinct()))
+    q = select(FornecedorNota.cnpj, func.max(FornecedorNota.nome), func.count(), func.sum(FornecedorNota.valor)).where(da_conta)
+    for doc, nome, n, v in db.execute((q.where(FornecedorNota.comprador == empresa) if empresa else q).group_by(FornecedorNota.cnpj)):
+        if doc in fora:
+            continue
+        if doc not in soma:
+            soma[doc] = {"cnpj": doc, "nome": nome, "notas": n, "valor": float(v or 0), "importado": True}
+        elif doc not in do_sistema and float(v or 0) > soma[doc]["valor"]:
+            soma[doc] |= {"notas": n, "valor": float(v or 0)}  # as mesmas notas podem estar no simulador: não soma
     return sorted(soma.values(), key=lambda x: -x["valor"])[:limite]
 
 

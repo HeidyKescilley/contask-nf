@@ -9,14 +9,16 @@ from typing import Literal
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core import autenticacao as auth
 from app.core import brasilapi
 from app.core.db import nova_sessao, sessao
-from app.models import CndConsulta, Empresa, Escritorio, FornecedorCheckup, ReformaItem, ReformaSimulacao, Usuario
-from app.reforma import cnd, creditos, fornecedor, ia, produtos, relatorio, simulador
+from app.models import (
+    CndConsulta, Empresa, Escritorio, FornecedorCheckup, FornecedorNota, ReformaItem, ReformaSimulacao, Usuario,
+)
+from app.reforma import cnd, creditos, fornecedor, ia, lote, produtos, relatorio, simulador
 
 router = APIRouter(prefix="/api/reforma", tags=["reforma"])
 publico = APIRouter(prefix="/api/publico", tags=["site"])
@@ -248,20 +250,24 @@ def importar_sistema(sim_id: int, u: Usuario = Depends(_usuario), db: Session = 
     return simulador.importar_do_sistema(db, s)
 
 
+def _ler_envio(arquivos: list[UploadFile]) -> list[tuple[str, bytes]]:
+    lidos, total = [], 0
+    for a in arquivos:
+        dados = a.file.read(MAX_ENVIO + 1)  # rota síncrona: ler os XMLs não para as outras telas
+        total += len(dados)
+        if total > MAX_ENVIO:
+            raise HTTPException(413, "Os arquivos passam de 20 MB. Envie em partes.")
+        lidos.append((a.filename or "arquivo.xml", dados))
+    return lidos
+
+
 @router.post("/simulacoes/{sim_id}/arquivos")
 def enviar_arquivos(sim_id: int, arquivos: list[UploadFile] = File(...), u: Usuario = Depends(_usuario),
                     db: Session = Depends(sessao)):
     from app.fiscal.importacao import ErroArquivo
     s = _sim(db, sim_id, u)
-    lidos, total = [], 0
-    for a in arquivos[:20]:
-        dados = a.file.read(MAX_ENVIO + 1)  # rota síncrona: ler os XMLs não para as outras telas
-        total += len(dados)
-        if len(dados) > MAX_ENVIO or total > MAX_ENVIO:
-            raise HTTPException(413, "Os arquivos passam de 20 MB. Envie em partes.")
-        lidos.append((a.filename or "arquivo.xml", dados))
     try:
-        return simulador.importar_arquivos(db, s, lidos)
+        return simulador.importar_arquivos(db, s, _ler_envio(arquivos[:20]))
     except ErroArquivo as ex:
         raise HTTPException(422, str(ex)) from None
 
@@ -362,17 +368,30 @@ def _json(db: Session, c: FornecedorCheckup, aviso: str | None = None) -> dict:
     return {**fornecedor.json_checkup(c, cnd.ultima(db, c.escritorio_id, c.cnpj)), "aviso": aviso}
 
 
+def _empresa(cnpj: str | None) -> str | None:
+    """CNPJ da empresa selecionada no topo (vazio = todas). Só filtra: as consultas são sempre dentro do escritório."""
+    return _cnpj(cnpj) if cnpj else None
+
+
 @router.get("/fornecedores")
-def listar_checkups(u: Usuario = Depends(_usuario), db: Session = Depends(sessao)):
+def listar_checkups(empresa: str | None = None, u: Usuario = Depends(_usuario), db: Session = Depends(sessao)):
+    """Check-ups da conta. Com a empresa: os dos fornecedores dela e os que foram pedidos com ela selecionada."""
+    empresa = _empresa(empresa)
     itens = db.scalars(select(FornecedorCheckup).where(FornecedorCheckup.escritorio_id == u.escritorio_id)
                        .order_by(FornecedorCheckup.consultado_em.desc()))
     consultas = cnd.ultimas(db, u.escritorio_id)
-    return {"checkups": [fornecedor.json_checkup(c, consultas.get(c.cnpj)) for c in itens],
-            "certidoes": cnd.consumo(db, u.escritorio_id)}
+    todos = [(c, fornecedor.json_checkup(c, consultas.get(c.cnpj))) for c in itens]
+    dela = {f["cnpj"] for f in fornecedor.fornecedores_das_notas(db, u.escritorio_id, None, empresa)} if empresa else set()
+    visiveis = [j for c, j in todos if not empresa or c.cnpj in dela or empresa in (c.empresas or [])]
+    r = lote.resumo(db, u.escritorio_id)
+    if r:  # o lote é da conta inteira: o resumo dele não muda com a empresa selecionada
+        r["checkups"] = [{k: j[k] for k in ("cnd", "cnd_consultando", "cnd_erro", "eliminatorio")} for c, j in todos if c.cnpj in r["feitos"]]
+    return {"checkups": visiveis, "outros": len(todos) - len(visiveis), "certidoes": cnd.consumo(db, u.escritorio_id), "lote": r}
 
 
 class PedidoCheckup(BaseModel):
     cnpj: str = Field(max_length=20)
+    empresa: str | None = Field(default=None, max_length=20)  # CNPJ da empresa selecionada
 
 
 def _terminar_certidao(consulta_id: int) -> None:
@@ -380,14 +399,15 @@ def _terminar_certidao(consulta_id: int) -> None:
         fornecedor.concluir_certidao(db, consulta_id)
 
 
-def _rodar_checkup(db: Session, u: Usuario, cnpj: str, tarefas: BackgroundTasks, forcar: bool = False) -> dict:
+def _rodar_checkup(db: Session, u: Usuario, cnpj: str, tarefas: BackgroundTasks, forcar: bool = False,
+                   empresa: str | None = None) -> dict:
     """Dados públicos na hora; a certidão (que tem custo e demora até 1 minuto) sai em segundo plano."""
     chave = f"esc:{u.escritorio_id}"
     if limite_checkup.bloqueado(chave):
         raise HTTPException(429, "Muitos check-ups nesta hora. Tente de novo mais tarde.")
     limite_checkup.falhou(chave)
     try:
-        c = fornecedor.checar(db, u.escritorio_id, cnpj, u.id)
+        c = fornecedor.checar(db, u.escritorio_id, cnpj, u.id, empresa=empresa)
     except brasilapi.BrasilApiErro as ex:
         db.rollback()
         raise HTTPException(404 if ex.nao_encontrado else 502,
@@ -397,7 +417,9 @@ def _rodar_checkup(db: Session, u: Usuario, cnpj: str, tarefas: BackgroundTasks,
     if cnd.em_andamento(cnd.ultima(db, u.escritorio_id, cnpj)):
         pass  # já está a caminho
     elif fornecedor.precisa_certidao(c, forcar):
-        if not cnd.ligada():
+        if not forcar and fornecedor.aproveitar_certidao(db, c):
+            pass  # a conta já tem a certidão da matriz ou de outra filial
+        elif not cnd.ligada():
             aviso = "A consulta automática de certidão ainda não está ligada: o check-up fica sem nota."
         else:
             try:
@@ -411,18 +433,60 @@ def _rodar_checkup(db: Session, u: Usuario, cnpj: str, tarefas: BackgroundTasks,
 
 @router.post("/fornecedores", status_code=201)
 def novo_checkup(d: PedidoCheckup, tarefas: BackgroundTasks, u: Usuario = Depends(_usuario), db: Session = Depends(sessao)):
-    return _rodar_checkup(db, u, _cnpj(d.cnpj), tarefas)
+    return _rodar_checkup(db, u, _cnpj(d.cnpj), tarefas, empresa=_empresa(d.empresa))
 
 
 @router.get("/fornecedores/das-notas")
-def fornecedores_das_notas(u: Usuario = Depends(_usuario), db: Session = Depends(sessao)):
-    lista = fornecedor.fornecedores_das_notas(db, u.escritorio_id)
+def fornecedores_das_notas(empresa: str | None = None, u: Usuario = Depends(_usuario), db: Session = Depends(sessao)):
+    lista = fornecedor.fornecedores_das_notas(db, u.escritorio_id, empresa=_empresa(empresa))
     feitos = {c.cnpj: c for c in db.scalars(select(FornecedorCheckup).where(FornecedorCheckup.escritorio_id == u.escritorio_id))}
+    consultas, fila = cnd.ultimas(db, u.escritorio_id), lote.situacoes(db, u.escritorio_id)
+    gastam = lote.certidoes_do_lote(db, u.escritorio_id, [f["cnpj"] for f in lista])
     for f in lista:
         c = feitos.get(f["cnpj"])
-        nota, letra = fornecedor.situacao_atual(c) if c else (None, None)
-        f["checkup"] = {"id": c.id, "nota": nota, "faixa": letra} if c else None
-    return {"fornecedores": lista}
+        j = fornecedor.json_checkup(c, consultas.get(c.cnpj)) if c else None
+        f["checkup"] = {k: j[k] for k in ("id", "nota", "faixa", "cnd", "cnd_consultando", "cnd_erro", "eliminatorio")} if j else None
+        f["fila"], f["gasta"], f["importado"] = fila.get(f["cnpj"]), gastam[f["cnpj"]], bool(f.get("importado"))
+    return {"fornecedores": lista, "compradores": fornecedor.compradores(db, u.escritorio_id)}
+
+
+@router.post("/fornecedores/das-notas/arquivos")
+def importar_fornecedores(arquivos: list[UploadFile] = File(...), u: Usuario = Depends(_usuario), db: Session = Depends(sessao)):
+    """Fornecedores das notas de compra em XML, ZIP ou RAR. Não gasta certidão."""
+    from app.fiscal.importacao import ErroArquivo
+    try:
+        return fornecedor.importar_xmls(db, u.escritorio_id, _ler_envio(arquivos))
+    except ErroArquivo as ex:
+        raise HTTPException(422, str(ex)) from None
+
+
+@router.delete("/fornecedores/das-notas", status_code=204)
+def limpar_importados(empresa: str | None = None, u: Usuario = Depends(_usuario), db: Session = Depends(sessao)):
+    """Tira os fornecedores que vieram dos XMLs enviados nesta tela (só os da empresa, se vier). Os check-ups continuam."""
+    q = delete(FornecedorNota).where(FornecedorNota.escritorio_id == u.escritorio_id)
+    db.execute(q.where(FornecedorNota.comprador == _empresa(empresa)) if empresa else q)
+    db.commit()
+
+
+class PedidoLote(BaseModel):
+    cnpjs: list[str] = Field(min_length=1, max_length=lote.MAXIMO)
+    empresa: str | None = Field(default=None, max_length=20)
+
+
+@router.post("/fornecedores/lote", status_code=202)
+def checkup_em_lote(d: PedidoLote, u: Usuario = Depends(_usuario), db: Session = Depends(sessao)):
+    """Põe os fornecedores na fila. O lote que pede mais certidões do que restam no plano não começa."""
+    try:
+        n = lote.enfileirar(db, u.escritorio_id, u.id, [_cnpj(c) for c in d.cnpjs], _empresa(d.empresa))
+    except lote.LoteNaoCabe as ex:
+        raise HTTPException(409, str(ex)) from None
+    return {"na_fila": n, "lote": lote.resumo(db, u.escritorio_id)}
+
+
+@router.delete("/fornecedores/lote", status_code=204)
+def parar_lote(u: Usuario = Depends(_usuario), db: Session = Depends(sessao)):
+    """Tira da fila o que ainda não começou; com o lote terminado, fecha o resumo."""
+    lote.parar(db, u.escritorio_id)
 
 
 @router.get("/fornecedores/{cid}")

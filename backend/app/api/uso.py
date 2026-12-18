@@ -101,6 +101,8 @@ ACOES = [
     ("POST", re.compile(r"^/api/reforma/simulacoes/\d+/calcular$"), "reforma_calculo"),
     ("GET", re.compile(r"^/api/reforma/simulacoes/\d+/pdf$"), "reforma_pdf"),
     ("POST", re.compile(r"^/api/reforma/fornecedores$"), "reforma_checkup"),
+    ("POST", re.compile(r"^/api/reforma/fornecedores/lote$"), "reforma_lote"),
+    ("POST", re.compile(r"^/api/reforma/fornecedores/das-notas/arquivos$"), "reforma_importacao"),
     ("POST", re.compile(r"^/api/reforma/fornecedores/\d+/atualizar$"), "reforma_cnd"),
 ]
 

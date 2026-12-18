@@ -103,9 +103,18 @@ async def lifespan(_app: FastAPI):
 
         ale = alertas.Agendador(nova_sessao)
         ale.iniciar()
+    chk = None
+    if cfg.fila_ativa:
+        from app.core.db import nova_sessao
+        from app.reforma import lote
+
+        chk = lote.Trabalhadores(nova_sessao)
+        chk.iniciar()
     try:
         yield
     finally:
+        if chk is not None:
+            chk.parar()
         if ale is not None:
             ale.parar()
         if ent is not None:

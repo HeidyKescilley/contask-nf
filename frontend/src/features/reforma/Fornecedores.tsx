@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertTriangle, BadgeCheck, Bell, BellOff, Download, FileCheck2, FileX2, Loader2, RefreshCw, Search, ShieldCheck, Trash2,
+  AlertTriangle, Bell, BellOff, Download, FileUp, Loader2, RefreshCw, Search, ShieldCheck, Trash2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -10,50 +10,63 @@ import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/esta
 import { Selo } from "@/components/selos";
 import { Segmentado } from "@/components/ui/abas";
 import { Button } from "@/components/ui/button";
-import { Aviso, Input } from "@/components/ui/campos";
+import { Aviso, Input, Select } from "@/components/ui/campos";
 import { api } from "@/lib/api";
-import { cnpjValido, formatarData, formatarDoc, limparCnpj, mascararCnpj } from "@/lib/formato";
-import { moeda } from "@/lib/notas";
 import { useSoReforma } from "@/lib/sessao";
+import { cnpjValido, formatarData, formatarDoc, limparCnpj, mascararCnpj } from "@/lib/formato";
 import { cn } from "@/lib/utils";
-import { NavReforma, SeloTeste, TOM_FAIXA } from "./comum";
+import { DasNotasLista, PainelLote, useDasNotas, type Certidoes, type ResumoLote } from "./Lote";
+import { EscalaFaixas, Medidor } from "./Medidor";
+import { Nota, ORDEM_CERTIDAO, SeloCertidao, resultadoCertidao, rotuloCertidao, type ComCertidao } from "./certidao";
+import { BarraEscopo, NavReforma, SeloTeste, TOM_FAIXA, useEscopo } from "./comum";
 
 interface Fator { chave: string; nome: string; peso: number; pontos: number | null; resultado: string; explicacao: string }
-interface Checkup {
+interface Checkup extends ComCertidao {
   id: number; cnpj: string; nome: string | null; nome_fantasia: string | null; nota: number | null; faixa: string | null;
-  significado: string; parcial: boolean; eliminatorio: string | null; limite_nota: string | null; fatores: Fator[];
+  significado: string; parcial: boolean; limite_nota: string | null; fatores: Fator[];
   credito: { nivel: "integral" | "parcial" | "baixo"; regime: string; texto: string };
-  cnd: { resultado: string; nome: string; data: string; validade: string | null; protocolo: string | null; tem_pdf: boolean; vencida: boolean } | null;
-  cnd_consultando: boolean; cnd_erro: string | null; aviso?: string | null;
+  aviso?: string | null;
   historico: { data: string; nota: number; faixa: string }[]; vigiar: boolean; consultado_em: string | null;
   situacao: string | null; abertura: string | null; atividade: string | null; cidade: string;
 }
-interface Certidoes { limite: number; usadas: number; restantes: number; teste: boolean; ativa: boolean }
-interface Lista { checkups: Checkup[]; certidoes: Certidoes }
-interface DasNotas { fornecedores: { cnpj: string; nome: string | null; notas: number; valor: number; checkup: { id: number; nota: number | null; faixa: string | null } | null }[] }
+interface Lista { checkups: Checkup[]; outros: number; certidoes: Certidoes; lote: ResumoLote | null }
 
 export function Fornecedores() {
   const qc = useQueryClient();
   const [aba, setAba] = useState<"checkups" | "notas">("checkups");
   const [cnpj, setCnpj] = useState("");
   const [aberto, setAberto] = useState<number | null>(null);
+  const escopo = useEscopo();
+  // Conta só da reforma: não tem empresas cadastradas, escolhe entre as que compram nos XMLs enviados
+  const soReforma = useSoReforma();
+  const [comprador, setComprador] = useState("");
+  const compradores = useDasNotas(null, soReforma).data?.compradores ?? [];
+  const empresa = soReforma ? (compradores.some((c) => c.cnpj === comprador) ? comprador : null) : escopo.cnpj;
+  const nomeEmpresa = soReforma ? compradores.find((c) => c.cnpj === empresa)?.nome ?? (empresa && formatarDoc(empresa)) : escopo.nome;
   const r = useQuery({
-    queryKey: ["reforma", "fornecedores"], queryFn: () => api<Lista>("/api/reforma/fornecedores"),
+    queryKey: ["reforma", "fornecedores", empresa], queryFn: () => api<Lista>(`/api/reforma/fornecedores${empresa ? `?empresa=${empresa}` : ""}`),
+    enabled: escopo.pronto,
     // A certidão sai em segundo plano: confere a cada 4 s enquanto houver alguma a caminho
-    refetchInterval: (q) => q.state.data?.checkups.some((c) => c.cnd_consultando) ? 4000 : false,
+    refetchInterval: (q) => q.state.data?.checkups.some((c) => c.cnd_consultando) || q.state.data?.lote?.andamento ? 4000 : false,
   });
-  const consultando = !!r.data?.checkups.some((c) => c.cnd_consultando);
-  const antes = useRef(false);
+  // A tabela das notas acompanha: muda quando uma certidão ou um fornecedor do lote anda
+  const lote = r.data?.lote ?? null;
+  const passo = `${r.data?.checkups.filter((c) => c.cnd_consultando).map((c) => c.id).join()}|${lote?.andamento ?? 0}|${lote?.na_fila ?? 0}`;
+  const antes = useRef(passo);
   useEffect(() => {
-    if (antes.current && !consultando) qc.invalidateQueries({ queryKey: ["reforma", "das-notas"] });
-    antes.current = consultando;
-  }, [consultando, qc]);
+    if (antes.current !== passo) qc.invalidateQueries({ queryKey: ["reforma", "das-notas"] });
+    antes.current = passo;
+  }, [passo, qc]);
+  const [filtro, setFiltro] = useState("");
+  const porResultado = new Map<string, number>();
+  r.data?.checkups.forEach((c) => { const id = resultadoCertidao(c).id; porResultado.set(id, (porResultado.get(id) ?? 0) + 1); });
+  const ativo = porResultado.has(filtro) ? filtro : "";
   const checar = useMutation({
-    mutationFn: (doc: string) => api<Checkup>("/api/reforma/fornecedores", { method: "POST", body: JSON.stringify({ cnpj: doc }) }),
+    mutationFn: (doc: string) => api<Checkup>("/api/reforma/fornecedores", { method: "POST", body: JSON.stringify({ cnpj: doc, empresa }) }),
     onSuccess: (c) => {
       qc.invalidateQueries({ queryKey: ["reforma", "fornecedores"] });
       qc.invalidateQueries({ queryKey: ["reforma", "das-notas"] });
-      setCnpj(""); setAba("checkups"); setAberto(c.id);
+      setCnpj(""); setFiltro(""); setAba("checkups"); setAberto(c.id);
       if (c.aviso) toast.warning(c.aviso);
     },
   });
@@ -61,9 +74,16 @@ export function Fornecedores() {
   return (
     <>
       <Cabecalho titulo="Check-up de fornecedor"
-        descricao="Digite o CNPJ: a certidão de débitos federais (CND) é emitida na hora e vira uma nota de 0 a 100 para o risco de comprar e perder o crédito."
+        descricao="Digite um CNPJ ou importe os XMLs de compra e confira vários de uma vez. A certidão de débitos federais (CND) vira uma nota de 0 a 100 para o risco de perder o crédito."
         acoes={<SeloTeste />} />
       <NavReforma />
+      <BarraEscopo e={escopo} rotulo="Fornecedores de" />
+      {soReforma && compradores.length > 1 && (
+        <Select value={empresa ?? ""} onChange={(e) => setComprador(e.target.value)} aria-label="Empresa que comprou" className="mb-5 sm:w-auto sm:min-w-72">
+          <option value="">Fornecedores de todas as empresas</option>
+          {compradores.map((c) => <option key={c.cnpj} value={c.cnpj}>{c.nome ? `${c.nome} · ` : ""}{formatarDoc(c.cnpj)}</option>)}
+        </Select>
+      )}
       {r.data && <SaldoCertidoes c={r.data.certidoes} />}
       <form className="mb-5 flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); if (valido) checar.mutate(limparCnpj(cnpj)); }}>
         <div className="relative flex-1 sm:max-w-md">
@@ -74,21 +94,30 @@ export function Fornecedores() {
         <Button type="submit" variante="primario" className="h-10 px-5" disabled={!valido || checar.isPending}>
           {checar.isPending ? <Loader2 className="animate-spin" /> : <ShieldCheck />} Fazer check-up
         </Button>
+        {aba !== "notas" && <Button className="h-10 px-5" onClick={() => setAba("notas")}><FileUp /> Importar XMLs e fazer em lote</Button>}
       </form>
       {cnpj.length >= 18 && !valido && <p className="-mt-3 mb-4 text-sm text-cancelada">CNPJ inválido. Confira os números.</p>}
       {checar.isError && <div className="mb-4"><EstadoErro mensagem={(checar.error as Error).message} /></div>}
+      {lote && <PainelLote lote={lote} />}
       <Segmentado rotulo="Lista" valor={aba} aoTrocar={setAba} className="mb-4"
         itens={[{ id: "checkups", rotulo: "Check-ups feitos", contagem: r.data?.checkups.length }, { id: "notas", rotulo: "Fornecedores das notas" }]} />
-      {aba === "notas" ? <DasNotasLista checar={(d) => checar.mutate(d)} abrir={(id) => { setAba("checkups"); setAberto(id); }} ocupado={checar.isPending} />
-        : r.isLoading ? <div className="space-y-3"><Esqueleto className="h-20" /><Esqueleto className="h-20" /></div>
+      {aba === "notas" ? <DasNotasLista key={empresa ?? "todas"} empresa={empresa} nomeEmpresa={nomeEmpresa ?? null} checar={(d) => checar.mutate(d)} ocupado={checar.isPending} certidoes={r.data?.certidoes} loteRodando={!!lote?.andamento}
+          abrir={(id) => { setFiltro(""); setAba("checkups"); setAberto(id); }} />
+        : r.isPending ? <div className="space-y-3"><Esqueleto className="h-20" /><Esqueleto className="h-20" /></div>
         : r.isError ? <EstadoErro mensagem={(r.error as Error).message} tentarDeNovo={() => r.refetch()} />
         : r.data!.checkups.length === 0 ? (
-          <EstadoVazio icone={ShieldCheck} titulo="Nenhum check-up ainda">
-            Digite o CNPJ de um fornecedor ou escolha um dos que aparecem nas notas de compra, na aba ao lado.
+          <EstadoVazio icone={ShieldCheck} titulo={empresa ? `Nenhum check-up de ${nomeEmpresa}` : "Nenhum check-up ainda"}>
+            Digite o CNPJ de um fornecedor ou importe os XMLs de compra na aba Fornecedores das notas.{r.data!.outros > 0 && ` Há ${r.data!.outros} de outras empresas.`}
           </EstadoVazio>
         ) : (
           <div className="space-y-3">
-            {r.data!.checkups.map((c) => (
+            {porResultado.size > 1 && (
+              <Select value={ativo} onChange={(e) => setFiltro(e.target.value)} aria-label="Filtrar pelo resultado da certidão" className="sm:w-auto sm:min-w-72">
+                <option value="">Todas as certidões ({r.data!.checkups.length})</option>
+                {ORDEM_CERTIDAO.filter((id) => porResultado.has(id)).map((id) => <option key={id} value={id}>{rotuloCertidao(id)} ({porResultado.get(id)})</option>)}
+              </Select>
+            )}
+            {r.data!.checkups.filter((c) => !ativo || resultadoCertidao(c).id === ativo).map((c) => (
               <CartaoCheckup key={c.id} c={c} certidoes={r.data!.certidoes} aberto={aberto === c.id} alternar={() => setAberto(aberto === c.id ? null : c.id)} />
             ))}
           </div>
@@ -116,20 +145,22 @@ function SaldoCertidoes({ c }: { c: Certidoes }) {
   );
 }
 
-function Nota({ c }: { c: Pick<Checkup, "nota" | "faixa"> & { cnd_consultando?: boolean } }) {
-  if (c.cnd_consultando) return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl bg-destaque-suave px-3 py-2 text-xs font-bold text-destaque sm:self-center">
-      <Loader2 className="size-3.5 animate-spin" aria-hidden /> emitindo
-    </span>
-  );
-  if (c.nota === null || !c.faixa) return <span className="inline-flex shrink-0 self-start rounded-xl bg-superficie-2 px-3 py-2 text-xs font-bold text-texto-2 sm:self-center">sem nota</span>;
-  const tom = TOM_FAIXA[c.faixa] ?? "neutro";
+/** Abertura do check-up: o medidor grande, o que ele quer dizer e onde a nota cai. */
+function PainelNota({ c }: { c: Checkup }) {
+  const tom = c.faixa && !c.cnd_consultando ? TOM_FAIXA[c.faixa] : null;
   return (
-    <span className={cn("inline-flex shrink-0 items-baseline gap-1.5 self-start rounded-xl px-3 py-1.5 sm:self-center",
-      tom === "ok" ? "bg-autorizada-suave text-autorizada" : tom === "alerta" ? "bg-rejeitada-suave text-rejeitada" : "bg-cancelada-suave text-cancelada")}>
-      <span className="font-num text-xl font-bold leading-none">{c.nota}</span>
-      <span className="text-xs font-bold">faixa {c.faixa}</span>
-    </span>
+    <div className="flex flex-col items-center gap-4 rounded-2xl bg-fundo p-5 sm:flex-row sm:gap-8">
+      <Medidor grande nota={c.nota} faixa={c.faixa} consultando={c.cnd_consultando} />
+      <div className="flex w-full min-w-0 flex-1 flex-col items-center gap-3 text-center sm:items-start sm:text-left">
+        <div>
+          <p className={cn("text-xl font-bold", tom === "ok" ? "text-autorizada" : tom === "alerta" ? "text-rejeitada" : tom === "erro" ? "text-cancelada" : "")}>
+            {c.cnd_consultando ? "Calculando a nota" : c.faixa ? `${c.significado} (faixa ${c.faixa})` : c.significado}
+          </p>
+          <p className="mt-0.5 text-sm text-texto-2">Risco de comprar deste fornecedor e perder o crédito. Quanto maior a nota, menor o risco.</p>
+        </div>
+        <EscalaFaixas faixa={c.cnd_consultando ? null : c.faixa} />
+      </div>
+    </div>
   );
 }
 
@@ -151,23 +182,21 @@ function CartaoCheckup({ c, certidoes, aberto, alternar }: { c: Checkup; certido
   return (
     <article className="rounded-2xl border border-borda bg-superficie">
       <button type="button" onClick={alternar} aria-expanded={aberto}
-        className="flex w-full flex-col gap-3 p-4 text-left sm:flex-row sm:items-center">
-        <Nota c={c} />
+        className="flex w-full flex-wrap items-center gap-x-4 gap-y-3 p-4 text-left sm:flex-nowrap">
+        <Nota nota={c.nota} faixa={c.faixa} consultando={c.cnd_consultando} />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-bold">{c.nome ?? "Fornecedor"}</p>
-          <p className="text-sm text-texto-2">{formatarDoc(c.cnpj)}{c.cidade ? ` · ${c.cidade}` : ""} · {c.cnd_consultando ? "Emitindo a certidão na Receita" : c.significado}</p>
+          <p className="line-clamp-2 font-bold sm:line-clamp-1">{c.nome ?? "Fornecedor"}</p>
+          <p className="text-sm text-texto-2"><span className="whitespace-nowrap">{formatarDoc(c.cnpj)}</span>{c.cidade ? ` · ${c.cidade}` : ""} · {c.cnd_consultando ? "Emitindo a certidão na Receita" : c.significado}</p>
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:max-w-[45%] sm:justify-end">
+          <span className="text-xs text-texto-2" aria-hidden>Certidão</span><SeloCertidao c={c} />
           {c.eliminatorio && <Selo tom="erro" icone={AlertTriangle}>Impeditivo</Selo>}
-          {c.cnd && !c.cnd.vencida && c.cnd.resultado === "positiva" && <Selo tom="erro" icone={FileX2}>Com débitos</Selo>}
-          {c.cnd && !c.cnd.vencida && c.cnd.resultado === "nao_liberada" && <Selo tom="erro" icone={FileX2}>Certidão não liberada</Selo>}
-          {c.cnd && !c.cnd.vencida && c.cnd.resultado.endsWith("_nao_renovada") && <Selo tom="alerta" icone={FileX2}>Não renovada</Selo>}
-          {c.cnd?.vencida && !c.cnd_consultando && <Selo tom="alerta" icone={FileX2}>Certidão vencida</Selo>}
           {c.vigiar && <Selo tom="destaque" icone={Bell}>Vigiando</Selo>}
         </div>
       </button>
       {aberto && (
         <div className="space-y-4 border-t border-borda p-4">
+          <PainelNota c={c} />
           {c.eliminatorio && <Aviso tom="erro">{c.eliminatorio}</Aviso>}
           <BlocoCertidao c={c} />
           {c.limite_nota && <Aviso tom="alerta">{c.limite_nota}</Aviso>}
@@ -178,6 +207,12 @@ function CartaoCheckup({ c, certidoes, aberto, alternar }: { c: Checkup; certido
                   <p className="text-sm font-bold">{f.nome}</p>
                   <p className="shrink-0 font-num text-sm">{f.pontos === null ? <span className="text-texto-2">{f.peso ? `— de ${f.peso}` : "—"}</span> : <>{f.pontos} de {f.peso}</>}</p>
                 </div>
+                {f.peso > 0 && (
+                  <div className="my-2 h-1.5 overflow-hidden rounded-full bg-borda" aria-hidden>
+                    <div className={cn("h-full rounded-full", (f.pontos ?? 0) >= f.peso * 0.7 ? "bg-autorizada" : (f.pontos ?? 0) >= f.peso * 0.4 ? "bg-[var(--accent-500)]" : "bg-cancelada")}
+                      style={{ width: `${((f.pontos ?? 0) / f.peso) * 100}%` }} />
+                  </div>
+                )}
                 <p className="mt-0.5 text-sm">{f.resultado}</p>
                 <p className="mt-0.5 text-xs leading-relaxed text-texto-2">{f.explicacao}</p>
               </li>
@@ -225,7 +260,7 @@ function BlocoCertidao({ c }: { c: Checkup }) {
       {c.cnd_erro && <Aviso tom="alerta">{c.cnd_erro}</Aviso>}
       {c.cnd ? (
         <div className="flex flex-col gap-3 rounded-xl border border-borda p-3 sm:flex-row sm:items-center">
-          <FileCheck2 className={cn("hidden size-5 shrink-0 sm:block", c.cnd.resultado === "negativa" && !c.cnd.vencida ? "text-autorizada" : "text-texto-2")} aria-hidden />
+          <SeloCertidao c={c} className="shrink-0 sm:max-w-52" />
           <div className="min-w-0 flex-1 text-sm">
             <p className="font-bold">{c.cnd.nome}</p>
             <p className="text-texto-2">
@@ -238,55 +273,6 @@ function BlocoCertidao({ c }: { c: Checkup }) {
       ) : !c.eliminatorio && !c.cnd_erro && (
         <Aviso tom="info"><strong>Sem nota.</strong> Falta a certidão de débitos federais: sem ela não dá para saber se o fornecedor paga os impostos.</Aviso>
       )}
-    </>
-  );
-}
-
-function DasNotasLista({ checar, abrir, ocupado }: { checar: (cnpj: string) => void; abrir: (id: number) => void; ocupado: boolean }) {
-  const soReforma = useSoReforma();
-  const r = useQuery({ queryKey: ["reforma", "das-notas"], queryFn: () => api<DasNotas>("/api/reforma/fornecedores/das-notas") });
-  if (r.isLoading) return <Esqueleto className="h-64" />;
-  if (r.isError) return <EstadoErro mensagem={(r.error as Error).message} tentarDeNovo={() => r.refetch()} />;
-  const lista = r.data!.fornecedores;
-  if (!lista.length) return (
-    <EstadoVazio icone={ShieldCheck} titulo="Nenhum fornecedor nas notas">
-      {soReforma ? "Envie os XMLs de compra no Simulador 2027: os fornecedores dessas notas aparecem aqui, do maior valor para o menor."
-        : "Os fornecedores aparecem aqui quando as empresas têm NF-e de entrada ou serviços tomados, ou quando você envia XMLs de compra no Simulador 2027."}
-    </EstadoVazio>
-  );
-  const acao = (f: DasNotas["fornecedores"][number]) => f.checkup
-    ? <button type="button" onClick={() => abrir(f.checkup!.id)} aria-label={`Abrir o check-up de ${f.nome ?? formatarDoc(f.cnpj)}`} className="inline-flex items-center gap-2 hover:underline"><Nota c={f.checkup} /></button>
-    : <Button tamanho="pequeno" onClick={() => checar(f.cnpj)} disabled={ocupado}><BadgeCheck /> Fazer check-up</Button>;
-  return (
-    <>
-    {/* No celular a tabela escondia o botão do check-up: vira lista */}
-    <ul className="space-y-2 sm:hidden">
-      {lista.map((f) => (
-        <li key={f.cnpj} data-fornecedor className="rounded-2xl border border-borda bg-superficie p-4 text-sm">
-          <p className="font-medium">{f.nome ?? "—"}</p>
-          <p className="text-xs text-texto-2">{formatarDoc(f.cnpj)} · {f.notas.toLocaleString("pt-BR")} {f.notas === 1 ? "nota" : "notas"}</p>
-          <div className="mt-3 flex items-center justify-between gap-3"><span className="font-num font-bold">{moeda(f.valor)}</span>{acao(f)}</div>
-        </li>
-      ))}
-    </ul>
-    <div className="hidden overflow-x-auto rounded-2xl border border-borda bg-superficie sm:block">
-      <table className="w-full min-w-[640px] text-sm">
-        <thead className="border-b border-borda text-left text-xs text-texto-2">
-          <tr><th className="px-3 py-2.5 font-medium">Fornecedor</th><th className="px-3 py-2.5 text-right font-medium">Notas</th>
-            <th className="px-3 py-2.5 text-right font-medium">Valor comprado</th><th className="px-3 py-2.5 font-medium">Check-up</th></tr>
-        </thead>
-        <tbody>
-          {lista.map((f) => (
-            <tr key={f.cnpj} data-fornecedor className="border-b border-borda last:border-0">
-              <td className="px-3 py-2.5"><p className="font-medium">{f.nome ?? "—"}</p><p className="text-xs text-texto-2">{formatarDoc(f.cnpj)}</p></td>
-              <td className="px-3 py-2.5 text-right font-num">{f.notas.toLocaleString("pt-BR")}</td>
-              <td className="px-3 py-2.5 text-right font-num">{moeda(f.valor)}</td>
-              <td className="px-3 py-2.5">{acao(f)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
     </>
   );
 }

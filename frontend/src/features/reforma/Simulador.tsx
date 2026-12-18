@@ -14,9 +14,10 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { formatarData, formatarDoc, mascararCnpj, limparCnpj } from "@/lib/formato";
 import { moeda } from "@/lib/notas";
+import { useEmpresaSelecionada } from "@/lib/empresas";
 import { useSoReforma } from "@/lib/sessao";
 import { cn } from "@/lib/utils";
-import { AVISO_SIMULACAO, MESES, NavReforma, SeloTeste, pct } from "./comum";
+import { AVISO_SIMULACAO, BarraEscopo, MESES, NavReforma, SeloTeste, pct, useEscopo } from "./comum";
 
 type Regime = "simples" | "presumido" | "real";
 interface Premissas { crescimento_2027: number; credito_simples: number; das_aliquota: number; das_anexo: string | null }
@@ -64,22 +65,26 @@ const ROTULO_PONTO: Record<string, string> = { economia: "Economia", oportunidad
 
 export function Simulador() {
   const r = useQuery({ queryKey: ["reforma", "simulacoes"], queryFn: () => api<Lista>("/api/reforma/simulacoes") });
+  const escopo = useEscopo();
+  const sims = (r.data?.simulacoes ?? []).filter((s) => !escopo.cnpj || s.empresa_id === escopo.id || s.cnpj === escopo.cnpj);
+  const outras = (r.data?.simulacoes.length ?? 0) - sims.length;
   return (
     <>
       <Cabecalho titulo="Simulador 2027"
         descricao="Quanto a empresa pagaria de CBS e IBS com os créditos, comparado ao PIS e à COFINS de hoje, a partir das notas de um ano."
-        acoes={<>{r.data && <NovaSimulacao lista={r.data} />}<SeloTeste /></>} />
+        acoes={<>{r.data && <NovaSimulacao lista={r.data} sugerida={escopo.id} />}<SeloTeste /></>} />
       <NavReforma />
-      {r.isLoading ? <div className="space-y-3"><Esqueleto className="h-20" /><Esqueleto className="h-20" /></div>
+      <BarraEscopo e={escopo} rotulo="Simulações de" />
+      {r.isLoading || !escopo.pronto ? <div className="space-y-3"><Esqueleto className="h-20" /><Esqueleto className="h-20" /></div>
         : r.isError ? <EstadoErro mensagem={(r.error as Error).message} tentarDeNovo={() => r.refetch()} />
-        : r.data!.simulacoes.length === 0 ? (
-          <EstadoVazio icone={Calculator} titulo="Nenhuma simulação ainda" acao={<NovaSimulacao lista={r.data!} />}>
+        : sims.length === 0 ? (
+          <EstadoVazio icone={Calculator} titulo={escopo.cnpj ? `Nenhuma simulação de ${escopo.nome}` : "Nenhuma simulação ainda"} acao={<NovaSimulacao lista={r.data!} sugerida={escopo.id} />}>
             Escolha uma empresa (ou informe um CNPJ), envie os XMLs do ano (vendas, compras, NFC-e e NFS-e) e revise a
-            classificação. O resultado compara o imposto de hoje com a CBS e o IBS de 2027 e sai em PDF.
+            classificação. O resultado compara o imposto de hoje com a CBS e o IBS de 2027 e sai em PDF.{outras > 0 && ` Há ${outras} de outras empresas.`}
           </EstadoVazio>
         ) : (
           <ul className="space-y-3">
-            {r.data!.simulacoes.map((s) => (
+            {sims.map((s) => (
               <li key={s.id}>
                 <Link to={`/reforma/simulador/${s.id}`}
                   className="flex flex-col gap-3 rounded-2xl border border-borda bg-superficie p-4 transition-colors hover:border-destaque/40 sm:flex-row sm:items-center">
@@ -106,7 +111,7 @@ export function Simulador() {
   );
 }
 
-function NovaSimulacao({ lista }: { lista: Lista }) {
+function NovaSimulacao({ lista, sugerida }: { lista: Lista; sugerida: number | null }) {
   const soReforma = useSoReforma();
   const [aberto, setAberto] = useState(false);
   const [empresa, setEmpresa] = useState<string>("");
@@ -117,6 +122,8 @@ function NovaSimulacao({ lista }: { lista: Lista }) {
   const navegar = useNavigate();
   const qc = useQueryClient();
   const escolhida = lista.empresas.find((e) => String(e.id) === empresa);
+  // Começa na empresa selecionada no topo; dá para trocar aqui
+  const abrir = () => { setEmpresa(lista.empresas.some((e) => e.id === sugerida) ? String(sugerida) : ""); setAberto(true); };
   useEffect(() => {
     if (escolhida) { setAtividade(escolhida.atividade ?? ""); if (escolhida.regime) setRegime(escolhida.regime); }
   }, [escolhida]);
@@ -128,7 +135,7 @@ function NovaSimulacao({ lista }: { lista: Lista }) {
   const pronto = !!regime && (escolhida || limparCnpj(cnpj).length === 14);
   return (
     <Dialog open={aberto} onOpenChange={setAberto}>
-      <Button variante="primario" onClick={() => setAberto(true)}><Plus /> Nova simulação</Button>
+      <Button variante="primario" onClick={abrir}><Plus /> Nova simulação</Button>
       <DialogContent titulo="Nova simulação"
         descricao={soReforma ? "Depois você envia os XMLs de 2026 (vendas, compras e serviços), em ZIP ou RAR." : "Usamos as notas de 2026. Se a empresa está no Contask, as notas que já temos entram sozinhas; depois você pode enviar mais XMLs."}>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (pronto) criar.mutate(); }}>
@@ -188,6 +195,16 @@ export function SimulacaoDetalhe() {
   const r = useQuery({ queryKey: ["reforma", "simulacao", id], queryFn: () => api<Sim>(`/api/reforma/simulacoes/${id}`) });
   const [etapa, setEtapa] = useState<Etapa | null>(null);
   const s = r.data;
+  // O topo mostra a empresa da simulação aberta; se a pessoa troca de empresa ali, volta para a lista dela
+  const { empresa, empresas, selecionar } = useEmpresaSelecionada(!soReforma);
+  const alinhada = useRef<string | null>(null);
+  const dona = s ? empresas.find((e) => e.id === s.empresa_id || e.cnpj === s.cnpj)?.id : undefined;
+  useEffect(() => {
+    if (!dona || !empresa) return;
+    if (empresa.id === dona) alinhada.current = id ?? null;
+    else if (alinhada.current === id) navegar(`/reforma/simulador?empresa=${empresa.id}`);
+    else selecionar(dona);
+  }, [dona, empresa, id, navegar, selecionar]);
   const atual: Etapa = etapa ?? (s?.resultado ? "resultado" : s?.itens ? "revisao" : "notas");
   const atualizar = () => {
     qc.invalidateQueries({ queryKey: ["reforma", "simulacao", id] });

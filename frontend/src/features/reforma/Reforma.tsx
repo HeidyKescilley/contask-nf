@@ -14,7 +14,7 @@ const FERRAMENTAS: { rota: string; icone: LucideIcon; titulo: string; texto: str
     texto: "Busque pelo NCM ou pelo nome do produto: classificação (cClassTrib), CST do IBS e da CBS, redução, alíquota zero e Imposto Seletivo, pela tabela oficial da Receita.",
     quando: "Cadastro de produtos e conferência de notas" },
   { rota: "/reforma/fornecedores", icone: ShieldCheck, titulo: "Check-up de fornecedor",
-    texto: "A certidão de débitos (CND) sai sozinha e vira uma nota de risco, junto com o tempo de empresa, o cadastro e o capital. Na reforma, o seu crédito depende de o fornecedor pagar o imposto.",
+    texto: "Um CNPJ ou vários de uma vez, pelos XMLs de compra. A certidão de débitos (CND) sai sozinha e vira uma nota de risco. Na reforma, o seu crédito depende de o fornecedor pagar o imposto.",
     quando: "Antes de fechar compras grandes" },
   { rota: "/reforma/creditos", icone: Wallet, titulo: "Monitor de créditos",
     texto: "CBS e IBS destacados nas notas de entrada de cada fornecedor e quanto está em fornecedores de risco. Quando a Receita liberar a apuração assistida, mostra o crédito já liberado.",

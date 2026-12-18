@@ -1155,8 +1155,40 @@ class FornecedorCheckup(Base):
     cnd: Mapped[dict | None] = mapped_column(JSON)  # {"resultado", "data", "validade", "protocolo", "consulta_id"}
     historico: Mapped[list | None] = mapped_column(JSON)  # [{"data", "nota"}]
     vigiar: Mapped[bool] = mapped_column(Boolean, default=False)
+    empresas: Mapped[list | None] = mapped_column(JSON)  # CNPJs das empresas para quem o check-up foi pedido
     consultado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     criado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class FornecedorNota(Base):
+    """Nota de compra enviada em XML na tela do check-up: só o que identifica o fornecedor e o valor (o XML não é guardado)."""
+    __tablename__ = "fornecedor_nota"
+    __table_args__ = (UniqueConstraint("escritorio_id", "chave", name="uq_fornecedor_nota"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"), index=True)
+    chave: Mapped[str] = mapped_column(String(50))
+    cnpj: Mapped[str] = mapped_column(String(14))
+    nome: Mapped[str | None] = mapped_column(String(200))
+    comprador: Mapped[str] = mapped_column(String(14))
+    comprador_nome: Mapped[str | None] = mapped_column(String(200))
+    data: Mapped[date] = mapped_column(Date)
+    valor: Mapped[Decimal] = mapped_column(Numeric(15, 2))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class CheckupFila(Base):
+    """Lote de check-ups de fornecedor em andamento (ou o último terminado). Ver app/reforma/lote.py."""
+    __tablename__ = "checkup_fila"
+    __table_args__ = (UniqueConstraint("escritorio_id", "cnpj", name="uq_checkup_fila"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"), index=True)
+    cnpj: Mapped[str] = mapped_column(String(14))
+    nome: Mapped[str | None] = mapped_column(String(200))
+    empresa: Mapped[str | None] = mapped_column(String(14))  # CNPJ da empresa selecionada na tela
+    situacao: Mapped[str] = mapped_column(String(10), index=True)  # fila | fazendo | ok | falhou
+    erro: Mapped[str | None] = mapped_column(String(300))
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
 
 
@@ -1166,7 +1198,7 @@ class CndConsulta(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"), index=True)
     cnpj: Mapped[str] = mapped_column(String(14), index=True)
-    origem: Mapped[str] = mapped_column(String(12))  # pessoa | vigilancia
+    origem: Mapped[str] = mapped_column(String(12))  # pessoa | lote | vigilancia
     situacao: Mapped[str] = mapped_column(String(12))  # consultando | ok (conta no limite) | falhou (não conta)
     teste: Mapped[bool] = mapped_column(Boolean, default=False)
     resultado: Mapped[str | None] = mapped_column(String(30))

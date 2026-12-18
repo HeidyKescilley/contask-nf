@@ -3,11 +3,11 @@ import { Wallet } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
-import { Aviso, Campo, Input, Select } from "@/components/ui/campos";
+import { Aviso, Campo, Input } from "@/components/ui/campos";
 import { api } from "@/lib/api";
 import { formatarDoc } from "@/lib/formato";
 import { moeda } from "@/lib/notas";
-import { NavReforma, SeloTeste, TOM_FAIXA } from "./comum";
+import { BarraEscopo, NavReforma, SeloTeste, TOM_FAIXA, useEscopo } from "./comum";
 import { cn } from "@/lib/utils";
 
 interface Forn {
@@ -24,12 +24,12 @@ const inicioDoAno = () => `${new Date().getFullYear()}-01-01`;
 const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 export function Creditos() {
-  const [empresa, setEmpresa] = useState("");
+  const escopo = useEscopo();
   const [inicio, setInicio] = useState(inicioDoAno());
   const [fim, setFim] = useState(hoje());
-  const params = new URLSearchParams({ inicio, fim, ...(empresa ? { empresa_id: empresa } : {}) });
+  const params = new URLSearchParams({ inicio, fim, ...(escopo.id ? { empresa_id: String(escopo.id) } : {}) });
   const r = useQuery({ queryKey: ["reforma", "creditos", params.toString()], queryFn: () => api<Resp>(`/api/reforma/creditos?${params}`),
-    enabled: !!inicio && !!fim, placeholderData: (a) => a });
+    enabled: escopo.pronto && !!inicio && !!fim });
   const d = r.data;
   return (
     <>
@@ -41,21 +41,16 @@ export function Creditos() {
         <strong>Prévia.</strong> {d?.estado_api ?? "As APIs da apuração assistida da CBS ainda não foram liberadas pela Receita."} Em 2026 o
         destaque é educativo (0,9% de CBS e 0,1% de IBS) e não gera pagamento.
       </Aviso>
-      <div className="my-5 grid gap-3 sm:grid-cols-3">
-        <Campo rotulo="Empresa">
-          {(p) => <Select {...p} value={empresa} onChange={(e) => setEmpresa(e.target.value)}>
-            <option value="">Todas</option>
-            {d?.empresas.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
-          </Select>}
-        </Campo>
+      <div className="my-5 grid gap-3 grid-cols-2 sm:max-w-md">
         <Campo rotulo="De">{(p) => <Input {...p} type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} />}</Campo>
         <Campo rotulo="Até">{(p) => <Input {...p} type="date" value={fim} onChange={(e) => setFim(e.target.value)} />}</Campo>
       </div>
-      {r.isLoading ? <div className="space-y-3"><Esqueleto className="h-24" /><Esqueleto className="h-64" /></div>
+      <BarraEscopo e={escopo} rotulo="Compras de" />
+      {r.isPending ? <div className="space-y-3"><Esqueleto className="h-24" /><Esqueleto className="h-64" /></div>
         : r.isError ? <EstadoErro mensagem={(r.error as Error).message} tentarDeNovo={() => r.refetch()} />
         : !d!.fornecedores.length ? (
           <EstadoVazio icone={Wallet} titulo="Nenhuma compra no período">
-            O monitor usa as NF-e de entrada e os serviços tomados das empresas no Contask. Ligue a captura de NF-e de entrada ou escolha outro período.
+            O monitor usa as NF-e de entrada e os serviços tomados {escopo.cnpj ? `de ${escopo.nome}` : "das empresas no Contask"}. Ligue a captura de NF-e de entrada ou escolha outro período.
           </EstadoVazio>
         ) : (
           <div className="space-y-5">

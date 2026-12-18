@@ -6,8 +6,8 @@ import { gravarLocal, lerLocal } from "./utils";
 
 const CHAVE = "contask-empresa";
 
-export function useEmpresas() {
-  return useQuery({ queryKey: ["empresas"], queryFn: () => api<Empresa[]>("/api/empresas") });
+export function useEmpresas(ligado = true) {
+  return useQuery({ queryKey: ["empresas"], queryFn: () => api<Empresa[]>("/api/empresas"), enabled: ligado });
 }
 
 export function useContabilidade() {
@@ -29,11 +29,11 @@ export function useAtualizarEmpresas() {
 
 /**
  * Empresa selecionada: fica na URL (?empresa=<id>) e é lembrada no navegador.
- * Trocar de empresa mantém a página atual.
+ * Trocar de empresa mantém a página atual. `ligado` falso: conta sem empresas (só da reforma), não consulta nada.
  */
-export function useEmpresaSelecionada() {
+export function useEmpresaSelecionada(ligado = true) {
   const [params, setParams] = useSearchParams();
-  const { data: empresas, isLoading, isFetching } = useEmpresas();
+  const { data: empresas, isLoading, isFetching } = useEmpresas(ligado);
   const daUrl = Number(params.get("empresa")) || null;
 
   const selecionar = useCallback(
