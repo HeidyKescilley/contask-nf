@@ -19,7 +19,7 @@ PASTA.mkdir(parents=True, exist_ok=True)
 os.environ.update({
     "CONTASK_DADOS_DIR": str(PASTA / "dados"), "CONTASK_CHAVE_MESTRA": Fernet.generate_key().decode(),
     "CONTASK_FILA_ATIVA": "false", "CONTASK_PORTA": str(PORTA), "CONTASK_EMISSOR_PRODUCAO": "true",
-    "CONTASK_FRONTEND_DIST": str(RAIZ / "frontend" / "dist"), "CONTASK_HOSTS": ONLINE, "CONTASK_COOKIE_SECURE": "false", "CONTASK_TESTE": "false", "CONTASK_CADASTRO": "aberto",
+    "CONTASK_FRONTEND_DIST": str(RAIZ / "frontend" / "dist"), "CONTASK_HOSTS": ONLINE, "CONTASK_COOKIE_SECURE": "false", "CONTASK_TESTE": "false",
     "CONTASK_APP_URL": f"https://{ONLINE or 'app.contasknf.com.br'}", "CONTASK_SMTP_HOST": "", "CONTASK_EMAIL_REMETENTE": "", "CONTASK_DANFSE_URL": "", "CONTASK_LIMITE_XMLS_MES": "0",
 })
 sys.path.insert(0, str(RAIZ / "backend"))
