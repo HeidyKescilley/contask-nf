@@ -356,7 +356,7 @@ function ExemploReforma() {
         <p className="mt-0.5 text-texto-2">Profissões intelectuais</p>
         <dl className={cn("mt-2 grid grid-cols-2 gap-2 font-num", aparece(p >= 3))}>
           <div className="rounded-md bg-superficie-2 px-2 py-1.5"><dt className="text-texto-2">2026</dt><dd className="font-bold">0,7%</dd></div>
-          <div className="rounded-md bg-superficie-2 px-2 py-1.5"><dt className="text-texto-2">2027 (projeção)</dt><dd className="font-bold">7,91%</dd></div>
+          <div className="rounded-md bg-superficie-2 px-2 py-1.5"><dt className="text-texto-2">2027</dt><dd className="font-bold">7,35%</dd></div>
         </dl>
       </div>
     </div>

@@ -9,7 +9,7 @@ Passos:
 3. Calcular: hoje (PIS/COFINS pelo regime) x reforma (CBS e IBS com as alíquotas de 2027, crédito amplo nas
    compras, menos o que vem de fornecedor do Simples), mês a mês, com projeção para 2027 e pontos de atenção.
 
-É uma simulação: não substitui o contador, e as alíquotas de 2027 são a projeção usada na consulta tributária.
+É uma simulação: não substitui o contador, e as alíquotas de 2027 são as da consulta tributária.
 """
 from __future__ import annotations
 
@@ -29,8 +29,8 @@ from app.models import Empresa, NfeEntrada, Nota, ReformaItem, ReformaSimulacao
 from app.reforma import produtos
 from app.reforma.xmls import ItemNota, ler
 
-AVISO = ("Simulação feita com as notas fiscais do período e com as alíquotas projetadas para 2027 (CBS de 11,2% e IBS de "
-         "0,1%, a confirmar pelo Senado). Não considera receitas sem nota, regimes específicos não identificados nem "
+AVISO = ("Simulação feita com as notas fiscais do período e com as alíquotas de 2027 (CBS de 10,4%, pela Resolução do "
+         "Senado 61/2026, e IBS de 0,1%). Não considera receitas sem nota, regimes específicos não identificados nem "
          "decisões que só um contador pode tomar. Use como ponto de partida e confirme com o contador.")
 
 CLASSES = {

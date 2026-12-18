@@ -23,11 +23,13 @@ def test_contabilidade_pelo_texto_codigo_e_nbs():
     assert [c["codigo"] for c in it["ctribnac"]] == ["171901"]
     assert {n["codigo"] for n in it["nbs"]} == {"113022100", "113022200", "113022300"}
     assert all(o["cindop"]["codigo"] == "100301" for n in it["nbs"] for o in n["opcoes"])
-    [c] = it["classificacoes"]
+    # o benefício depende de requisito: a tributação integral aparece junto, e antes
+    integral, c = it["classificacoes"]
+    assert integral["codigo"] == "000001" and integral["alternativa"] and integral["condicoes"] is None
     assert (c["codigo"], c["cst"], c["reducao"]["cbs"]) == ("200052", "200", 30.0)
     a26, a27 = c["aliquotas"]
     assert a26["efetivas"]["cbs"] == 0.63 and a26["efetivas"]["ibs"] == 0.07 and a26["efetivas"]["total"] == 0.7
-    assert a27["projecao"] and a27["efetivas"]["cbs"] == 7.84 and a27["efetivas"]["total"] == 7.91
+    assert not a27["projecao"] and a27["efetivas"]["cbs"] == 7.28 and a27["efetivas"]["total"] == 7.35
     # NBS informada: só ela aparece no item
     so = tributaria.consultar("1.1302.21.00", dia)["itens"][0]
     assert [n["codigo"] for n in so["nbs"]] == ["113022100"]
@@ -37,7 +39,7 @@ def test_aliquotas_de_hoje_e_do_ano_que_vem():
     r = tributaria.consultar("17.19", date(2026, 12, 11))
     a26, a27 = r["anos"]
     assert (a26["ano"], a26["cbs"], a26["ibs_uf"], a26["ibs_mun"], a26["projecao"]) == (2026, 0.9, 0.1, 0.0, False)
-    assert (a27["ano"], a27["cbs"], a27["ibs_uf"], a27["ibs_mun"], a27["projecao"]) == (2027, 11.2, 0.05, 0.05, True)
+    assert (a27["ano"], a27["cbs"], a27["ibs_uf"], a27["ibs_mun"], a27["projecao"]) == (2027, 10.4, 0.05, 0.05, False)
 
 
 def test_outros_servicos_e_busca_sem_resultado():
@@ -105,7 +107,8 @@ def test_aliquota_fixa_e_base_reduzida():
     e27 = _efetivas(loc, a27, "221001")
     assert e27["total"] == 3.65 and e27["cbs"] is None and "487" in e27["regra"]
     # setor financeiro: uniforme do setor, sem a alíquota de referência no ano sem valor
-    assert _efetivas(d["cclasstrib"]["010002"], a27, "010002")["total"] is None
+    assert _efetivas(d["cclasstrib"]["010002"], a27, "010002")["total"] == 10.85
+    assert _efetivas(d["cclasstrib"]["010002"], aliquotas(d, 2029), "010002")["total"] is None
     # transporte internacional: base reduzida a 50%
     assert _efetivas(d["cclasstrib"]["222001"], a26, "222001")["total"] == 0.5
     # na consulta do serviço
@@ -126,3 +129,43 @@ def test_sugestoes_enquanto_digita(cliente):
     assert itens("17.1")[:3] == ["17.10", "17.11", "17.12"]
     assert itens("990301") == ["99.03.01"]
     assert itens("x") == []
+
+
+def test_condicoes_de_uso_acompanham_a_aliquota():
+    """Ninguém pode ler os 3,65% da locação sem ler, junto, que o contrato é antigo e com prazo determinado."""
+    it = tributaria.consultar("99.03.01", date(2026, 12, 18))["itens"][0]
+    codigos = [c["codigo"] for c in it["classificacoes"]]
+    assert codigos[0] == "200027" and codigos[-1] == "221001"
+    c = it["classificacoes"][-1]["condicoes"]
+    texto = " ".join([c["resumo"], *c["exige"], *c["atencao"]])
+    assert c["nivel"] == "restrita" and "16/01/2025" in c["resumo"] and "prazo determinado" in c["resumo"]
+    assert "31/12/2025" in texto and "31/12/2028" in texto and "Registro" in texto and "art. 487" in c["base"]
+
+
+def test_todo_beneficio_tem_condicao():
+    from app.consulta import condicoes
+    d = tributaria.base()
+    for cod, c in d["cclasstrib"].items():
+        x = condicoes.de(cod, c)
+        if c["cst"] != "000" or any((c.get("reducao") or {}).values()):
+            assert x and x["resumo"] and x["base"] and x["nivel"] in condicoes.ORDEM, cod
+    # texto próprio, e não o aviso genérico, para toda classificação que a NFS-e usa na correlação
+    usadas = {linha[3] for linha in d["correlacao"]} if len(d["correlacao"][0]) > 3 else set()
+    usadas = {u for u in usadas if u in d["cclasstrib"]}
+    assert "221001" in usadas
+    assert [u for u in sorted(usadas) if d["cclasstrib"][u]["cst"] != "000" and u not in condicoes.CONDICOES
+            and not u.startswith("8200")] == []
+    assert set(condicoes.CONDICOES) <= set(d["cclasstrib"])
+
+
+def test_condicoes_nos_produtos_e_no_emissor(cliente):
+    from app.emissor import tabelas
+    from app.reforma import produtos
+
+    def classes(ncm):
+        return [c["codigo"] for c in produtos.consultar(ncm)["itens"][0]["classificacoes"]]
+    assert classes("4901.99.00")[0] == "410008"          # livro é imune
+    assert "200032" in classes("3004.90.69")             # medicamento
+    assert "200013" in classes("9619.00.00")             # saúde menstrual
+    op = {c["codigo"]: c for c in tabelas.opcoes_ibscbs()["cclasstrib"]}
+    assert "16/01/2025" in op["221001"]["condicoes"]["resumo"] and op["000001"]["condicoes"] is None

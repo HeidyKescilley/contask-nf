@@ -160,6 +160,8 @@ function CartaoCheckup({ c, certidoes, aberto, alternar }: { c: Checkup; certido
         <div className="flex flex-wrap gap-1.5">
           {c.eliminatorio && <Selo tom="erro" icone={AlertTriangle}>Impeditivo</Selo>}
           {c.cnd && !c.cnd.vencida && c.cnd.resultado === "positiva" && <Selo tom="erro" icone={FileX2}>Com débitos</Selo>}
+          {c.cnd && !c.cnd.vencida && c.cnd.resultado === "nao_liberada" && <Selo tom="erro" icone={FileX2}>Certidão não liberada</Selo>}
+          {c.cnd && !c.cnd.vencida && c.cnd.resultado.endsWith("_nao_renovada") && <Selo tom="alerta" icone={FileX2}>Não renovada</Selo>}
           {c.cnd?.vencida && !c.cnd_consultando && <Selo tom="alerta" icone={FileX2}>Certidão vencida</Selo>}
           {c.vigiar && <Selo tom="destaque" icone={Bell}>Vigiando</Selo>}
         </div>
@@ -227,7 +229,7 @@ function BlocoCertidao({ c }: { c: Checkup }) {
           <div className="min-w-0 flex-1 text-sm">
             <p className="font-bold">{c.cnd.nome}</p>
             <p className="text-texto-2">
-              Emitida em {formatarData(c.cnd.data)}{c.cnd.validade ? `, ${c.cnd.vencida ? "venceu em" : "válida até"} ${formatarData(c.cnd.validade)}` : ""}
+              {c.cnd.resultado === "nao_liberada" ? "Consultada" : "Emitida"} em {formatarData(c.cnd.data)}{c.cnd.validade ? `, ${c.cnd.vencida ? "venceu em" : "válida até"} ${formatarData(c.cnd.validade)}` : ""}
               {c.cnd.protocolo ? ` · código ${c.cnd.protocolo}` : ""}
             </p>
           </div>
@@ -252,8 +254,22 @@ function DasNotasLista({ checar, abrir, ocupado }: { checar: (cnpj: string) => v
         : "Os fornecedores aparecem aqui quando as empresas têm NF-e de entrada ou serviços tomados, ou quando você envia XMLs de compra no Simulador 2027."}
     </EstadoVazio>
   );
+  const acao = (f: DasNotas["fornecedores"][number]) => f.checkup
+    ? <button type="button" onClick={() => abrir(f.checkup!.id)} aria-label={`Abrir o check-up de ${f.nome ?? formatarDoc(f.cnpj)}`} className="inline-flex items-center gap-2 hover:underline"><Nota c={f.checkup} /></button>
+    : <Button tamanho="pequeno" onClick={() => checar(f.cnpj)} disabled={ocupado}><BadgeCheck /> Fazer check-up</Button>;
   return (
-    <div className="overflow-x-auto rounded-2xl border border-borda bg-superficie">
+    <>
+    {/* No celular a tabela escondia o botão do check-up: vira lista */}
+    <ul className="space-y-2 sm:hidden">
+      {lista.map((f) => (
+        <li key={f.cnpj} data-fornecedor className="rounded-2xl border border-borda bg-superficie p-4 text-sm">
+          <p className="font-medium">{f.nome ?? "—"}</p>
+          <p className="text-xs text-texto-2">{formatarDoc(f.cnpj)} · {f.notas.toLocaleString("pt-BR")} {f.notas === 1 ? "nota" : "notas"}</p>
+          <div className="mt-3 flex items-center justify-between gap-3"><span className="font-num font-bold">{moeda(f.valor)}</span>{acao(f)}</div>
+        </li>
+      ))}
+    </ul>
+    <div className="hidden overflow-x-auto rounded-2xl border border-borda bg-superficie sm:block">
       <table className="w-full min-w-[640px] text-sm">
         <thead className="border-b border-borda text-left text-xs text-texto-2">
           <tr><th className="px-3 py-2.5 font-medium">Fornecedor</th><th className="px-3 py-2.5 text-right font-medium">Notas</th>
@@ -261,19 +277,16 @@ function DasNotasLista({ checar, abrir, ocupado }: { checar: (cnpj: string) => v
         </thead>
         <tbody>
           {lista.map((f) => (
-            <tr key={f.cnpj} className="border-b border-borda last:border-0">
+            <tr key={f.cnpj} data-fornecedor className="border-b border-borda last:border-0">
               <td className="px-3 py-2.5"><p className="font-medium">{f.nome ?? "—"}</p><p className="text-xs text-texto-2">{formatarDoc(f.cnpj)}</p></td>
               <td className="px-3 py-2.5 text-right font-num">{f.notas.toLocaleString("pt-BR")}</td>
               <td className="px-3 py-2.5 text-right font-num">{moeda(f.valor)}</td>
-              <td className="px-3 py-2.5">
-                {f.checkup
-                  ? <button type="button" onClick={() => abrir(f.checkup!.id)} className="inline-flex items-center gap-2 hover:underline"><Nota c={f.checkup} /></button>
-                  : <Button tamanho="pequeno" onClick={() => checar(f.cnpj)} disabled={ocupado}><BadgeCheck /> Fazer check-up</Button>}
-              </td>
+              <td className="px-3 py-2.5">{acao(f)}</td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
+    </>
   );
 }

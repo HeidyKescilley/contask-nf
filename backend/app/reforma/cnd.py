@@ -4,8 +4,9 @@
   está sendo emitida ou com resposta "erro" não é cobrada de nós nem descontada do cliente.
 - O limite do mês vem do plano (core/planos.Plano.cnds). A vaga é reservada no banco ANTES da chamada, para duas
   consultas ao mesmo tempo não passarem do limite. Apagar o check-up não devolve a vaga.
-- Sempre pede uma certidão nova (emitir_nova): a antiga continua "válida" por 180 dias mesmo que a empresa tenha
-  ficado devendo depois, e é justamente isso que o check-up precisa mostrar.
+- Primeiro lê a certidão que já existe, depois pede uma nova (até 2 consultas na FiscalAPI, 1 no plano do cliente):
+  a antiga continua "válida" por 180 dias mesmo que a empresa tenha ficado devendo depois. A ordem importa: se a nova
+  é recusada, a FiscalAPI guarda a recusa e esconde a válida (empresa grande costuma emitir direto com a Receita).
 - A certidão sai no CNPJ da matriz e vale para as filiais.
 - A chave fica em segredos/fiscalapi.env no servidor (CONTASK_FISCALAPI_CHAVE), nunca em log ou resposta.
 """
@@ -33,10 +34,15 @@ log = logging.getLogger(__name__)
 
 URL = "https://api.fiscalapi.com.br/api/consultar-cnd-federal"
 ESPERA_MAXIMA_S = 180  # a emissão na Receita leva até uns 60 segundos
+ESPERA_RENOVAR_S = 120
 PENDENTE_VALE_MIN = 10  # consulta interrompida (o servidor reiniciou) deixa de contar depois disto
 TETO_TESTES_MES = 200  # soma das contas em teste grátis: segura o custo se alguém criar contas em série
 STATUS = {"negativa": "negativa", "positiva_com_efeitos_de_negativa": "positiva_efeito_negativa",
           "positiva": "positiva", "nao_contribuinte": "nao_contribuinte"}
+
+
+# A certidão anterior ainda vale, mas a Receita não liberou uma nova hoje
+RENOVACAO_RECUSADA = {"negativa": "negativa_nao_renovada", "positiva_efeito_negativa": "efeito_negativa_nao_renovada"}
 
 
 class ErroCnd(Exception):
@@ -72,38 +78,56 @@ def _data(v) -> date | None:
         return None
 
 
-def _consultar(cnpj: str, cliente: httpx.Client | None = None, espera_s: float = ESPERA_MAXIMA_S) -> Certidao:
+def _consultar(cnpj: str, cliente: httpx.Client | None = None) -> Certidao:
     if not configurado():
         raise ErroCnd("A consulta automática de certidão ainda não está ligada.", nossa=True)
     cnpj = matriz(cnpj)
     if not cnpj.isdigit():
         raise ErroCnd("A consulta de certidão ainda não aceita CNPJ com letras.")
-    limite = time.monotonic() + espera_s
     with (cliente or httpx.Client(timeout=90)) as c:
-        while True:
+        atual, existente = _pedir(c, cnpj, nova=False, espera_s=ESPERA_MAXIMA_S)
+        # Emitida agora (ou ontem): nada a renovar
+        if not existente or atual.emissao is None or (regras.hoje() - atual.emissao).days <= 1:
+            return atual
+        try:
+            nova, _ = _pedir(c, cnpj, nova=True, espera_s=ESPERA_RENOVAR_S)
+        except ErroCnd as e:
+            log.info("CND existente mantida: a nova não saiu (%s)", e)
+            return atual
+    if nova.resultado == "nao_liberada" and atual.resultado in RENOVACAO_RECUSADA:
+        atual.resultado = RENOVACAO_RECUSADA[atual.resultado]
+        return atual
+    return nova
+
+
+def _pedir(c: httpx.Client, cnpj: str, *, nova: bool, espera_s: float) -> tuple[Certidao, bool]:
+    """Uma consulta na FiscalAPI: (certidão, se ela já existia antes)."""
+    limite = time.monotonic() + espera_s
+    while True:
+        try:
+            r = c.get(URL, params={"cnpj": cnpj, "emitir_nova": "true" if nova else "false"},
+                      headers={"X-API-Key": config().fiscalapi_chave.get_secret_value().strip()})
+        except httpx.HTTPError:
+            raise ErroCnd("A consulta da certidão não respondeu. Tente de novo em alguns minutos.") from None
+        if r.status_code in (401, 402, 403):
+            raise ErroCnd("A consulta de certidão está indisponível agora. O suporte já foi avisado.", nossa=True)
+        if r.status_code == 429:
+            espera = 20.0
+        elif r.status_code != 200:
+            raise ErroCnd("A consulta da certidão falhou agora. Tente de novo em alguns minutos.")
+        else:
             try:
-                r = c.get(URL, params={"cnpj": cnpj, "emitir_nova": "true"},
-                          headers={"X-API-Key": config().fiscalapi_chave.get_secret_value().strip()})
-            except httpx.HTTPError:
-                raise ErroCnd("A consulta da certidão não respondeu. Tente de novo em alguns minutos.") from None
-            if r.status_code in (401, 402, 403):
-                raise ErroCnd("A consulta de certidão está indisponível agora. O suporte já foi avisado.", nossa=True)
-            if r.status_code == 429:
-                espera = 20.0
-            elif r.status_code != 200:
-                raise ErroCnd("A consulta da certidão falhou agora. Tente de novo em alguns minutos.")
-            else:
-                try:
-                    d = r.json()
-                    if (d.get("source_status") or {}).get("error_code") != "EM_PROCESSAMENTO":
-                        return _ler(d.get("result"))
-                    espera = float(r.headers.get("retry-after") or 15)
-                except (ValueError, AttributeError, TypeError):
-                    raise ErroCnd("A resposta da consulta de certidão não foi entendida.") from None
-            espera = min(max(espera, 1.0), 60.0)
-            if time.monotonic() + espera > limite:
-                raise ErroCnd("A Receita está demorando para emitir a certidão. Tente de novo em alguns minutos.")
-            time.sleep(espera)
+                d = r.json()
+                if (d.get("source_status") or {}).get("error_code") != "EM_PROCESSAMENTO":
+                    res = d.get("result")
+                    return _ler(res), (res or {}).get("modo") == "consulta"
+                espera = float(r.headers.get("retry-after") or 15)
+            except (ValueError, AttributeError, TypeError):
+                raise ErroCnd("A resposta da consulta de certidão não foi entendida.") from None
+        espera = min(max(espera, 1.0), 60.0)
+        if time.monotonic() + espera > limite:
+            raise ErroCnd("A Receita está demorando para emitir a certidão. Tente de novo em alguns minutos.")
+        time.sleep(espera)
 
 
 def _ler(res: dict | None) -> Certidao:
@@ -116,6 +140,10 @@ def _ler(res: dict | None) -> Certidao:
             pdf = base64.b64decode(res["pdf_base64"])
         except ValueError:
             pdf = None
+    if resultado == "positiva" and pdf is None:
+        # A FiscalAPI chama de "positiva" também a recusa da Receita ("informações insuficientes para emitir a
+        # certidão pela Internet"): pode ser débito, declaração em atraso ou cadastro, e não dá para afirmar qual
+        resultado = "nao_liberada"
     return Certidao(resultado, _data(res.get("emissao_iso")), _data(res.get("validade_iso")),
                     (str(res.get("protocolo") or "")[:40] or None), pdf if pdf and pdf.startswith(b"%PDF") else None)
 

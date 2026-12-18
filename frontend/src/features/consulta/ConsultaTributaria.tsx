@@ -10,6 +10,7 @@ import { Aviso, Campo, Input } from "@/components/ui/campos";
 import { api } from "@/lib/api";
 import { moeda } from "@/lib/notas";
 import { cn } from "@/lib/utils";
+import { Condicoes, SeloCondicao, type CondicoesUso } from "./Condicoes";
 
 // ---------------------------------------------------------------------------
 // Tipos da API (/api/consulta)
@@ -21,7 +22,7 @@ interface Efetivas { cbs: number | null; ibs_uf: number | null; ibs_mun: number 
 interface Classificacao {
   codigo: string; descricao: string; cst: string; cst_descricao: string; tipo_aliquota: string;
   reducao: { cbs?: number; ibs_uf?: number; ibs_mun?: number }; credito_adquirente: boolean;
-  fundamento: { curto: string; texto: string } | null;
+  fundamento: { curto: string; texto: string } | null; condicoes: CondicoesUso | null;
   aliquotas: { ano: number; projecao: boolean; efetivas: Efetivas | null }[];
 }
 interface Opcao { cindop: { codigo: string; tipo: string | null; local: string | null }; cclasstrib: string; onerosa: boolean; adquirente_exterior: boolean }
@@ -187,7 +188,7 @@ function Reforma({ q }: { q: string }) {
           <div key={a.ano} className="rounded-2xl border border-borda bg-superficie p-4 shadow-1">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-bold">Alíquotas de referência em {a.ano}</span>
-              {a.projecao ? <Selo tom="alerta" icone={CircleDashed}>Projeção</Selo> : <Selo tom="ok" icone={BadgeCheck}>Vigente</Selo>}
+              {a.projecao ? <Selo tom="alerta" icone={CircleDashed}>Projeção</Selo> : <Selo tom="ok" icone={BadgeCheck}>{a.ano > new Date().getFullYear() ? "Definida" : "Vigente"}</Selo>}
             </div>
             <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 font-num text-sm">
               <span>CBS <b>{pct(a.cbs)}</b></span>
@@ -231,47 +232,14 @@ function CartaoReforma({ it, anos }: { it: ItemTrib; anos: Ano[] }) {
       </header>
 
       <div className="px-4 py-4 sm:px-5">
-        <h3 className="mb-2 text-sm font-bold">Classificação tributária e alíquotas</h3>
-        <div className="overflow-x-auto rounded-lg border border-borda">
-          <table className="w-full min-w-[720px] text-sm">
-            <thead className="bg-superficie-2/60 text-left text-xs text-texto-2">
-              <tr>
-                <th className="px-3 py-2 font-medium">cClassTrib</th>
-                <th className="px-3 py-2 font-medium">CST IBS/CBS</th>
-                <th className="px-3 py-2 font-medium">Redução</th>
-                {anos.map((a) => <th key={a.ano} className="px-3 py-2 text-right font-medium">{a.ano}{a.projecao ? "*" : ""}: CBS · IBS · total</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {it.classificacoes.map((c) => (
-                <tr key={c.codigo} className="border-t border-borda align-top">
-                  <td className="px-3 py-2.5">
-                    <div className="font-num font-bold">{c.codigo}</div>
-                    <div className="text-xs text-texto-2">{c.descricao}</div>
-                    {c.fundamento && (
-                      <details className="mt-1 text-xs">
-                        <summary className="cursor-pointer text-destaque">{c.fundamento.curto} da LC 214/2025</summary>
-                        <p className="mt-1 whitespace-pre-line leading-relaxed text-texto-2">{c.fundamento.texto}</p>
-                      </details>
-                    )}
-                  </td>
-                  <td className="px-3 py-2.5"><span className="font-num font-bold">{c.cst}</span><div className="text-xs text-texto-2">{c.cst_descricao}</div></td>
-                  <td className="px-3 py-2.5 font-num">{c.reducao.cbs ? pct(c.reducao.cbs) : "—"}</td>
-                  {c.aliquotas.map((a) => (
-                    <td key={a.ano} className="px-3 py-2.5 text-right font-num tabular-nums">
-                      {!a.efetivas ? <span className="text-texto-2">sem IBS/CBS na nota</span>
-                        : a.efetivas.total === null ? <span className="text-texto-2">a definir</span>
-                          : a.efetivas.cbs === null ? <><span className="text-texto-2">total</span> <b>{pct(a.efetivas.total)}</b></>
-                            : <>{pct(a.efetivas.cbs)} · {pct(a.efetivas.ibs)} · <b>{pct(a.efetivas.total)}</b></>}
-                      {a.efetivas?.regra && <div className="mt-0.5 max-w-[16rem] text-left text-[11px] font-sans leading-snug text-texto-2 sm:ml-auto">{a.efetivas.regra}</div>}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <h3 className="text-sm font-bold">Classificação tributária e alíquotas</h3>
+        {it.classificacoes.length > 1 && (
+          <p className="mt-0.5 text-sm text-texto-2">São {it.classificacoes.length} opções, e só uma vale para cada nota. As que dependem de prazo ou requisito vêm por último, com o aviso ao lado.</p>
+        )}
+        <div className="mt-3 space-y-3">
+          {it.classificacoes.map((c) => <CartaoClasse key={c.codigo} c={c} />)}
         </div>
-        {anos.some((a) => a.projecao) && <p className="mt-1.5 text-xs text-texto-2">* Projeção com a CBS de 11,2% (referência do TCU).</p>}
+        {anos.some((a) => a.projecao) && <p className="mt-1.5 text-xs text-texto-2">* Projeção: a alíquota desse ano ainda não foi fixada.</p>}
 
         <h3 className="mb-2 mt-5 text-sm font-bold">NBS e indicador da operação (cIndOp)</h3>
         <div className="overflow-x-auto rounded-lg border border-borda">
@@ -313,6 +281,38 @@ function CartaoReforma({ it, anos }: { it: ItemTrib; anos: Ano[] }) {
         </div>
       </div>
     </section>
+  );
+}
+
+function CartaoClasse({ c }: { c: Classificacao }) {
+  return (
+    <article className="rounded-xl border border-borda p-3 sm:p-4">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-num text-sm font-bold">cClassTrib {c.codigo}</span>
+            <SeloCondicao c={c.condicoes} />
+          </div>
+          <p className="mt-1 text-sm leading-relaxed">{c.descricao}</p>
+          <p className="mt-0.5 text-xs text-texto-2">CST {c.cst} · {c.cst_descricao}{!c.credito_adquirente && " · não dá crédito a quem compra"}</p>
+        </div>
+        <dl className="grid shrink-0 grid-cols-3 gap-2 text-center lg:w-96">
+          <div className="rounded-lg bg-superficie-2/70 px-2 py-2">
+            <dt className="text-xs text-texto-2">Redução</dt>
+            <dd className="font-num text-base font-bold">{c.reducao.cbs ? pct(c.reducao.cbs) : "—"}</dd>
+          </div>
+          {c.aliquotas.map((a) => (
+            <div key={a.ano} className="rounded-lg bg-superficie-2/70 px-2 py-2">
+              <dt className="text-xs text-texto-2">Total em {a.ano}{a.projecao ? "*" : ""}</dt>
+              <dd className="font-num text-base font-bold">{!a.efetivas ? "sem imposto" : a.efetivas.total === null ? "a definir" : pct(a.efetivas.total)}</dd>
+              {a.efetivas?.cbs != null && <dd className="font-num text-[11px] leading-snug text-texto-2">CBS {pct(a.efetivas.cbs)}<br />IBS {pct(a.efetivas.ibs)}</dd>}
+            </div>
+          ))}
+        </dl>
+      </div>
+      <Condicoes c={c.condicoes} lei={c.fundamento} className="mt-3" />
+      {[...new Set(c.aliquotas.map((a) => a.efetivas?.regra).filter(Boolean))].map((r) => <p key={r} className="mt-1 text-xs text-texto-2">{r}</p>)}
+    </article>
   );
 }
 

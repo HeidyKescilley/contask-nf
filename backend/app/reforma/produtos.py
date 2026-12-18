@@ -19,7 +19,7 @@ from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
-from app.consulta import tributaria
+from app.consulta import condicoes, tributaria
 
 ARQUIVO = Path(__file__).resolve().parent.parent / "consulta" / "rtc_produtos.json"
 INTEGRAL = "000001"
@@ -171,11 +171,14 @@ def classificacoes_do_ncm(cd: str, dia: date | None = None) -> list[dict]:
 
 def reducao_provavel(cd: str) -> dict | None:
     """A classificação com redução mais comum para o NCM (para o simulador), ou None se o NCM não tem regime
-    diferenciado. Não decide pela pessoa: o simulador mostra como "pode ter redução" para ela confirmar."""
+    diferenciado para o público geral. Não decide pela pessoa: o simulador mostra como "pode ter redução" para ela confirmar."""
+    t = tributaria.base()
     cls = classificacoes_do_ncm(cd)
+    cls += [{"cclasstrib": x, "anexo": None, "item_anexo": None, "condicao": None} for x in condicoes.por_requisito(cd)]
+    # o que só alcança um tipo de comprador ou de operação (governo, taxista, diferimento) não é "provável"
+    cls = [c for c in cls if condicoes.CONDICOES.get(c["cclasstrib"], {}).get("nivel") != "restrita"]
     if not cls:
         return None
-    t = tributaria.base()
     melhor = None
     for c in cls:
         info = t["cclasstrib"].get(c["cclasstrib"]) or {}
@@ -201,15 +204,19 @@ def consultar(q: str, dia: date | None = None) -> dict:
     itens = []
     for cd in codigos:
         aplicaveis = classificacoes_do_ncm(cd, dia)
+        ja = {a["cclasstrib"] for a in aplicaveis}
+        aplicaveis += [{"cclasstrib": x, "anexo": None, "item_anexo": None, "condicao": None}
+                       for x in condicoes.por_requisito(cd) if x not in ja]
         classes = []
         for a in aplicaveis:
             c = tributaria._classificacao(t, a["cclasstrib"], anos)
             if c:
                 classes.append({**c, "anexo": a["anexo"], "item_anexo": a["item_anexo"], "condicao": a["condicao"]})
+        classes.sort(key=condicoes.ordem)
         integral = tributaria._classificacao(t, INTEGRAL, anos)
         if integral:
             classes.append({**integral, "anexo": None, "item_anexo": None, "alternativa": bool(aplicaveis),
-                            "condicao": ("Quando o produto não cumpre a condição do anexo." if aplicaveis else None)})
+                            "condicao": ("Quando o produto ou a venda não cumpre as condições acima." if aplicaveis else None)})
         sel = d["seletivo"].get(cd)
         itens.append({"ncm": cd, "ncm_formatado": ncm_fmt(cd), "descricao": d["ncm"].get(cd),
                       "hierarquia": descricao_completa(cd)[:-1], "regime_diferenciado": bool(aplicaveis),

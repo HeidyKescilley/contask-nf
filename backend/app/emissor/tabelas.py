@@ -108,5 +108,8 @@ def opcoes_ibscbs(ctribnac: str | None = None, cnbs: str | None = None) -> dict:
         return sorted(saida, key=lambda x: (pos.get(x["codigo"], len(pos)), x["codigo"]))
 
     ind = [{**c, "exige_endereco_tomador": c["incidencia"] == INCIDENCIA_TOMADOR} for c in _ibscbs()["cindop"]]
-    cls = [c for c in _ibscbs()["cclasstrib"] if c["codigo"] not in SO_PESSOA_FISICA]
+    from app.consulta import condicoes, tributaria  # prazo e requisitos de cada classificação, para avisar na tela
+    oficiais = tributaria.base()["cclasstrib"]
+    cls = [{**c, "condicoes": condicoes.de(c["codigo"], oficiais[c["codigo"]]) if c["codigo"] in oficiais else None}
+           for c in _ibscbs()["cclasstrib"] if c["codigo"] not in SO_PESSOA_FISICA]
     return {"cindop": montar(ind, ordem_ind), "cclasstrib": montar(cls, ordem_cls)}

@@ -8,13 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Aviso, Input } from "@/components/ui/campos";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { Condicoes, SeloCondicao, type CondicoesUso } from "@/features/consulta/Condicoes";
 import { NavReforma, SeloTeste, pct } from "./comum";
 
 interface Efetivas { cbs: number | null; ibs: number | null; total: number | null }
 interface Classe {
   codigo: string; descricao: string; cst: string; cst_descricao: string; tipo_aliquota: string;
   reducao: { cbs?: number; ibs_uf?: number }; credito_adquirente: boolean;
-  fundamento: { curto: string; texto: string } | null;
+  fundamento: { curto: string; texto: string } | null; condicoes: CondicoesUso | null;
   aliquotas: { ano: number; projecao: boolean; efetivas: Efetivas | null }[];
   anexo: string | null; item_anexo: string | null; condicao: string | null; alternativa?: boolean;
 }
@@ -188,7 +189,7 @@ function CartaoProduto({ item, ia }: { item: Item; ia?: boolean }) {
         <div className="flex flex-wrap gap-1.5">
           {ia && <Selo tom="neutro" icone={Sparkles}>Sugestão da IA</Selo>}
           {item.regime_diferenciado
-            ? <Selo tom="ok" icone={BadgeCheck}>Tem redução ou alíquota zero</Selo>
+            ? <Selo tom="ok" icone={BadgeCheck}>Pode ter redução ou alíquota zero</Selo>
             : <Selo tom="neutro" icone={BadgeCheck}>Tributação integral</Selo>}
           {item.imposto_seletivo && <Selo tom="alerta" icone={BadgeCheck}>Imposto Seletivo</Selo>}
         </div>
@@ -222,10 +223,11 @@ function LinhaClasse({ c }: { c: Classe }) {
     <div className="rounded-xl border border-borda bg-fundo/60 p-3 sm:p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1">
-          <p className="text-sm">
-            <span className="font-num font-bold">cClassTrib {c.codigo}</span>
-            <span className="text-texto-2"> · CST {c.cst} ({c.cst_descricao})</span>
-          </p>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span><span className="font-num font-bold">cClassTrib {c.codigo}</span>
+              <span className="text-texto-2"> · CST {c.cst} ({c.cst_descricao})</span></span>
+            {!c.alternativa && <SeloCondicao c={c.condicoes} />}
+          </div>
           <p className="mt-1 text-sm leading-relaxed">{c.descricao}</p>
           {c.anexo && <p className="mt-1 text-xs font-medium text-destaque">Anexo {c.anexo}{c.item_anexo ? `, item ${c.item_anexo}` : ""} da LC 214/2025</p>}
           {c.condicao && <p className="mt-1 text-xs leading-relaxed text-texto-2">{c.condicao}</p>}
@@ -246,7 +248,7 @@ function LinhaClasse({ c }: { c: Classe }) {
         </dl>
       </div>
       {!c.credito_adquirente && <p className="mt-2 text-xs text-texto-2">Esta classificação não dá crédito a quem compra.</p>}
-      {c.fundamento && <p className="mt-2 text-xs text-texto-2">Base legal: {c.fundamento.curto}</p>}
+      <Condicoes c={c.condicoes} lei={c.fundamento} className="mt-3" />
     </div>
   );
 }

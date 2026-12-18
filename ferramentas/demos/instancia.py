@@ -45,7 +45,7 @@ from app.fiscal import documentos  # noqa: E402
 from app.main import criar_app, migrar  # noqa: E402
 from app.models import (  # noqa: E402
     AceiteTermo, BuscaJob, IssnetSync, Empresa, EmissorEmpresa, Escritorio, IaConfig, IaProvedor, NfeEntrada, NfeSync, Nota,
-    NotaEmitida, ServicoEmissor, SyncEstado, TermoVersao, Tomador, Usuario,
+    NotaEmitida, ReformaSimulacao, ServicoEmissor, SyncEstado, TermoVersao, Tomador, Usuario,
 )
 from app.assistente import provedores  # noqa: E402
 from tests.adn_simulado import ADNSimulado, evento_xml  # noqa: E402
@@ -289,7 +289,60 @@ def novas_no_adn():
             ch = f"530010822{doc}{900000 + i * 1000 + j:027d}"
             ADN.adicionar(doc, "NFSE", ch, nfse(ch, 5000 + j, doc, NOMES[doc], cnpj(n), nome, f"{450 + j * 7}.00", HOJE - dt.timedelta(days=j % 150)))
 
-semear(); extras(); novas_no_adn()
+def reforma():
+    """Conta só da reforma (Padaria Pão Dourado): um ano de notas na simulação e a certidão simulada."""
+    import io, time, zipfile
+    from app.reforma import cnd, fornecedor, simulador
+    eu, n = cnpj(105), {"k": 0}
+    forn = {301: ("ATACADO CENTRAL DE ALIMENTOS LTDA", "3"), 307: ("MOINHO TRIGO BOM LTDA", "3"), 308: ("EMBALAGENS PRATICA LTDA", "1"),
+            305: ("TECNOLOGIA E EQUIPAMENTOS SUL LTDA", "3")}
+    def nfe(emit, nome, dest, itens, dia, crt="3", mod="55"):
+        n["k"] += 1
+        det = "".join(f'<det nItem="{i}"><prod><cProd>{i}</cProd><xProd>{x}</xProd><NCM>{ncm}</NCM><CFOP>{cf}</CFOP><vProd>{v:.2f}</vProd></prod>'
+                      f"<imposto><PIS><PISAliq><CST>01</CST></PISAliq></PIS></imposto></det>" for i, (x, ncm, cf, v) in enumerate(itens, 1))
+        d = f"<dest><CNPJ>{dest}</CNPJ><xNome>CLIENTE EXEMPLO LTDA</xNome></dest>" if dest else ""
+        return (f'<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe"><NFe><infNFe Id="NFe{n["k"]:044d}" versao="4.00"><ide><mod>{mod}</mod><tpNF>1</tpNF>'
+                f"<dhEmi>{dia}T10:00:00-03:00</dhEmi></ide><emit><CNPJ>{emit}</CNPJ><xNome>{nome}</xNome><CRT>{crt}</CRT></emit>{d}{det}</infNFe></NFe></nfeProc>")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for m in range(1, 12):
+            g = 1 + m * .015
+            notas = [nfe(eu, "PADARIA PAO DOURADO LTDA", None, [("PAO FRANCES KG", "19059090", "5101", 21400 * g), ("BOLO DE CENOURA", "19052090", "5101", 9800 * g),
+                         ("CAFE COADO", "21011200", "5101", 7300 * g), ("REFRIGERANTE LATA", "22021000", "5102", 5200 * g)], f"2026-{m:02d}-10", mod="65"),
+                     nfe(eu, "PADARIA PAO DOURADO LTDA", cnpj(206), [("SALGADOS PARA EVENTO", "19059090", "5101", 6900 * g)], f"2026-{m:02d}-18"),
+                     nfe(cnpj(307), forn[307][0], eu, [("FARINHA DE TRIGO 25KG", "11010010", "5102", 7600 * g)], f"2026-{m:02d}-05"),
+                     nfe(cnpj(301), forn[301][0], eu, [("MARGARINA 15KG", "15171000", "5102", 3900 * g), ("REFRIGERANTE LATA", "22021000", "5102", 3100 * g)], f"2026-{m:02d}-07"),
+                     nfe(cnpj(308), forn[308][0], eu, [("SACO DE PAPEL PARA PAO", "48194000", "5102", 2100 * g)], f"2026-{m:02d}-09", crt="1")]
+            if m == 4: notas.append(nfe(cnpj(305), forn[305][0], eu, [("FORNO TURBO ELETRICO", "84172000", "5102", 18900)], "2026-04-12"))
+            for x in notas: z.writestr(f"{n['k']}-{len(z.namelist())}.xml", x)
+    dados = {"descricao_situacao_cadastral": "ATIVA", "data_inicio_atividade": "2012-03-10", "data_situacao_cadastral": "2012-03-10", "opcao_pelo_simples": False,
+             "opcao_pelo_mei": False, "capital_social": 800000, "cnae_fiscal_descricao": "Comércio atacadista", "municipio": "GOIANIA", "uf": "GO"}
+    publicos = {cnpj(308): {**dados, "opcao_pelo_simples": True, "capital_social": 20000, "data_inicio_atividade": "2024-06-01"}}
+    fornecedor.consultar_cnpj = lambda d: {"bruto": {**publicos.get(d, dados), "razao_social": forn.get(int(d[5:8]), ("FORNECEDOR EXEMPLO LTDA",))[0]}}
+    demora = {"s": 0}
+    def certidao(d):
+        time.sleep(demora["s"])
+        if d == cnpj(301): return cnd.Certidao("nao_liberada", HOJE)
+        return cnd.Certidao("negativa", HOJE, HOJE + dt.timedelta(days=180), "A1B2.C3D4.E5F6.A7B8", b"%PDF-1.4 exemplo")
+    cnd.consultar = certidao
+    cnd.configurado = cnd.ligada = lambda: True
+    with nova_sessao() as db:
+        u = auth.criar_usuario(db, "reforma@padaria.exemplo", "Padaria Pão Dourado", SENHA, trocar_senha=False, tipo="contador")
+        e = db.get(Escritorio, u.escritorio_id); e.produto, e.situacao, e.plano, e.teste_ate = "reforma", "ativo", "reforma_100", None
+        for v in db.scalars(select(TermoVersao)):
+            if not db.scalar(select(AceiteTermo.id).where(AceiteTermo.versao_id == v.id, AceiteTermo.usuario_id == u.id)):
+                db.add(AceiteTermo(versao_id=v.id, usuario_id=u.id, escritorio_id=e.id, nome=u.nome, email=u.email, hash=v.hash or "x"))
+        x = ReformaSimulacao(escritorio_id=e.id, cnpj=eu, nome="Padaria Pão Dourado", ano=2026, regime="real",
+                             atividade="1091102 Fabricação de produtos de padaria e confeitaria", premissas={}, situacao="montando", criado_por_id=u.id)
+        db.add(x); db.commit()
+        print("itens da simulação:", simulador.importar_arquivos(db, x, [("notas.zip", buf.getvalue())]), flush=True)
+        simulador.calcular(db, x); db.commit()
+        global SIMULACAO; SIMULACAO = x.id
+        c = fornecedor.checar(db, e.id, cnpj(307), u.id)
+        fornecedor.concluir_certidao(db, cnd.reservar(db, e.id, cnpj(307), "pessoa").id); db.commit()
+    demora["s"] = 4
+
+semear(); extras(); reforma(); novas_no_adn()
 with nova_sessao() as db:  # o cadastro agendou buscas; a gravação começa sem nenhuma
     db.execute(delete(BuscaJob)); db.commit()
 app = criar_app()  # app novo: depois de iniciado, não aceita os atalhos abaixo
@@ -304,11 +357,11 @@ status_nfse.verificar_todos(lambda s: (True, False, 120))
 async def atalhos(req: Request, prox):
     """Só na instância de demonstração: entra sem senha e faz aparecer as NF-e depois de ligar a captura."""
     if req.url.path == "/demo/entrar":
-        with nova_sessao() as db: _, tok = auth.entrar(db, "ana@modelocontabilidade.exemplo", SENHA, "127.0.0.1"); db.commit()
+        with nova_sessao() as db: _, tok = auth.entrar(db, "reforma@padaria.exemplo" if req.query_params.get("conta") == "reforma" else "ana@modelocontabilidade.exemplo", SENHA, "127.0.0.1"); db.commit()
         r = RedirectResponse(req.query_params.get("para", "/dashboard")); r.set_cookie(auth.COOKIE, tok, httponly=True, path="/"); return r
     if req.url.path == "/demo/ids":
         from fastapi.responses import JSONResponse
-        return JSONResponse({str(101 + i): v for i, v in IDS.items()})
+        return JSONResponse({**{str(101 + i): v for i, v in IDS.items()}, "simulacao": SIMULACAO})
     if req.url.path == "/demo/entradas":
         with nova_sessao() as db:
             s = db.get(NfeSync, IDS[4]); s.situacao, s.ultima_consulta_em, s.proxima_consulta_em = "em_dia", dt.datetime.now(dt.timezone.utc), dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1); db.commit()

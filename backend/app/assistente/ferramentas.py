@@ -911,6 +911,8 @@ def consulta_tributaria(ctx: Contexto, servico: str, tipo: str | None = None, va
             "classificacoes": [{
                 "cclasstrib": c["codigo"], "descricao": c.get("descricao"), "cst": c.get("cst"),
                 "reducao": c.get("reducao"), "fundamento": (c.get("fundamento") or {}).get("curto"),
+                # Prazos e requisitos: a alíquota nunca pode ser dita sem eles
+                "condicoes": c.get("condicoes"),
                 "aliquotas": [{"ano": a["ano"], "projecao": a.get("projecao"),
                                **{k: (a.get("efetivas") or {}).get(k) for k in ("cbs", "ibs", "total", "regra")}}
                               for a in c.get("aliquotas", [])],

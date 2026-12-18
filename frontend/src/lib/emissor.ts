@@ -112,6 +112,7 @@ export interface OpcaoCIndOp {
 }
 export interface OpcaoCClassTrib {
   codigo: string; cst: string; nome_cst: string; nome: string; red_ibs: number; red_cbs: number; lei: string | null; sugerido: boolean;
+  condicoes?: { nivel: "regra" | "condicao" | "restrita"; resumo: string; exige: string[]; atencao: string[]; base: string } | null;
 }
 export interface OpcoesIbsCbs { cindop: OpcaoCIndOp[]; cclasstrib: OpcaoCClassTrib[] }
 

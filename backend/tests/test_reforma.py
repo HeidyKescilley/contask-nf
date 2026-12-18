@@ -94,9 +94,9 @@ def test_simulador_completo(cliente):
     t = res["totais"]
     assert t["receita"] == 1400.0
     assert t["atual"] == pytest.approx(1400 * 0.0365, abs=0.02)
-    assert res["aliquotas"]["total"] == pytest.approx(11.3)
-    assert t["reforma_debito"] == pytest.approx(1400 * 0.113, abs=0.02)
-    assert t["reforma_credito"] == pytest.approx(400 * 0.01 + 3000 * 0.113 + 300 * 0.113, abs=0.03)
+    assert res["aliquotas"]["total"] == pytest.approx(10.5)
+    assert t["reforma_debito"] == pytest.approx(1400 * 0.105, abs=0.02)
+    assert t["reforma_credito"] == pytest.approx(400 * 0.01 + 3000 * 0.105 + 300 * 0.105, abs=0.03)
     assert t["reforma"] == 0 and t["saldo_credor_final"] > 0  # comprou mais do que vendeu: crédito acumulado
     assert t["compras_de_simples"] == 400.0  # a farinha (o contador não é do Simples: opSimpNac 1)
     titulos = [p["titulo"] for p in res["pontos"]]
@@ -107,7 +107,7 @@ def test_simulador_completo(cliente):
     g = grupos["PAO FRANCES KG"]["grupo"]
     assert cliente.put(f"/api/reforma/simulacoes/{sid}/grupos/{g}", json={"reducao": 100}).status_code == 200
     res = cliente.post(f"/api/reforma/simulacoes/{sid}/calcular").json()["resultado"]
-    assert res["totais"]["reforma_debito"] == pytest.approx(500 * 0.113, abs=0.02)  # só o bolo (a devolução era do pão)
+    assert res["totais"]["reforma_debito"] == pytest.approx(500 * 0.105, abs=0.02)  # só o bolo (a devolução era do pão)
     assert cliente.put(f"/api/reforma/simulacoes/{sid}/grupos/{g}", json={"classe": "ativo"}).status_code == 422
 
     pdf = cliente.get(f"/api/reforma/simulacoes/{sid}/pdf")
@@ -219,7 +219,11 @@ def test_regras_da_nota():
     # com débito, nem uma empresa antiga e grande passa de 25
     r = _avaliar("positiva")
     assert r["nota"] == 25 and r["faixa"] == "E" and "débitos federais" in r["limite_nota"]
+    # recusa da Receita não é prova de débito: nota baixa, sem afirmar que deve
+    r = _avaliar("nao_liberada")
+    assert r["nota"] == 40 and r["faixa"] == "D" and "débitos" not in r["limite_nota"]
     assert _avaliar("positiva_efeito_negativa")["nota"] == 75
+    assert _avaliar("negativa_nao_renovada")["nota"] == 75 and _avaliar("efeito_negativa_nao_renovada")["nota"] == 70
     # empresa nova não tem nota alta, mesmo sem débito
     assert _avaliar(data_inicio_atividade="2026-09-01", data_situacao_cadastral="2026-09-01")["nota"] <= 45
     assert _avaliar(data_inicio_atividade="2026-03-01", data_situacao_cadastral="2026-03-01")["nota"] <= 60
@@ -276,6 +280,32 @@ def test_fiscalapi_espera_a_emissao_e_le_a_certidao(app_teste, monkeypatch):
     r = cnd._consultar("11222333000262", httpx.Client(transport=httpx.MockTransport(responder)))
     assert r.resultado == "positiva_efeito_negativa" and r.validade.isoformat() == "2027-06-16" and r.pdf.startswith(b"%PDF")
     assert len(pedidos) == 2 and pedidos[0].url.params["cnpj"] == EMPRESA and pedidos[0].headers["x-api-key"] == "fapi_teste"
+    recusa = {"source_status": {"status": "success", "error_code": ""}, "result": {
+        "status": "positiva", "status_raw": "As informações disponíveis são insuficientes para emitir a certidão pela Internet.",
+        "validade_iso": "", "emissao_iso": "", "protocolo": "", "pdf_base64": ""}}
+    r = cnd._consultar(FORN_REGULAR, httpx.Client(transport=httpx.MockTransport(lambda q: httpx.Response(200, json=recusa))))
+    assert r == cnd.Certidao("nao_liberada")
+
+    # certidão antiga ainda válida: lê essa primeiro e tenta uma nova; a recusa ou a falha da nova não some com ela
+    def com_antiga(nova):
+        ordem = []
+
+        def resp(q):
+            ordem.append(q.url.params["emitir_nova"])
+            if ordem[-1] == "true":
+                return httpx.Response(200, json=nova)
+            return httpx.Response(200, json={"source_status": {}, "result": {
+                "status": "negativa", "modo": "consulta", "emissao_iso": "2026-10-01", "validade_iso": "2099-03-30",
+                "pdf_base64": base64.b64encode(b"%PDF-1.4 antiga").decode()}})
+        c = cnd._consultar(FORN_REGULAR, httpx.Client(transport=httpx.MockTransport(resp)))
+        assert ordem == ["false", "true"]
+        return c
+    r = com_antiga(recusa)
+    assert r.resultado == "negativa_nao_renovada" and r.pdf and r.validade.year == 2099
+    assert com_antiga({"source_status": {"error_code": "PROVIDER_ERROR"}, "result": None}).resultado == "negativa"
+    nova = {"source_status": {}, "result": {"status": "negativa", "modo": "emissao", "emissao_iso": "2026-12-18",
+            "validade_iso": "2099-06-16", "pdf_base64": base64.b64encode(b"%PDF-1.4 nova").decode()}}
+    assert com_antiga(nova).pdf == b"%PDF-1.4 nova"
     for codigo, nossa in ((402, True), (500, False)):
         with pytest.raises(cnd.ErroCnd) as e:
             cnd._consultar(FORN_REGULAR, httpx.Client(transport=httpx.MockTransport(lambda q, c=codigo: httpx.Response(c))))

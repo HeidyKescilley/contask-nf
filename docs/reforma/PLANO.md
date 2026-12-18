@@ -48,7 +48,7 @@ Um módulo de teste, em `contasknf.com.br/reforma-tributaria`, com ferramentas p
   - Compra de fornecedor do regime regular dá crédito cheio.
   - Compra de fornecedor do Simples dá crédito só do que ele recolhe no DAS, salvo se ele optar pelo IBS/CBS por fora.
 - **Por mês:** 2026 "como se a reforma valesse" e a projeção de 2027.
-- **Alíquotas:** as mesmas já usadas na consulta (CBS de 11,2% em 2027, IBS de 0,05% + 0,05%), sempre marcadas como projeção.
+- **Alíquotas:** as mesmas já usadas na consulta (CBS de 10,4% em 2027, pela Resolução do Senado 61/2026, IBS de 0,05% + 0,05%), projeção só a partir de 2028.
 - **Empresa do Simples:** em vez de comparar regimes, o simulador mostra a decisão que importa: continuar com tudo no DAS ou recolher IBS/CBS por fora para dar crédito cheio aos clientes. Isso pesa muito em quem vende para outras empresas.
 
 **Pontos de atenção (insights), por regra e conferidos pela IA:**

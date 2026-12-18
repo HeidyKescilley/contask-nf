@@ -81,8 +81,27 @@ export const ROTEIRO = {
   },
   async consulta(c) {
     await c.ir("/consulta"); c.iniciar(); await dormir(700);
-    await c.preencher({ css: "input[role=combobox]" }, "contabilidade", 75); await dormir(700); await c.tecla("Enter"); await dormir(1100);
-    await c.rolar(c.movel ? 560 : 330, 1500); await dormir(1500); await c.marcarCapa(); await c.rolar(330, 1400); await c.parar(1800);
+    await c.preencher({ css: "input[role=combobox]" }, "99.03.01", 90); await dormir(500); await c.tecla("Enter"); await dormir(1300);
+    await c.rolar(c.movel ? 760 : 420, 1700); await dormir(1300);
+    await c.js(`(()=>{const a=[...document.querySelectorAll("article")].find(x=>x.innerText.includes("221001"));__rolar(null,a.getBoundingClientRect().top-90,2000)})()`); await dormir(2900); await c.marcarCapa(); await dormir(1200); await c.rolar(c.movel ? 300 : 170, 1300); await c.parar(2400);
+  },
+  // Conta só da reforma
+  async fornecedor(c) {
+    await c.ir("/reforma/fornecedores"); c.iniciar(); await dormir(1000);
+    await c.clicar({ texto: "Fornecedores das notas", em: "button" }, 1500);
+    await c.js(`document.querySelectorAll("[data-fornecedor]").forEach(l=>{if(l.offsetWidth&&/ATACADO/.test(l.innerText))l.querySelector("button").dataset.alvo="1"})`);
+    await c.clicar({ css: "button[data-alvo]" }, 2200); await c.texto("Certidão não liberada"); await dormir(900);
+    await c.rolar(c.movel ? 300 : 250, 1000); await dormir(600); await c.marcarCapa(); await dormir(2000); await c.rolar(c.movel ? 520 : 230, 1600); await c.parar(2400);
+  },
+  async simulador(c) {
+    await c.ir("/reforma/simulador"); c.iniciar(); await dormir(1300);
+    await c.clicar({ texto: "Padaria Pão Dourado", em: "main a" }, 1900); await c.marcarCapa(); await dormir(900);
+    await c.rolar(c.movel ? 520 : 330, 1700); await dormir(1600); await c.rolar(c.movel ? 620 : 420, 1800); await dormir(1500); await c.parar(1600);
+  },
+  async produto(c) {
+    await c.ir("/reforma/produtos"); c.iniciar(); await dormir(700);
+    await c.preencher({ css: "input[role=combobox]" }, "medicamento", 80); await dormir(600); await c.tecla("Enter"); await dormir(1600);
+    await c.rolar(c.movel ? 420 : 240, 1500); await dormir(900); await c.marcarCapa(); await dormir(1500); await c.rolar(c.movel ? 520 : 360, 1700); await c.parar(2000);
   },
 };
 function mesPassado() { const d = new Date(); d.setDate(0); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }
@@ -91,12 +110,14 @@ function mesPassado() { const d = new Date(); d.setDate(0); return `${d.getFullY
 // O celular sai com 624 x 1024: múltiplos de 16, senão o codificador deixa uma faixa verde no fim do quadro
 const LARGAS = { issnet: 1080, lote: 1200 };
 
+const DA_REFORMA = ["fornecedor", "simulador", "produto"];
+
 const args = process.argv.slice(2), so = args.find((a) => a.startsWith("--so="))?.slice(5), quais = args.filter((a) => !a.startsWith("--"));
 const ch = await abrirChrome(); let falhas = 0;
 for (const nome of quais.length ? quais : Object.keys(ROTEIRO)) for (const movel of [false, true]) {
   if (so && so !== (movel ? "celular" : "computador")) continue;
   const c = new Cena(ch, { base: BASE, largura: movel ? 390 : LARGAS[nome] ?? 920, altura: movel ? 640 : Math.round((LARGAS[nome] ?? 920) / 1.5333), movel, guardados: GUARDADOS, escala: movel ? 1.6 : 1380 / (LARGAS[nome] ?? 920) });
-  await c.abrir(); await c.ir("/demo/entrar?para=/dashboard", 200);
+  await c.abrir(); await c.ir(DA_REFORMA.includes(nome) ? "/demo/entrar?conta=reforma&para=/reforma" : "/demo/entrar?para=/dashboard", 200);
   c.semFlutuante = nome !== "assistente";
   try { await ROTEIRO[nome](c); const r = await salvar(c, nome + (movel ? "-cel" : ""), DESTINO, join(TEMP, "conferir"), movel ? 800_000 : 900_000); console.log(nome, movel ? "celular" : "computador", JSON.stringify(r)); }
   catch (e) { falhas++; c.gravando = false; console.log("FALHOU", nome, movel ? "celular" : "computador", e.message); const { writeFileSync } = await import("node:fs"); writeFileSync(join(TEMP, `falha-${nome}${movel ? "-cel" : ""}.jpg`), Buffer.from(await c.foto(), "base64")); }

@@ -2,7 +2,7 @@
  * Cada vídeo só é baixado quando aparece na tela, toca sem som e para ao sair dela. Com "reduzir movimento" no
  * aparelho, nada toca sozinho: o botão de cada vídeo começa a gravação. Sem JavaScript, ficam os controles do navegador. */
 (() => {
-  const VERSAO = "1"; // suba ao regravar, para o navegador buscar os vídeos novos
+  const VERSAO = "2"; // suba ao regravar, para o navegador buscar os vídeos novos
   const parado = matchMedia("(prefers-reduced-motion: reduce)").matches || (navigator.connection && navigator.connection.saveData);
   const celular = matchMedia("(max-width: 640px)"), lado = matchMedia("(min-width: 1024px)");
   const demos = [...document.querySelectorAll(".demo")].map((fig) => ({ fig, v: fig.querySelector("video"), id: fig.dataset.demo, visivel: false, quer: !parado,

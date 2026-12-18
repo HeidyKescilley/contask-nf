@@ -12,7 +12,8 @@ A nota só usa o que dá para comprovar em fonte pública:
 Regras que impedem nota alta sem motivo:
 - sem certidão válida não há nota: o resto sozinho não mostra se a empresa paga imposto;
 - o que não foi informado vale zero, nunca é redistribuído para os outros critérios;
-- tetos: certidão positiva, no máximo 25; positiva com efeitos de negativa, 75; empresa com menos de 6 meses,
+- tetos: certidão positiva, no máximo 25; certidão que a Receita não liberou, 40; certidão
+  válida que a Receita não renovou hoje, 75 ou 70; positiva com efeitos de negativa, 75; empresa com menos de 6 meses,
   45; menos de 1 ano (ou sem data de abertura), 60;
 - nota zero: situação cadastral diferente de ativa, ou sanção no CEIS ou no CNEP (Portal da Transparência).
 
@@ -45,7 +46,10 @@ SIGNIFICADO = {"A": "Baixo risco", "B": "Risco moderado", "C": "Atenção", "D":
 CND_RESULTADOS = {
     "negativa": ("Certidão negativa: sem débitos", 50, 100),
     "positiva_efeito_negativa": ("Positiva com efeitos de negativa: deve, mas está parcelado ou suspenso", 35, 75),
-    "positiva": ("Com débitos: a Receita não libera a certidão", 0, 25),
+    "negativa_nao_renovada": ("Certidão negativa válida, mas a Receita não liberou uma nova hoje", 40, 75),
+    "efeito_negativa_nao_renovada": ("Positiva com efeitos de negativa válida, mas a Receita não liberou uma nova hoje", 30, 70),
+    "positiva": ("Certidão positiva: com débitos", 0, 25),
+    "nao_liberada": ("A Receita não liberou a certidão: há pendência", 0, 40),
 }
 REAPROVEITA_DIAS = 30  # check-up repetido usa a certidão deste prazo, sem gastar outra
 URL_TRANSPARENCIA = "https://api.portaldatransparencia.gov.br/api-de-dados/{base}"
@@ -110,7 +114,7 @@ def _cnd_vigente(cert: dict | None, hoje: date) -> dict | None:
     """Só vale a certidão que o sistema consultou e que ainda está no prazo."""
     if not cert or cert.get("resultado") not in CND_RESULTADOS or not cert.get("consulta_id"):
         return None
-    # A positiva não tem validade: vale como retrato do dia por 30 dias
+    # A positiva e a não liberada não têm validade: vale como retrato do dia por 30 dias
     validade = _iso(cert.get("validade")) or (_iso(cert.get("data")) or hoje) + timedelta(days=REAPROVEITA_DIAS)
     return cert if validade >= hoje else None
 
@@ -151,11 +155,20 @@ def avaliar(dados: dict, cert: dict | None, sancoes: list[dict] | None, hoje: da
         nome, pts, teto = CND_RESULTADOS[vig["resultado"]]
         emitida = _iso(vig.get("data"))
         fator("cnd", "Certidão de débitos federais (CND)", pts, nome,
-              f"Consultada na Receita e na PGFN{f' em {emitida:%d/%m/%Y}' if emitida else ''}. Débito com a Receita é o "
-              "maior sinal de que o fornecedor pode não pagar a CBS e o seu crédito não ser liberado.")
+              f"Consultada na Receita e na PGFN{f' em {emitida:%d/%m/%Y}' if emitida else ''}. " + (
+                  "A Receita informou que os dados são insuficientes para emitir a certidão pela internet. Pode ser "
+                  "débito, declaração em atraso ou cadastro desatualizado: peça a certidão ao fornecedor antes de comprar."
+                  if vig["resultado"] == "nao_liberada" else
+                  "A certidão encontrada ainda está no prazo, mas o pedido de uma nova foi recusado: pode haver pendência "
+                  "recente. Empresas grandes às vezes só emitem direto com a Receita. Confirme com o fornecedor."
+                  if vig["resultado"] in cnd.RENOVACAO_RECUSADA.values() else
+                  "Débito com a Receita é o maior sinal de que o fornecedor pode não pagar a CBS e o seu crédito não "
+                  "ser liberado."))
         if teto < 100:
-            tetos.append((teto, "empresa com débitos federais" if vig["resultado"] == "positiva" else
-                          "débitos federais parcelados ou suspensos"))
+            tetos.append((teto, {"positiva": "empresa com débitos federais",
+                                 "nao_liberada": "a Receita não liberou a certidão",
+                                 **dict.fromkeys(cnd.RENOVACAO_RECUSADA.values(), "a Receita não liberou uma certidão nova")}.get(
+                                     vig["resultado"], "débitos federais parcelados ou suspensos")))
     else:
         fator("cnd", "Certidão de débitos federais (CND)", None,
               "Não consultada" if not cert or not cert.get("consulta_id") else

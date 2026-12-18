@@ -8,9 +8,11 @@ classificação.
 
 Alíquotas:
 - 2026: as de referência da calculadora (CBS 0,9%, IBS estadual 0,1%, IBS municipal 0%), ano de teste.
-- 2027: CBS 11,2% (referência de 11,3% calculada pelo TCU em out/2026, menos 0,1 ponto em 2027 e 2028,
-  EC 132/2023 e LC 214/2025) e IBS 0,05% estadual + 0,05% municipal (LC 214/2025).
-  É uma projeção: o Senado ainda fixa a alíquota por resolução.
+- 2027: CBS 10,4% (referência de 10,5% da Resolução do Senado 61/2026, menos 0,1 ponto, LC 214/2025, art. 347) e
+  IBS 0,05% estadual + 0,05% municipal (art. 344). Já é a alíquota definida, não uma projeção.
+- 2028: repete 2027 como projeção, até o Senado fixar a referência daquele ano.
+
+Cada classificação leva as condições de uso (`condicoes.py`): prazo, requisitos e consequências.
 """
 from __future__ import annotations
 
@@ -21,14 +23,19 @@ from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
+from app.consulta import condicoes
+
 ARQUIVO = Path(__file__).with_name("rtc.json")
 MAX_ITENS = 8
 
-# Projeção para o ano que vem (decisão do produto: tomar como certa a alíquota sugerida pelo TCU)
-PROJECAO = {
-    2027: {"cbs": 11.2, "ibs_uf": 0.05, "ibs_mun": 0.05,
-           "fonte": "CBS de 11,2%: referência de 11,3% calculada pelo TCU (out/2026) menos 0,1 ponto em 2027 e 2028. "
-                    "IBS de 0,05% estadual e 0,05% municipal (LC 214/2025). Projeção: a alíquota é fixada pelo Senado."},
+# Anos que a calculadora da Receita ainda não traz
+FIXADAS = {
+    2027: {"cbs": 10.4, "ibs_uf": 0.05, "ibs_mun": 0.05, "projecao": False,
+           "fonte": "CBS de 10,4%: referência de 10,5% fixada pela Resolução do Senado nº 61/2026, menos 0,1 ponto "
+                    "(LC 214/2025, art. 347). IBS de 0,05% estadual e 0,05% municipal (art. 344)."},
+    2028: {"cbs": 10.4, "ibs_uf": 0.05, "ibs_mun": 0.05, "projecao": True,
+           "fonte": "Projeção com a CBS de 2027 (10,4%): o Senado ainda vai fixar a referência de 2028. "
+                    "IBS de 0,05% estadual e 0,05% municipal (LC 214/2025, art. 344)."},
 }
 NOTA_2026 = ("2026 é o ano de teste: CBS de 0,9% e IBS de 0,1% destacados na nota, compensáveis com PIS/COFINS e "
              "dispensados de recolhimento para quem cumpre as obrigações acessórias (LC 214/2025).")
@@ -260,9 +267,9 @@ def _ordem(item: str) -> tuple[int, ...]:
 
 
 def aliquotas(d: dict, ano: int) -> dict:
-    if ano in PROJECAO:
-        p = PROJECAO[ano]
-        return {"ano": ano, "cbs": p["cbs"], "ibs_uf": p["ibs_uf"], "ibs_mun": p["ibs_mun"], "projecao": True,
+    if ano in FIXADAS:
+        p = FIXADAS[ano]
+        return {"ano": ano, "cbs": p["cbs"], "ibs_uf": p["ibs_uf"], "ibs_mun": p["ibs_mun"], "projecao": p["projecao"],
                 "fonte": p["fonte"]}
     ref = date(ano, 6, 30)
     a = {x["tributo"]: x["valor"] for x in d["aliquotas"] if _vigente(x["ini"], x["fim"], ref)}
@@ -271,7 +278,13 @@ def aliquotas(d: dict, ano: int) -> dict:
 
 
 # Classificações de alíquota fixa cujo total está na lei, para os anos sem alíquota na calculadora
-TOTAL_FIXO_LEI = {"221001": (3.65, "LC 214/2025, art. 487, § 2º: 3,65% da receita bruta recebida (IBS e CBS somados)")}
+TOTAL_FIXO_LEI = {
+    "221001": (3.65, "LC 214/2025, art. 487, § 2º: 3,65% da receita bruta recebida (IBS e CBS somados), só para contrato antigo"),
+    "221002": (2.08, "LC 214/2025, art. 485, I: 2,08% da receita mensal recebida (IBS e CBS somados)"),
+    "221003": (0.53, "LC 214/2025, art. 485, II: 0,53% da receita mensal recebida (IBS e CBS somados)"),
+    "221004": (3.65, "LC 214/2025, art. 486, § 1º: 3,65% da receita bruta recebida (IBS e CBS somados)"),
+    "010002": (10.85, "LC 214/2025, art. 233: 10,85% em 2027 e 2028 (IBS e CBS somados), menos 2 pontos quando há ISS"),
+}
 
 
 def _efetivas(c: dict, aliq: dict, cod: str = "") -> dict | None:
@@ -290,7 +303,7 @@ def _efetivas(c: dict, aliq: dict, cod: str = "") -> dict | None:
         ef = {k: round(fixas.get(k, 0.0), 4) for k in ("cbs", "ibs_uf", "ibs_mun")}
         regra = "Alíquota fixa da classificação (calculadora da Receita)."
     elif c["tipo_aliquota"] in ("Fixa", "Uniforme setorial"):
-        if cod not in TOTAL_FIXO_LEI:
+        if cod not in TOTAL_FIXO_LEI or (cod == "010002" and aliq["ano"] not in (2027, 2028)):
             tipo = "fixa" if c["tipo_aliquota"] == "Fixa" else "uniforme do setor"
             return {"cbs": None, "ibs_uf": None, "ibs_mun": None, "ibs": None, "total": None,
                     "regra": f"Alíquota {tipo} definida em lei específica, ainda sem valor na calculadora para este ano."}
@@ -316,7 +329,17 @@ def _classificacao(d: dict, cod: str, anos: list[dict]) -> dict | None:
             "tipo_aliquota": c["tipo_aliquota"], "reducao": c.get("reducao") or {},
             "credito_adquirente": c["credito_adquirente"], "vigencia_inicio": c["ini"],
             "fundamento": c["fundamentos"][0] if c["fundamentos"] else None,
+            "condicoes": condicoes.de(cod, c),
             "aliquotas": [{"ano": a["ano"], "projecao": a["projecao"], "efetivas": _efetivas(c, a, cod)} for a in anos]}
+
+
+def _com_regra_geral(d: dict, anos: list[dict], classes: list[dict]) -> list[dict]:
+    """Ordena (o que vale para a maioria primeiro). Se todas dependem de requisito, entra a tributação integral, que é
+    o que vale para quem não cumpre: só o benefício na tela faria parecer que ele é automático."""
+    if classes and all(c["condicoes"] and c["condicoes"]["nivel"] != "regra" for c in classes):
+        integral = _classificacao(d, "000001", anos)
+        classes = [*classes, {**integral, "alternativa": True}]
+    return sorted(classes, key=condicoes.ordem)
 
 
 def _cindop(d: dict, cod: str, dia: date) -> dict:
@@ -358,7 +381,7 @@ def consultar(q: str, dia: date | None = None, ano_seguinte: int | None = None) 
                          for s in (d["ctribnac"].get(item) or ([{"codigo": item.replace(".", ""), "descricao": d["lc116"][item]}]
                                                                if item.count(".") == 2 else []))],
             "nbs": sorted(por_nbs.values(), key=lambda n: n["codigo"]),
-            "classificacoes": [x for x in (_classificacao(d, c, anos) for c in classes) if x],
+            "classificacoes": _com_regra_geral(d, anos, [x for x in (_classificacao(d, c, anos) for c in classes) if x]),
         })
     return {"consulta": q, "interpretado_como": tipo, "data": dia.isoformat(), "anos": anos, "itens": resultado,
             "fonte": d["fonte"]}

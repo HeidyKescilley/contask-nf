@@ -76,6 +76,13 @@ export function CamposIbsCbs({ ctribnac, cnbs, cindop, cclasstrib, aoMudar, obri
           </Select>
         )}
       </Campo>
+      {clsAtual?.condicoes && clsAtual.condicoes.nivel !== "regra" && (
+        <div className="sm:col-span-2"><Aviso tom="alerta">
+          <strong>{clsAtual.codigo}: {clsAtual.condicoes.resumo}</strong>
+          {clsAtual.condicoes.exige.length > 0 && <ul className="mt-1 list-disc space-y-0.5 pl-5">{clsAtual.condicoes.exige.map((t) => <li key={t}>{t}</li>)}</ul>}
+          <span className="mt-1 block text-xs">{clsAtual.condicoes.base}</span>
+        </Aviso></div>
+      )}
     </div>
   );
 }

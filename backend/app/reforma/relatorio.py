@@ -35,7 +35,7 @@ def pdf(sim, res: dict, grupos: list[dict], quem: str) -> bytes:
         Spacer(1, 4),
         e.ficha([("Empresa", f"{sim.nome} · {e.documento(sim.cnpj)}"), ("Regime hoje", res["regime_nome"]),
                  ("Atividade", sim.atividade or "Não informada"),
-                 ("Alíquotas usadas", f"CBS {_pct(a['cbs'])} + IBS {_pct(a['ibs'])} = {_pct(a['total'])} (projeção de 2027)"),
+                 ("Alíquotas usadas", f"CBS {_pct(a['cbs'])} + IBS {_pct(a['ibs'])} = {_pct(a['total'])} (2027)"),
                  ("Créditos da reforma", e.moeda(t["reforma_credito"])), ("Débitos da reforma", e.moeda(t["reforma_debito"]))]),
         Spacer(1, 8),
         e.p("Mês a mês", e.TITULO),
