@@ -298,6 +298,11 @@ h2.grupo { font-size: 32px; line-height: 40px; margin: 72px 0 32px; }
 }
 @media (min-width: 1240px) { .js .palco { min-height: 534px; } }
 .vitrine { display: grid; grid-template-columns: 1fr 1.7fr; gap: 56px; align-items: center; }
+.chamada-reforma { display: inline-block; margin-top: 24px; padding: 12px 0; border-top: 1px solid var(--borda); font-size: 15px; line-height: 22px; text-decoration: none; color: var(--texto-2); }
+.chamada-reforma b { color: var(--texto); } .chamada-reforma svg { display: inline; width: 16px; height: 16px; vertical-align: -3px; color: var(--destaque); }
+.chamada-reforma:hover { color: var(--destaque); }
+.mais-reforma { margin: 40px 0 0; }
+details p a { color: var(--destaque); font-weight: 500; }
 .vitrine + .vitrine { margin-top: 88px; }
 .vitrine h3 { font-size: 28px; line-height: 36px; letter-spacing: -.02em; margin-bottom: 12px; }
 .vitrine p { margin: 0; color: var(--texto-2); text-wrap: pretty; }

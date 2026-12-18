@@ -2,11 +2,12 @@
 <html lang="pt-BR" data-conta="contador">
 <head>
 <meta charset="utf-8">
+<script>document.documentElement.classList.add("js")</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Reforma tributária: certidão e risco do fornecedor, simulador 2027 | Contask NF</title>
-<meta name="description" content="Confira se o fornecedor paga imposto antes de comprar: certidão de débitos (CND) emitida na hora e nota de risco. Simule a CBS e o IBS de 2027 com os seus XMLs. A partir de R$ 49,90 por mês.">
-<meta property="og:title" content="Reforma tributária: certidão e risco do fornecedor, simulador 2027 | Contask NF">
-<meta property="og:description" content="Certidão e nota de risco do fornecedor, simulador de CBS e IBS com os seus XMLs e consulta de produtos. 7 dias grátis.">
+<title>Comprou e ficou sem o crédito? Confira o fornecedor antes | Contask NF</title>
+<meta name="description" content="Em 2027, o crédito de CBS da sua compra depende do imposto pago pelo fornecedor. Digite o CNPJ, veja a certidão federal e a nota de risco antes de comprar. A partir de R$ 49,90 por mês, 7 dias grátis.">
+<meta property="og:title" content="Comprou e ficou sem o crédito? Confira o fornecedor antes | Contask NF">
+<meta property="og:description" content="Na reforma tributária, o crédito depende do imposto pago pelo fornecedor. Veja a certidão e a nota de risco antes de fechar a compra.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="pt_BR">
 <link rel="canonical" href="https://contasknf.com.br/reforma-tributaria/">
@@ -20,7 +21,7 @@
 <link rel="apple-touch-icon" href="/brand/contasknf-icone-app-180.png">
 <meta name="theme-color" content="#1E1B4B">
 <link rel="preload" href="/fontes/DMSans-variavel-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/estilo.css?v=6">
+<link rel="stylesheet" href="/estilo.css?v=7">
 <style>
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .consulta { background: var(--superficie); border: 1px solid var(--borda); border-radius: 20px; padding: 24px; box-shadow: 0 24px 48px -24px rgb(30 27 75 / .25); }
@@ -103,6 +104,38 @@
   @media (max-width: 1020px) { .duas-partes { grid-template-columns: 1fr; gap: 40px; } .cartao-form { max-width: 600px; } }
   @media (max-width: 900px) { .linha-tempo { grid-template-columns: 1fr 1fr; } .lado-a-lado { grid-template-columns: 1fr; } }
   @media (max-width: 560px) { .cartao-form, .dossie { padding: 22px 18px; } .duas-col { grid-template-columns: 1fr; } .busca { flex-direction: column; } .busca input { flex: none; } .busca .botao { width: 100%; justify-content: center; } .linha-tempo { grid-template-columns: 1fr; } .consulta { padding: 18px; } }
+  .contas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .conta { background: var(--superficie); border: 1px solid var(--borda); border-radius: 24px; padding: 28px; display: flex; flex-direction: column; }
+  .conta h3 { margin-bottom: 4px; }
+  .conta > p { margin: 0; color: var(--texto-2); font-size: 15px; line-height: 22px; }
+  .conta dl { margin: 20px 0 0; }
+  .conta dl div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--borda); font-size: 15px; }
+  .conta dt { color: var(--texto-2); } .conta dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .conta .real { margin-top: auto; border-top: 2px solid var(--texto); padding-top: 14px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .conta .real strong { font-size: 24px; line-height: 32px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .conta.perda { background: var(--erro-suave); border-color: transparent; }
+  .conta.perda .real { border-color: var(--erro); } .conta.perda .real strong { color: var(--erro); }
+  .conta.perda dl div { border-color: color-mix(in srgb, var(--erro) 22%, transparent); }
+  .nota-secao { margin: 24px 0 0; color: var(--texto-2); font-size: 15px; line-height: 23px; max-width: 78ch; }
+  .nota-secao a, .fontes a, .faq details a { color: var(--destaque); font-weight: 500; }
+  .multas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px; margin: 0; }
+  .multas div { display: flex; flex-direction: column; border-top: 1px solid rgb(255 255 255 / .28); padding-top: 20px; }
+  .multas dt { order: 2; font-weight: 700; font-size: 18px; line-height: 26px; }
+  .multas dd { margin: 0; }
+  .multas .pct { order: 1; font-size: 48px; line-height: 56px; font-weight: 700; letter-spacing: -.03em; color: var(--accent-400); font-variant-numeric: tabular-nums; margin-bottom: 8px; }
+  .multas .sobre-que { order: 3; margin-top: 6px; color: var(--brand-200); font-size: 15px; line-height: 22px; }
+  .ia .titulo-secao p { color: var(--brand-200); }
+  .ia p.nota-secao { color: var(--brand-200); font-size: 15px; line-height: 23px; margin-top: 32px; } .ia .nota-secao a { color: #fff; }
+  .preparo { list-style: none; counter-reset: p; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 32px 56px; }
+  .preparo li { counter-increment: p; display: grid; grid-template-columns: 44px 1fr; gap: 4px 12px; align-content: start; }
+  .preparo li::before { content: counter(p); grid-row: span 2; font-size: 32px; line-height: 36px; font-weight: 700; letter-spacing: -.02em; color: var(--destaque); font-variant-numeric: tabular-nums; }
+  .preparo b { font-size: 18px; line-height: 28px; } .preparo span { color: var(--texto-2); }
+  .fontes { font-size: 14px; line-height: 22px; color: var(--texto-2); max-width: 78ch; margin: 32px 0 0; }
+  .titulo-ano { margin: 72px 0 24px; }
+  .produto .condicao { color: var(--texto); font-weight: 500; }
+  @media (max-width: 1020px) { .multas { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 900px) { .contas, .preparo { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .multas { grid-template-columns: 1fr; gap: 24px; } .conta { padding: 22px 18px; } }
 </style>
 </head>
 <body>
@@ -115,6 +148,9 @@
   <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
   <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-9"/></symbol>
   <symbol id="i-badge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 6v6c0 5 3.8 9.4 9 10 5.2-.6 9-5 9-10V6l-9-4z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></symbol>
+  <symbol id="i-pausa" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></symbol>
   <symbol id="i-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
   <symbol id="i-wallet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><path d="M16 14h.01"/></symbol>
 </svg>
@@ -123,9 +159,10 @@
   <div class="container">
     <a class="marca" href="https://contasknf.com.br/" aria-label="Contask NF, início"><img src="/brand/contasknf-logo-horizontal.svg" alt="Contask NF" width="160" height="34"></a>
     <nav class="links" aria-label="Seções">
+      <a href="#credito">O crédito</a>
       <a href="#nota">Nota do fornecedor</a>
-      <a href="#ferramentas">Ferramentas</a>
-      <a href="#consulta">Consultar produto</a>
+      <a href="#sua-nota">A sua nota</a>
+      <a href="#ferramentas">Ver o sistema</a>
       <a href="#preco">Planos</a>
       <a href="#duvidas">Dúvidas</a>
     </nav>
@@ -141,31 +178,49 @@
     <div class="container">
       <div>
         <span class="selo">CBS a partir de janeiro de 2027</span>
-        <h1>Seu fornecedor não paga o imposto? <em>O seu crédito fica parado.</em></h1>
-        <p class="lead">Na reforma tributária, o crédito da sua compra depende de o fornecedor pagar a CBS. Digite o CNPJ: o sistema emite a certidão de débitos federais e mostra o risco antes de você fechar a compra.</p>
+        <h1>Comprou, pagou e ficou <em>sem o crédito?</em></h1>
+        <p class="lead">Em 2027, o imposto que vem na nota de compra só vira crédito para a sua empresa quando ele é pago. Se o fornecedor não paga, o crédito não sai. Digite o CNPJ e veja a certidão federal e o risco antes de fechar a compra.</p>
         <div class="acoes">
           <a class="botao primario grande" href="#teste"><span data-cta="longo">Testar 7 dias grátis</span> <svg aria-hidden="true"><use href="#i-seta"/></svg></a>
-          <a class="botao secundario grande" href="#preco">Ver os planos</a>
+          <a class="botao secundario grande" href="#credito">Ver um exemplo em reais</a>
         </div>
         <ul class="garantias">
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Certidão emitida sozinha, com PDF</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Certidão em até 1 minuto, com PDF</li>
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> A partir de R$ 49,90 por mês</li>
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> Sem cartão de crédito no teste</li>
         </ul>
       </div>
-      <div class="dossie" role="img" aria-label="Exemplo de check-up: fornecedor fictício com nota 40, faixa D, porque a Receita não liberou a certidão">
-        <div class="exemplo-nota">
-          <div class="selo-nota risco"><strong>40</strong><span>faixa D</span></div>
-          <div><b>Atacado Exemplo Ltda</b><small>12 anos de empresa, capital de R$ 800.000,00</small></div>
-        </div>
-        <ul>
-          <li><span>Certidão federal: não liberada</span><b>0 de 50</b></li>
-          <li><span>Tempo de CNPJ: 12 anos</span><b>25 de 25</b></li>
-          <li><span>Cadastro estável desde a abertura</span><b>15 de 15</b></li>
-          <li><span>Capital social</span><b>10 de 10</b></li>
-        </ul>
-        <p>Os critérios somam 50, mas a nota para em 40: a Receita não liberou a certidão. Exemplo fictício.</p>
+      <div class="folhas"><figure class="demo" data-demo="fornecedor">
+        <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: o check-up de um fornecedor fictício, da certidão até a nota de risco" width="1380" height="900"><source src="/demos/fornecedor-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/fornecedor.mp4" type="video/mp4"></video>
+      </figure></div>
+    </div>
+  </section>
+
+  <section class="bloco" id="credito" aria-labelledby="t-credito">
+    <div class="container">
+      <div class="titulo-secao">
+        <span class="sobre">O custo da compra</span>
+        <h2 id="t-credito">O mesmo produto pode custar R$&nbsp;10.500,00 a mais</h2>
+        <p>Uma compra de R$ 100.000,00 em 2027, com a CBS de 10,4% e o IBS de 0,1% somados por fora. O que muda é o fornecedor.</p>
       </div>
+      <div class="contas">
+        <article class="conta">
+          <h3>Fornecedor que paga</h3><p>Fora do Simples, com o imposto da nota pago.</p>
+          <dl><div><dt>Você paga</dt><dd>R$ 110.500,00</dd></div><div><dt>Crédito que volta</dt><dd>R$ 10.500,00</dd></div></dl>
+          <div class="real"><span>Custo real</span><strong>R$ 100.000,00</strong></div>
+        </article>
+        <article class="conta perda">
+          <h3>Fornecedor que não paga</h3><p>A nota é igual à primeira, mas o imposto ficou em aberto.</p>
+          <dl><div><dt>Você paga</dt><dd>R$ 110.500,00</dd></div><div><dt>Crédito que volta</dt><dd>R$ 0,00</dd></div></dl>
+          <div class="real"><span>Custo real</span><strong>R$ 110.500,00</strong></div>
+        </article>
+        <article class="conta">
+          <h3>Fornecedor do Simples</h3><p>Com tudo no DAS, o crédito é só a parte paga no DAS.</p>
+          <dl><div><dt>Você paga</dt><dd>R$ 105.000,00</dd></div><div><dt>Crédito que volta</dt><dd>R$ 1.575,00</dd></div></dl>
+          <div class="real"><span>Custo real</span><strong>R$ 103.425,00</strong></div>
+        </article>
+      </div>
+      <p class="nota-secao">Exemplo para quem compra no Lucro Presumido ou no Lucro Real. No Simples, o preço e o crédito mudam com a faixa do fornecedor; usamos 1,5%. Se o imposto em aberto for pago depois, o crédito sai depois.</p>
     </div>
   </section>
 
@@ -203,18 +258,61 @@
     </div>
   </section>
 
+  <section class="bloco ia" id="sua-nota" aria-labelledby="t-sua-nota">
+    <div class="container">
+      <div class="titulo-secao">
+        <span class="sobre">A nota que você emite</span>
+        <h2 id="t-sua-nota">Nota errada aumenta o seu imposto e ainda gera multa</h2>
+        <p>Com o código errado, você paga imposto sobre o que tinha redução ou deixa de pagar e recebe a cobrança depois. E o seu cliente pode ficar sem o crédito dele.</p>
+      </div>
+      <dl class="multas">
+        <div><dt>Vender ou comprar sem nota</dt><dd class="pct">100%</dd><dd class="sobre-que">do valor do imposto da operação</dd></div>
+        <div><dt>Declarar imposto a menos</dt><dd class="pct">75%</dd><dd class="sobre-que">da diferença, quando o Fisco lança a cobrança</dd></div>
+        <div><dt>Usar crédito indevido</dt><dd class="pct">75%</dd><dd class="sobre-que">do crédito usado</dd></div>
+        <div><dt>Emitir documento inidôneo</dt><dd class="pct">66%</dd><dd class="sobre-que">do valor do imposto da operação</dd></div>
+      </dl>
+      <p class="nota-secao">Multas dos arts. 341-F e 341-G da <a href="https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm" target="_blank" rel="noopener">LC 214/2025</a>, que também preveem casos de redução e de aumento. Nas infrações de 2026, a multa é extinta se a empresa corrigir em até 60 dias depois do aviso.</p>
+    </div>
+  </section>
+
   <section class="bloco" id="ferramentas" aria-labelledby="t-ferramentas">
     <div class="container">
       <div class="titulo-secao">
-        <span class="sobre">O que está incluído</span>
-        <h2 id="t-ferramentas">Três ferramentas, um login, nada além disso</h2>
-        <p>Um sistema só para a reforma: sem instalar, sem certificado digital e sem telas que você não vai usar.</p>
+        <span class="sobre">O sistema por dentro</span>
+        <h2 id="t-ferramentas">Veja cada ferramenta em uso antes de criar a conta</h2>
+        <p>Gravações da tela do sistema, com empresas e notas fictícias.</p>
       </div>
-      <div class="recursos">
-        <div class="recurso principal"><div class="icone"><svg aria-hidden="true"><use href="#i-badge"/></svg></div><h3>Check-up de fornecedor</h3><p>A certidão sai em até 1 minuto, com PDF para guardar. Marque os fornecedores importantes: todo mês uma certidão nova é emitida e você recebe um e-mail se a nota cair.</p></div>
-        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-chart"/></svg></div><h3>Simulador 2027</h3><p>Envie os XMLs de um ano em ZIP. O sistema compara o PIS e a COFINS de hoje com a CBS e o IBS, mês a mês, e gera um PDF.</p></div>
-        <div class="recurso"><div class="icone"><svg aria-hidden="true"><use href="#i-box"/></svg></div><h3>Consulta de produtos</h3><p>cClassTrib, CST, redução, cesta básica e Imposto Seletivo de cada NCM, pela tabela oficial da Receita.</p></div>
+      <div class="palco">
+        <article class="funcao ativa" id="f-produto">
+          <h3><button type="button" aria-expanded="true" aria-controls="c-produto"><span class="icone"><svg aria-hidden="true"><use href="#i-box"/></svg></span>Consulta de produtos</button></h3>
+          <div class="funcao-corpo" id="c-produto"><p>Digite o NCM ou o nome do produto e veja a classificação (cClassTrib), o CST, a redução e o Imposto Seletivo.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> A condição de cada redução aparece junto da alíquota</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Tabela oficial da Receita</li></ul></div>
+          <figure class="demo" data-demo="produto">
+            <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a tributação de um produto em 2027, com a condição de cada redução" width="1380" height="900"><source src="/demos/produto-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/produto.mp4" type="video/mp4"></video>
+          </figure>
+        </article>
+        <article class="funcao" id="f-simulador">
+          <h3><button type="button" aria-expanded="false" aria-controls="c-simulador"><span class="icone"><svg aria-hidden="true"><use href="#i-chart"/></svg></span>Simulador 2027</button></h3>
+          <div class="funcao-corpo" id="c-simulador"><p>Envie os XMLs de um ano e compare o PIS e a COFINS de hoje com a CBS e o IBS, mês a mês, com os créditos das compras.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> Mostra quais fornecedores geram pouco crédito</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Sai em PDF</li></ul></div>
+          <figure class="demo" data-demo="simulador">
+            <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: o resultado de uma simulação, com o imposto de hoje e o de 2027" width="1380" height="900"><source src="/demos/simulador-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/simulador.mp4" type="video/mp4"></video>
+          </figure>
+        </article>
+        <article class="funcao" id="f-consulta">
+          <h3><button type="button" aria-expanded="false" aria-controls="c-consulta"><span class="icone"><svg aria-hidden="true"><use href="#i-search"/></svg></span>Consulta de serviços</button></h3>
+          <div class="funcao-corpo" id="c-consulta"><p>Descreva o serviço e veja os códigos, a alíquota e quem pode usar cada uma. A locação a 3,65%, por exemplo, só vale para contrato antigo, com prazo e registro.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> No Contask NF completo</li></ul></div>
+          <figure class="demo" data-demo="consulta">
+            <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a consulta de locação de imóvel, com os requisitos da alíquota de 3,65%" width="1380" height="900"><source src="/demos/consulta-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/consulta.mp4" type="video/mp4"></video>
+          </figure>
+        </article>
+        <article class="funcao" id="f-emitir">
+          <h3><button type="button" aria-expanded="false" aria-controls="c-emitir"><span class="icone"><svg aria-hidden="true"><use href="#i-send"/></svg></span>Emissor de NFS-e</button></h3>
+          <div class="funcao-corpo" id="c-emitir"><p>Escolha o serviço e informe o valor: o sistema preenche o IBS e a CBS e confere a nota antes de enviar ao Sistema Nacional.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> No Contask NF completo, a partir de R$ 29,90 por mês</li></ul></div>
+          <figure class="demo" data-demo="emitir">
+            <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a emissão de uma nota de serviço do começo até a autorização" width="1380" height="900"><source src="/demos/emitir-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/emitir.mp4" type="video/mp4"></video>
+          </figure>
+        </article>
       </div>
+      <p class="nota-secao">Os planos desta página incluem o check-up de fornecedor, o simulador e a consulta de produtos. A consulta de serviços e o emissor fazem parte do <a href="https://contasknf.com.br/#preco">Contask NF completo</a>, que também traz as ferramentas da reforma, com 5 a 50 certidões por mês.</p>
     </div>
   </section>
 
@@ -222,7 +320,7 @@
     <div class="container duas-partes">
       <div>
         <h2 id="t-consulta">Consulte um produto agora, sem cadastro</h2>
-        <p class="lead">Veja quanto de CBS e IBS incide em 2027 pelo NCM ou pelo nome. É a mesma base usada dentro do sistema, com as regras da LC 214/2025.</p>
+        <p class="lead">Veja quanto de CBS e IBS incide em 2027 pelo NCM ou pelo nome. Quando a redução depende de um requisito, ele aparece junto da alíquota.</p>
       </div>
       <div class="consulta">
         <form class="busca" id="form-consulta">
@@ -286,7 +384,7 @@
           <a class="botao secundario" href="#teste" data-cta="longo">Testar 7 dias grátis</a>
         </article>
       </div>
-      <p class="planos-nota">Precisa de mais de 200 certidões por mês? <a data-whats="Olá! Preciso de mais de 200 certidões por mês nas ferramentas da Reforma tributária." href="https://wa.me/5561996543664">Fale com a gente pelo WhatsApp</a>. Já usa o Contask NF? As ferramentas da reforma já estão no menu do sistema.</p>
+      <p class="planos-nota">Precisa de mais de 200 certidões por mês? <a data-whats="Olá! Preciso de mais de 200 certidões por mês nas ferramentas da Reforma tributária." href="https://wa.me/5561996543664">Fale com a gente pelo WhatsApp</a>. Já usa o Contask NF? As ferramentas da reforma já estão no menu, com as certidões do seu plano.</p>
     </div>
   </section>
 
@@ -348,17 +446,25 @@
   <section class="bloco" id="calendario" aria-labelledby="t-calendario">
     <div class="container">
       <div class="titulo-secao">
-        <span class="sobre">O que muda</span>
-        <h2 id="t-calendario">A transição, ano a ano</h2>
-        <p>A CBS substitui o PIS e a COFINS; o IBS substitui, aos poucos, o ICMS e o ISS. O crédito passa a valer para quase toda compra, desde que o imposto tenha sido pago pelo fornecedor.</p>
+        <span class="sobre">Antes de janeiro</span>
+        <h2 id="t-calendario">O que vale resolver até 31 de dezembro</h2>
       </div>
+      <ol class="preparo">
+        <li><b>Confira os seus maiores fornecedores</b><span>Comece por quem soma mais nas compras do ano: certidão federal, situação do CNPJ e regime.</span></li>
+        <li><b>Pergunte aos fornecedores do Simples</b><span>Quem recolher a CBS por fora do DAS dá o crédito cheio. Quem ficar no DAS dá bem menos.</span></li>
+        <li><b>Conte o estoque em 31/12/2026</b><span>Quem está no Lucro Presumido pode ter crédito de 9,25% sobre o estoque de compras tributadas, usado em 12 parcelas contra a CBS.</span></li>
+        <li><b>Revise o código de cada produto</b><span>É o cClassTrib que diz se há redução, alíquota zero ou imposto cheio.</span></li>
+        <li><b>Refaça a conta do preço</b><span>O PIS e a COFINS estão dentro do preço. A CBS e o IBS entram por fora, somados na nota.</span></li>
+        <li><b>Confirme ou recuse as notas recebidas</b><span>Deixar de se manifestar sobre uma nota recebida também passa a dar multa.</span></li>
+      </ol>
+      <h3 class="titulo-ano">A transição, ano a ano</h3>
       <ol class="linha-tempo">
         <li><span class="ano">2026</span><p>Ano de teste: CBS de 0,9% e IBS de 0,1% destacados na nota, sem cobrança.</p></li>
         <li><span class="ano">2027</span><p>A CBS passa a valer e o PIS e a COFINS acabam. O IBS segue simbólico até 2028.</p></li>
         <li><span class="ano">2029 a 2032</span><p>O ICMS e o ISS diminuem a cada ano e o IBS sobe na mesma medida.</p></li>
         <li><span class="ano">2033</span><p>Só CBS e IBS (e o Imposto Seletivo em alguns produtos).</p></li>
       </ol>
-      <p class="aviso-legal" style="margin-top:32px">As ferramentas são estimativas com as regras conhecidas da LC 214/2025 e as alíquotas de referência; não substituem a análise de um contador.</p>
+      <p class="fontes">Fontes: <a href="https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm" target="_blank" rel="noopener">LC 214/2025</a> (arts. 36, 47, 48, 341-F, 341-G, 347 e 381) e <a href="https://www2.camara.leg.br/legin/fed/ressen/2026/resolucao-61-10-dezembro-2026-800467-publicacaooriginal-182479-pl.html" target="_blank" rel="noopener">Resolução do Senado 61/2026</a>, com a alíquota da CBS. Os resultados do sistema são estimativas e não substituem a análise de um contador.</p>
     </div>
   </section>
 
@@ -369,7 +475,9 @@
         <h2 id="t-faq">Perguntas frequentes</h2>
       </div>
       <div class="faq">
-        <details><summary>Por que preciso olhar o fornecedor?</summary><p>Pela LC 214/2025, o crédito de CBS e IBS de quem compra depende, em regra, de o imposto da nota ter sido pago. Se o fornecedor não paga, o seu crédito pode demorar ou não sair, e a compra fica mais cara do que parecia.</p></details>
+        <details><summary>Por que preciso olhar o fornecedor?</summary><p>Pelo art. 47 da LC 214/2025, o crédito de CBS e IBS de quem compra depende, em regra, de o imposto da nota ter sido pago. Se o fornecedor não paga, o seu crédito pode demorar ou não sair, e a compra fica mais cara do que parecia.</p></details>
+        <details><summary>Posso pagar o imposto no lugar do fornecedor?</summary><p>Sim. O art. 36 da lei permite que quem compra recolha a CBS e o IBS da operação, e a Receita informou que essa opção funciona a partir de janeiro de 2027. Vale combinar com o fornecedor antes, porque o imposto sai do valor que você pagaria a ele. A nota de risco mostra com quem essa conversa é mais necessária.</p></details>
+        <details><summary>O split payment não resolve isso sozinho?</summary><p>Vai ajudar, porque separa o imposto na hora do pagamento. Mas a previsão da Receita é começar no segundo semestre de 2027, opcional e só entre empresas, e ser obrigatório em 2028. Até lá, o pagamento depende do fornecedor.</p></details>
         <details><summary>O que é a certidão que vocês emitem?</summary><p>É a certidão de débitos relativos a tributos federais e à dívida ativa da União (CND), da Receita Federal e da PGFN. Ela é emitida no CNPJ da matriz e vale para as filiais. O PDF fica guardado no check-up.</p></details>
         <details><summary>E quando a Receita não libera a certidão?</summary><p>Acontece quando a empresa tem alguma pendência: débito, declaração em atraso ou cadastro desatualizado. A Receita não informa qual. A nota do fornecedor para em 40, e o check-up recomenda pedir a certidão a ele. Se já existe uma certidão no prazo, o sistema mostra essa e avisa que a nova não saiu. Essa consulta foi respondida pela Receita e conta no plano.</p></details>
         <details><summary>O que acontece quando as certidões do mês acabam?</summary><p>O simulador e a consulta de produtos continuam funcionando. As certidões voltam ao total no dia 1º, ou na hora, se você mudar de plano. Não há cobrança extra. Certidões não usadas não passam para o mês seguinte.</p></details>
@@ -420,6 +528,7 @@
             const linha = el("div", "classe");
             linha.append(el("span", "", "cClassTrib " + k.codigo + " · CST " + k.cst));
             linha.append(el("b", "", "2027: " + pct(k.total_2027)));
+            if (k.condicoes && k.condicoes.resumo) linha.append(el("small", "condicao", k.condicoes.resumo));
             linha.append(el("small", "", k.descricao + (k.anexo ? " · Anexo " + k.anexo + (k.item_anexo ? ", item " + k.item_anexo : "") : "") + (k.reducao ? " · redução de " + pct(k.reducao) : "")));
             c.append(linha);
           });
@@ -523,6 +632,7 @@
     a.rel = "noopener";
   });
 </script>
+<script src="/demos.js?v=2" defer></script>
 <script src="/medicao.js?v=5" defer></script>
 </body>
 </html>

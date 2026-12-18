@@ -24,3 +24,8 @@ Precisa do Node 22 ou mais novo e do Chrome. Cada função sai em dois tamanhos 
 - `instancia.py`: sobe o sistema com os dados fictícios (banco novo a cada início, fora do repositório).
 - `gravar.mjs`: o roteiro de cada função (`ROTEIRO`). `gravador.mjs`: Chrome, cursor, captura e vídeo.
 - `mapa.mjs`: lista os botões de uma tela, para escrever um roteiro novo.
+
+## Conta da reforma
+`fornecedor`, `simulador` e `produto` usam outra conta fictícia ("Padaria Pão Dourado", só reforma), criada por `reforma()` em
+`instancia.py`, com 56 notas inventadas e certidões simuladas (nenhuma chamada à FiscalAPI). Entrada: `/demo/entrar?conta=reforma`.
+Para o mapa das telas dela: `DEMOS_CONTA=reforma`. Depois de regravar, suba `VERSAO` em `site/demos.js` e o `?v=` nas páginas.

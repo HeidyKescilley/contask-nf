@@ -79,7 +79,8 @@ def consulta_do_site(request: Request, q: str = Query("", max_length=80)):
         classes = [{"codigo": c["codigo"], "descricao": c["descricao"], "cst": c["cst"], "anexo": c.get("anexo"),
                     "item_anexo": c.get("item_anexo"), "reducao": (c.get("reducao") or {}).get("cbs") or 0,
                     "total_2027": next((a["efetivas"]["total"] for a in c["aliquotas"] if a["ano"] == 2027 and a["efetivas"]), None),
-                    "alternativa": bool(c.get("alternativa"))} for c in i["classificacoes"]]
+                    "alternativa": bool(c.get("alternativa")),
+                    "condicoes": {"resumo": c["condicoes"]["resumo"]} if c.get("condicoes") else None} for c in i["classificacoes"]]
         itens.append({"ncm": i["ncm"], "ncm_formatado": i["ncm_formatado"], "descricao": i["descricao"],
                       "contexto": next((h["descricao"].lstrip("- ").strip() for h in reversed(i["hierarquia"])
                                         if h["descricao"] and not re.fullmatch(r"[-\s]*outr[oa]s\.?", h["descricao"], re.I)), None),

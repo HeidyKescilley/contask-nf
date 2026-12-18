@@ -11,7 +11,7 @@ reforma.__DOMINIO_BASE__ {
 		header Cache-Control "no-cache"
 		file_server
 	}
-	@arquivos path /estilo.css /medicao.js /og.png /icone.svg /fontes/*
+	@arquivos path /estilo.css /demos.js /demos/* /medicao.js /og.png /icone.svg /fontes/*
 	handle @arquivos {
 		root * /srv/contask/site
 		header Cache-Control "no-cache"
