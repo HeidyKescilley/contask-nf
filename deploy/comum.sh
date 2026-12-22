@@ -12,7 +12,7 @@ CONF="$BASE/contask.conf"
 IMAGEM=contask-nf
 REDE=contask
 CONTEINER=contask-app
-MEMORIA=1g
+MEMORIA=2g  # o modelo de transcrição do assistente usa cerca de 500 MB quando ouve um áudio
 # Gerador oficial do DANFSe (Receita Federal), só na rede interna: sem porta aberta para fora
 DANFSE_IMAGEM=contask-danfse
 DANFSE_CONTEINER=contask-danfse

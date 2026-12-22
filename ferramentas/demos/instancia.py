@@ -16,6 +16,7 @@ PORTA = int(os.environ.get("DEMOS_PORTA", "8799"))
 shutil.rmtree(PASTA / "dados", ignore_errors=True)
 PASTA.mkdir(parents=True, exist_ok=True)
 os.environ.update({
+    "HF_HUB_OFFLINE": "1",  # o modelo de transcrição já está no cache; a instância não usa a rede
     "CONTASK_DADOS_DIR": str(PASTA / "dados"), "CONTASK_CHAVE_MESTRA": Fernet.generate_key().decode(),
     "CONTASK_FILA_ATIVA": "false", "CONTASK_PORTA": str(PORTA), "CONTASK_EMISSOR_PRODUCAO": "true",
     "CONTASK_FRONTEND_DIST": str(RAIZ / "frontend" / "dist"), "CONTASK_HOSTS": "", "CONTASK_TESTE": "false",
@@ -355,7 +356,25 @@ def reforma():
         fornecedor.concluir_certidao(db, cnd.reservar(db, e.id, cnpj(307), "pessoa").id); db.commit()
     demora["s"] = 1.6
 
-semear(); extras(); reforma(); novas_no_adn()
+def arquivos_do_assistente():
+    """Contrato fictício (PDF) e um pedido falado (WAV, voz do Windows) para mostrar o assistente lendo arquivos."""
+    from reportlab.pdfgen import canvas
+    c = canvas.Canvas(str(PASTA / "contrato-horizonte.pdf")); y = 780
+    for linha in ["CONTRATO DE PRESTAÇÃO DE SERVIÇOS (EXEMPLO FICTÍCIO)", "", "Contratante: Horizonte Comércio de Móveis Ltda",
+                  f"CNPJ {cnpj(201)}", "", "Objeto: consultoria em saúde ocupacional", "Valor mensal: R$ 3.200,00", "Vigência: 01/2026 a 12/2026"]:
+        c.drawString(72, y, linha); y -= 20
+    c.save()
+    wav = PASTA / "pedido.wav"
+    if not wav.exists() and shutil.which("powershell"):
+        import subprocess
+        fala = "Emite uma nota de dois mil e oitocentos reais para o Instituto Saber e Arte."
+        subprocess.run(["powershell", "-NoProfile", "-Command",
+                        "Add-Type -AssemblyName System.Speech; $s=New-Object System.Speech.Synthesis.SpeechSynthesizer; "
+                        "$v=$s.GetInstalledVoices()|?{$_.VoiceInfo.Culture.Name -eq 'pt-BR'}|select -First 1; if($v){$s.SelectVoice($v.VoiceInfo.Name)}; "
+                        f"$s.SetOutputToWaveFile('{wav}'); $s.Speak('{fala}'); $s.Dispose()"], check=False, timeout=60)
+
+
+semear(); extras(); reforma(); novas_no_adn(); arquivos_do_assistente()
 with nova_sessao() as db:  # o cadastro agendou buscas; a gravação começa sem nenhuma
     db.execute(delete(BuscaJob)); db.commit()
 app = criar_app()  # app novo: depois de iniciado, não aceita os atalhos abaixo
@@ -398,6 +417,9 @@ async def atalhos(req: Request, prox):
         email = conta_nova() if conta == "nova" else "reforma@padaria.exemplo" if conta == "reforma" else "ana@modelocontabilidade.exemplo"
         with nova_sessao() as db: _, tok = auth.entrar(db, email, SENHA, "127.0.0.1"); db.commit()
         r = RedirectResponse(req.query_params.get("para", "/dashboard")); r.set_cookie(auth.COOKIE, tok, httponly=True, path="/"); return r
+    if req.url.path == "/demo/contrato.pdf":
+        from fastapi.responses import FileResponse
+        return FileResponse(PASTA / "contrato-horizonte.pdf", media_type="application/pdf")
     if req.url.path == "/demo/compras.zip":
         from fastapi.responses import Response
         return Response(COMPRAS, media_type="application/zip")

@@ -34,3 +34,8 @@ Precisa do Node 22 ou mais novo e do Chrome. Cada função sai em dois tamanhos 
 `fornecedor`, `simulador` e `produto` usam outra conta fictícia ("Padaria Pão Dourado", só reforma), criada por `reforma()` em
 `instancia.py`, com 56 notas inventadas e certidões simuladas (nenhuma chamada à FiscalAPI). Entrada: `/demo/entrar?conta=reforma`.
 Para o mapa das telas dela: `DEMOS_CONTA=reforma`. Depois de regravar, suba `VERSAO` em `site/demos.js` e o `?v=` nas páginas.
+
+## Assistente com arquivos
+A instância gera um contrato fictício (`/demo/contrato.pdf`) e um pedido falado (`pedido.wav`, voz pt-BR do Windows).
+O Chrome da gravação usa esse WAV como microfone falso, e a transcrição roda de verdade (faster-whisper, já no cache).
+A janela de novidades, quando abre sozinha, é fechada antes de o vídeo começar.

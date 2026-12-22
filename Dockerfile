@@ -24,10 +24,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     TZ=America/Sao_Paulo
 
 WORKDIR /app
-# bsdtar (libarchive) abre os RAR enviados na importação de XML
-RUN apt-get update && apt-get install -y --no-install-recommends libarchive-tools     && rm -rf /var/lib/apt/lists/*
+# bsdtar (libarchive) abre os RAR enviados na importação de XML; Tesseract lê o texto das imagens e PDFs escaneados
+# que o assistente recebe
+RUN apt-get update && apt-get install -y --no-install-recommends libarchive-tools tesseract-ocr tesseract-ocr-por \
+    && rm -rf /var/lib/apt/lists/*
 COPY backend/requirements.txt backend/requirements.txt
 RUN pip install --no-cache-dir -r backend/requirements.txt
+# Modelo de transcrição dos áudios do assistente, baixado no build: no uso, nada sai do servidor
+ENV CONTASK_WHISPER_DIR=/app/modelos/whisper CONTASK_WHISPER_MODELO=small HF_HUB_OFFLINE=1
+RUN HF_HUB_OFFLINE=0 python -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8', download_root='/app/modelos/whisper')"
 COPY backend/ backend/
 # Rascunhos dos Termos de Uso e do contrato: ponto de partida da primeira versão (Administração > Termos)
 COPY docs/juridico/ docs/juridico/
@@ -36,7 +41,7 @@ COPY --from=frontend /src/frontend/dist frontend/dist
 # Usuário sem privilégios; as pastas montadas devem pertencer ao UID 1000
 RUN useradd --uid 1000 --create-home contask \
     && mkdir -p /app/dados /backups \
-    && chown -R contask:contask /app/dados /backups
+    && chown -R contask:contask /app/dados /backups /app/modelos
 USER contask
 
 EXPOSE 8765

@@ -14,8 +14,8 @@ from dataclasses import dataclass, field
 from typing import Callable, Protocol
 
 PROVEDORES: dict[str, dict] = {
-    "openai": {"nome": "OpenAI (ChatGPT)", "tipo": "openai", "base_url": None},
-    "anthropic": {"nome": "Anthropic (Claude)", "tipo": "anthropic", "base_url": None},
+    "openai": {"nome": "OpenAI (ChatGPT)", "tipo": "openai", "base_url": None, "visao": True},
+    "anthropic": {"nome": "Anthropic (Claude)", "tipo": "anthropic", "base_url": None, "visao": True},
     "xai": {"nome": "xAI (Grok)", "tipo": "openai", "base_url": "https://api.x.ai/v1"},
     "deepseek": {"nome": "DeepSeek", "tipo": "openai", "base_url": "https://api.deepseek.com",
                  "aviso": "A API oficial da DeepSeek processa os dados na China. Para dados reais de clientes, prefira o "
@@ -49,6 +49,15 @@ class Passo:
 class Dialogo(Protocol):
     def passo(self) -> Passo: ...
     def resultados(self, itens: list[tuple[str, str]]) -> None: ...
+
+
+def aceita_imagem(provedor: str | None) -> bool:
+    return bool(PROVEDORES.get(provedor or "", {}).get("visao"))
+
+
+def _b64(dados: bytes) -> str:
+    import base64
+    return base64.b64encode(dados).decode("ascii")
 
 
 def _historico_alternado(historico: list[tuple[str, str]]) -> list[dict]:
@@ -88,6 +97,15 @@ class DialogoAnthropic:
                        for f in ferramentas]
         self._msgs = _historico_alternado(historico)
 
+    def anexar_imagens(self, imagens: list[bytes]) -> None:
+        """Imagens (JPEG) enviadas nesta mensagem: vão junto com o texto, antes dele."""
+        if not imagens or not self._msgs or self._msgs[-1]["role"] != "user":
+            return
+        texto = self._msgs[-1]["content"]
+        self._msgs[-1]["content"] = [
+            *({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": _b64(i)}} for i in imagens),
+            {"type": "text", "text": texto}]
+
     def passo(self) -> Passo:
         kw = {"model": self._modelo, "max_tokens": MAX_TOKENS, "system": self._sistema, "messages": self._msgs}
         if self._tools:
@@ -119,6 +137,13 @@ class DialogoOpenAI:
         self._tools = [{"type": "function", "function": {"name": f["name"], "description": f["description"],
                                                           "parameters": f["schema"]}} for f in ferramentas]
         self._msgs: list[dict] = [{"role": "system", "content": sistema}, *_historico_alternado(historico)]
+
+    def anexar_imagens(self, imagens: list[bytes]) -> None:
+        if not imagens or self._msgs[-1]["role"] != "user":
+            return
+        texto = self._msgs[-1]["content"]
+        self._msgs[-1]["content"] = [{"type": "text", "text": texto}, *(
+            {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{_b64(i)}"}} for i in imagens)]
 
     def passo(self) -> Passo:
         kw = {"model": self._modelo, "messages": self._msgs, self._campo_max: MAX_TOKENS}

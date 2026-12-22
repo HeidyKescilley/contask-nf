@@ -31,10 +31,18 @@ export const ROTEIRO = {
   async assistente(c) {
     await c.ir("/dashboard?empresa=" + E(101)); c.iniciar(); await dormir(500);
     await c.clicar({ texto: "Abrir o assistente", em: "button" }, 900); await c.clicar({ texto: "Iniciar conversa", em: "button" }, 900);
-    await c.preencher({ css: "textarea" }, "Emita uma nota de R$ 2.400,00 para a Horizonte", 42); await c.tecla("Enter");
-    await c.texto("Preparei a nota"); await dormir(3000); await c.marcarCapa();
+    // PDF: a janela de arquivos do sistema não aparece na gravação; o contrato entra como se fosse escolhido no clipe
+    await c.apontar({ css: "button[aria-label='Anexar PDF, imagem ou áudio']" });
+    await c.js(`(async()=>{const b=await (await fetch("/demo/contrato.pdf")).blob();const d=new DataTransfer();d.items.add(new File([b],"contrato-horizonte.pdf",{type:"application/pdf"}));
+      const i=document.querySelector('input[type=file]');i.files=d.files;i.dispatchEvent(new Event("change",{bubbles:true}))})()`); await dormir(900);
+    await c.preencher({ css: "textarea" }, "Emite a nota deste contrato", 50); await c.tecla("Enter");
+    await c.texto("Preparei a nota"); await dormir(2600); await c.marcarCapa();
     await c.preencher({ css: "textarea" }, "sim", 110); await c.tecla("Enter");
-    await c.texto("foi autorizada"); await dormir(700); await c.marcarCapa(); await c.parar(2800);
+    await c.texto("foi autorizada"); await dormir(1800);
+    // Áudio: o microfone falso toca o pedido gravado
+    await c.clicar({ css: "button[aria-label='Gravar áudio']" }, 300); await dormir(7200);
+    await c.clicar({ css: "button[aria-label='Parar e enviar o áudio']" }, 300);
+    await c.texto("Entendido"); await c.esperar(`document.body.innerText.split("Preparei a nota").length > 2`); await dormir(2600); await c.parar(2400);
   },
   async emitir(c) {
     await c.ir("/emissor/emitir?empresa=" + E(101)); c.iniciar(); await dormir(600);

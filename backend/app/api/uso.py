@@ -63,6 +63,7 @@ ACOES = [
     ("POST", re.compile(r"^/api/empresas/\d+/exportacoes$"), "exportacao"),
     ("GET", re.compile(r"^/api/exportacoes/\d+/arquivo$"), "exportacao_baixada"),
     ("POST", re.compile(r"^/api/emissor/notas$"), "emissao"),
+    ("POST", re.compile(r"^/api/assistente/conversas/\d+/arquivos$"), "assistente_arquivo"),
     ("POST", re.compile(r"^/api/assinatura$"), "assinatura"),
     ("POST", re.compile(r"^/api/assinatura/cancelar$"), "assinatura_cancelada"),
     ("POST", re.compile(r"^/api/emissor/notas/\d+/reenviar$"), "emissao"),

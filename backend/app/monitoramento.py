@@ -48,6 +48,7 @@ FUNCOES = [
     ("email", "Envio da nota por e-mail", [], []),
     ("consulta", "Consulta tributária", ["/consulta"], ["consulta_reforma", "consulta_retencoes"]),
     ("assistente", "Assistente de IA", ["/assistente"], []),
+    ("assistente_arquivos", "Assistente: PDF, imagem e áudio", [], ["assistente_arquivo"]),
     ("mcp", "Conexão MCP", [], ["mcp_token"]),
     ("api", "API e área do desenvolvedor", ["/desenvolvedor"], ["api_chave", "api_configurada"]),
     ("empresas", "Empresas", ["/empresas", "/contabilidade", "/minha-empresa"],
@@ -76,6 +77,7 @@ LANCADAS_EM = {
     "reforma": date(2026, 12, 17), "reforma_produtos": date(2026, 12, 17), "reforma_simulador": date(2026, 12, 17),
     "reforma_fornecedores": date(2026, 12, 17), "reforma_creditos": date(2026, 12, 17),
     "reforma_lote": date(2026, 12, 18),
+    "assistente_arquivos": date(2026, 12, 22),
 }
 DIAS_NOVA = 60  # até quando a função aparece como nova na adoção
 DIAS_REGISTRO_API = 30  # api_requisicao guarda 30 dias; antes disso valem as notas emitidas pela API

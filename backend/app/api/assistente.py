@@ -9,12 +9,12 @@ import secrets
 from datetime import timezone
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.assistente import configuracao
+from app.assistente import anexos as anexos_mod, configuracao
 from app.assistente.conversa import Bloqueio, mensagem_out, responder
 from app.core.db import sessao
 from app.models import IaConversa, IaMensagem, IaUsuario, TokenMcp, Usuario, agora
@@ -57,7 +57,10 @@ def estado(request: Request, db: Session = Depends(sessao)):
     u = _usuario(request)
     motivo = configuracao.motivo_chat(db, u)
     db.commit()
-    return {"disponivel": motivo is None, "motivo": motivo}
+    return {"disponivel": motivo is None, "motivo": motivo,
+            "arquivos": {"audio": anexos_mod.audio_disponivel(), "ocr": anexos_mod.ocr_disponivel(),
+                         "max_arquivos": anexos_mod.MAX_ARQUIVOS, "tamanho_mb": anexos_mod.TAMANHO_MAX // (1024 * 1024),
+                         "audio_segundos": anexos_mod.AUDIO_SEGUNDOS_MAX, "aceitos": anexos_mod.ACEITOS}}
 
 
 @router.get("/conversas")
@@ -98,6 +101,37 @@ def enviar(cid: int, d: MensagemIn, request: Request, db: Session = Depends(sess
     c = _conversa(db, u, cid)
     try:
         novas = responder(db, u, c, d.texto)
+    except Bloqueio as ex:
+        raise HTTPException(ex.status, str(ex)) from None
+    return {"mensagens": [mensagem_out(m) for m in novas], "conversa": _conversa_out(c)}
+
+
+@router.post("/conversas/{cid}/arquivos")
+def enviar_arquivos(cid: int, request: Request, texto: str = Form(""), arquivos: list[UploadFile] = File(...),
+                    db: Session = Depends(sessao)):
+    """Mensagem com PDF, imagem ou áudio. Os arquivos são lidos na memória e descartados; fica só o texto lido."""
+    u = _usuario(request)
+    c = _conversa(db, u, cid)
+    motivo = configuracao.motivo_chat(db, u)
+    if motivo:
+        raise HTTPException(403, motivo)
+    if len(texto) > 10000:
+        raise HTTPException(422, "Mensagem longa demais.")
+    if not arquivos:
+        raise HTTPException(422, "Envie pelo menos um arquivo.")
+    if len(arquivos) > anexos_mod.MAX_ARQUIVOS:
+        raise HTTPException(422, f"Envie no máximo {anexos_mod.MAX_ARQUIVOS} arquivos por mensagem.")
+    lidos = []
+    for arq in arquivos:
+        dados = arq.file.read(anexos_mod.TAMANHO_MAX + 1)
+        try:
+            lidos.append(anexos_mod.ler(arq.filename, dados))
+        except anexos_mod.ErroAnexo as ex:
+            raise HTTPException(422, str(ex)) from None
+        finally:
+            del dados
+    try:
+        novas = responder(db, u, c, texto, lidos)
     except Bloqueio as ex:
         raise HTTPException(ex.status, str(ex)) from None
     return {"mensagens": [mensagem_out(m) for m in novas], "conversa": _conversa_out(c)}

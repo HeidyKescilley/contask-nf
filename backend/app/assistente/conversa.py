@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.assistente import configuracao, ferramentas, instrucao, provedores
+from app.assistente import anexos as anexos_mod, configuracao, ferramentas, instrucao, provedores
 from app.models import IaConversa, IaMensagem, IaUso, Usuario, agora
 
 log = logging.getLogger("contask.assistente")
@@ -71,7 +71,7 @@ def _historico(db: Session, conversa_id: int, ate_id: int) -> list[tuple[str, st
     saida = []
     for m in reversed(msgs):
         if m.papel == "usuario":
-            saida.append(("user", m.texto))
+            saida.append(("user", anexos_mod.para_modelo(m.texto, (m.dados or {}).get("anexos"))))
         elif m.papel == "resumo":
             saida.append(("assistant", "[Resumo mostrado pelo sistema] (se o usuário confirmar, chame emitir_nota ou "
                                        f"cancelar_nota direto, sem preparar de novo)\n{m.texto}"))
@@ -85,28 +85,34 @@ def _contexto_do_dia() -> str:
     return f"\n\nHoje é {datetime.now(BRASILIA):%d/%m/%Y}."
 
 
-def responder(db: Session, u: Usuario, conversa: IaConversa, texto: str) -> list[IaMensagem]:
-    """Recebe a mensagem do usuário e devolve as mensagens novas (resumos do servidor e a resposta)."""
+def responder(db: Session, u: Usuario, conversa: IaConversa, texto: str,
+              anexos: list[anexos_mod.Anexo] | None = None) -> list[IaMensagem]:
+    """Recebe a mensagem do usuário (com os arquivos já lidos) e devolve as mensagens novas (resumos e a resposta)."""
     motivo = configuracao.motivo_chat(db, u)
     if motivo:
         raise Bloqueio(motivo, 403)
     cfg = configuracao.obter(db)
     lim = configuracao.limites(cfg)
     texto = (texto or "").strip()
-    if not texto:
+    anexos = anexos or []
+    if not texto and not anexos:
         raise Bloqueio("Escreva uma mensagem.", 422)
     _conferir_limites(db, u, texto, lim)
 
-    pergunta = IaMensagem(conversa_id=conversa.id, papel="usuario", texto=texto)
+    dados_anexos = [a.para_banco() for a in anexos]
+    pergunta = IaMensagem(conversa_id=conversa.id, papel="usuario", texto=texto,
+                          dados={"anexos": dados_anexos} if dados_anexos else None)
     db.add(pergunta)
     if not conversa.titulo:
-        conversa.titulo = texto[:80]
+        audio = next((a.texto for a in anexos if a.tipo == "audio"), None)
+        conversa.titulo = (texto or audio or anexos[0].nome)[:80]
     conversa.atualizado_em = agora()
     db.commit()
 
     ctx = ferramentas.Contexto(db=db, escritorio_id=u.escritorio_id, usuario_id=u.id, canal="chat",
                                conversa_id=conversa.id)
-    historico = _historico(db, conversa.id, pergunta.id) + [("user", texto)]
+    historico = _historico(db, conversa.id, pergunta.id) + [("user", anexos_mod.para_modelo(texto, dados_anexos))]
+    imagens = [a.imagem for a in anexos if a.imagem]
     sistema = instrucao.SISTEMA + _contexto_do_dia()
     defs = ferramentas.definicoes("chat")
     uso = IaUso(escritorio_id=u.escritorio_id, usuario_id=u.id, canal="chat", provedor=cfg.provedor, modelo=cfg.modelo,
@@ -116,7 +122,10 @@ def responder(db: Session, u: Usuario, conversa: IaConversa, texto: str) -> list
         chave = configuracao.chave(db, provedor)
         if not chave:
             raise provedores.ErroProvedor("Provedor sem chave.")
-        return provedores.fabrica_dialogo(provedor, chave, modelo, esforco, sistema, defs, list(historico))
+        d = provedores.fabrica_dialogo(provedor, chave, modelo, esforco, sistema, defs, list(historico))
+        if imagens and provedores.aceita_imagem(provedor) and hasattr(d, "anexar_imagens"):
+            d.anexar_imagens(imagens)  # o modelo vê a imagem além do texto lido
+        return d
 
     resposta, ferramentas_usadas = "", 0
     try:
@@ -166,4 +175,9 @@ def responder(db: Session, u: Usuario, conversa: IaConversa, texto: str) -> list
 
 def mensagem_out(m: IaMensagem) -> dict:
     criado = m.criado_em.replace(tzinfo=m.criado_em.tzinfo or timezone.utc) if m.criado_em else None
-    return {"id": m.id, "papel": m.papel, "texto": m.texto, "dados": m.dados, "criado_em": criado}
+    dados = m.dados
+    if dados and dados.get("anexos"):
+        # A tela mostra o arquivo e, no áudio, a transcrição; o texto lido do PDF ou da imagem fica só no servidor
+        dados = {**dados, "anexos": [{k: v for k, v in a.items() if k != "texto" or a.get("tipo") == "audio"}
+                                     for a in dados["anexos"]]}
+    return {"id": m.id, "papel": m.papel, "texto": m.texto, "dados": dados, "criado_em": criado}

@@ -15,7 +15,10 @@ export async function abrirChrome() {
   const responde = async () => { try { return await (await fetch(url)).json(); } catch { return null; } };
   if (!(await responde())) {
     proc = spawn(CHROME, [`--remote-debugging-port=${PORTA}`, `--user-data-dir=${join(tmpdir(), "contask-demos", "chrome_perfil")}`,
-      "--headless=new", "--no-first-run", "--hide-scrollbars", "--force-color-profile=srgb", "about:blank"], { stdio: "ignore" });
+      "--headless=new", "--no-first-run", "--hide-scrollbars", "--force-color-profile=srgb",
+      // Microfone falso: o "áudio gravado" do assistente é o pedido.wav que a instância gera (voz sintética, dados fictícios)
+      "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
+      `--use-file-for-fake-audio-capture=${join(tmpdir(), "contask-demos", "pedido.wav")}%noloop`, "about:blank"], { stdio: "ignore" });
     for (let i = 0; i < 60 && !(await responde()); i++) await dormir(250);
   }
   const v = await responde();
@@ -76,7 +79,9 @@ export class Cena {
     await this.cmd("Emulation.setTimezoneOverride", { timezoneId: "America/Sao_Paulo" }); await this.cmd("Emulation.setLocaleOverride", { locale: "pt-BR" });
     await this.cmd("Page.addScriptToEvaluateOnNewDocument", { source: PREPARO(!!this.movel, this.guardados) });
   }
-  async ir(rota, ms = 1500) { await this.cmd("Page.navigate", { url: this.base + rota }); await dormir(400); await this.esperar("document.readyState==='complete' && !document.querySelector('[aria-busy=true],.animate-pulse')", 5000).catch(() => {}); if (this.semFlutuante) await this.estilo('button[aria-label="Abrir o assistente"]{display:none!important}').catch(() => {}); await dormir(ms); }
+  async ir(rota, ms = 1500) { await this.cmd("Page.navigate", { url: this.base + rota }); await dormir(400); await this.esperar("document.readyState==='complete' && !document.querySelector('[aria-busy=true],.animate-pulse')", 5000).catch(() => {}); if (this.semFlutuante) await this.estilo('button[aria-label="Abrir o assistente"]{display:none!important}').catch(() => {}); await dormir(ms);
+    // A janela de novidades (abre sozinha na versão nova) não entra nos vídeos
+    if (await this.js(`(()=>{const d=[...document.querySelectorAll('[role=dialog]')].find(x=>/Novidade/.test(x.innerText));const b=d&&d.querySelector('button[aria-label="Fechar"]');if(b)b.click();return !!b})()`).catch(() => false)) await dormir(500); }
   async esperar(expr, max = 20000) { const t = Date.now(); while (Date.now() - t < max) { try { if (await this.js(`!!(${expr})`)) return; } catch { /* página trocando */ } await dormir(120); } throw new Error("Demorou demais: " + expr); }
   texto(t) { return this.esperar(`document.body.innerText.toLowerCase().includes(${JSON.stringify(t.toLowerCase())})`); }
   async ponto(alvo) {
