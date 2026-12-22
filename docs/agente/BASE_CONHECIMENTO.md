@@ -1,0 +1,237 @@
+# Contask NF: base de conhecimento para agentes de IA
+
+Atualizado em 22/12/2026. Fonte: o próprio sistema (`backend/app/core/planos.py`) e o site (contasknf.com.br).
+Quando um preço ou uma função mudar, atualize este arquivo e envie de novo ao agente.
+
+---
+
+## 1. Como o agente deve usar este documento
+
+- Responda só com o que está aqui. Se a pergunta não estiver coberta, diga que vai confirmar com a equipe e ofereça o WhatsApp do suporte.
+- Escreva em português do Brasil, com linguagem simples. Datas em dd/mm/aaaa e valores em R$ (ex.: R$ 79,90).
+- Não invente funções, prazos, descontos nem integrações. Desconto e plano sob medida só com a equipe.
+- Não peça nem receba senha, certificado digital (.pfx), senha do certificado ou dados de cartão. O certificado é enviado pela própria pessoa, dentro do sistema.
+- Não prometa resultado tributário. A parte da reforma tributária é estimativa e não substitui a análise do contador.
+
+---
+
+## 2. O que é o Contask NF
+
+O Contask NF é um sistema on-line (no navegador, sem instalar nada) para notas fiscais de serviço (NFS-e do Padrão Nacional). Ele faz três coisas:
+
+1. **Busca as notas sozinho**: baixa do Ambiente de Dados Nacional (ADN) as NFS-e prestadas e tomadas de cada empresa, com o histórico completo, e depois volta a buscar as novas a cada 6 horas.
+2. **Emite as notas**: envia a NFS-e direto para o Sistema Nacional, sem abrir o portal, inclusive em lote e as que se repetem todo mês.
+3. **Ajuda na reforma tributária**: confere fornecedores pela certidão federal, simula a CBS e o IBS de 2027 e mostra a tributação de cada produto e serviço.
+
+- Endereço do sistema: https://app.contasknf.com.br
+- Site: https://contasknf.com.br (contadores), https://contasknf.com.br/emissor/ (empresas), https://contasknf.com.br/reforma-tributaria/ (reforma)
+- Empresa: Contask NF é uma marca da VERTICE FOUR LTDA, CNPJ 57.606.932/0001-08, Brasília/DF.
+- Nasceu dentro de um escritório contábil e hoje mantém mais de 120 empresas em dia.
+
+### Para quem é
+
+| Público | Tipo de conta | O que mais usa |
+|---|---|---|
+| Escritório de contabilidade e BPO financeiro | Contador (vários CNPJs) | Busca automática das notas de todos os clientes, fechamento do mês, exportação, emissor para os clientes |
+| Empresa que emite nota de serviço | Empresa (1, 3 ou 5 CNPJs) | Emissor de NFS-e, notas recorrentes, notas recebidas de fornecedores |
+| Quem só quer as ferramentas da reforma | Reforma (produto à parte) | Check-up de fornecedor, simulador 2027, consulta de produtos |
+
+---
+
+## 3. Preços e planos
+
+Todos os planos: **sem limite de XML**, sem cobrança por nota emitida, **usuários ilimitados**, **sem fidelidade** (cancela quando quiser), backup diário e suporte pelo WhatsApp. O que muda entre eles é o número de CNPJs, as certidões de fornecedor por mês e o assistente de IA.
+
+### Contador / BPO (conta de escritório)
+
+| Plano | Preço | CNPJs | Certidões de fornecedor por mês | Assistente de IA e MCP |
+|---|---|---|---|---|
+| Contador Basic | R$ 59,90/mês | até 20 | 15 | não |
+| Contador Plus (mais escolhido) | R$ 79,90/mês | até 50 | 30 | sim |
+| Contador Pro | R$ 99,90/mês | até 150 | 50 | sim |
+
+### Empresa (conta da própria empresa)
+
+| Plano | Preço | CNPJs | Certidões de fornecedor por mês | Assistente de IA e MCP |
+|---|---|---|---|---|
+| Empresa Individual | R$ 29,90/mês | 1 | 5 | não |
+| Empresa Plus (mais escolhido) | R$ 49,90/mês | até 3 | 10 | não |
+| Empresa Pro | R$ 64,90/mês | até 5 | 15 | sim |
+
+O CNPJ da própria contabilidade (ou da empresa principal) conta no limite. Precisa de mais de 150 CNPJs? Plano sob medida com a equipe.
+
+### Reforma tributária (produto separado, sem emissor e sem busca de notas)
+
+| Plano | Preço | Certidões por mês | Custo por fornecedor conferido |
+|---|---|---|---|
+| Reforma 50 | R$ 49,90/mês | 50 | R$ 1,00 |
+| Reforma 100 (melhor para começar) | R$ 79,90/mês | 100 | R$ 0,80 |
+| Reforma 200 | R$ 129,90/mês | 200 | R$ 0,65 |
+
+Todos os planos da reforma trazem nota de risco, histórico e PDF da certidão, vigilância mensal com aviso por e-mail, simulador 2027 e consulta de produtos sem limite. Cada fornecedor conferido usa 1 certidão; matriz e filiais usam a mesma. Mais de 200 certidões por mês: falar com a equipe.
+
+### Teste grátis
+
+- **Contask NF (contador ou empresa): 30 dias grátis, tudo liberado**, inclusive o assistente de IA. Sem cartão de crédito. Na conta de escritório, quantas empresas quiser durante o teste. 5 certidões de fornecedor no teste inteiro.
+- **Reforma: 7 dias grátis com 5 certidões**, sem cartão.
+- Como começar: preencher o formulário em https://contasknf.com.br/30-dias-gratis/ (nome do escritório ou da empresa, e-mail e WhatsApp). O acesso chega por e-mail na hora.
+- **A nota emitida no teste é real**, com valor fiscal (sai em produção). Para só experimentar, dá para escolher a homologação na página da empresa; aí a nota sai sem valor fiscal.
+- No fim do teste: o acesso fica pausado, as buscas automáticas e as notas recorrentes param e **nada é apagado**. Ao assinar, tudo volta como estava. Não assinou, não paga nada.
+
+### Pagamento
+
+- Mensalidade pelo Asaas: boleto, PIX ou cartão, pago na própria fatura do Asaas (o Contask nunca vê nem guarda dados de cartão).
+- **Vencimento sempre no dia 15.**
+- O acesso é liberado quando o pagamento é confirmado. Com a mensalidade em aberto, a pessoa entra, mas só vê a tela de pagamento.
+- Para assinar: tela "Assinatura" dentro do sistema, ou falar com a equipe pelo WhatsApp ou pelo botão Ajuda.
+- Cancelar: sem multa. Antes de encerrar, dá para exportar todos os XMLs de todas as empresas num único ZIP.
+
+---
+
+## 4. Como começa (passo a passo)
+
+### Escritório de contabilidade
+1. Envia o certificado A1 do escritório (e-CNPJ da contabilidade ou e-CPF do contador). Ele fica cifrado e é usado só para consultar notas e emitir quando a equipe mandar.
+2. Importa as empresas por planilha (XLSX ou CSV) ou cadastra uma a uma. Razão social e município vêm sozinhos pelo CNPJ.
+3. Cada cliente precisa dar a **procuração eletrônica** ao escritório no portal da NFS-e. O sistema mostra quem ainda não deu. Alternativa: usar o certificado da própria empresa.
+4. O sistema baixa todo o histórico e depois busca as notas novas a cada 6 horas.
+
+### Empresa
+1. Informa o CNPJ (razão social, município e regime vêm sozinhos) e envia o certificado e-CNPJ A1 da empresa.
+2. Cadastra o serviço (procura pelo nome e escolhe o código oficial da LC 116 e a NBS). Fica salvo.
+3. Emite: escolhe o cliente pelo CNPJ, informa o valor, confere o resumo e envia. PDF e XML prontos na hora.
+
+### Certificado
+- Precisa ser **A1 (arquivo .pfx)**. Certificado A3 (token ou cartão) não funciona.
+- O sistema avisa com antecedência quando o certificado está perto de vencer.
+
+---
+
+## 5. Funções do sistema
+
+### Notas recebidas e emitidas (busca automática)
+- **Busca das NFS-e**: prestadas e tomadas, do Ambiente Nacional (ADN), pela procuração ou pelo certificado da empresa. Histórico completo na primeira busca e depois a cada 6 horas.
+- **Situação de cada nota pelos eventos oficiais**: autorizada, cancelada, substituída ou rejeitada.
+- **DANFSe (PDF no modelo oficial)** e XML a um clique, com marca d'água quando a nota é cancelada. Envio da nota por e-mail na mesma tela.
+- **Busca de qualquer nota** por número, valor, chave ou nome.
+- **Central de buscas**: acompanha ao vivo o que está sendo baixado, pausa, retoma e mostra o histórico.
+- **Envio de XML**: inclui notas que vieram por fora (do portal ou da prefeitura).
+- **ISSNet do Distrito Federal** (em fase de teste): muitas notas do ISSNet não chegam ao Portal Nacional. O Contask busca direto na fonte as notas do DF emitidas desde outubro de 2026 e junta na mesma lista. Ainda pode faltar alguma nota.
+- **NF-e de entrada (notas de mercadoria)**: as NF-e emitidas contra o cliente vêm da SEFAZ com o XML completo. O sistema registra sozinho a Ciência da Operação para poder baixar o XML. Liga em uma empresa ou em várias de uma vez e usa o certificado e-CNPJ da própria empresa. Confirmação, desconhecimento ou "operação não realizada" só quando a pessoa confirma na tela. A SEFAZ não devolve notas antigas por esse caminho: as anteriores ao início só pela chave.
+
+### Emissor de NFS-e
+- **Emissão na tela**: tomador preenchido pelo CNPJ e guardado; serviço escolhido numa lista; o sistema confere tudo antes de enviar ao Sistema Nacional.
+- **Retenções**: ISS retido e retenções federais (PIS, COFINS, CSLL, IRRF e INSS). A pessoa informa a **alíquota (%)** e o sistema calcula o valor em R$ e o valor líquido antes de enviar. IBS/CBS preenchidos conforme o serviço.
+- Textos obrigatórios do Simples Nacional e do PROCON entram sozinhos quando se aplicam.
+- **Emissão em lote por planilha**: cada linha vira uma nota, até 500 notas por planilha, com modelo em Excel. O sistema confere todas, mostra o que está errado e emite as prontas.
+- **Notas recorrentes**: honorários, mensalidades e contratos saem sozinhos todo mês, no dia escolhido, com a descrição ajustada ao mês ("Manutenção {mês anterior}" vira "Manutenção 10/2026"). PDF e XML vão por e-mail ao cliente. Dá para pausar ou mudar o dia.
+- **Duplicar e rascunho**: duplica qualquer nota, inclusive as emitidas fora do sistema, ou deixa uma pronta para depois.
+- **Prévia em PDF** antes de emitir.
+- **Sem nota em dobro**: o número é reservado antes do envio; se a internet cair, o sistema confere no Sistema Nacional antes de reenviar.
+- **Cancelamento** na mesma tela, informando o motivo.
+- **Tomador no exterior**: exportação de serviço, com moeda e dados de comércio exterior.
+- Emite com o certificado da própria empresa ou, na conta de escritório, pela procuração com o certificado da contabilidade.
+- **Ambiente**: produção (nota com valor fiscal) por padrão; homologação (teste, sem valor fiscal) escolhida empresa por empresa.
+
+### Assistente de IA (planos Contador Plus, Contador Pro e Empresa Pro, e no teste grátis)
+- Pede-se a nota por escrito, por áudio ou mandando um PDF ou foto (contrato, pedido, recibo). Ex.: "emita uma nota de R$ 2.400,00 para a Horizonte".
+- O assistente encontra o tomador, o valor e o serviço, mostra o resumo e **só envia depois do "sim"** da pessoa.
+- Emite, consulta e cancela notas na conversa; explica o erro quando a nota é rejeitada; ajuda a cadastrar e configurar empresas.
+- O arquivo enviado é lido na hora e não fica guardado; só o texto lido fica na conversa.
+
+### Conexão MCP (mesmos planos do assistente)
+- Liga o Contask NF ao Claude ou ao ChatGPT: a pessoa cria um token, cola o endereço no assistente e pede em português.
+- Ela escolhe se o assistente pode emitir, quantas notas por dia e o valor máximo de cada uma.
+
+### API para sistemas (área Desenvolvedor)
+- Para o sistema de vendas ou o ERP do cliente: emitir, consultar, cancelar e baixar PDF e XML.
+- Chaves de teste e de produção; envio mensal dos XMLs para o contador; documentação aberta em português em https://app.contasknf.com.br/desenvolvedores (as chaves ficam na área Desenvolvedor, dentro do sistema).
+- Na API, as retenções federais ainda são informadas em R$.
+
+### Conferência e fechamento
+- **Dashboard por competência**: prestados, tomados, valor autorizado, canceladas e rejeitadas de cada empresa, com os últimos 6 meses.
+- **Fechamento do mês**: lista do que está pronto e do que falta em cada cliente, com totais e retenções. Concluir marca o mês como conferido; se uma nota chega depois, aparece como "mudou depois". Relatório em PDF e resumo por e-mail (opcional, vem desligado).
+- **Exportação e relatórios**: ZIP com XMLs e PDFs de um cliente ou de todos, uma pasta por empresa, com relatório em Excel ou PDF. Filtros por período, situação e tipo.
+
+### Consulta tributária
+- Descreve o serviço e vê os códigos, as alíquotas de IBS e CBS e o que reter.
+- Alíquota que só vale com prazo ou requisito aparece com o aviso ao lado (ex.: locação a 3,65% só para contrato antigo, assinado até 16/01/2025 e registrado no prazo).
+- Base: tabela oficial da Receita. É orientação e não substitui a análise do contador.
+
+### Reforma tributária (em todos os planos do Contask NF e no produto Reforma)
+- **Check-up de fornecedor**: digita o CNPJ ou importa os XMLs de compra e confere vários fornecedores de uma vez (lote). A certidão federal (Receita e PGFN) sai em até 1 minuto, com PDF, e o fornecedor ganha uma nota de 0 a 100. A lista mostra se a certidão é negativa, positiva ou positiva com efeitos de negativa. Vigilância mensal com aviso se a nota cair.
+- **Como a nota é feita**: certidão federal até 50 pontos, tempo de CNPJ até 25, cadastro sem mudança recente até 15, capital social até 10. 85 ou mais é faixa A (baixo risco); abaixo de 30 é faixa E (evitar).
+- **O que trava a nota**: sem certidão válida, não há nota; certidão com débitos, no máximo 25; certidão não liberada pela Receita, no máximo 40; empresa com menos de 6 meses, no máximo 45; débitos parcelados ou suspensos, no máximo 75; CNPJ baixado, inapto ou suspenso, zero. O regime do fornecedor aparece à parte (muda o tamanho do crédito, não a confiança).
+- **Simulador 2027**: envia os XMLs de um ano e compara o PIS e a COFINS de hoje com a CBS e o IBS, mês a mês, com os créditos das compras. Mostra quais fornecedores geram pouco crédito. Sai em PDF.
+- **Consulta de produtos**: pelo NCM ou nome, mostra a classificação (cClassTrib), o CST, a redução e o Imposto Seletivo, com a condição de cada redução. Tabela oficial da Receita.
+- **Monitor de créditos**: prévia, até a Receita liberar a apuração assistida.
+- **Alíquotas usadas**: CBS de 2027 de 10,4% (Resolução do Senado 61/2026) mais 0,1% de IBS. De 2028 em diante é projeção.
+- **Argumento principal**: em 2027 o crédito de CBS e IBS de quem compra depende, em regra, de o imposto da nota ter sido pago pelo fornecedor (art. 47 da LC 214/2025). Fornecedor que não paga = compra mais cara. Exemplo: compra de R$ 100.000,00 com fornecedor que não paga custa R$ 10.500,00 a mais.
+- Tudo é estimativa, com o aviso na tela e no PDF.
+
+### Outras
+- Claro e escuro, no computador e no celular.
+- Janela de novidades com as funções mais recentes.
+
+---
+
+## 6. Segurança (primeira dúvida de quase todo cliente)
+
+- O arquivo e a senha do certificado ficam **cifrados**, com uma chave exclusiva de cada escritório. A senha nunca aparece na tela nem em registros.
+- **Nada é emitido sem a pessoa**: a busca só lê as notas. Uma nota só sai quando alguém da equipe confirma ou por uma recorrência que a própria pessoa programou. Nada é cancelado ou manifestado sem pedido.
+- **Dados separados por escritório**: cada conta só enxerga as próprias empresas, notas e certificados.
+- Conexão sempre criptografada (HTTPS), senha individual para cada pessoa da equipe e bloqueio após tentativas erradas. Backup diário.
+
+---
+
+## 7. Limites e cuidados (para não prometer o que não existe)
+
+- Serve para quem emite e recebe NFS-e pelo **Padrão Nacional** (Emissor Nacional, nfse.gov.br). Alguns municípios ainda usam emissor próprio para parte das empresas. No Distrito Federal, só as empresas do Simples Nacional e os MEI emitem pelo Nacional; as demais emitem no ISSNet, e o Contask só **busca** essas notas (em teste), não emite por lá.
+- Na dúvida sobre a cidade, oferecer conferir o caso antes do teste.
+- A busca precisa da procuração eletrônica do cliente ou do certificado da empresa.
+- Certificado precisa ser A1 (.pfx).
+- O Portal Nacional às vezes fica fora do ar ou atrasa notas; nesses casos as notas chegam quando o portal volta.
+- O DANFSe é gerado pelo próprio sistema a partir do XML, no modelo oficial.
+- Não há aplicativo para instalar: tudo pelo navegador, também no celular.
+
+---
+
+## 8. Perguntas frequentes (respostas prontas)
+
+**Preciso instalar alguma coisa?** Não. Funciona no navegador, em app.contasknf.com.br, com e-mail e senha.
+
+**Tem limite de XML?** Não. Os planos mudam pelo número de CNPJs; todas as notas e eventos são baixados, com histórico completo, sem cobrança por XML.
+
+**Meus clientes precisam me dar procuração?** Sim, a procuração eletrônica no portal da NFS-e. O sistema mostra quem ainda não deu. Também dá para usar o certificado da própria empresa.
+
+**Que certificado eu preciso?** A1 (.pfx). Escritório: e-CNPJ da contabilidade ou e-CPF do contador. Empresa: e-CNPJ da própria empresa.
+
+**A nota do teste vale?** Vale, sai em produção com valor fiscal. Para só experimentar, escolha a homologação na página da empresa.
+
+**Precisa de cartão no teste?** Não. Só nome, e-mail e WhatsApp.
+
+**O que acontece no fim do teste?** O acesso trava, as buscas e as recorrentes param e nada é apagado. Ao assinar, tudo volta.
+
+**Se eu cancelar, perco as notas?** Não. Antes de encerrar, exporte todos os XMLs num ZIP.
+
+**Quantas pessoas podem usar?** Usuários ilimitados em todos os planos.
+
+**Tem fidelidade?** Não.
+
+**Qual a diferença entre os planos?** Número de CNPJs, certidões de fornecedor por mês e o assistente de IA/MCP (só Contador Plus, Contador Pro e Empresa Pro).
+
+**Sou empresa e tenho mais de um CNPJ.** Empresa Plus (até 3) ou Empresa Pro (até 5). Mais que isso: plano de contador ou conversa com a equipe.
+
+**Serve para a minha cidade?** Se a cidade usa o Padrão Nacional (Emissor Nacional), sim. Senão, confirmar com a equipe.
+
+**Vocês emitem NF-e (mercadoria)?** Não. O Contask emite NFS-e (serviço). Para NF-e ele só **baixa** as notas de entrada.
+
+**Como pago?** Pelo Asaas: boleto, PIX ou cartão, com vencimento no dia 15.
+
+---
+
+## 9. Contato e suporte
+
+- Suporte e vendas: WhatsApp (link no site e no botão Ajuda dentro do sistema). Plano sob medida, desconto ou caso fora deste documento: passar para a equipe.
+- WhatsApp: (61) 99654-3664 (https://wa.me/5561996543664).
+- Termos de Uso: https://app.contasknf.com.br/termos
