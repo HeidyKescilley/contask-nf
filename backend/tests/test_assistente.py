@@ -359,6 +359,8 @@ def test_repetir_nota_igual_a_anterior(cliente, llm, sefin):
             "valor": valor, "tomador_documento": CLIENTE, "tomador_nome": "Tomador Teste Ltda",
             "tomador_email": "fin@tomador.local", "descricao": desc, "retencoes": {"irrf": 4.5},
             "informacoes_complementares": "Pedido 77"})
+        # retenção vem como alíquota: 4,5% de IRRF sobre o valor
+        assert f"IRRF 4,5% = R$ {valor * 0.045:.2f}".replace(".", ",") in prep["resumo"], prep["resumo"]
         res, _ = _chamar(cliente, token, "emitir_nota", {"rascunho_id": prep["rascunho_id"]})
         assert res["situacao"] == "autorizada", res
     lista, _ = _chamar(cliente, token, "consultar_notas", {})

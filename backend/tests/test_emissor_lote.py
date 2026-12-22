@@ -53,7 +53,7 @@ def test_analise_com_servico_cadastrado(cliente, sefin):
     linhas = [
         {"valor": "1.500,00", "tomador_doc": CLIENTE, "tomador_nome": "Tomador Teste Ltda", "descricao": "Honorários"},
         {"competencia": date(2026, 11, 3), "valor": 800, "desconto": "50,00", "tomador_doc": CPF,
-         "tomador_nome": "Maria da Silva", "ret_irrf": "12,00", "servico": f"{s['id']} - Honorários contábeis"},
+         "tomador_nome": "Maria da Silva", "aliq_irrf": "1,5", "servico": f"{s['id']} - Honorários contábeis"},
         {"competencia": "10/2026", "valor": 300},  # sem tomador
         {"valor": "", "tomador_nome": "Sem valor"},  # erro: sem valor
         {"valor": 100, "tomador_doc": "12345678901", "tomador_nome": "CPF errado"},
@@ -188,3 +188,35 @@ def test_tomador_pj_com_receita_fora_do_ar(cliente, monkeypatch):
     a, b = res["linhas"]
     assert a["situacao"] == "erro" and "Receita" in a["problemas"][0]
     assert b["situacao"] == "ok" and b["corpo"]["tomador"]["nome"] == "Cliente Informado Ltda"
+
+
+def test_retencoes_por_aliquota_e_modelo_antigo(cliente, sefin):
+    e, s = _pronta(cliente)
+    linhas = [{"valor": "1.000,00", "tomador_doc": CLIENTE, "tomador_nome": "Tomador Teste Ltda", "descricao": "Honorários",
+               "aliq_pis": "0,65", "aliq_cofins": 3, "aliq_csll": "1%", "aliq_irrf": "1,5"}]
+    wb = load_workbook(io.BytesIO(_planilha("cadastrado", linhas)))
+    ws = wb["Notas"]
+    cab = [c.value for c in ws[1]]
+    assert "PIS retido (%)" in cab and "Retenção PIS" not in cab
+    # alíquota digitada com % no Excel: 1,5% chega como 0,015 com formato de porcentagem
+    c = ws.cell(2, cab.index("IRRF retido (%)") + 1, 0.015)
+    c.number_format = "0.00%"
+    buf = io.BytesIO(); wb.save(buf)
+    res = _analisar(cliente, e, buf.getvalue()).json()
+    linha = res["linhas"][0]
+    assert linha["situacao"] == "ok", linha
+    assert linha["corpo"]["ret_pis"] == "6.50" and linha["corpo"]["ret_cofins"] == "30.00"
+    assert linha["corpo"]["ret_csll"] == "10.00" and linha["corpo"]["ret_irrf"] == "15.00"
+    assert linha["retencoes"] == 61.5
+
+    # alíquota fora de 0 a 100
+    ruim = _analisar(cliente, e, _planilha("cadastrado", [{**linhas[0], "aliq_irrf": "150"}])).json()
+    assert "entre 0 e 100" in ruim["linhas"][0]["problemas"][0]
+
+    # modelo baixado antes: retenção em R$
+    wb = Workbook(); ws = wb.active; ws.title = "Notas"
+    ws.append(["Valor do serviço", "Tomador CPF/CNPJ", "Tomador nome", "Descrição do serviço", "Retenção IRRF"])
+    ws.append([1000, CLIENTE, "Tomador Teste Ltda", "Honorários", "15,00"])
+    buf = io.BytesIO(); wb.save(buf)
+    antigo = _analisar(cliente, e, buf.getvalue()).json()["linhas"][0]
+    assert antigo["corpo"]["ret_irrf"] == "15.00", antigo

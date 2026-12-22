@@ -45,6 +45,14 @@ const RETENCOES = [
 ] as const;
 type IdRet = (typeof RETENCOES)[number]["id"];
 
+/** Retenção guardada em R$ (nota, rascunho, recorrência) -> alíquota sobre o valor do serviço, para o formulário. */
+function aliquotaDe(retido: number | null | undefined, valorServico: number): string {
+  if (!retido || !(valorServico > 0)) return "";
+  return escreverValor(Math.round((retido / valorServico) * 10000) / 100);
+}
+const aliquotasDe = (d: Partial<Record<IdRet, number | string | null>>, valorServico: number) =>
+  Object.fromEntries(RETENCOES.map((r) => [r.id, aliquotaDe(Number(d[r.id] ?? 0), valorServico)])) as Record<IdRet, string>;
+
 const TOMADOR_VAZIO: Tomador = { documento: "", nome: "", inscricao_municipal: "", cep: "", cod_municipio: "", municipio: "",
   uf: "", logradouro: "", numero: "", complemento: "", bairro: "", telefone: "", email: "" };
 
@@ -71,6 +79,7 @@ export interface Form {
   salvarTomador: boolean;
   issRetido: boolean;
   aliquota: string;
+  /** Alíquotas das retenções federais (%, sobre o valor do serviço); o valor em R$ é calculado. */
   ret: Record<IdRet, string>;
   info: string;
   textoSimples: boolean;
@@ -129,7 +138,7 @@ export function daNota(n: NotaEmitida | ModeloAdn, duplicar = false): Form {
     valor: escreverValor(n.valor_servico), desconto: v2(n.desconto), semTomador: !n.tomador, tomador: doTomador(n.tomador),
     exterior: ehExterior(n.tomador), comex: comexDe(n.comercio_exterior),
     salvarTomador: true, issRetido: n.iss_retido, aliquota: n.aliquota_iss ? escreverValor(n.aliquota_iss) : "",
-    ret: { ret_pis: v2(n.ret_pis), ret_cofins: v2(n.ret_cofins), ret_csll: v2(n.ret_csll), ret_irrf: v2(n.ret_irrf), ret_cp: v2(n.ret_cp) },
+    ret: aliquotasDe(n, n.valor_servico),
     info: n.info_usuario ?? "", textoSimples: padrao || n.texto_simples, textoProcon: padrao || n.texto_procon,
     // Duplicar: o texto fixo vale (inclusive de notas anteriores a ele); corrigir ou substituir: como estava
     textoFixo: duplicar || (n.texto_fixo ?? true),
@@ -151,7 +160,7 @@ export function doCorpo(d: CorpoEmissao): Form {
     valor: v(d.valor), desconto: v(d.desconto), semTomador: d.tomador === null, tomador: doTomador(d.tomador),
     exterior: ehExterior(d.tomador), comex: comexDe(d.comercio_exterior),
     salvarTomador: d.salvar_tomador ?? true, issRetido: !!d.iss_retido, aliquota: v(d.aliquota_iss),
-    ret: { ret_pis: v(d.ret_pis), ret_cofins: v(d.ret_cofins), ret_csll: v(d.ret_csll), ret_irrf: v(d.ret_irrf), ret_cp: v(d.ret_cp) },
+    ret: aliquotasDe(Object.fromEntries(RETENCOES.map((r) => [r.id, lerValor(d[r.id] ?? "") || 0])), lerValor(d.valor ?? "")),
     info: d.info_complementar ?? "", textoSimples: d.texto_simples ?? true, textoProcon: d.texto_procon ?? true,
     textoFixo: d.texto_fixo ?? true,
     cindop: d.cindop ?? "", cclasstrib: d.cclasstrib ?? "", ...pisCofinsDe(d.piscofins), especiais: especiaisDe(d),
@@ -388,7 +397,9 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
 
   const valor = num(f.valor);
   const desconto = num(f.desconto);
-  const federais = mei ? 0 : RETENCOES.reduce((s, r) => s + num(f.ret[r.id]), 0);
+  // Retenções: a pessoa informa a alíquota; o valor em R$ sai dela, sobre o valor do serviço
+  const retido = Object.fromEntries(RETENCOES.map((r) => [r.id, mei ? 0 : arredondar(valor * num(f.ret[r.id]) / 100)])) as Record<IdRet, number>;
+  const federais = arredondar(RETENCOES.reduce((s, r) => s + retido[r.id], 0));
   const issEstimado = issRetidoFinal && precisaAliquota && num(f.aliquota) ? arredondar(valor * num(f.aliquota) / 100) : null;
   const liquido = arredondar(valor - desconto - federais - (issEstimado ?? 0));
 
@@ -433,6 +444,10 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
   if (issRetidoFinal && !exterior && (f.semTomador || !enderecoCompleto)) falta("tomador", "Com ISS retido, o endereço do tomador é obrigatório.");
   if (tribEfetiva === "2" && !f.tipoImunidade) falta("valores", "Escolha o tipo de imunidade do ISSQN.");
   if (precisaAliquota && tribEfetiva === "1" && !(num(f.aliquota) > 0 && num(f.aliquota) <= 5)) falta("valores", "Informe a alíquota efetiva de ISS do Simples (até 5%).");
+  if (!mei) for (const r of RETENCOES) {
+    const a = f.ret[r.id].trim();
+    if (a && (isNaN(lerValor(a)) || lerValor(a) > 100)) falta("valores", `Alíquota de ${r.rotulo} inválida: use um percentual entre 0 e 100, como ${String(r.padrao).replace(".", ",")}.`);
+  }
   if (federais + desconto >= valor && valor > 0) falta("valores", "As retenções não podem chegar ao valor do serviço.");
   if (!modoRec && f.competencia > hoje()) falta("valores", "A competência não pode ser futura.");
   const chaveOriginal = substituir?.chave ?? nota?.subst_chave ?? null;
@@ -458,7 +473,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
     salvar_tomador: f.salvarTomador, iss_retido: issRetidoFinal,
     aliquota_iss: precisaAliquota && tribEfetiva === "1" && num(f.aliquota) ? num(f.aliquota).toFixed(2) : null,
     tributacao_iss: tribEfetiva, tipo_imunidade: tribEfetiva === "2" ? f.tipoImunidade || null : null,
-    ...Object.fromEntries(RETENCOES.map((r) => [r.id, mei ? "0" : num(f.ret[r.id]).toFixed(2)])),
+    ...Object.fromEntries(RETENCOES.map((r) => [r.id, retido[r.id].toFixed(2)])),
     piscofins: simples || !f.pcCst ? null : {
       cst: f.pcCst,
       aliq_pis: f.pcAliqPis || f.pcAliqCofins ? num(f.pcAliqPis).toFixed(2) : null,
@@ -990,19 +1005,26 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
 
           {!mei && (
             <div className="mt-4">
-              <p className="mb-2 text-sm font-medium">Retenções federais <span className="font-normal text-texto-2">(deixe em branco se não houver)</span>{" "}
+              <p className="mb-2 text-sm font-medium">Retenções federais <span className="font-normal text-texto-2">(informe a alíquota sobre o valor do serviço; o valor em R$ é calculado. Em branco se não houver)</span>{" "}
                 <Link to="/consulta?aba=retencoes" target="_blank" className="text-[13px] font-normal text-destaque hover:underline">Consultar o que reter</Link></p>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(6.75rem,1fr))] gap-3">
                 {RETENCOES.map((r) => (
-                  <Campo key={r.id} rotulo={`${r.rotulo} (R$)`}>
+                  <Campo key={r.id} rotulo={`${r.rotulo} (%)`}>
                     {(p) => (
                       <div>
                         <Input {...p} value={f.ret[r.id]} inputMode="decimal" placeholder="0,00" className="text-right font-num"
                           onChange={(ev) => setF({ ...f, ret: { ...f.ret, [r.id]: ev.target.value } })} />
-                        <button type="button" disabled={!(valor > 0)} onClick={() => setF({ ...f, ret: { ...f.ret, [r.id]: escreverValor(arredondar(valor * r.padrao / 100)) } })}
-                          className="toque -mb-1 mt-0.5 py-1 text-xs text-destaque hover:underline disabled:text-texto-2 disabled:no-underline">
-                          {String(r.padrao).replace(".", ",")}% do valor
-                        </button>
+                        {/* Uma linha só embaixo do campo: o valor calculado ou o atalho da alíquota usual */}
+                        {f.ret[r.id] ? (
+                          <p className="mt-1 py-1 text-right text-xs text-texto-2 font-num" aria-live="polite">
+                            {retido[r.id] > 0 ? `= ${moeda(retido[r.id])}` : valor > 0 ? "= R$ 0,00" : "Falta o valor"}
+                          </p>
+                        ) : (
+                          <button type="button" onClick={() => setF({ ...f, ret: { ...f.ret, [r.id]: escreverValor(r.padrao) } })}
+                            className="toque -mb-1 mt-1 py-1 text-xs text-destaque hover:underline">
+                            Usar {String(r.padrao).replace(".", ",")}%
+                          </button>
+                        )}
                       </div>
                     )}
                   </Campo>

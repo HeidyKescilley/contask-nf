@@ -13,7 +13,7 @@ import io
 import re
 import unicodedata
 from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from fastapi import HTTPException
 from sqlalchemy import func, select
@@ -60,11 +60,11 @@ _COMUNS_FIM = [
     ("iss_retido", "ISS retido", 10, "Sim ou Não (em branco: Não). Exige o endereço do tomador."),
     ("aliquota_iss", "Alíquota ISS (%)", 11, "Só Simples Nacional com ISS retido: alíquota efetiva."),
     ("tributacao_iss", "Tributação do ISSQN", 24, "Em branco: automática (99.xx.xx = não incidência; os demais, tributável)."),
-    ("ret_pis", "Retenção PIS", 11, "Valores retidos em R$. Em branco: zero."),
-    ("ret_cofins", "Retenção COFINS", 11, ""),
-    ("ret_csll", "Retenção CSLL", 11, ""),
-    ("ret_irrf", "Retenção IRRF", 11, ""),
-    ("ret_cp", "Retenção INSS", 11, ""),
+    ("aliq_pis", "PIS retido (%)", 11, "Alíquota sobre o valor do serviço, ex.: 0,65. O valor em R$ é calculado. Em branco: sem retenção."),
+    ("aliq_cofins", "COFINS retido (%)", 11, "Ex.: 3."),
+    ("aliq_csll", "CSLL retido (%)", 11, "Ex.: 1."),
+    ("aliq_irrf", "IRRF retido (%)", 11, "Ex.: 1,5."),
+    ("aliq_cp", "INSS retido (%)", 11, "Ex.: 11."),
     ("local_municipio", "Local da prestação (município)", 22, "Em branco: o município da empresa."),
     ("local_uf", "Local da prestação (UF)", 10, ""),
     ("info", "Informações complementares", 40, "Opcional (até 2.000 caracteres)."),
@@ -137,6 +137,9 @@ def _norm(v) -> str:
 
 
 _TITULOS = {_norm(t): k for tipo in TIPOS for k, t, _, _ in colunas(tipo, tuple(GRUPOS_COLUNAS))}
+# Modelos baixados antes de 22/12/2026 traziam as retenções em R$: continuam aceitos
+RETENCOES = (("pis", "PIS"), ("cofins", "COFINS"), ("csll", "CSLL"), ("irrf", "IRRF"), ("cp", "INSS"))
+_TITULOS.update({_norm(f"Retenção {nome}"): f"ret_{k}" for k, nome in RETENCOES})
 
 
 def rotulo_servico(s: ServicoEmissor) -> str:
@@ -208,9 +211,12 @@ def modelo(db: Session, e: Empresa, tipo: str) -> bytes:
     for k in ("competencia",) + (("evento_inicio", "evento_fim") if "evento" in grupos else ()):
         for r in range(2, ultima + 1):
             ws[f"{letra(k)}{r}"].number_format = "DD/MM/YYYY"
-    for k in ("valor", "desconto", "ret_pis", "ret_cofins", "ret_csll", "ret_irrf", "ret_cp"):
+    for k in ("valor", "desconto"):
         for r in range(2, ultima + 1):
             ws[f"{letra(k)}{r}"].number_format = "#,##0.00"
+    for k in ("aliq_pis", "aliq_cofins", "aliq_csll", "aliq_irrf", "aliq_cp"):
+        for r in range(2, ultima + 1):
+            ws[f"{letra(k)}{r}"].number_format = "0.00##"
     for k in (("tomador_doc", "cep") + tuple(f"{g}_cep" for g in grupos if g != "operacao")
               + (("operacao_notas",) if "operacao" in grupos else ())
               + (("ctribnac", "cnbs", "ctribmun", "cindop", "cclasstrib") if tipo == "codigos" else ())):
@@ -290,6 +296,27 @@ def _texto(v) -> str:
     return re.sub(r"\s+", " ", str(v)).strip()
 
 
+def _aliquota(v, campo: str) -> Decimal | None:
+    """Alíquota em %: "1,5", "1,5%" ou 1.5 (a célula com formato % do Excel já vem convertida por ler())."""
+    if v is None or v == "":
+        return None
+    if isinstance(v, (int, float)):
+        a = Decimal(str(v))
+    else:
+        s = re.sub(r"[%\s]", "", str(v))
+        if not s:
+            return None
+        if "," in s:
+            s = s.replace(".", "").replace(",", ".")
+        try:
+            a = Decimal(s)
+        except InvalidOperation:
+            raise ErroLinha(f"{campo}: alíquota inválida ({v}). Use o percentual, ex.: 1,5.") from None
+    if a < 0 or a > 100:
+        raise ErroLinha(f"{campo}: a alíquota deve ficar entre 0 e 100 ({v}).")
+    return a if a else None
+
+
 def _decimal(v, campo: str) -> Decimal | None:
     if v is None or v == "":
         return None
@@ -339,6 +366,14 @@ def _sim(v) -> bool:
     return _norm(v) in ("sim", "s", "x", "1", "true", "verdadeiro", "yes")
 
 
+def _valor_celula(chave: str, c):
+    """Valor da célula; alíquota digitada como "1,5%" no Excel vira 0,015 com formato %: volta para 1,5."""
+    v = c.value
+    if chave.startswith("aliq_") and isinstance(v, (int, float)) and "%" in (getattr(c, "number_format", "") or ""):
+        return float(Decimal(str(v)) * 100)
+    return v
+
+
 def ler(conteudo: bytes) -> tuple[str, list[tuple[int, dict]]]:
     """Linhas preenchidas da aba Notas: (tipo do modelo, [(número da linha, {chave: valor})])."""
     from openpyxl import load_workbook
@@ -347,15 +382,15 @@ def ler(conteudo: bytes) -> tuple[str, list[tuple[int, dict]]]:
     except Exception:  # noqa: BLE001
         raise HTTPException(422, "Não foi possível abrir a planilha. Envie o arquivo .xlsx baixado do Contask NF.") from None
     ws = wb["Notas"] if "Notas" in wb.sheetnames else wb.worksheets[0]
-    linhas = ws.iter_rows(values_only=True)
-    cab = next(linhas, None) or ()
+    linhas = ws.iter_rows()
+    cab = [c.value for c in (next(linhas, None) or ())]
     chaves = [_TITULOS.get(_norm(t)) for t in cab]
     if "valor" not in chaves:
         raise HTTPException(422, "A planilha não tem a coluna Valor do serviço. Use um dos modelos do Contask NF.")
     tipo = "codigos" if "ctribnac" in chaves else "cadastrado"
     saida = []
-    for n, valores in enumerate(linhas, start=2):
-        d = {k: v for k, v in zip(chaves, valores) if k and v not in (None, "")}
+    for n, celulas in enumerate(linhas, start=2):
+        d = {k: _valor_celula(k, c) for k, c in zip(chaves, celulas) if k and c.value not in (None, "")}
         if not d:
             continue
         saida.append((n, d))
@@ -555,9 +590,12 @@ def _corpo(db: Session, esc: int, e: Empresa, tipo: str, d: dict, servicos: list
     if trib and trib not in TRIB_ISS:
         raise ErroLinha("Tributação do ISSQN: escolha 1, 2, 3 ou 4 na lista.")
     corpo["tributacao_iss"] = trib or None
-    for k, nome_ret in (("ret_pis", "PIS"), ("ret_cofins", "COFINS"), ("ret_csll", "CSLL"), ("ret_irrf", "IRRF"),
-                        ("ret_cp", "INSS")):
-        corpo[k] = str(_decimal(d.get(k), f"Retenção {nome_ret}") or Decimal("0"))
+    for k, nome_ret in RETENCOES:
+        aliq = _aliquota(d.get(f"aliq_{k}"), f"{nome_ret} retido (%)")
+        if aliq is not None:
+            corpo[f"ret_{k}"] = str((valor * aliq / 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+        else:  # modelo antigo, em R$
+            corpo[f"ret_{k}"] = str(_decimal(d.get(f"ret_{k}"), f"Retenção {nome_ret}") or Decimal("0"))
     corpo["cod_municipio_prestacao"] = _municipio(d.get("local_municipio"), d.get("local_uf"), "Local da prestação")
     info = _texto(d.get("info"))
     if len(info) > 2000:

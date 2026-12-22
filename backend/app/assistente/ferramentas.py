@@ -17,7 +17,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from fastapi import HTTPException
 from sqlalchemy import func, select
@@ -55,6 +55,12 @@ def brl(v) -> str:
     v = Decimal(str(v or 0)).quantize(Decimal("0.01"))
     inteiro, _, cent = f"{v:,.2f}".partition(".")
     return f"R$ {inteiro.replace(',', '.')},{cent}"
+
+
+def _pct(v: Decimal) -> str:
+    """1.50 -> "1,5"; 0.65 -> "0,65" (alíquota para o resumo)."""
+    t = f"{Decimal(v).quantize(Decimal('0.01')):f}".rstrip("0").rstrip(".")
+    return t.replace(".", ",")
 
 
 def doc_fmt(d: str | None) -> str:
@@ -225,7 +231,9 @@ DEFINICOES: list[dict] = [
          "desconto": {"type": "number"},
          "iss_retido": {"type": "boolean"},
          "aliquota_iss": {"type": "number", "description": "Só quando o ISS é retido pelo tomador."},
-         "retencoes": _obj({k: {"type": "number"} for k in ("pis", "cofins", "csll", "irrf", "inss")}),
+         "retencoes": {**_obj({k: {"type": "number"} for k in ("pis", "cofins", "csll", "irrf", "inss")}),
+                       "description": "Alíquotas retidas em %, sobre o valor do serviço (ex.: irrf 1.5, pis 0.65). "
+                                      "O sistema calcula o valor em reais. Nunca informe o valor em reais aqui."},
          "informacoes_complementares": S,
          "obra": OBRA, "evento": EVENTO, "imovel": IMOVEL, "operacao": OPERACAO,
          "tributacao_iss": {"type": "string", "enum": ["1", "2", "3", "4"], "description":
@@ -494,7 +502,14 @@ def preparar_nota(ctx: Contexto, valor, cnpj_prestador: str | None = None, tomad
         except ValueError as ex:
             raise ErroFerramenta(f"Dados do tomador inválidos: {ex}") from None
         tomador = t.model_dump(mode="json") if t is not None else None
-    r = {k: _decimal(x, k.upper()) for k, x in (retencoes or {}).items() if x}
+    r = {}
+    for k, x in (retencoes or {}).items():
+        a = _decimal(x, f"Alíquota de {k.upper()}") if x else None
+        if not a:
+            continue
+        if a < 0 or a > 100:
+            raise ErroFerramenta(f"Alíquota de {k.upper()} deve ficar entre 0 e 100 (é um percentual).")
+        r[k] = (v * a / 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     dados = {
         "empresa_id": e.id, "servico_id": s.id, "descricao": (descricao or "").strip() or s.descricao,
         "competencia": (_data(competencia) or hoje()).isoformat(), "valor": str(v),
@@ -564,8 +579,10 @@ def resumo_emissao(db: Session, e: Empresa, s: ServicoEmissor, d: dict, ambiente
     if d["iss_retido"]:
         aliq = f" (alíquota {str(d['aliquota_iss']).replace('.', ',')}%)" if d.get("aliquota_iss") else ""
         linhas.append(f"ISS retido pelo tomador{aliq}")
-    ret = [f"{n} {brl(d[k])}" for n, k in (("PIS", "ret_pis"), ("COFINS", "ret_cofins"), ("CSLL", "ret_csll"),
-                                            ("IRRF", "ret_irrf"), ("INSS", "ret_cp")) if Decimal(d[k] or 0)]
+    base = Decimal(d["valor"] or 0)
+    ret = [f"{n} {_pct(Decimal(d[k]) / base * 100)}% = {brl(d[k])}" if base else f"{n} {brl(d[k])}"
+           for n, k in (("PIS", "ret_pis"), ("COFINS", "ret_cofins"), ("CSLL", "ret_csll"),
+                        ("IRRF", "ret_irrf"), ("INSS", "ret_cp")) if Decimal(d[k] or 0)]
     if ret:
         linhas.append("Retenções: " + ", ".join(ret))
     linhas.append("Ambiente: " + ("Produção (nota com valor fiscal)" if ambiente == 1
@@ -738,8 +755,10 @@ def _repetir(db: Session, n: NotaEmitida, e: Empresa | None) -> dict:
         return {"indisponivel": "Nota com tomador do exterior: emita pelo Emissor NFS-e."}
     t = n.tomador or {}
     s = db.get(ServicoEmissor, n.servico_id) if n.servico_id else None
-    ret = {k: float(v) for k, v in (("pis", n.ret_pis), ("cofins", n.ret_cofins), ("csll", n.ret_csll),
-                                     ("irrf", n.ret_irrf), ("inss", n.ret_cp)) if v}
+    # retenções como alíquotas (%), do jeito que emitir_nota recebe
+    ret = {k: float(round(Decimal(v) / n.valor_servico * 100, 2)) for k, v in (
+        ("pis", n.ret_pis), ("cofins", n.ret_cofins), ("csll", n.ret_csll), ("irrf", n.ret_irrf), ("inss", n.ret_cp))
+        if v and n.valor_servico}
     r = {"cnpj_prestador": e.cnpj if e else None, "valor": float(n.valor_servico),
          "tomador_documento": t.get("documento"), "tomador_nome": t.get("nome"), "tomador_email": t.get("email"),
          "servico_id": s.id if s is not None and s.ativo else None, "descricao": n.descricao,
