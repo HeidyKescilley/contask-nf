@@ -57,7 +57,7 @@ def _eu(db: Session, u) -> dict:
     return {
         "usuario": _usuario_json(u),
         "escritorio": {"id": esc.id, "nome": esc.nome, "tipo": esc.tipo, "produto": esc.produto,
-                       "plano": planos.resumo(db, esc.id)} if esc else None,
+                       "plano": planos.resumo(db, esc.id), "demonstracao": bool(esc.demonstracao)} if esc else None,
         "tem_contabilidade": tem is not None,
         "empresas": empresas,
         "termos_pendentes": termos.pendente(db, u),

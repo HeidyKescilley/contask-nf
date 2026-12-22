@@ -108,6 +108,15 @@ FabricaIssnet = Callable[[int, bytes, str], ClienteIssnet]
 fabrica_issnet: FabricaIssnet = lambda amb, pfx, senha: ClienteIssnet(ambiente=amb, pfx=pfx, senha=senha)  # noqa: E731
 
 
+def _sefin(db: Session, e: Empresa, amb: int, pfx: bytes, senha: str) -> ClienteSefin:
+    """Cliente da Sefin; na conta de demonstração, a Sefin simulada (nada sai do servidor)."""
+    from app.core.demonstracao import eh_demonstracao
+    if eh_demonstracao(db, e.escritorio_id):
+        from app.emissor import simulada
+        return simulada.cliente(amb)
+    return fabrica_cliente(amb, pfx, senha)
+
+
 class ErroEmissao(Exception):
     """Mensagem pensada para ser mostrada ao usuário."""
 
@@ -417,7 +426,7 @@ def _enviar(db: Session, e: Empresa, nota: NotaEmitida, xml: bytes, cfg: Emissor
     from app.api.emissor import certificado_emissor
     pfx, senha = carregar_pfx(certificado_emissor(db, e))
     nota.enviado_em = agora()
-    with fabrica_cliente(nota.ambiente, pfx, senha) as cli:
+    with _sefin(db, e, nota.ambiente, pfx, senha) as cli:
         try:
             r = cli.emitir(xml)
         except ErroSefin as ex:
@@ -479,6 +488,9 @@ def _recuperar(cli: ClienteSefin, db: Session, e: Empresa, nota: NotaEmitida, mo
 
 def _cliente_issnet(db: Session, e: Empresa, amb: int) -> ClienteIssnet:
     from app.api.emissor import certificado_emissor
+    from app.core.demonstracao import eh_demonstracao
+    if eh_demonstracao(db, e.escritorio_id):
+        raise ErroEmissao("Conta de demonstração: a emissão pelo ISSNet do DF não é simulada. Use uma empresa do Simples.", 409)
     pfx, senha = carregar_pfx(certificado_emissor(db, e))
     return fabrica_issnet(amb, pfx, senha)
 
@@ -681,7 +693,7 @@ def reenviar(db: Session, esc: int, nota_id: int, ent: Entrada | None) -> NotaEm
     elif nota.situacao == "pendente":
         from app.api.emissor import certificado_emissor
         pfx, senha = carregar_pfx(certificado_emissor(db, e))
-        with fabrica_cliente(nota.ambiente, pfx, senha) as cli:
+        with _sefin(db, e, nota.ambiente, pfx, senha) as cli:
             resultado = _recuperar(cli, db, e, nota, motivo="Conferência antes do reenvio.")
         if resultado != "nao_gerada":
             db.commit()
@@ -733,7 +745,7 @@ def cancelar(db: Session, esc: int, nota_id: int, motivo: str, justificativa: st
         validar_xsd(raiz, nota.ambiente, "pedRegEvento_v1.01.xsd")  # igual nos dois leiautes
     except DpsInvalida as ex:
         raise ErroEmissao(str(ex)) from None
-    with fabrica_cliente(nota.ambiente, pfx, senha) as cli:
+    with _sefin(db, e, nota.ambiente, pfx, senha) as cli:
         try:
             r = cli.registrar_evento(nota.chave, serializar(raiz))
         except ErroSefin as ex:
@@ -770,7 +782,7 @@ def verificar_situacao(db: Session, esc: int, nota_id: int) -> tuple[NotaEmitida
     if cert is None:
         raise ErroEmissao("Cadastre o certificado da empresa (ou a procuração) para consultar a Sefin.", 409)
     pfx, senha = carregar_pfx(cert)
-    with fabrica_cliente(nota.ambiente, pfx, senha) as cli:
+    with _sefin(db, e, nota.ambiente, pfx, senha) as cli:
         for tipo in EVENTOS_CANCELAMENTO:
             try:
                 xml = cli.consultar_evento(nota.chave, tipo)

@@ -192,6 +192,8 @@ def consumo(db: Session, escritorio_id: int) -> dict:
 
 
 def reservar(db: Session, escritorio_id: int, cnpj: str, origem: str) -> CndConsulta:
+    from app.core.demonstracao import exigir_conta_real
+    exigir_conta_real(db, escritorio_id, "a emissão de certidão (CND)")
     esc = db.get(Escritorio, escritorio_id)
     limite, teste = planos.limite_cnds(esc), esc.situacao == "teste"
     q = CndConsulta(escritorio_id=escritorio_id, cnpj=cnpj, origem=origem, situacao="consultando", teste=teste)

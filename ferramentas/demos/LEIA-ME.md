@@ -39,3 +39,14 @@ Para o mapa das telas dela: `DEMOS_CONTA=reforma`. Depois de regravar, suba `VER
 A instância gera um contrato fictício (`/demo/contrato.pdf`) e um pedido falado (`pedido.wav`, voz pt-BR do Windows).
 O Chrome da gravação usa esse WAV como microfone falso, e a transcrição roda de verdade (faster-whisper, já no cache).
 A janela de novidades, quando abre sozinha, é fechada antes de o vídeo começar.
+
+
+## Conta de demonstração online
+
+`conta_demonstracao.py` cria, no servidor, a conta `demonstracao@contasknf.com.br` com as mesmas empresas fictícias, marcada como demonstração (nada sai para o governo, e-mail ou cobrança). Rode dentro do contêiner:
+
+```
+docker cp conta_demonstracao.py contask-app:/tmp/ && docker exec contask-app python /tmp/conta_demonstracao.py
+```
+
+A senha aparece só na saída do comando. Se a conta já existir, o script não faz nada.

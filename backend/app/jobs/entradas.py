@@ -296,6 +296,9 @@ def buscar_por_chave(db: Session, empresa: Empresa, fabrica: FabricaSefaz, chave
     retroativo para quem ficou mais de 60 dias sem consultar, NT 2014.002 item 3.4). Registra a ciência e busca de
     novo para trazer o XML completo. Usa no máximo `limite` consultas, abaixo do limite de 20 por hora."""
     sync = _sync(db, empresa.id)
+    from app.core.demonstracao import eh_demonstracao
+    if eh_demonstracao(db, empresa.escritorio_id):
+        return Resultado(situacao=sync.situacao, mensagem="Conta de demonstração: nada é consultado na SEFAZ.")
     r = Resultado(situacao=sync.situacao)
     proxima = _utc(sync.proxima_consulta_em)
     if sync.situacao == "bloqueada" and proxima and proxima > momento():
@@ -362,6 +365,9 @@ def capturar(db: Session, empresa: Empresa, fabrica: FabricaSefaz, *, ambiente: 
     sync = _sync(db, empresa.id)
     if not empresa.captura_nfe or not empresa.ativa:
         return Resultado(situacao=sync.situacao, mensagem="Captura desligada.")
+    from app.core.demonstracao import eh_demonstracao
+    if eh_demonstracao(db, empresa.escritorio_id):
+        return Resultado(situacao=sync.situacao, mensagem="Conta de demonstração: nada é consultado na SEFAZ.")
     proxima = _utc(sync.proxima_consulta_em)
     if proxima and proxima > momento():
         return Resultado(situacao=sync.situacao, mensagem="Aguardando o intervalo da SEFAZ.")

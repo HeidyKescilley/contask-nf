@@ -51,6 +51,9 @@ class Escritorio(Base):
     mensalidade: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
     dia_vencimento: Mapped[int | None] = mapped_column(Integer)
     proximo_vencimento: Mapped[date | None] = mapped_column(Date)
+    # Conta de demonstração (dados fictícios): sem buscas no ADN, na SEFAZ e no ISSNet, emissão pela Sefin
+    # simulada, sem e-mail a tomadores, sem certidão paga e sem cobrança (core/demonstracao.py)
+    demonstracao: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
     observacoes: Mapped[str | None] = mapped_column(Text)
     criado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=agora)
 

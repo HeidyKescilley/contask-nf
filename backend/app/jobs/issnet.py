@@ -553,6 +553,11 @@ def buscar(db: Session, e: Empresa, fabrica: FabricaIssnet, *, pausa: float = 0.
            dormir: Callable[[float], None] = time.sleep, deve_parar: Callable[[], bool] = lambda: False) -> IssnetSync:
     """Uma rodada da empresa. Erros do ISSNet ficam gravados na sincronização, sem exceção."""
     s = db.get(IssnetSync, e.id) or marcar(db, e.id)
+    from app.core.demonstracao import eh_demonstracao
+    if eh_demonstracao(db, e.escritorio_id):
+        s.pendente, s.prioridade = False, 0  # demonstração: nada é consultado no ISSNet
+        db.commit()
+        return s
     ok = acesso(db, e)
     cert = certificado_para(db, e) if ok else None
     # Começa com pendente=False: um pedido feito durante a busca volta a marcar e não se perde

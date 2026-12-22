@@ -34,6 +34,17 @@ class JobEmAndamento(Exception):
 
 def enfileirar(db: Session, empresa_id: int, tipo: str) -> BuscaJob:
     """Cria um job ou reaproveita o pendente. Não faz commit."""
+    from app.core.demonstracao import empresa_demonstracao
+    if empresa_demonstracao(db, empresa_id):
+        # Conta de demonstração: nada vai ao ADN; a busca já nasce concluída (e a pendente é encerrada)
+        agora_ = datetime.now(timezone.utc)
+        msg = "Conta de demonstração: a busca no ADN é simulada. As notas fictícias já estão aqui."
+        for p in db.scalars(select(BuscaJob).where(BuscaJob.empresa_id == empresa_id, BuscaJob.status.in_(PENDENTES))):
+            p.status, p.finalizado_em, p.mensagem = "concluido", agora_, msg
+        job = BuscaJob(empresa_id=empresa_id, tipo=tipo, status="concluido", iniciado_em=agora_, finalizado_em=agora_, mensagem=msg)
+        db.add(job)
+        db.flush()
+        return job
     pend = db.scalar(select(BuscaJob).where(BuscaJob.empresa_id == empresa_id, BuscaJob.status.in_(PENDENTES))
                      .order_by(BuscaJob.id.desc()))
     if pend is not None:
@@ -107,7 +118,8 @@ class Gerenciador:
         n = 0
         with self._sf() as db:
             from app.core.escritorios import ids_bloqueados
-            bloqueados = ids_bloqueados(db)
+            from app.core.demonstracao import ids_demonstracao
+            bloqueados = ids_bloqueados(db) | ids_demonstracao(db)  # demonstração: sem busca automática
             for e in db.scalars(select(Empresa).where(Empresa.ativa)):
                 if e.escritorio_id in bloqueados:
                     continue  # escritório suspenso ou com o teste vencido: sem busca automática

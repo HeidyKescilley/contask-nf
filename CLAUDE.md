@@ -40,6 +40,7 @@
 - PDFs de relatório usam o visual de `app/relatorios/estilo.py` (horário de Brasília; o servidor roda em UTC).
 - Emissor: nenhum campo da nota pode sumir da tela. O que é opcional fica recolhido (`Recolhivel`) e abre sozinho quando o serviço exige ou já está preenchido.
 - Métricas de uso (docs/MONITORAMENTO.md): toda função ou tela nova entra em `FUNCOES` e `LANCADAS_EM` (app/monitoramento.py) e, com ação própria, em `ACOES` (app/api/uso.py), para aparecer em Monitoramento > Adoção.
+- Conta de demonstração online (`escritorio.demonstracao`, `core/demonstracao.py`, desde 22/12/2026): dados fictícios criados por `ferramentas/demos/conta_demonstracao.py` dentro do contêiner. Nela nada sai do servidor: sem buscas no ADN, SEFAZ e ISSNet, emissão e cancelamento pela Sefin simulada (`emissor/simulada.py`), sem e-mail a tomador, sem CND e sem cobrança. Toda integração nova com serviço de fora respeita essa marca.
 - Demonstrações da página inicial (`site/demos`): gravações do sistema real com empresas fictícias, feitas por `ferramentas/demos` (LEIA-ME lá). Mudou uma tela mostrada no site, regrave. Função nova entra também em `site/index.html`. Nunca gravar com dados de cliente.
 - A chave-mestra é CONTASK_CHAVE_MESTRA. Sem ela a API não sobe. Testes com dados reais: use uma instância isolada (CONTASK_DADOS_DIR próprio), nunca o banco real.
 

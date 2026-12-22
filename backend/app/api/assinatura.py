@@ -65,6 +65,8 @@ def ver(request: Request, db: Session = Depends(sessao)):
 @router.post("")
 def contratar(d: Contratar, request: Request, db: Session = Depends(sessao)):
     esc = _conta(request, db)
+    from app.core.demonstracao import exigir_conta_real
+    exigir_conta_real(db, esc.id, "a contratação de plano")
     u = request.state.usuario
     cobranca.contratar(db, esc, u, d.plano, d.forma, d.cpf_cnpj, u.email)
     return _estado(db, esc)

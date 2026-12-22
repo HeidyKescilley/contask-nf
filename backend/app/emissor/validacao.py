@@ -102,8 +102,9 @@ def validar(db: Session, esc: int, ent, consultar_municipio: bool = True) -> dic
         itens.append(Item("convenio", "Parâmetros do município", PULADO,
                           "No ISSNet do DF a alíquota vem do cadastro da empresa no próprio ISSNet."))
         return fim(amb, canal)
-    if not nota.ctribnac or not consultar_municipio:
-        return fim(amb, canal)
+    from app.core.demonstracao import eh_demonstracao
+    if not nota.ctribnac or not consultar_municipio or eh_demonstracao(db, esc):
+        return fim(amb, canal)  # demonstração: a Sefin não é consultada
     try:
         pfx, senha = carregar_pfx(cert)
         with parametros.fabrica(pfx, senha) as cli:

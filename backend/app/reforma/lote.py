@@ -53,6 +53,8 @@ def _ativos(db: Session, escritorio_id: int) -> list[str]:
 
 
 def enfileirar(db: Session, escritorio_id: int, usuario_id: int | None, cnpjs: list[str], empresa: str | None = None) -> int:
+    from app.core.demonstracao import exigir_conta_real
+    exigir_conta_real(db, escritorio_id, "o check-up em lote (certidões)")
     ativos = set(_ativos(db, escritorio_id))
     novos = [c for c in dict.fromkeys(cnpjs) if c not in ativos]
     if len(novos) + len(ativos) > MAXIMO:

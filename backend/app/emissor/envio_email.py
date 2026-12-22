@@ -177,6 +177,14 @@ def _enviados_24h(db: Session, esc: int) -> int:
 def enviar(db: Session, p: Pacote, para: list[str], mensagem: str | None, usuario_id: int | None, *,
            recorrente_id: int | None = None, automatico: bool = False) -> NotaEnvio:
     """Envia e registra o resultado. Erro de e-mail fica registrado e sobe como ErroEnvio."""
+    from app.core.demonstracao import eh_demonstracao
+    if eh_demonstracao(db, p.escritorio_id):  # demonstração: registra como enviado, sem mandar nada
+        reg = NotaEnvio(escritorio_id=p.escritorio_id, empresa_id=p.empresa_id, chave=p.chave, nota_id=p.nota_id,
+                        nota_emitida_id=p.nota_emitida_id, recorrente_id=recorrente_id, usuario_id=usuario_id,
+                        para=", ".join(para), situacao="enviado", automatico=automatico, criado_em=agora())
+        db.add(reg)
+        db.commit()
+        return reg
     if not email_sistema.configurado():
         raise ErroEnvio("O e-mail do sistema ainda não está configurado no servidor. Fale com o suporte.", 503)
     if _enviados_24h(db, p.escritorio_id) >= LIMITE_DIA:

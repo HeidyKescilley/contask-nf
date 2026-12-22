@@ -123,7 +123,8 @@ function useMonitoramento() {
   const sessao = useSessao();
   const local = useLocation();
   const usuario = sessao.data?.usuario;
-  const medir = !!usuario && !usuario.admin_sistema;
+  // A conta de demonstração também não é medida: o uso dela não é de cliente
+  const medir = !!usuario && !usuario.admin_sistema && !sessao.data?.escritorio?.demonstracao;
   useEffect(() => {
     if (!medir) return;
     monitor.iniciar(true);
@@ -133,6 +134,23 @@ function useMonitoramento() {
     if (medir) monitor.pagina(local.pathname);
   }, [medir, local.pathname]);
   return medir;
+}
+
+/** Conta de demonstração: dados fictícios e emissão simulada (pode fechar; volta na próxima sessão). */
+function AvisoDemonstracao() {
+  const demo = !!useSessao().data?.escritorio?.demonstracao;
+  const [fechado, setFechado] = useState(() => sessionStorage.getItem("contask-aviso-demo") === "1");
+  if (!demo || fechado) return null;
+  return (
+    <div className="mb-4">
+      <Aviso tom="info">
+        <span className="font-medium">Conta de demonstração.</span> Empresas, notas e valores são fictícios. A emissão é simulada:
+        nada vai para a Sefin, o ADN ou a SEFAZ, e nenhum e-mail sai.{" "}
+        <button type="button" className="toque font-medium text-destaque underline"
+          onClick={() => { sessionStorage.setItem("contask-aviso-demo", "1"); setFechado(true); }}>Ocultar</button>
+      </Aviso>
+    </div>
+  );
 }
 
 function EstruturaInterna() {
@@ -157,6 +175,7 @@ function EstruturaInterna() {
         <Topo />
         {/* Telas grandes: mais largura útil; celular: margens menores e espaço para a barra de baixo */}
         <main className="respiro-barra-inferior mx-auto w-full min-w-0 max-w-[1280px] flex-1 px-4 pt-4 sm:px-6 sm:pt-8 min-[1800px]:max-w-[1600px] min-[2400px]:max-w-[1920px]">
+          <AvisoDemonstracao />
           <AvisoUso />
           <Outlet />
         </main>
