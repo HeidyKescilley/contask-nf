@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Ban, CheckCircle2, Clock, Pencil, UsersRound, ExternalLink, FileText, Loader2, Mail, Plus, Receipt, RefreshCw, Search, ShieldCheck, TriangleAlert,
+  BadgePercent, Ban, CheckCircle2, Clock, Pencil, UsersRound, ExternalLink, FileText, Loader2, Mail, Plus, Receipt, RefreshCw, Search, ShieldCheck, TriangleAlert,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -23,10 +23,20 @@ interface Cobranca {
 interface ResumoAssinatura {
   plano: string; plano_nome: string; valor: number; forma: string; forma_nome: string; situacao: string; situacao_nome: string;
   cpf_cnpj: string; vencimento: string | null; nome_cobranca: string | null; email_cobranca: string | null;
+  valor_proxima: number; valor_aberto: number | null;
 }
+interface DescontoConta {
+  tipo: "percentual" | "valor"; valor: number; meses: number; motivo: string | null; descricao: string; encerrado: boolean;
+  primeiro_vencimento: string | null; ultimo_vencimento: string | null; valor_com_desconto: number | null;
+}
+const comDesconto = (preco: number, tipo: "percentual" | "valor", v: number) =>
+  Math.max(5, Math.round((tipo === "percentual" ? preco * (100 - v) / 100 : preco - v) * 100) / 100);
+const periodo = (d: DescontoConta) => d.primeiro_vencimento && d.ultimo_vencimento
+  ? d.meses === 1 ? `mensalidade de ${formatarData(d.primeiro_vencimento)}` : `de ${formatarData(d.primeiro_vencimento)} a ${formatarData(d.ultimo_vencimento)}`
+  : "começa na primeira mensalidade";
 interface Conta {
   id: number; nome: string; tipo: "contador" | "empresa"; produto: string; situacao: string; plano: string | null; cnpjs: number;
-  cpf_cnpj: string; email: string | null; assinatura: ResumoAssinatura | null;
+  cpf_cnpj: string; email: string | null; assinatura: ResumoAssinatura | null; desconto: DescontoConta | null;
 }
 interface Plano { codigo: string; nome: string; tipo: string; produto: string; max_cnpjs: number; cnds: number; preco: number }
 /** Planos que a conta pode contratar: os do produto dela e, no sistema completo, os do tipo. */
@@ -59,6 +69,7 @@ export function Cobrancas() {
   const [nova, setNova] = useState<{ conta?: number; tipo?: "mensalidade" | "avulsa" } | null>(null);
   const [alterar, setAlterar] = useState<Conta | null>(null);
   const [cancelarAss, setCancelarAss] = useState<Conta | null>(null);
+  const [descontoDe, setDescontoDe] = useState<Conta | null>(null);
   const [cancelar, setCancelar] = useState<Cobranca | null>(null);
   const qc = useQueryClient();
   const lista = useQuery({
@@ -138,7 +149,7 @@ export function Cobrancas() {
           </div>
           {aba === "clientes" ? (
             <ListaClientes contas={d.contas} busca={busca} disponivel={d.disponivel}
-              aoAlterar={setAlterar} aoGerar={(c) => setNova({ conta: c.id, tipo: "avulsa" })} aoCancelar={setCancelarAss} />
+              aoAlterar={setAlterar} aoGerar={(c) => setNova({ conta: c.id, tipo: "avulsa" })} aoCancelar={setCancelarAss} aoDesconto={setDescontoDe} />
           ) : cobrancas.length === 0 ? (
             <EstadoVazio icone={Receipt} titulo={busca ? "Nada encontrado" : "Nenhuma cobrança aqui"}
               acao={!busca && d.disponivel ? <Button variante="primario" onClick={() => setNova({})}><Plus /> Nova cobrança</Button> : undefined}>
@@ -187,6 +198,9 @@ export function Cobrancas() {
             {alterar && <AlterarAssinatura d={d} conta={alterar} aoFechar={() => setAlterar(null)} />}
           </Dialog>
           <CancelarAssinatura conta={cancelarAss} aoFechar={() => setCancelarAss(null)} />
+          <Dialog open={!!descontoDe} onOpenChange={(a) => !a && setDescontoDe(null)}>
+            {descontoDe && <DarDesconto d={d} conta={descontoDe} aoFechar={() => setDescontoDe(null)} />}
+          </Dialog>
           <CancelarDialog c={cancelar} aoFechar={() => setCancelar(null)} />
         </>
       )}
@@ -337,9 +351,9 @@ function CancelarDialog({ c, aoFechar }: { c: Cobranca | null; aoFechar: () => v
 }
 
 
-function ListaClientes({ contas, busca, disponivel, aoAlterar, aoGerar, aoCancelar }: {
+function ListaClientes({ contas, busca, disponivel, aoAlterar, aoGerar, aoCancelar, aoDesconto }: {
   contas: Conta[]; busca: string; disponivel: boolean;
-  aoAlterar: (c: Conta) => void; aoGerar: (c: Conta) => void; aoCancelar: (c: Conta) => void;
+  aoAlterar: (c: Conta) => void; aoGerar: (c: Conta) => void; aoCancelar: (c: Conta) => void; aoDesconto: (c: Conta) => void;
 }) {
   const t = busca.trim().toLowerCase();
   const lista = contas.filter((c) => !t || c.nome.toLowerCase().includes(t) || (c.email ?? "").includes(t));
@@ -365,11 +379,22 @@ function ListaClientes({ contas, busca, disponivel, aoAlterar, aoGerar, aoCancel
                       <span className="text-texto">Plano {a.plano_nome}</span>
                       <span className="font-num tabular-nums">{moeda(a.valor)} por mês</span>
                       <span>{a.forma_nome}</span>
-                      {a.vencimento && <span>Boleto em aberto vence em {formatarData(a.vencimento)}</span>}
+                      {a.vencimento && <span>Boleto em aberto{a.valor_aberto != null && a.valor_aberto !== a.valor ? ` de ${moeda(a.valor_aberto)}` : ""} vence em {formatarData(a.vencimento)}</span>}
                     </>
                   ) : <span>{c.tipo === "empresa" ? "Conta de empresa" : "Conta de contador"} · situação {c.situacao}</span>}
                   <span>{c.cnpjs} CNPJ{c.cnpjs === 1 ? "" : "s"} ativo{c.cnpjs === 1 ? "" : "s"}</span>
                 </div>
+                {c.desconto && (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                    <Selo tom={c.desconto.encerrado ? "neutro" : "ok"} icone={BadgePercent}>{c.desconto.encerrado ? "Desconto encerrado" : "Desconto"}</Selo>
+                    <span className="text-texto-2">
+                      {c.desconto.descricao}
+                      {c.desconto.valor_com_desconto != null && <> · <span className="font-num tabular-nums text-texto">{moeda(c.desconto.valor_com_desconto)}</span> por mês</>}
+                      {" · "}{periodo(c.desconto)}
+                      {c.desconto.motivo && <> · {c.desconto.motivo}</>}
+                    </span>
+                  </div>
+                )}
                 <div className="text-xs text-texto-2">
                   Cobrança: {a?.nome_cobranca || c.nome}{(a?.cpf_cnpj || c.cpf_cnpj) && ` · ${formatarDoc(a?.cpf_cnpj || c.cpf_cnpj)}`} · {a?.email_cobranca || c.email || "sem e-mail"}
                 </div>
@@ -377,6 +402,9 @@ function ListaClientes({ contas, busca, disponivel, aoAlterar, aoGerar, aoCancel
               <div className="flex shrink-0 flex-wrap items-center gap-2">
                 <Button tamanho="pequeno" onClick={() => aoAlterar(c)} disabled={!disponivel}>
                   <Pencil /> {ativa ? "Alterar plano e dados" : "Criar assinatura"}
+                </Button>
+                <Button tamanho="pequeno" onClick={() => aoDesconto(c)} disabled={!disponivel}>
+                  <BadgePercent /> {c.desconto ? "Desconto" : "Dar desconto"}
                 </Button>
                 <Button tamanho="pequeno" onClick={() => aoGerar(c)} disabled={!disponivel}><Plus /> Gerar boleto</Button>
                 {ativa && <Button tamanho="pequeno" variante="fantasma" onClick={() => aoCancelar(c)}><Ban /> Cancelar assinatura</Button>}
@@ -472,5 +500,116 @@ function CancelarAssinatura({ conta, aoFechar }: { conta: Conta | null; aoFechar
         </DialogContent>
       )}
     </Dialog>
+  );
+}
+
+
+const MESES = [1, 3, 6, 12];
+
+function DarDesconto({ d, conta, aoFechar }: { d: Resposta; conta: Conta; aoFechar: () => void }) {
+  const qc = useQueryClient();
+  const atual = conta.desconto;
+  const ativa = conta.assinatura && conta.assinatura.situacao !== "cancelada" ? conta.assinatura : null;
+  const preco = ativa?.valor ?? d.planos.find((p) => p.codigo === conta.plano)?.preco ?? null;
+  const nomePlano = ativa?.plano_nome ?? d.planos.find((p) => p.codigo === conta.plano)?.nome;
+  const [tipo, setTipo] = useState<"percentual" | "valor">(atual?.tipo ?? "percentual");
+  const [valor, setValor] = useState(atual ? String(atual.valor).replace(".", ",") : "");
+  const [meses, setMeses] = useState(String(atual?.meses ?? 3));
+  const [motivo, setMotivo] = useState(atual?.motivo ?? "");
+  const v = Number(valor.replace(/\./g, "").replace(",", "."));
+  const m = Number(meses);
+  const valido = v > 0 && (tipo === "valor" || v < 100) && Number.isInteger(m) && m >= 1 && m <= 36;
+  const novo = preco != null && valido ? comDesconto(preco, tipo, v) : null;
+  const abaixo = preco != null && valido && (tipo === "percentual" ? preco * (100 - v) / 100 : preco - v) < 5;
+  const salvar = useMutation({
+    mutationFn: () => api(`/api/admin/cobrancas/desconto/${conta.id}`, {
+      method: "PUT", body: JSON.stringify({ tipo, valor: v.toFixed(2), meses: m, motivo }),
+    }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["admin", "cobrancas"] });
+      toast.success(ativa ? "Desconto aplicado no Asaas." : "Desconto guardado: vale quando o cliente contratar.");
+      aoFechar();
+    },
+  });
+  const remover = useMutation({
+    mutationFn: () => api(`/api/admin/cobrancas/desconto/${conta.id}`, { method: "DELETE" }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["admin", "cobrancas"] });
+      toast.success("Desconto removido. As mensalidades voltam ao preço do plano.");
+      aoFechar();
+    },
+  });
+  const erro = (salvar.error ?? remover.error) as Error | null;
+
+  return (
+    <DialogContent titulo={atual ? "Desconto do cliente" : "Dar desconto"} descricao={conta.nome} largo>
+      <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (valido && !abaixo) salvar.mutate(); }}>
+        {atual && (
+          <Aviso tom="info">
+            Desconto atual: {atual.descricao}, {periodo(atual)}{atual.encerrado ? " (já terminou)" : ""}. Salvar troca pelo novo, que começa na próxima mensalidade em aberto ou a vencer.
+          </Aviso>
+        )}
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Tipo de desconto">
+          <Button type="button" role="radio" aria-checked={tipo === "percentual"} variante={tipo === "percentual" ? "primario" : "secundario"} onClick={() => setTipo("percentual")}>Porcentagem (%)</Button>
+          <Button type="button" role="radio" aria-checked={tipo === "valor"} variante={tipo === "valor" ? "primario" : "secundario"} onClick={() => setTipo("valor")}>Valor (R$)</Button>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Campo rotulo={tipo === "percentual" ? "Desconto (%)" : "Desconto por mês (R$)"} obrigatorio
+            erro={abaixo ? "A mensalidade fica abaixo de R$ 5,00, o mínimo do Asaas." : undefined}>
+            {(cp) => <Input {...cp} value={valor} onChange={(e) => setValor(e.target.value.replace(/[^\d,.]/g, ""))} inputMode="decimal"
+              placeholder={tipo === "percentual" ? "Ex.: 20" : "Ex.: 10,00"} autoComplete="off" />}
+          </Campo>
+          <Campo rotulo="Por quantos meses" obrigatorio ajuda="De 1 a 36 mensalidades seguidas.">
+            {(cp) => (
+              <div className="flex flex-wrap items-center gap-2">
+                {MESES.map((x) => (
+                  <Button key={x} type="button" tamanho="pequeno" variante={meses === String(x) ? "primario" : "secundario"} aria-pressed={meses === String(x)} onClick={() => setMeses(String(x))}>
+                    {x} {x === 1 ? "mês" : "meses"}
+                  </Button>
+                ))}
+                <Input {...cp} value={meses} onChange={(e) => setMeses(e.target.value.replace(/\D/g, "").slice(0, 2))} inputMode="numeric" className="w-20" aria-label="Número de meses" />
+              </div>
+            )}
+          </Campo>
+        </div>
+        <Campo rotulo="Motivo" ajuda="Só a administração vê. Ex.: indicação, contrato de 12 meses.">
+          {(cp) => <Input {...cp} value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={200} autoComplete="off" />}
+        </Campo>
+        <div className="rounded-xl bg-superficie-2 px-4 py-3 text-sm">
+          {preco == null ? (
+            <span className="text-texto-2">A conta ainda não tem plano. O desconto vale sobre o plano que o cliente contratar.</span>
+          ) : novo == null ? (
+            <span className="text-texto-2">Plano {nomePlano}: {moeda(preco)} por mês. Informe o desconto para ver o valor.</span>
+          ) : (
+            <>
+              <div>
+                Plano {nomePlano}: <span className="font-num font-bold tabular-nums">{moeda(novo)}</span> por mês
+                {m === 1 ? " na próxima mensalidade" : ` nas próximas ${m} mensalidades`}, depois volta para <span className="font-num tabular-nums">{moeda(preco)}</span>.
+              </div>
+              <div className="text-texto-2">
+                Economia de {moeda(Math.round((preco - novo) * m * 100) / 100)} no período.{" "}
+                {ativa ? "Começa na mensalidade em aberto ou na próxima a vencer; mensalidade já paga não muda." : "Começa na primeira mensalidade, quando o cliente contratar."}
+              </div>
+            </>
+          )}
+        </div>
+        {erro && <Aviso tom="erro">{erro.message}</Aviso>}
+        <div className="flex flex-wrap justify-between gap-2">
+          <div>
+            {atual && (
+              <Button type="button" variante="perigo" onClick={() => remover.mutate()} disabled={remover.isPending || salvar.isPending}>
+                {remover.isPending && <Loader2 className="animate-spin" />} Remover desconto
+              </Button>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <Button type="button" variante="fantasma" onClick={aoFechar}>Cancelar</Button>
+            <Button type="submit" variante="primario" disabled={!valido || abaixo || salvar.isPending || remover.isPending}>
+              {salvar.isPending && <Loader2 className="animate-spin" />} {ativa ? "Aplicar no Asaas" : "Guardar desconto"}
+            </Button>
+          </div>
+        </div>
+      </form>
+    </DialogContent>
   );
 }

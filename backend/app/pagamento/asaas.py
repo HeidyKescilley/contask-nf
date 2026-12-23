@@ -103,3 +103,13 @@ def cobranca(cobranca_id: str) -> dict:
 
 def cancelar_cobranca(cobranca_id: str) -> None:
     _requisicao("DELETE", f"/payments/{cobranca_id}")
+
+
+def mudar_valor_assinatura(assinatura_id: str, valor: float) -> None:
+    """Valor das próximas mensalidades, sem mexer nas que já foram geradas (desconto por cliente)."""
+    _requisicao("PUT", f"/subscriptions/{assinatura_id}", {"value": valor, "updatePendingPayments": False})
+
+
+def mudar_valor_cobranca(cobranca_id: str, valor: float) -> dict:
+    """Valor de uma cobrança ainda em aberto (desconto por cliente)."""
+    return _requisicao("PUT", f"/payments/{cobranca_id}", {"value": valor})

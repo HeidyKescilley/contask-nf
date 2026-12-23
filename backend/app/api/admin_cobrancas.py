@@ -19,8 +19,8 @@ from app.core import email, planos
 from app.core import escritorios as regras
 from app.core.config import config
 from app.core.db import sessao
-from app.models import Assinatura, Cobranca, Empresa, Escritorio, Usuario
-from app.pagamento import asaas, cobranca
+from app.models import Assinatura, Cobranca, DescontoAssinatura, Empresa, Escritorio, Usuario
+from app.pagamento import asaas, cobranca, desconto
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/admin/cobrancas", tags=["admin"])
@@ -39,6 +39,13 @@ class DadosAssinatura(BaseModel):
     forma: str = "BOLETO"
     nome_cobranca: str = Field(default="", max_length=200)
     email_cobranca: str = Field(default="", max_length=200)
+
+
+class NovoDesconto(BaseModel):
+    tipo: str = Field(pattern="^(percentual|valor)$")
+    valor: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    meses: int = Field(ge=1, le=desconto.MAX_MESES)
+    motivo: str = Field(default="", max_length=200)
 
 
 class NovaAvulsa(BaseModel):
@@ -95,13 +102,14 @@ def listar(situacao: str = Query("abertas", pattern="^(abertas|vencidas|pagas|to
     # Contas para o formulário de nova cobrança
     cnpj = {e.escritorio_id: e.cnpj for e in db.scalars(select(Empresa).where(Empresa.is_contabilidade.is_(True)))}
     assin = {a.escritorio_id: a for a in db.scalars(select(Assinatura))}
+    descontos = {x.escritorio_id: x for x in db.scalars(select(DescontoAssinatura))}
     contas = []
     for e in db.scalars(select(Escritorio).order_by(Escritorio.nome)):
         a = assin.get(e.id)
         contas.append({"id": e.id, "nome": e.nome, "tipo": e.tipo, "produto": e.produto, "situacao": e.situacao, "plano": e.plano,
                        "cnpjs": planos.cnpjs_em_uso(db, e.id), "cpf_cnpj": (a.cpf_cnpj if a else None) or cnpj.get(e.id) or "",
                        "email": next(iter(cobranca.emails_da_conta(db, e.id)), None),
-                       "assinatura": cobranca.resumo(a)})
+                       "assinatura": cobranca.resumo(a), "desconto": _desconto_json(descontos.get(e.id), e, a)})
     soma = lambda xs: round(sum(c["valor"] for c in xs), 2)  # noqa: E731
     return {
         "disponivel": asaas.configurado(), "ambiente_testes": asaas.configurado() and config().asaas_ambiente != "producao",
@@ -132,6 +140,27 @@ def alterar_assinatura(escritorio_id: int, d: DadosAssinatura, tarefas: Backgrou
         raise HTTPException(422, "E-mail de cobrança inválido.")
     cobranca.contratar(db, e, adm, d.plano, d.forma, d.cpf_cnpj, nome_cobranca=d.nome_cobranca, email_cobranca=em)
     return {"enviados": _mandar_abertas(db, e.id, tarefas), "assinatura": cobranca.resumo(db.get(Assinatura, e.id))}
+
+
+def _desconto_json(d: DescontoAssinatura | None, e: Escritorio, a: Assinatura | None) -> dict | None:
+    preco = a.valor if a is not None and a.situacao != "cancelada" else (
+        planos.PLANOS[e.plano].preco if e.plano in planos.PLANOS else None)
+    return desconto.json(d, preco, cobranca.DIA_VENCIMENTO)
+
+
+@router.put("/desconto/{escritorio_id}")
+def dar_desconto(escritorio_id: int, d: NovoDesconto, db: Session = Depends(sessao), adm: Usuario = Depends(exigir_admin)):
+    """Desconto na mensalidade por um número de meses (porcentagem ou reais). Troca o que houver."""
+    e = _esc(db, escritorio_id)
+    x = cobranca.dar_desconto(db, e, adm, d.tipo, d.valor, d.meses, d.motivo)
+    return {"desconto": _desconto_json(x, e, db.get(Assinatura, e.id)),
+            "assinatura": cobranca.resumo(db.get(Assinatura, e.id))}
+
+
+@router.delete("/desconto/{escritorio_id}")
+def tirar_desconto(escritorio_id: int, db: Session = Depends(sessao), adm: Usuario = Depends(exigir_admin)):
+    cobranca.tirar_desconto(db, _esc(db, escritorio_id), adm)
+    return {"ok": True}
 
 
 @router.post("/avulsa")

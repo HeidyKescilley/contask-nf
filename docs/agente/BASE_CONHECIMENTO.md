@@ -82,6 +82,7 @@ Todos os planos da reforma trazem nota de risco, histórico e PDF da certidão, 
 
 - Mensalidade pelo Asaas: boleto, PIX ou cartão, pago na própria fatura do Asaas (o Contask nunca vê nem guarda dados de cartão).
 - **Vencimento sempre no dia 15.**
+- O suporte pode dar desconto a um cliente: porcentagem ou valor em reais, por um número de meses (ex.: 20% nos 3 primeiros meses, ou R$ 10 por 12 meses). Depois volta o preço normal. O cliente vê o desconto na tela Plano e pagamento.
 - O acesso é liberado quando o pagamento é confirmado. Com a mensalidade em aberto, a pessoa entra, mas só vê a tela de pagamento.
 - Para assinar: tela "Assinatura" dentro do sistema, ou falar com a equipe pelo WhatsApp ou pelo botão Ajuda.
 - Cancelar: sem multa. Antes de encerrar, dá para exportar todos os XMLs de todas as empresas num único ZIP.

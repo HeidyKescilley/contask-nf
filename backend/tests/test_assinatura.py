@@ -43,7 +43,14 @@ class AsaasFalso:
             return {"deleted": True}
         if metodo == "PUT" and partes[0] == "subscriptions":
             self.assinaturas[partes[1]].update(corpo)
+            if corpo.get("updatePendingPayments") and "value" in corpo:
+                for p in self.cobrancas.values():
+                    if p["subscription"] == partes[1] and p["status"] == "PENDING" and not p.get("deleted"):
+                        p["value"] = corpo["value"]
             return {"id": partes[1]}
+        if metodo == "PUT" and partes[0] == "payments":
+            self.cobrancas[partes[1]].update(corpo)
+            return self.cobrancas[partes[1]]
         if metodo == "DELETE" and partes[0] == "subscriptions":
             self.assinaturas[partes[1]]["status"] = "DELETED"
             return {"deleted": True, "id": partes[1]}

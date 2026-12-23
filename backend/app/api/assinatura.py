@@ -18,9 +18,9 @@ from app.core import email, planos
 from app.core.config import config
 from app.core.db import sessao
 from app.core.escritorios import motivo_bloqueio
-from app.models import Assinatura, Empresa, Escritorio
+from app.models import Assinatura, DescontoAssinatura, Empresa, Escritorio
 from app.reforma import cnd
-from app.pagamento import asaas, cobranca
+from app.pagamento import asaas, cobranca, desconto
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/assinatura", tags=["assinatura"])
@@ -54,7 +54,14 @@ def _estado(db: Session, esc: Escritorio) -> dict:
         "planos": [p for p in planos.catalogo() if planos.serve(planos.PLANOS[p["codigo"]], esc)],
         "formas": [{"codigo": k, "nome": v} for k, v in asaas.FORMAS.items()],
         "cpf_cnpj_sugerido": sugerido or "",
+        "desconto": _desconto(db, esc),
     }
+
+
+def _desconto(db: Session, esc: Escritorio) -> dict | None:
+    """Desconto dado pela administração, enquanto vale (o que já acabou não aparece para o cliente)."""
+    d = desconto.json(db.get(DescontoAssinatura, esc.id), None, cobranca.DIA_VENCIMENTO)
+    return None if d is None or d["encerrado"] else d
 
 
 @router.get("")

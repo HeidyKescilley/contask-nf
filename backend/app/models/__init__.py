@@ -76,7 +76,9 @@ class Assinatura(Base):
     __tablename__ = "assinatura"
     escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"), primary_key=True)
     plano: Mapped[str] = mapped_column(String(30))
-    valor: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    valor: Mapped[Decimal] = mapped_column(Numeric(10, 2))  # preço cheio do plano
+    # Valor que está na assinatura do Asaas (difere do preço com desconto por cliente; vazio = `valor`)
+    valor_asaas: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
     forma: Mapped[str] = mapped_column(String(12))  # PIX | BOLETO | CREDIT_CARD
     cpf_cnpj: Mapped[str] = mapped_column(String(14))
     # Dados de cobrança mudados pelo suporte (vazio: nome do escritório e e-mail do primeiro usuário)
@@ -93,6 +95,22 @@ class Assinatura(Base):
     ultimo_pagamento_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class DescontoAssinatura(Base):
+    """Desconto na mensalidade dado pela administração a um cliente: percentual ou valor fixo, por um número de
+    mensalidades. Vale a partir de `primeiro_vencimento` (a próxima mensalidade em aberto ou a vencer quando o
+    desconto foi dado, ou a primeira da assinatura) e cobre `meses` vencimentos seguidos; depois volta o preço cheio.
+    O valor de cada mensalidade é acertado no Asaas por app/pagamento/desconto.py."""
+    __tablename__ = "desconto_assinatura"
+    escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"), primary_key=True)
+    tipo: Mapped[str] = mapped_column(String(10))  # percentual | valor
+    valor: Mapped[Decimal] = mapped_column(Numeric(10, 2))  # % (ex.: 20.00) ou R$ por mês
+    meses: Mapped[int] = mapped_column(Integer)
+    primeiro_vencimento: Mapped[date | None] = mapped_column(Date)  # vazio: começa na primeira mensalidade
+    motivo: Mapped[str | None] = mapped_column(String(200))
+    criado_por: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
 
 
 class Cobranca(Base):

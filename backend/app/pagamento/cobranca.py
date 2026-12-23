@@ -17,15 +17,15 @@ from decimal import Decimal
 
 from fastapi import HTTPException
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from app.core import escritorios as regras
 from app.core import planos
 from app.fiscal.documentos import cnpj_valido, cpf_valido
 from app.models import (
-    Assinatura, AvisoEnviado, Cobranca, Escritorio, EscritorioEvento, PagamentoRegistro, Usuario,
+    Assinatura, AvisoEnviado, Cobranca, DescontoAssinatura, Escritorio, EscritorioEvento, PagamentoRegistro, Usuario,
 )
-from app.pagamento import asaas
+from app.pagamento import asaas, desconto
 
 log = logging.getLogger(__name__)
 
@@ -159,6 +159,7 @@ def contratar(db: Session, esc: Escritorio, autor: Usuario | None, codigo: str, 
                 asaas.atualizar_cliente(a.cliente_asaas, nome, doc, email_cliente)
             if (a.plano, a.forma, Decimal(a.valor)) != (p.codigo, forma, p.preco):
                 asaas.atualizar_assinatura(a.assinatura_asaas, forma, float(p.preco), _descricao(p))
+                a.valor_asaas = None  # preço cheio em tudo; o desconto, se houver, é acertado logo abaixo
                 antigo = planos.PLANOS.get(a.plano)
                 _evento(db, esc.id, f"Assinatura alterada: plano {antigo.nome if antigo else a.plano} para {p.nome}, "
                                     f"{asaas.FORMAS[forma]}, {_brl(p.preco)} por mês", p.preco, autor, "plano")
@@ -182,8 +183,13 @@ def contratar(db: Session, esc: Escritorio, autor: Usuario | None, codigo: str, 
             a.criado_em = _agora()
             a.plano, a.forma, a.valor, a.cpf_cnpj = p.codigo, forma, p.preco, doc
             db.flush()  # guarda o cliente antes de criar a assinatura (se ela falhar, não cria outro cliente)
-            a.assinatura_asaas = asaas.criar_assinatura(cliente, forma, float(p.preco), venc.isoformat(),
+            desc = db.get(DescontoAssinatura, esc.id)
+            if desc is not None and desc.primeiro_vencimento is None:
+                desc.primeiro_vencimento = venc  # desconto dado antes de contratar: começa na primeira mensalidade
+            primeiro_valor = desconto.valor_em(desc, p.preco, venc, DIA_VENCIMENTO)
+            a.assinatura_asaas = asaas.criar_assinatura(cliente, forma, float(primeiro_valor), venc.isoformat(),
                                                         _descricao(p), f"escritorio:{esc.id}")
+            a.valor_asaas = primeiro_valor if primeiro_valor != p.preco else None
             _evento(db, esc.id, f"Assinatura criada no Asaas: plano {p.nome}, {asaas.FORMAS[forma]}, "
                                 f"{_brl(p.preco)} por mês, vencimento todo dia {DIA_VENCIMENTO} "
                                 f"(primeiro em {venc:%d/%m/%Y})", p.preco, autor, "plano")
@@ -214,6 +220,69 @@ def cancelar(db: Session, esc: Escritorio, autor: Usuario | None) -> None:
     ate = f" O acesso continua até {esc.proximo_vencimento:%d/%m/%Y}." if esc.situacao == "ativo" and esc.proximo_vencimento else ""
     _evento(db, esc.id, f"Assinatura cancelada{' pelo suporte' if autor and autor.admin_sistema else ' pela própria conta'}.{ate}",
             None, autor, "plano")
+    db.commit()
+
+
+# ---------------------------------------------------------------------------
+# Desconto por cliente (Administração > Cobranças)
+# ---------------------------------------------------------------------------
+
+def dar_desconto(db: Session, esc: Escritorio, autor: Usuario, tipo: str, valor: Decimal, meses: int,
+                 motivo: str = "") -> DescontoAssinatura:
+    """Dá (ou troca) o desconto da conta. Começa na próxima mensalidade em aberto ou a vencer; sem assinatura,
+    na primeira. As mensalidades em aberto e a assinatura do Asaas ficam com o valor novo na hora."""
+    if tipo not in ("percentual", "valor"):
+        raise HTTPException(422, "Escolha desconto em porcentagem ou em reais.")
+    valor = Decimal(valor).quantize(Decimal("0.01"))
+    if valor <= 0 or (tipo == "percentual" and valor >= 100):
+        raise HTTPException(422, "A porcentagem do desconto vai de 0,01% a 99,99%." if tipo == "percentual"
+                            else "Informe o valor do desconto em reais.")
+    if not 1 <= meses <= desconto.MAX_MESES:
+        raise HTTPException(422, f"O desconto vale de 1 a {desconto.MAX_MESES} meses.")
+    a = db.get(Assinatura, esc.id)
+    preco = a.valor if a is not None and a.situacao != "cancelada" else None
+    if preco is None and esc.plano in planos.PLANOS:
+        preco = planos.PLANOS[esc.plano].preco
+    if preco is not None:
+        bruto = (Decimal(preco) * (100 - valor) / 100) if tipo == "percentual" else Decimal(preco) - valor
+        if bruto < desconto.MINIMO:
+            raise HTTPException(422, f"Com esse desconto a mensalidade de {_brl(preco)} fica abaixo de R$ 5,00, "
+                                     "o menor valor que o Asaas cobra.")
+    d = db.get(DescontoAssinatura, esc.id)
+    if d is None:
+        d = DescontoAssinatura(escritorio_id=esc.id)
+        db.add(d)
+    d.tipo, d.valor, d.meses = tipo, valor, meses
+    d.motivo = (motivo or "").strip()[:200] or None
+    d.criado_por, d.criado_em = autor.id, _agora()
+    d.primeiro_vencimento = desconto.proximo_vencimento_aberto(db, esc, a, DIA_VENCIMENTO)
+    inicio = f"a partir da mensalidade de {d.primeiro_vencimento:%d/%m/%Y}" if d.primeiro_vencimento \
+        else "a partir da primeira mensalidade"
+    _evento(db, esc.id, f"Desconto dado pela administração: {desconto.descricao(d)}, {inicio}"
+                        f"{f' ({d.motivo})' if d.motivo else ''}", None, autor, "plano")
+    db.flush()
+    try:
+        desconto.acertar(db, a, DIA_VENCIMENTO)
+    except asaas.ErroAsaas as e:
+        db.rollback()
+        raise HTTPException(502, str(e)) from None
+    db.commit()
+    return d
+
+
+def tirar_desconto(db: Session, esc: Escritorio, autor: Usuario) -> None:
+    """Remove o desconto: as mensalidades em aberto e as próximas voltam ao preço do plano."""
+    d = db.get(DescontoAssinatura, esc.id)
+    if d is None:
+        raise HTTPException(404, "A conta não tem desconto.")
+    _evento(db, esc.id, f"Desconto removido pela administração ({desconto.descricao(d)}).", None, autor, "plano")
+    db.delete(d)
+    db.flush()
+    try:
+        desconto.acertar(db, db.get(Assinatura, esc.id), DIA_VENCIMENTO)
+    except asaas.ErroAsaas as e:
+        db.rollback()
+        raise HTTPException(502, str(e)) from None
     db.commit()
 
 
@@ -406,6 +475,7 @@ def sincronizar(db: Session, a: Assinatura) -> None:
             _abrir(a, c)
     if a.situacao != "cancelada" and any(p.get("status") == "OVERDUE" and not p.get("deleted") for p in lista):
         a.situacao = "atrasada"
+    desconto.acertar_sem_falhar(db, a, DIA_VENCIMENTO)
 
 
 def sincronizar_tudo(db: Session) -> int:
@@ -471,6 +541,8 @@ def aplicar_evento(db: Session, corpo: dict) -> list[Aviso]:
                     if c.situacao in EM_ABERTO:
                         if a is not None and c.tipo == "mensalidade":
                             _abrir(a, c)
+                            if evento == "PAYMENT_CREATED":  # valor certo antes do e-mail com o boleto
+                                desconto.acertar_sem_falhar(db, a, DIA_VENCIMENTO)
                         if evento == "PAYMENT_CREATED":
                             avisos.append(aviso_da_cobranca_nova(db, c))
                 elif evento == "PAYMENT_OVERDUE":
@@ -496,12 +568,16 @@ def resumo(a: Assinatura | None) -> dict | None:
     if a is None:
         return None
     p = planos.PLANOS.get(a.plano)
+    db = object_session(a)
+    aberta = db.get(Cobranca, a.cobranca_id) if db is not None and a.cobranca_id else None
     return {"plano": a.plano, "plano_nome": p.nome if p else a.plano, "valor": float(a.valor), "forma": a.forma,
             "forma_nome": asaas.FORMAS.get(a.forma, a.forma), "situacao": a.situacao,
             "situacao_nome": SITUACOES.get(a.situacao, a.situacao), "cpf_cnpj": a.cpf_cnpj,
             "link_pagamento": a.link_pagamento, "vencimento": a.vencimento.isoformat() if a.vencimento else None,
             "ultimo_pagamento_em": a.ultimo_pagamento_em.isoformat() if a.ultimo_pagamento_em else None,
-            "nome_cobranca": a.nome_cobranca, "email_cobranca": a.email_cobranca}
+            "nome_cobranca": a.nome_cobranca, "email_cobranca": a.email_cobranca,
+            "valor_proxima": float(a.valor_asaas if a.valor_asaas is not None else a.valor),
+            "valor_aberto": float(aberta.valor) if aberta is not None else None}
 
 
 def cobranca_json(c: Cobranca, nome: str | None = None) -> dict:
