@@ -64,3 +64,11 @@ export const deslocarMes = (am: string, n: number) => {
   const d = new Date(a, m - 1 + n, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 };
+
+/** Celular salvo só com dígitos (com DDI 55) para mostrar: (61) 99999-0000. */
+export function formatarFone(d: string) {
+  const n = d.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+  if (n.length === 11) return `(${n.slice(0, 2)}) ${n.slice(2, 7)}-${n.slice(7)}`;
+  if (n.length === 10) return `(${n.slice(0, 2)}) ${n.slice(2, 6)}-${n.slice(6)}`;
+  return d;
+}

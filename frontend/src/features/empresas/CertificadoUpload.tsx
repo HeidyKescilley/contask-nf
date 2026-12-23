@@ -41,7 +41,8 @@ export function CertificadoUpload({ cnpjEmpresa, valor, onChange }: {
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-[1fr_220px_auto] items-end gap-3">
+      {/* Arquivo numa linha e senha + validar na outra: nome de arquivo longo não empurra os campos para fora */}
+      <div className="min-w-0">
         <Campo rotulo="Arquivo do certificado (.pfx ou .p12)">
           {(p) => (
             <>
@@ -59,14 +60,17 @@ export function CertificadoUpload({ cnpjEmpresa, valor, onChange }: {
               <button
                 type="button"
                 onClick={() => entrada.current?.click()}
-                className="flex h-9 w-full items-center gap-2 rounded-xl border border-dashed border-borda-forte bg-fundo px-3 text-left text-sm hover:border-destaque"
+                className="flex h-9 w-full min-w-0 items-center gap-2 rounded-xl border border-dashed border-borda-forte bg-fundo px-3 text-left text-sm hover:border-primaria"
+                title={arquivo?.name}
               >
-                {arquivo ? <FileKey2 className="size-4 text-destaque" aria-hidden /> : <Upload className="size-4 text-texto-2" aria-hidden />}
-                <span className={arquivo ? "truncate" : "text-texto-2"}>{arquivo ? arquivo.name : "Escolher arquivo…"}</span>
+                {arquivo ? <FileKey2 className="size-4 shrink-0 text-primaria" aria-hidden /> : <Upload className="size-4 shrink-0 text-texto-2" aria-hidden />}
+                <span className={arquivo ? "min-w-0 truncate" : "text-texto-2"}>{arquivo ? arquivo.name : "Escolher arquivo…"}</span>
               </button>
             </>
           )}
         </Campo>
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
         <Campo rotulo="Senha do certificado">
           {(p) => (
             <div className="relative">
@@ -108,13 +112,13 @@ export function CertificadoUpload({ cnpjEmpresa, valor, onChange }: {
 
       {info && (
         <div className="rounded-xl border border-borda bg-fundo p-3.5">
-          <div className="flex items-start justify-between gap-3">
-            <div>
+          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+            <div className="min-w-0">
               <div className="text-sm font-medium">{info.titular_nome}</div>
               <div className="mt-0.5 font-num text-[13px] text-texto-2">
                 {info.tipo} · {formatarDoc(info.titular_doc)}
               </div>
-              <div className="mt-1 text-xs text-texto-2">
+              <div className="mt-1 break-words text-xs text-texto-2">
                 Emitido por {info.emissor || "—"}
                 {info.responsavel && <> · responsável {info.responsavel}</>} · válido até {formatarData(info.validade)}
               </div>

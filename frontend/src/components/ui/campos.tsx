@@ -20,7 +20,7 @@ export function Select({ className, ...props }: ComponentProps<"select">) {
 
 /** Rótulo + controle + ajuda/erro, com ids ligados para leitores de tela. */
 export function Campo({ rotulo, erro, ajuda, obrigatorio, className, children }: {
-  rotulo: string;
+  rotulo: ReactNode;
   erro?: string;
   ajuda?: ReactNode;
   obrigatorio?: boolean;

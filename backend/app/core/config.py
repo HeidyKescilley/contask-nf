@@ -61,6 +61,11 @@ class Config(BaseSettings):
     email_nome: str = "Contask NF"
     # Gerador oficial do DANFSe da Receita (contêiner interno). Vazio: só o gerador próprio.
     danfse_url: str = ""
+    # WhatsApp pela Evolution API (app/core/whatsapp.py), para os avisos das notas recorrentes. Sem os três, o
+    # canal WhatsApp aparece como "em breve" e nada é enviado. A chave fica em segredos/evolution.env no servidor.
+    evolution_url: str = ""
+    evolution_chave: SecretStr | None = None
+    evolution_instancia: str = ""
     # Mensalidade pelo Asaas (app/pagamento). Sem a chave, a tela de assinatura mostra o contato do suporte.
     asaas_chave: SecretStr | None = None
     asaas_ambiente: str = "sandbox"  # sandbox (testes, sem dinheiro de verdade) | producao

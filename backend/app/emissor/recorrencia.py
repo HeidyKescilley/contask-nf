@@ -98,7 +98,7 @@ def executar(db: Session, rec: NotaRecorrente, hoje: date) -> NotaEmitida | None
     rec.ultima_nota_id = nota.id
     rec.ultimo_erro = None if nota.situacao == "autorizada" else (nota.mensagem or "A nota não foi autorizada.")
     from app.emissor import envio_email
-    envio_email.preparar_automatico(rec, nota)
+    envio_email.preparar_automatico(rec, nota, hoje)
     db.commit()
     if nota.email_pendente:
         envio_email.processar_pendentes(db, [nota.id])  # autorizada na hora: o e-mail sai já

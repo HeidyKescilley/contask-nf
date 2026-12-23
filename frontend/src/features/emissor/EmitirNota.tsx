@@ -13,7 +13,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Painel } from "@/features/empresas/Passos";
 import { api } from "@/lib/api";
 import {
-  TEXTO_PROCON, TEXTO_SIMPLES, VARIAVEIS, abrirPrevia, aplicarVariaveis, apenasDigitos, arredondar, codigosIguais, escreverValor, lerValor, mascararCep,
+  TEXTO_PROCON, TEXTO_SIMPLES, VARIAVEIS, abrirPrevia, corpoAviso, aplicarVariaveis, apenasDigitos, arredondar, codigosIguais, escreverValor, lerValor, mascararCep,
   proximaData, useAtualizarEmissor, useEmpresasEmissoras, useServicos, variaveisDesconhecidas,
   MOTIVOS_SUBSTITUICAO, CST_PISCOFINS, TIPOS_IMUNIDADE, TRIBUTACAO_ISS, type PisCofins,
   type CodigosServico, type ConsultaTomador, type CorpoEmissao, type EmpresaEmissora, type ModeloAdn, type NotaEmitida, type Rascunho,
@@ -33,6 +33,7 @@ import {
   CamposComercioExterior, CamposTomadorExterior, comexCorpo, comexDe, comexVazio, ehExterior, problemasComex, problemasExterior,
   type ComexForm,
 } from "./TomadorExterior";
+import { AvisoRecorrencia, ChipsVariaveis } from "./AvisoRecorrencia";
 import { HabilitarEmissao } from "./HabilitarEmissao";
 import { ServicoDialog } from "./ServicoDialog";
 
@@ -59,7 +60,9 @@ const TOMADOR_VAZIO: Tomador = { documento: "", nome: "", inscricao_municipal: "
 export interface DadosRecorrencia {
   nome: string; dia: string; competencia: "atual" | "anterior"; ativa: boolean;
   /** envio por e-mail assim que a nota for autorizada */
-  email_enviar: boolean; email_para: string; email_mensagem: string;
+  email_enviar: boolean; email_para: string; email_mensagem: string; email_assunto: string;
+  /** aviso de nota emitida, por e-mail e/ou WhatsApp, a quem cuida da recorrência */
+  aviso_ativo: boolean; aviso_email: string; aviso_whatsapp: string; aviso_anexo: boolean;
 }
 
 export interface Form {
@@ -411,6 +414,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
   const diaRec = Number(rec?.dia) || 0;
   const proxima = modoRec && diaRec >= 1 && diaRec <= 31 ? proximaData(diaRec) : null;
   const desconhecidas = modoRec ? variaveisDesconhecidas(`${f.descricao} ${f.info}`) : [];
+  const desconhecidasEmail = modoRec && rec?.email_enviar ? variaveisDesconhecidas(`${rec.email_assunto} ${rec.email_mensagem}`) : [];
 
   const problemas: Problema[] = [];
   const falta = (secao: SecaoId | null, ...textos: string[]) => { for (const texto of textos) problemas.push({ secao, texto }); };
@@ -421,6 +425,8 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
     if (!rec?.nome.trim()) falta("recorrencia", "Dê um nome à recorrência.");
     if (!proxima) falta("recorrencia", "Informe o dia da emissão (1 a 31).");
     if (desconhecidas.length) falta("servico", `Variável desconhecida: ${desconhecidas.map((x) => `{${x}}`).join(", ")}.`);
+    if (desconhecidasEmail.length) falta("recorrencia", `Variável desconhecida no e-mail: ${desconhecidasEmail.map((x) => `{${x}}`).join(", ")}.`);
+    if (rec?.aviso_ativo && !rec.aviso_email.trim() && !rec.aviso_whatsapp.trim()) falta("recorrencia", "Para avisar quando a nota sair, informe um e-mail ou um WhatsApp.");
   }
   if (!f.servicoId && !f.servicoNota) falta("servico", "Escolha o serviço.");
   else if (mostraIbs && (!cindopFinal || !cclasstribFinal)) falta("servico", "Escolha o cIndOp e o cClassTrib (IBS/CBS) da nota.");
@@ -539,7 +545,8 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
     mutationFn: () => {
       const { empresa_id, competencia: _c, ...dados } = corpo();
       const body = JSON.stringify({ empresa_id, nome: rec!.nome.trim(), dia: diaRec, competencia: rec!.competencia, ativa: rec!.ativa, dados,
-        email_enviar: rec!.email_enviar, email_para: rec!.email_para.trim() || null, email_mensagem: rec!.email_mensagem.trim() || null });
+        email_enviar: rec!.email_enviar, email_para: rec!.email_para.trim() || null, email_mensagem: rec!.email_mensagem.trim() || null,
+        email_assunto: rec!.email_assunto.trim() || null, aviso: corpoAviso(rec!) });
       const id = recorrencia?.existente?.id;
       return id ? api<Recorrente>(`/api/emissor/recorrentes/${id}`, { method: "PUT", body })
         : api<Recorrente>("/api/emissor/recorrentes", { method: "POST", body });
@@ -725,13 +732,28 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
                       {(p) => <Input {...p} value={rec.email_para} maxLength={1200} placeholder={t.email || "financeiro@cliente.com.br"}
                         onChange={(ev) => setRec({ ...rec, email_para: ev.target.value })} />}
                     </Campo>
+                    <Campo rotulo="Assunto (opcional)" className="col-span-6" ajuda="Vazio: o assunto padrão, com o número da nota e a empresa.">
+                      {(p) => <Input {...p} value={rec.email_assunto} maxLength={200} placeholder="Ex.: Nota fiscal de {mes_anterior}"
+                        onChange={(ev) => setRec({ ...rec, email_assunto: ev.target.value })} />}
+                    </Campo>
                     <Campo rotulo="Mensagem (opcional)" className="col-span-6" ajuda="Vai no corpo do e-mail, junto com os dados da nota. O DANFSe (PDF) e o XML seguem em anexo.">
                       {(p) => <textarea {...p} rows={2} maxLength={2000} value={rec.email_mensagem} className={CLASSE_TEXTO}
                         onChange={(ev) => setRec({ ...rec, email_mensagem: ev.target.value })} />}
                     </Campo>
+                    <ChipsVariaveis className="col-span-6" titulo="Variáveis para o assunto e a mensagem"
+                      inserir={(v) => setRec({ ...rec, email_mensagem: `${rec.email_mensagem}${rec.email_mensagem && !rec.email_mensagem.endsWith(" ") ? " " : ""}{${v}}` })}
+                      inserirAssunto={(v) => setRec({ ...rec, email_assunto: `${rec.email_assunto}${rec.email_assunto && !rec.email_assunto.endsWith(" ") ? " " : ""}{${v}}` })} />
+                    {proxima && (rec.email_assunto || rec.email_mensagem) && (
+                      <p className="col-span-6 rounded-lg bg-superficie-2 px-3 py-2 text-sm">
+                        <span className="text-texto-2">Na emissão de {dataBR(proxima)}: </span>
+                        {rec.email_assunto && <><strong className="font-medium">{aplicarVariaveis(rec.email_assunto, proxima)}</strong>{rec.email_mensagem && " · "}</>}
+                        {rec.email_mensagem && aplicarVariaveis(rec.email_mensagem, proxima)}
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
+              <AvisoRecorrencia className="col-span-6" rec={rec} mudar={(c) => setRec({ ...rec, ...c })} />
             </div>
           </Secao>
         )}

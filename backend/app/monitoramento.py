@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.models import (
     ApiRequisicao, BuscaJob, Certificado, ChaveApi, Empresa, Escritorio, Exportacao, Gravacao, IaAuditoria, IaUso,
-    NotaEmitida, NotaEnvio, PedidoSuporte, PesquisaResposta, ServicoEmissor, UsoEvento, Usuario,
+    NotaEmitida, NotaEnvio, NotaRecorrente, PedidoSuporte, PesquisaResposta, ServicoEmissor, UsoEvento, Usuario,
 )
 
 BRASILIA = timezone(timedelta(hours=-3))
@@ -65,7 +65,7 @@ FUNCOES = [
     ("reforma_creditos", "Reforma: monitor de créditos", ["/reforma/creditos"], []),
 ]
 # Só na adoção: é medida pelo cadastro do escritório, sem a pessoa que preencheu
-FUNCOES_DO_CADASTRO = [("servico_nome", "Nome curto do serviço")]
+FUNCOES_DO_CADASTRO = [("servico_nome", "Nome curto do serviço"), ("recorrente_aviso", "Recorrente: aviso de nota emitida e assunto do e-mail")]
 # Ações que são só abrir (não contam como uso de verdade na adoção)
 ACOES_DE_ABRIR = {"novidades"}
 LANCADAS_EM = {
@@ -77,7 +77,7 @@ LANCADAS_EM = {
     "reforma": date(2026, 12, 17), "reforma_produtos": date(2026, 12, 17), "reforma_simulador": date(2026, 12, 17),
     "reforma_fornecedores": date(2026, 12, 17), "reforma_creditos": date(2026, 12, 17),
     "reforma_lote": date(2026, 12, 18),
-    "assistente_arquivos": date(2026, 12, 22),
+    "assistente_arquivos": date(2026, 12, 22), "recorrente_aviso": date(2026, 12, 22),
 }
 DIAS_NOVA = 60  # até quando a função aparece como nova na adoção
 DIAS_REGISTRO_API = 30  # api_requisicao guarda 30 dias; antes disso valem as notas emitidas pela API
@@ -196,6 +196,11 @@ class Base:
                                  .join(Empresa, Empresa.id == ServicoEmissor.empresa_id)
                                  .where(ServicoEmissor.nome.is_not(None))):
             por(eid, None, "servico_nome", m)
+        for eid, uid, m, aviso, assunto in db.execute(select(NotaRecorrente.escritorio_id, NotaRecorrente.usuario_id,
+                                                             NotaRecorrente.atualizado_em, NotaRecorrente.aviso,
+                                                             NotaRecorrente.email_assunto)):
+            if aviso or assunto:
+                por(eid, uid, "recorrente_aviso", m)
         return saida
 
     @property
@@ -337,7 +342,7 @@ def adocao(b: Base) -> dict:
         por_funcao[r.funcao].append(r)
     antes = Counter(r.funcao for r in b.registros if anterior_de <= r.momento < b.inicio)
     # Nas listas de notas, ver já é usar; nas demais com ação própria, abrir a tela é só curiosidade
-    com_acao = ({fid for fid, _, _, acoes in FUNCOES if acoes} | {"email", "assistente", "servico_nome"}) - {"notas"}
+    com_acao = ({fid for fid, _, _, acoes in FUNCOES if acoes} | {"email", "assistente", "servico_nome", "recorrente_aviso"}) - {"notas"}
     linhas = []
     for fid, rot in [(f[0], f[1]) for f in FUNCOES] + FUNCOES_DO_CADASTRO:
         rs = por_funcao[fid]

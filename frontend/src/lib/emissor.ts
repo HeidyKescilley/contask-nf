@@ -499,6 +499,10 @@ export interface Recorrente {
   email_enviar: boolean;
   email_para: string | null;
   email_mensagem: string | null;
+  /** vazio = assunto padrão; aceita as variáveis de data */
+  email_assunto: string | null;
+  /** aviso a quem cuida da recorrência quando a nota sai (ou é recusada) */
+  aviso: AvisoRecorrente | null;
   email_tomador: string | null;
   tomador_nome: string | null;
   tomador_documento: string | null;
@@ -578,6 +582,18 @@ export function valoresVariaveis(emissao: Date): Record<string, string> {
 export function aplicarVariaveis(texto: string, emissao: Date) {
   const v = valoresVariaveis(emissao);
   return texto.replace(/\{([^{}]*)\}/g, (todo, nome: string) => v[nome.trim()] ?? todo);
+}
+
+export interface AvisoRecorrente { email: string | null; whatsapp: string | null; anexo: boolean }
+
+/** Canais ligados no servidor para o aviso de nota recorrente (o WhatsApp entra quando a Evolution API estiver no ar). */
+export function useCanaisAviso() {
+  return useQuery({ queryKey: ["emissor", "canais-aviso"], queryFn: () => api<{ email: boolean; whatsapp: boolean }>("/api/emissor/avisos/canais"), staleTime: 5 * 60_000 });
+}
+
+/** Corpo do aviso para a API a partir do formulário (desligado = null). */
+export function corpoAviso(d: { aviso_ativo: boolean; aviso_email: string; aviso_whatsapp: string; aviso_anexo: boolean }) {
+  return d.aviso_ativo ? { ativo: true, email: d.aviso_email.trim() || null, whatsapp: d.aviso_whatsapp.trim() || null, anexo: d.aviso_anexo } : null;
 }
 
 export function variaveisDesconhecidas(texto: string) {

@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, BadgeCheck, Building2, Lock, Mail, Pause, Pencil, Play, Plus, Repeat, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, BadgeCheck, BellRing, Building2, Lock, Mail, Pause, Pencil, Play, Plus, Repeat, Trash2 } from "lucide-react";
 import { useMemo } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -14,7 +14,7 @@ import {
 } from "@/lib/emissor";
 import { nomeExibicao, useEmpresaSelecionada } from "@/lib/empresas";
 import { CONTRATE, useTesteGratis } from "@/lib/sessao";
-import { formatarDoc } from "@/lib/formato";
+import { formatarDoc, formatarFone } from "@/lib/formato";
 import { moeda } from "@/lib/notas";
 import { cn } from "@/lib/utils";
 import { AbasEmissor } from "./Abas";
@@ -79,7 +79,8 @@ export function Recorrentes() {
 
 function corpoParaPausa(r: Recorrente, ativa: boolean) {
   return JSON.stringify({ empresa_id: r.empresa_id, nome: r.nome, dia: r.dia, competencia: r.competencia, ativa, dados: r.dados,
-    email_enviar: r.email_enviar, email_para: r.email_para, email_mensagem: r.email_mensagem });
+    email_enviar: r.email_enviar, email_para: r.email_para, email_mensagem: r.email_mensagem, email_assunto: r.email_assunto,
+    aviso: r.aviso ? { ativo: true, ...r.aviso } : null });
 }
 
 function Item({ r, empresa }: { r: Recorrente; empresa: EmpresaEmissora }) {
@@ -116,6 +117,12 @@ function Item({ r, empresa }: { r: Recorrente; empresa: EmpresaEmissora }) {
           {r.email_enviar && (
             <p className="mt-1 flex items-center gap-1.5 text-sm text-texto-2">
               <Mail className="size-4 shrink-0" aria-hidden /> Envia por e-mail para <span className="break-all text-texto">{r.email_para || r.email_tomador || "o tomador"}</span>
+            </p>
+          )}
+          {r.aviso && (
+            <p className="mt-1 flex items-center gap-1.5 text-sm text-texto-2">
+              <BellRing className="size-4 shrink-0" aria-hidden /> Avisa quando sair:{" "}
+              <span className="break-all text-texto">{[r.aviso.email, r.aviso.whatsapp && `WhatsApp ${formatarFone(r.aviso.whatsapp)}`].filter(Boolean).join(" · ")}</span>
             </p>
           )}
           {r.previa && r.ativa && (
@@ -184,8 +191,11 @@ export function EditarRecorrente() {
   }, [existente.data, nota.data, modelo.data]);
   const dados: DadosRecorrencia = existente.data
     ? { nome: existente.data.nome, dia: String(existente.data.dia), competencia: existente.data.competencia, ativa: existente.data.ativa,
-        email_enviar: existente.data.email_enviar, email_para: existente.data.email_para ?? "", email_mensagem: existente.data.email_mensagem ?? "" }
-    : { nome: "", dia: String(new Date().getDate()), competencia: "atual", ativa: true, email_enviar: false, email_para: "", email_mensagem: "" };
+        email_enviar: existente.data.email_enviar, email_para: existente.data.email_para ?? "", email_mensagem: existente.data.email_mensagem ?? "",
+        email_assunto: existente.data.email_assunto ?? "", aviso_ativo: !!existente.data.aviso, aviso_email: existente.data.aviso?.email ?? "",
+        aviso_whatsapp: existente.data.aviso?.whatsapp ?? "", aviso_anexo: existente.data.aviso?.anexo ?? true }
+    : { nome: "", dia: String(new Date().getDate()), competencia: "atual", ativa: true, email_enviar: false, email_para: "", email_mensagem: "",
+        email_assunto: "", aviso_ativo: false, aviso_email: "", aviso_whatsapp: "", aviso_anexo: true };
 
   return (
     <>

@@ -432,6 +432,9 @@ class NotaRecorrente(Base):
     email_enviar: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     email_para: Mapped[str | None] = mapped_column(Text)
     email_mensagem: Mapped[str | None] = mapped_column(Text)
+    email_assunto: Mapped[str | None] = mapped_column(Text)  # vazio = assunto padrão; aceita as variáveis de data
+    # Aviso a quem cuida da recorrência quando a nota sai: {"email": "a@b", "whatsapp": "5561...", "anexo": true}
+    aviso: Mapped[dict | None] = mapped_column(JSON)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
 

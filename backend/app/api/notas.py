@@ -247,6 +247,7 @@ def pdf_da_nota(db: Session, n: Nota) -> bytes:
 
 class EnvioEmailIn(BaseModel):
     para: str = Field(max_length=1200)
+    assunto: str | None = Field(None, max_length=200)  # vazio = assunto padrão (NFS-e nº … - prestador)
     mensagem: str | None = Field(None, max_length=2000)
 
 
@@ -265,7 +266,7 @@ def enviar_pacote(db: Session, request: Request, montar, d: EnvioEmailIn) -> dic
     exigir_plano(db, u.escritorio_id, f"O envio da nota por e-mail não faz parte do teste grátis. {CONTRATE}")
     try:
         para = envio_email.destinatarios(d.para)
-        r = envio_email.enviar(db, montar(), para, d.mensagem, u.id)
+        r = envio_email.enviar(db, montar(), para, d.mensagem, u.id, assunto=d.assunto)
     except envio_email.ErroEnvio as ex:
         raise HTTPException(ex.status, str(ex)) from None
     return envio_email.envio_out(r, {u.id: u.nome or u.email})

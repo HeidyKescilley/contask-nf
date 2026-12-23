@@ -178,3 +178,17 @@ No UptimeRobot (grátis), crie um monitor HTTP para `https://app.<dominio>/api/p
 - O contêiner roda sem root, com limite de memória, e a porta do sistema não fica exposta: só o Caddy acessa.
 - Certificados cifrados com a chave-mestra, que fica fora da imagem e fora do backup.
 - No ADN, o sistema só faz chamadas de leitura. No emissor, toda empresa começa em produção, e a homologação é escolhida empresa por empresa.
+
+## WhatsApp (Evolution API)
+
+Os avisos das notas recorrentes podem sair pelo WhatsApp. A Evolution API do Contask roda em contêineres próprios
+(`contask-evolution` e `contask-evolution-db`), só na rede interna, separada de qualquer outro projeto do servidor.
+
+```
+sudo bash /opt/contask/codigo/deploy/evolution.sh instalar   # uma vez
+sudo bash /opt/contask/codigo/deploy/evolution.sh conectar   # QR Code e como ligar o envio
+sudo bash /opt/contask/codigo/deploy/evolution.sh situacao
+```
+
+Enquanto `CONTASK_EVOLUTION_INSTANCIA` estiver vazio em `segredos/evolution.env`, o campo WhatsApp aparece como
+"em breve" e nada é enviado.

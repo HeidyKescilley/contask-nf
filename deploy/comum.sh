@@ -46,6 +46,8 @@ subir_app() {
   [ -f "$SEGREDOS/asaas.env" ] && segredo_email+=(--env-file "$SEGREDOS/asaas.env")
   # Certidão (CND) automática pela FiscalAPI (CONTASK_FISCALAPI_CHAVE): segredos/fiscalapi.env, só root lê
   [ -f "$SEGREDOS/fiscalapi.env" ] && segredo_email+=(--env-file "$SEGREDOS/fiscalapi.env")
+  # WhatsApp pela Evolution API (CONTASK_EVOLUTION_*): segredos/evolution.env, criado por deploy/evolution.sh
+  [ -f "$SEGREDOS/evolution.env" ] && segredo_email+=(--env-file "$SEGREDOS/evolution.env")
   local hosts="$SUBDOMINIO.$DOMINIO_BASE" reforma_url=""
   if reforma_no_ar; then
     hosts="$hosts,reforma.$DOMINIO_BASE"

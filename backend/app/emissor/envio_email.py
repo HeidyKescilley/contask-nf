@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, null, select
 from sqlalchemy.orm import Session
 
 from app.core import email as email_sistema
@@ -137,9 +137,14 @@ def _moeda(v: Decimal | None) -> str:
     return "R$ " + f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-def _texto(p: Pacote, mensagem: str | None) -> tuple[str, str, str]:
+def assunto_padrao(p: Pacote) -> str:
     num = f"nº {p.numero}" if p.numero else ""
-    assunto = f"NFS-e {num} {'cancelada ' if p.cancelada else ''}- {p.prestador}".replace("  ", " ")
+    return f"NFS-e {num} {'cancelada ' if p.cancelada else ''}- {p.prestador}".replace("  ", " ")
+
+
+def _texto(p: Pacote, mensagem: str | None, assunto: str | None = None) -> tuple[str, str, str]:
+    num = f"nº {p.numero}" if p.numero else ""
+    assunto = " ".join((assunto or "").split()) or assunto_padrao(p)
     linhas = [
         ("Prestador", p.prestador),
         ("Tomador", p.tomador or "-"),
@@ -174,8 +179,11 @@ def _enviados_24h(db: Session, esc: int) -> int:
         NotaEnvio.criado_em >= agora() - timedelta(hours=24))) or 0)
 
 
+LIMITE_ASSUNTO = 200
+
+
 def enviar(db: Session, p: Pacote, para: list[str], mensagem: str | None, usuario_id: int | None, *,
-           recorrente_id: int | None = None, automatico: bool = False) -> NotaEnvio:
+           recorrente_id: int | None = None, automatico: bool = False, assunto: str | None = None) -> NotaEnvio:
     """Envia e registra o resultado. Erro de e-mail fica registrado e sobe como ErroEnvio."""
     from app.core.demonstracao import eh_demonstracao
     if eh_demonstracao(db, p.escritorio_id):  # demonstração: registra como enviado, sem mandar nada
@@ -191,8 +199,10 @@ def enviar(db: Session, p: Pacote, para: list[str], mensagem: str | None, usuari
         raise ErroEnvio(f"Limite de {LIMITE_DIA} envios por e-mail em 24 horas atingido. Tente mais tarde.", 429)
     if mensagem and len(mensagem) > 2000:
         raise ErroEnvio("A mensagem pode ter no máximo 2.000 caracteres.")
+    if assunto and len(assunto) > LIMITE_ASSUNTO:
+        raise ErroEnvio(f"O assunto pode ter no máximo {LIMITE_ASSUNTO} caracteres.")
     u = db.get(Usuario, usuario_id) if usuario_id else None
-    assunto, texto, corpo_html = _texto(p, mensagem)
+    assunto, texto, corpo_html = _texto(p, mensagem, assunto)
     nome = f"NFSe_{p.numero or ''}_{p.chave}".replace("__", "_")
     reg = NotaEnvio(escritorio_id=p.escritorio_id, empresa_id=p.empresa_id, chave=p.chave, nota_id=p.nota_id,
                     nota_emitida_id=p.nota_emitida_id, recorrente_id=recorrente_id, usuario_id=usuario_id,
@@ -227,36 +237,125 @@ def historico(db: Session, esc: int, empresa_id: int, chave: str) -> list[dict]:
     return [envio_out(r, nomes) for r in envios]
 
 
-# --- envio automático (nota recorrente) -------------------------------------------------------------
+# --- envio automático e aviso (nota recorrente) ------------------------------------------------------
 
-def preparar_automatico(rec: NotaRecorrente, nota: NotaEmitida) -> None:
-    """Marca a nota da recorrência para envio assim que for autorizada."""
-    if not rec.email_enviar:
+def preparar_automatico(rec: NotaRecorrente, nota: NotaEmitida, emissao=None) -> None:
+    """Marca a nota da recorrência para o e-mail ao tomador e o aviso, assim que ela tiver resultado.
+
+    O assunto e a mensagem aceitam as variáveis de data ({mes_anterior}, {ultimo_dia_mes_anterior}…), trocadas
+    aqui pela data da emissão."""
+    from app.emissor import textos
+    from app.emissor.recorrencia import hoje_brasilia
+    aviso = aviso_valido(rec.aviso)
+    if not rec.email_enviar and not aviso:
         return
+    d = emissao or hoje_brasilia()
     para = (rec.email_para or "").strip() or sugestao_emitida(nota) or ""
-    nota.email_pendente = {"para": para, "mensagem": rec.email_mensagem or "", "tentativas": 0}
+    nota.email_pendente = {"email": bool(rec.email_enviar), "para": para,
+                           "mensagem": textos.aplicar(rec.email_mensagem, d) if rec.email_mensagem else "",
+                           "assunto": textos.aplicar(rec.email_assunto, d) if rec.email_assunto else "",
+                           "aviso": aviso, "tentativas": 0}
+
+
+def aviso_valido(aviso: dict | None) -> dict | None:
+    """Aviso ligado só com algum destino preenchido."""
+    if not aviso:
+        return None
+    a = {"email": (aviso.get("email") or "").strip() or None, "whatsapp": (aviso.get("whatsapp") or "").strip() or None,
+         "anexo": aviso.get("anexo", True) is not False}
+    return a if a["email"] or a["whatsapp"] else None
+
+
+def _texto_aviso(db: Session, rec: NotaRecorrente | None, n: NotaEmitida, p: Pacote | None) -> tuple[str, str]:
+    e = db.get(Empresa, n.empresa_id)
+    nome = rec.nome if rec is not None else "Nota recorrente"
+    empresa = (e.apelido or e.razao_social) if e is not None else "-"
+    tomador = (p.tomador if p else None) or (n.tomador or {}).get("nome") or "-"
+    comp = n.competencia.strftime("%m/%Y") if getattr(n, "competencia", None) else "-"
+    if n.situacao == "autorizada":
+        num = (p.numero if p else None) or n.numero_nfse or "-"
+        assunto = f"Nota recorrente emitida: {nome}"
+        texto = (f"A nota recorrente \"{nome}\" foi emitida pelo Contask NF.\n\n"
+                 f"Empresa: {empresa}\nNFS-e nº {num}\nTomador: {tomador}\nValor: {_moeda(n.valor_servico)}\n"
+                 f"Competência: {comp}")
+    else:
+        assunto = f"Nota recorrente não autorizada: {nome}"
+        texto = (f"A nota recorrente \"{nome}\" de {empresa} não foi autorizada.\n\n"
+                 f"Motivo: {n.mensagem or 'sem detalhe'}\n\nConfira em Emissor > Notas recorrentes.")
+    return assunto, texto
+
+
+def avisar(db: Session, n: NotaEmitida, aviso: dict | None) -> list[str]:
+    """Avisa por e-mail e/ou WhatsApp que a nota da recorrência saiu (com o PDF, se pedido) ou foi recusada.
+    Devolve os erros, em texto para a tela. Na conta de demonstração nada sai."""
+    from app.core import whatsapp
+    from app.core.demonstracao import eh_demonstracao
+    aviso = aviso_valido(aviso)
+    if not aviso or eh_demonstracao(db, n.escritorio_id):
+        return []
+    rec = db.get(NotaRecorrente, n.recorrente_id) if n.recorrente_id else None
+    p = None
+    if n.situacao == "autorizada" and aviso["anexo"]:
+        try:
+            p = pacote_emitida(db, n)
+        except ErroEnvio:
+            p = None
+    assunto, texto = _texto_aviso(db, rec, n, p)
+    nome = f"NFSe_{(p.numero if p else '') or ''}_{n.chave or n.id}".replace("__", "_")
+    erros = []
+    if aviso["email"]:
+        try:
+            anexos = [(f"{nome}.pdf", p.pdf, "application/pdf"), (f"{nome}.xml", p.xml, "application/xml")] if p else None
+            corpo = "<br>".join(html.escape(x) for x in texto.split("\n"))
+            email_sistema.enviar(destinatarios(aviso["email"]), assunto, texto + "\n\nEnviado pelo Contask NF.",
+                                 f'<div style="font-family:Arial,sans-serif;font-size:14px">{corpo}</div>', anexos=anexos)
+        except (ErroEnvio, email_sistema.ErroEmail) as ex:
+            erros.append(f"o aviso por e-mail não saiu ({ex})")
+    if aviso["whatsapp"]:
+        try:
+            if p is not None:
+                whatsapp.enviar_documento(aviso["whatsapp"], p.pdf, f"{nome}.pdf", f"*{assunto}*\n\n{texto}")
+            else:
+                whatsapp.enviar_texto(aviso["whatsapp"], f"*{assunto}*\n\n{texto}")
+        except whatsapp.ErroWhatsapp as ex:
+            erros.append(f"o aviso pelo WhatsApp não saiu ({ex})")
+    return erros
 
 
 def processar_pendentes(db: Session, ids: list[int] | None = None) -> int:
-    """Envia os e-mails automáticos das notas já autorizadas. Devolve quantos saíram."""
+    """Envia os e-mails automáticos e os avisos das notas que já têm resultado. Devolve quantos e-mails saíram."""
     q = select(NotaEmitida).where(NotaEmitida.email_pendente.is_not(None))
     if ids is not None:
         q = q.where(NotaEmitida.id.in_(ids))
     enviados = 0
     for n in list(db.scalars(q)):
         pend = dict(n.email_pendente or {})
+        if not pend:  # gravado como JSON null em versões anteriores: sai da fila
+            n.email_pendente = null()
+            db.commit()
+            continue
         if n.situacao in ("enviando", "pendente"):
             continue  # ainda sem resultado: espera a próxima verificação
         rec = db.get(NotaRecorrente, n.recorrente_id) if n.recorrente_id else None
-        if n.situacao != "autorizada":
-            n.email_pendente = None  # rejeitada ou cancelada: não envia
+        # Aviso a quem cuida da recorrência: uma vez só, com o resultado (autorizada ou recusada)
+        if pend.get("aviso") and not pend.get("avisado"):
+            falhas = avisar(db, n, pend.get("aviso"))
+            pend["avisado"] = True
+            n = db.get(NotaEmitida, n.id)
+            n.email_pendente = pend
+            if falhas and rec is not None and rec.ultima_nota_id == n.id:
+                rec.ultimo_erro = "A nota foi emitida, mas " + "; ".join(falhas) + "." if n.situacao == "autorizada" \
+                    else rec.ultimo_erro
+            db.commit()
+        if n.situacao != "autorizada" or not pend.get("email", True):
+            n.email_pendente = null()  # rejeitada, cancelada ou sem e-mail ao tomador; NULL do SQL, não o JSON null
             db.commit()
             continue
         erro = None
         try:
             para = destinatarios(pend.get("para"))
             enviar(db, pacote_emitida(db, n), para, pend.get("mensagem"), n.usuario_id,
-                   recorrente_id=n.recorrente_id, automatico=True)
+                   recorrente_id=n.recorrente_id, automatico=True, assunto=pend.get("assunto") or None)
             enviados += 1
         except ErroEnvio as ex:
             erro = str(ex)
@@ -265,13 +364,13 @@ def processar_pendentes(db: Session, ids: list[int] | None = None) -> int:
             erro = "Falha inesperada no envio."
         n = db.get(NotaEmitida, n.id)
         if erro is None:
-            n.email_pendente = None
+            n.email_pendente = null()
         else:
             pend["tentativas"] = int(pend.get("tentativas") or 0) + 1
             # endereço errado não melhora tentando de novo; falha do servidor de e-mail tenta até 3 vezes
             definitivo = (pend["tentativas"] >= TENTATIVAS_AUTOMATICAS
                           or any(x in erro for x in ("destino", "destinatário", "inválido")))
-            n.email_pendente = None if definitivo else pend
+            n.email_pendente = null() if definitivo else pend
             if definitivo and rec is not None and rec.ultima_nota_id == n.id:
                 rec.ultimo_erro = f"A nota foi emitida, mas o e-mail não foi enviado: {erro}"
         db.commit()

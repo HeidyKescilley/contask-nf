@@ -26,12 +26,13 @@ export function EnviarEmailDialog({ alvo, aoFechar }: { alvo: AlvoEmail; aoFecha
   const info = useQuery({ queryKey: chave, queryFn: () => api<InfoEnvio>(caminho(alvo!)), enabled: !!alvo });
   const [para, setPara] = useState("");
   const [mensagem, setMensagem] = useState("");
+  const [assunto, setAssunto] = useState("");
   const [tocado, setTocado] = useState(false);
   // Sugestão (e-mail do tomador) entra no campo até a pessoa mexer nele
   useEffect(() => { if (!tocado && info.data?.sugestao) setPara(info.data.sugestao); }, [info.data?.sugestao, tocado]);
 
   const enviar = useMutation({
-    mutationFn: () => api<Envio>(caminho(alvo!), { method: "POST", body: JSON.stringify({ para, mensagem: mensagem.trim() || null }) }),
+    mutationFn: () => api<Envio>(caminho(alvo!), { method: "POST", body: JSON.stringify({ para, assunto: assunto.trim() || null, mensagem: mensagem.trim() || null }) }),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: chave });
       toast.success(`Nota enviada para ${r.para}.`);
@@ -39,7 +40,7 @@ export function EnviarEmailDialog({ alvo, aoFechar }: { alvo: AlvoEmail; aoFecha
     },
     onSettled: () => qc.invalidateQueries({ queryKey: chave }),
   });
-  const fechar = () => { setPara(""); setMensagem(""); setTocado(false); enviar.reset(); aoFechar(); };
+  const fechar = () => { setPara(""); setMensagem(""); setAssunto(""); setTocado(false); enviar.reset(); aoFechar(); };
 
   return (
     <Dialog open={!!alvo} onOpenChange={(v) => !v && !enviar.isPending && fechar()}>
@@ -55,6 +56,9 @@ export function EnviarEmailDialog({ alvo, aoFechar }: { alvo: AlvoEmail; aoFecha
             <Campo rotulo="Para" obrigatorio ajuda={`Até ${info.data.limite_destinatarios} e-mails, separados por vírgula.`}>
               {(p) => <Input {...p} value={para} maxLength={1200} autoFocus placeholder="financeiro@cliente.com.br"
                 onChange={(ev) => { setTocado(true); setPara(ev.target.value); }} required />}
+            </Campo>
+            <Campo rotulo="Assunto (opcional)" ajuda="Vazio: o assunto padrão, com o número da nota e o prestador.">
+              {(p) => <Input {...p} value={assunto} maxLength={200} placeholder="NFS-e nº … - prestador" onChange={(ev) => setAssunto(ev.target.value)} />}
             </Campo>
             <Campo rotulo="Mensagem (opcional)" ajuda="Vai no corpo do e-mail, junto com número, valor e chave de acesso da nota.">
               {(p) => <textarea {...p} rows={3} maxLength={2000} value={mensagem} onChange={(ev) => setMensagem(ev.target.value)} className={CLASSE_TEXTO} />}
