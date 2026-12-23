@@ -1,4 +1,4 @@
-import { Activity, CreditCard, PackageSearch, CalendarCheck2, Calculator, AlertOctagon, BarChart3, Bot, Code2, Database, MessagesSquare, ArrowDownToLine, Inbox, ArrowUpFromLine, PackageOpen, Building2, FileArchive, LayoutDashboard, Landmark, Link2, Receipt, ReceiptText, Settings, ScrollText, ShieldCheck, UserCog, type LucideIcon } from "lucide-react";
+import { Activity, CreditCard, PackageSearch, CalendarCheck2, Calculator, AlertOctagon, BarChart3, Bot, Code2, Database, MessageCircle, MessagesSquare, ArrowDownToLine, Inbox, ArrowUpFromLine, PackageOpen, Building2, FileArchive, LayoutDashboard, Landmark, Link2, Receipt, ReceiptText, Settings, ScrollText, ShieldCheck, UserCog, type LucideIcon } from "lucide-react";
 
 export interface ItemNav {
   rota: string;
@@ -60,6 +60,7 @@ export const NAVEGACAO_ADMIN: ItemNav[] = [
   { rota: "/admin/links", rotulo: "Links rastreados", icone: Link2, descricao: "Links curtos de divulgação, cliques e resultado" },
   { rota: "/admin/acessos", rotulo: "Acessos do site", icone: BarChart3, descricao: "Visitas, canais e conversão do site" },
   { rota: "/admin/erros", rotulo: "Erros de emissão", icone: AlertOctagon, descricao: "Rejeições da Sefin e do ISSNet, com a solução" },
+  { rota: "/admin/whatsapp", rotulo: "WhatsApp", icone: MessageCircle, descricao: "Número que manda as notas pelo WhatsApp" },
   { rota: "/admin/assistente", rotulo: "Assistente IA", icone: Bot, descricao: "LLM do chat, chaves, limites e uso" },
   { rota: "/admin/monitoramento", rotulo: "Monitoramento", icone: Activity, descricao: "Uso da plataforma, gravações e suporte" },
   { rota: "/admin/termos", rotulo: "Termos e contrato", icone: ScrollText, descricao: "Versões publicadas e aceite de cada usuário" },

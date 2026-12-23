@@ -576,15 +576,24 @@ def resumo_emissao(db: Session, e: Empresa, s: ServicoEmissor, d: dict, ambiente
         linhas.append(f"Tributação do ISSQN: {TRIB_ISSQN[trib]}{extra}")
     if Decimal(d["desconto"] or 0):
         linhas.append(f"Desconto: {brl(d['desconto'])}")
-    if d["iss_retido"]:
-        aliq = f" (alíquota {str(d['aliquota_iss']).replace('.', ',')}%)" if d.get("aliquota_iss") else ""
-        linhas.append(f"ISS retido pelo tomador{aliq}")
+    # Retenções sempre aparecem no resumo (também quando não há nenhuma), com alíquota e valor, e o líquido
     base = Decimal(d["valor"] or 0)
+    desconto = Decimal(d["desconto"] or 0)
     ret = [f"{n} {_pct(Decimal(d[k]) / base * 100)}% = {brl(d[k])}" if base else f"{n} {brl(d[k])}"
            for n, k in (("PIS", "ret_pis"), ("COFINS", "ret_cofins"), ("CSLL", "ret_csll"),
                         ("IRRF", "ret_irrf"), ("INSS", "ret_cp")) if Decimal(d[k] or 0)]
-    if ret:
-        linhas.append("Retenções: " + ", ".join(ret))
+    retido = sum((Decimal(d[k] or 0) for k in ("ret_pis", "ret_cofins", "ret_csll", "ret_irrf", "ret_cp")), Decimal("0"))
+    if d["iss_retido"]:
+        if d.get("aliquota_iss"):
+            aliq = Decimal(str(d["aliquota_iss"]))
+            iss = ((base - desconto) * aliq / 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            ret.append(f"ISS {_pct(aliq)}% = {brl(iss)}")
+            retido += iss
+        else:
+            ret.append("ISS retido pelo tomador (alíquota do cadastro do serviço)")
+    linhas.append("Retenções: " + (", ".join(ret) if ret else "nenhuma"))
+    if retido:
+        linhas.append(f"Valor líquido: {brl(base - desconto - retido)}")
     linhas.append("Ambiente: " + ("Produção (nota com valor fiscal)" if ambiente == 1
                                   else "Homologação (sem valor fiscal)"))
     linhas.append("Emitida por: " + ("ISSNet do DF" if canal == motor.ISSNET_DF else "Sefin Nacional"))

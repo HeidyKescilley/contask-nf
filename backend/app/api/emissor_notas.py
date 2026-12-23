@@ -532,7 +532,7 @@ def variaveis():
 def canais_de_aviso():
     """Canais para o aviso de nota recorrente emitida. O WhatsApp liga quando a Evolution API estiver no ar."""
     from app.core import email as email_sistema, whatsapp
-    return {"email": email_sistema.configurado(), "whatsapp": whatsapp.configurado()}
+    return {"email": email_sistema.configurado(), "whatsapp": whatsapp.ligado()}
 
 
 def _validar_recorrente(db: Session, d: RecorrenteIn) -> dict:

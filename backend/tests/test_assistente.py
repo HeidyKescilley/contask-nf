@@ -477,3 +477,23 @@ def test_servicos_pelo_nome_e_consulta_tributaria_no_chat_e_no_mcp(cliente, llm,
     assert ct["reforma"][0]["item"] and ct["retencoes"][0]["ano_atual"]["tributos"]
     ct, _ = _chamar(cliente, token, "consulta_tributaria", {"servico": "x"})
     assert "erro" in ct
+
+
+def test_resumo_mostra_retencoes_e_padrao_da_instrucao(cliente, llm, sefin):
+    """Sem retenção, o resumo diz "nenhuma"; com as padrão, mostra alíquota, valor de cada uma e o líquido."""
+    from app.assistente.instrucao import SISTEMA
+    for regra in ("PIS 0,65%", "COFINS 3%", "CSLL 1%", "IRRF 1,5%", "2% a 5%", "não destacar retenção nenhuma"):
+        assert regra in SISTEMA
+    _pronta(cliente)
+    _ligar(cliente)
+    token = cliente.post("/api/perfil/mcp/tokens", json={"nome": "A", "emitir": True}).json()["token"]
+    base = {"valor": 1000, "tomador_documento": CLIENTE, "tomador_nome": "Tomador Teste Ltda"}
+    prep, _ = _chamar(cliente, token, "preparar_nota", base)
+    assert "Retenções: nenhuma" in prep["resumo"] and "Valor líquido" not in prep["resumo"]
+    prep, _ = _chamar(cliente, token, "preparar_nota", {
+        **base, "retencoes": {"pis": 0.65, "cofins": 3, "csll": 1, "irrf": 1.5}})
+    assert prep["pronta"], prep
+    r = prep["resumo"]
+    for trecho in ("PIS 0,65% = R$ 6,50", "COFINS 3% = R$ 30,00", "CSLL 1% = R$ 10,00", "IRRF 1,5% = R$ 15,00",
+                   "Valor líquido: R$ 938,50"):
+        assert trecho in r, r

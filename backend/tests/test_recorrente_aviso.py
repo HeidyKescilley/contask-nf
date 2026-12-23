@@ -73,19 +73,71 @@ def test_aviso_pelo_whatsapp_pela_evolution_api(cliente, sefin, caixa, monkeypat
     # Com a Evolution API: vai o PDF como documento
     pedidos = []
 
-    def post(url, json=None, timeout=None, headers=None):
+    def pedir(metodo, url, json=None, params=None, timeout=None, headers=None):
         pedidos.append((url, json, headers))
         return httpx.Response(201, json={"key": {"id": "x"}})
 
     c = config()
     monkeypatch.setattr(c, "evolution_url", "http://evolution:8080")
-    monkeypatch.setattr(c, "evolution_instancia", "contask")
+    monkeypatch.setattr(c, "evolution_instancia", "")  # vazia: usa a instância padrão "contask"
     from pydantic import SecretStr
     monkeypatch.setattr(c, "evolution_chave", SecretStr("chave-teste"))
-    monkeypatch.setattr(whatsapp.httpx, "post", post)
+    monkeypatch.setattr(whatsapp.httpx, "request", pedir)
     assert whatsapp.configurado()
     _rodar(rid, date(2026, 12, 5))
     url, corpo, cab = pedidos[0]
     assert url == "http://evolution:8080/message/sendMedia/contask" and cab == {"apikey": "chave-teste"}
     assert corpo["number"] == "5561999990000" and corpo["mediatype"] == "document" and corpo["fileName"].endswith(".pdf")
     assert "Nota recorrente emitida" in corpo["caption"]
+
+
+def test_admin_conecta_whatsapp(cliente, monkeypatch):
+    """Administração > WhatsApp: situação, QR Code, teste e desconexão; o canal só aparece ligado conectado."""
+    from pydantic import SecretStr
+
+    from app.core import whatsapp
+    from app.core.config import config
+    from tests.conftest import entrar_admin
+
+    _pronta(cliente)
+    assert cliente.get("/api/admin/whatsapp").status_code in (401, 403)  # sessão do sistema não abre a administração
+    estado = {"v": "sem_instancia"}
+    feitos = []
+
+    def pedir(metodo, url, json=None, params=None, timeout=None, headers=None):
+        caminho = url.split(":8080/")[1]
+        feitos.append((metodo, caminho))
+        if caminho.startswith("instance/connectionState"):
+            if estado["v"] == "sem_instancia":
+                return httpx.Response(404, json={})
+            return httpx.Response(200, json={"instance": {"state": estado["v"]}})
+        if caminho == "instance/create":
+            estado["v"] = "connecting"
+            return httpx.Response(201, json={})
+        if caminho.startswith("instance/connect/"):
+            return httpx.Response(200, json={"base64": "data:image/png;base64,AAA", "pairingCode": None})
+        if caminho == "instance/fetchInstances":
+            return httpx.Response(200, json=[{"ownerJid": "5561988887777@s.whatsapp.net", "profileName": "Contask"}])
+        if caminho.startswith("instance/logout"):
+            estado["v"] = "close"
+            return httpx.Response(200, json={})
+        return httpx.Response(201, json={})
+
+    c = config()
+    monkeypatch.setattr(c, "evolution_url", "http://evolution:8080")
+    monkeypatch.setattr(c, "evolution_chave", SecretStr("chave-teste"))
+    monkeypatch.setattr(whatsapp.httpx, "request", pedir)
+    whatsapp._cache.update(em=0.0, estado=None)
+
+    entrar_admin(cliente)
+    adm = cliente
+    r = adm.get("/api/admin/whatsapp").json()
+    assert r["estado"] == "sem_instancia" and r["instancia"] == "contask"
+    r = adm.post("/api/admin/whatsapp/conectar", json={}).json()
+    assert r["qr"].startswith("data:image/png") and ("POST", "instance/create") in feitos
+    estado["v"] = "open"
+    whatsapp._cache.update(em=0.0, estado=None)
+    r = adm.get("/api/admin/whatsapp").json()
+    assert r["estado"] == "open" and r["numero"] == "5561988887777"
+    assert adm.post("/api/admin/whatsapp/teste", json={"numero": "(61) 98888-7777"}).status_code == 200
+    assert adm.post("/api/admin/whatsapp/desconectar").json()["estado"] == "close"

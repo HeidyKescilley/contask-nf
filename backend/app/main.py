@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import (
-    acessos, admin, admin_cobrancas, assinatura, consulta, termos, admin_assistente, admin_erros, assistente, auth, buscas, dashboard, desenvolvedor, emissor, links, reforma,
+    acessos, admin, admin_cobrancas, admin_whatsapp, assinatura, consulta, termos, admin_assistente, admin_erros, assistente, auth, buscas, dashboard, desenvolvedor, emissor, links, reforma,
     emissor_notas, empresas, entradas, exportacoes, fechamento, importacao, importacao_xml, issnet, leads, mcp, monitoramento, notas, publica, sistema, uso,
 )
 from app.core import cripto
@@ -177,6 +177,7 @@ def criar_app() -> FastAPI:
     app.include_router(assinatura.router)
     app.include_router(assinatura.publico)
     app.include_router(admin_cobrancas.router)
+    app.include_router(admin_whatsapp.router)
 
     @app.exception_handler(RequestValidationError)
     async def validacao(req: Request, exc: RequestValidationError):
