@@ -82,9 +82,9 @@ export function ImportarEmpresas() {
               onChange={(e) => escolher(e.target.files?.[0] ?? null)} />
             <button type="button" onClick={() => entrada.current?.click()}
               onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); escolher(e.dataTransfer.files?.[0] ?? null); }}
-              className="flex h-20 flex-1 items-center justify-center gap-3 rounded-xl border-2 border-dashed border-borda-forte bg-fundo px-4 text-sm hover:border-destaque">
+              className="flex min-h-20 min-w-0 flex-1 basis-64 items-center justify-center gap-3 rounded-xl border-2 border-dashed border-borda-forte bg-fundo px-4 py-3 text-left text-sm hover:border-destaque">
               {ler.isPending ? <Loader2 className="size-5 animate-spin text-destaque" /> : arquivo ? <FileSpreadsheet className="size-5 text-destaque" /> : <Upload className="size-5 text-texto-2" />}
-              <span className={arquivo ? "font-medium" : "text-texto-2"}>{arquivo ? arquivo.name : "Escolha ou arraste a planilha (.xlsx ou .csv)"}</span>
+              <span className={cn("min-w-0 break-words", arquivo ? "font-medium" : "text-texto-2")}>{arquivo ? arquivo.name : "Escolha ou arraste a planilha (.xlsx ou .csv)"}</span>
             </button>
             <Button asChild><a href="/api/importacao/empresas/modelo"><Download /> Baixar modelo</a></Button>
           </div>

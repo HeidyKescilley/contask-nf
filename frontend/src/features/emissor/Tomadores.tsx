@@ -180,9 +180,9 @@ export function Tomadores() {
             <thead className="border-b border-borda bg-superficie-2/50 text-left text-xs text-texto-2">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Tomador</th>
-                <th className="px-3 py-2.5 font-medium">Município</th>
-                <th className="px-3 py-2.5 font-medium">E-mail</th>
-                <th className="w-24 px-2" aria-label="Ações" />
+                <th className="hidden px-3 py-2.5 font-medium md:table-cell">Município</th>
+                <th className="hidden px-3 py-2.5 font-medium md:table-cell">E-mail</th>
+                <th className="w-24 px-2"><span className="sr-only">Ações</span></th>
               </tr>
             </thead>
             <tbody>
@@ -191,9 +191,15 @@ export function Tomadores() {
                   <td className="px-4 py-2.5">
                     <div className="font-medium">{t.nome}</div>
                     <div className="font-num text-xs text-texto-2">{ehExterior(t) ? `Exterior · ${t.nif ? `NIF ${t.nif}` : "sem NIF"}` : formatarDoc(t.documento)}</div>
+                    {/* No celular, município e e-mail vão embaixo do nome (as colunas somem) */}
+                    {(t.email || t.municipio || ehExterior(t)) && (
+                      <div className="mt-0.5 break-all text-xs text-texto-2 md:hidden">
+                        {[ehExterior(t) ? `${t.cidade ?? ""} / ${t.pais}` : [t.municipio, t.uf].filter(Boolean).join(" / "), t.email].filter(Boolean).join(" · ")}
+                      </div>
+                    )}
                   </td>
-                  <td className="px-3 py-2.5 text-texto-2">{ehExterior(t) ? `${t.cidade ?? ""} / ${t.pais}` : [t.municipio, t.uf].filter(Boolean).join(" / ") || "—"}</td>
-                  <td className="px-3 py-2.5 text-texto-2">{t.email || "—"}</td>
+                  <td className="hidden px-3 py-2.5 text-texto-2 md:table-cell">{ehExterior(t) ? `${t.cidade ?? ""} / ${t.pais}` : [t.municipio, t.uf].filter(Boolean).join(" / ") || "—"}</td>
+                  <td className="hidden break-all px-3 py-2.5 text-texto-2 md:table-cell">{t.email || "—"}</td>
                   <td className="px-2 py-2.5">
                     <div className="flex justify-end gap-1">
                       <Button tamanho="icone" variante="fantasma" aria-label={`Editar ${t.nome}`} onClick={() => setDialogo({ aberto: true, tomador: t })}><Pencil /></Button>

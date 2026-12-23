@@ -169,12 +169,12 @@ export function EmpresasEmissoras() {
             <div className="flex max-w-full gap-1 overflow-x-auto rounded-xl border border-borda bg-superficie shadow-1 p-1" role="group" aria-label="Filtro rápido">
               {FILTROS.map((f) => (
                 <button key={f.id} onClick={() => setFiltro(f.id)} aria-pressed={filtro === f.id}
-                  className={cn("h-7 rounded-lg px-2.5 text-[13px]", filtro === f.id ? "bg-destaque-suave font-medium text-destaque" : "text-texto-2 hover:text-texto")}>
+                  className={cn("h-7 shrink-0 whitespace-nowrap rounded-lg px-2.5 text-[13px]", filtro === f.id ? "bg-destaque-suave font-medium text-destaque" : "text-texto-2 hover:text-texto")}>
                   {f.rotulo}
                 </button>
               ))}
             </div>
-            <span className="ml-auto text-sm text-texto-2">{emitem} de {total} emitem NFS-e</span>
+            <span className="text-sm text-texto-2 sm:ml-auto">{emitem} de {total} emitem NFS-e</span>
           </div>
 
           {visiveis.length === 0 ? (
@@ -184,7 +184,7 @@ export function EmpresasEmissoras() {
               <table className="w-full text-sm">
                 <thead className="border-b border-borda bg-superficie-2/50 text-left text-xs text-texto-2">
                   <tr>
-                    <th className="w-24 px-4 py-2.5 font-medium">
+                    <th className="w-16 px-3 py-2.5 font-medium sm:w-24 sm:px-4">
                       <label className="flex cursor-pointer items-center gap-2">
                         <input type="checkbox" className="size-4 cursor-pointer accent-destaque"
                           checked={todasMarcadas}
@@ -197,7 +197,7 @@ export function EmpresasEmissoras() {
                     </th>
                     <th className="px-3 py-2.5 font-medium">Empresa</th>
                     <th className="px-3 py-2.5 font-medium">Certificado para emitir</th>
-                    <th className="px-3 py-2.5 text-right font-medium">Serviços</th>
+                    <th className="hidden px-3 py-2.5 text-right font-medium sm:table-cell">Serviços</th>
                     <th className="px-3 py-2.5 font-medium">Situação</th>
                     <th className="w-10 px-2" aria-label="Configurar" />
                   </tr>
@@ -217,7 +217,7 @@ export function EmpresasEmissoras() {
                         <div className="font-num text-xs text-texto-2">{formatarDoc(e.cnpj)}</div>
                       </td>
                       <td className="px-3 py-2.5"><SeloCertEmissor e={e} /></td>
-                      <td className="px-3 py-2.5 text-right font-num tabular-nums">{e.servicos}</td>
+                      <td className="hidden px-3 py-2.5 text-right font-num tabular-nums sm:table-cell">{e.servicos}</td>
                       <td className="px-3 py-2.5"><SeloSituacaoEmissor e={e} /></td>
                       <td className="px-2 py-2.5">
                         <Link to={`/emissor/empresas/${e.id}`} aria-label={`Configurar ${nomeExibicao(e)}`}

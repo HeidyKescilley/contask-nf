@@ -37,7 +37,7 @@
   .campo input::placeholder { color: var(--texto-2); opacity: 1; }
   .campo input:focus { border-color: var(--destaque); box-shadow: 0 0 0 3px color-mix(in srgb, var(--foco) 35%, transparent); }
   .campo input[aria-invalid=true] { border-color: var(--erro); }
-  .opcoes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .opcoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .opcoes label { position: relative; display: flex; align-items: center; justify-content: center; text-align: center; min-height: 48px; padding: 6px 10px;
     border-radius: 10px; border: 1px solid var(--borda-forte); background: var(--superficie); font-size: 14px; font-weight: 500; line-height: 1.25; cursor: pointer; transition: border-color .15s, background .15s; }
   .opcoes label:hover { border-color: var(--destaque); }
@@ -75,7 +75,7 @@
   .preco p { color: var(--texto-2); margin: 8px 0 20px; } .preco p a { color: var(--destaque); font-weight: 500; }
   .preco ul { margin: 0; }
   .final .contato { margin: 24px 0 0; font-size: 16px; } .final .contato a { color: #fff; }
-  @media (max-width: 1020px) { .hero .container, .depois { grid-template-columns: 1fr; gap: 40px; } .hero .intro { position: static; } .cartao-form { max-width: 600px; } }
+  @media (max-width: 1020px) { .hero .container, .depois { grid-template-columns: minmax(0, 1fr); gap: 40px; } .hero .intro { position: static; } .cartao-form { max-width: 600px; } }
   @media (max-width: 760px) { .perfis { grid-template-columns: 1fr; } }
   @media (max-width: 520px) { .topo .esconder-celular { display: none; } .cartao-form, .perfil, .preco { padding: 24px 20px; } .duas-col { grid-template-columns: 1fr; } }
 </style>

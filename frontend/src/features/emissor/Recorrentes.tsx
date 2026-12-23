@@ -99,9 +99,10 @@ function Item({ r, empresa }: { r: Recorrente; empresa: EmpresaEmissora }) {
 
   return (
     <li className={cn("rounded-2xl border border-borda bg-superficie shadow-1 p-4", !r.ativa && "opacity-70")}>
-      <div className="flex flex-wrap items-start gap-4">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-destaque-suave text-destaque"><Repeat className="size-4" aria-hidden /></span>
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+        <span className="hidden size-9 shrink-0 items-center justify-center rounded-lg bg-destaque-suave text-destaque sm:flex"><Repeat className="size-4" aria-hidden /></span>
+        {/* basis-64: no celular o texto fica com a largura toda e os botões descem para a linha de baixo */}
+        <div className="min-w-0 flex-1 basis-64">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-medium">{r.nome}</h2>
             {r.ativa ? <Selo tom="ok" icone={BadgeCheck}>Ativa</Selo> : <Selo tom="neutro" icone={Pause}>Pausada</Selo>}
@@ -139,7 +140,7 @@ function Item({ r, empresa }: { r: Recorrente; empresa: EmpresaEmissora }) {
             <div className="mt-2"><Aviso tom="alerta"><span className="inline-flex gap-1.5"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{r.ultimo_erro}</span></Aviso></div>
           )}
         </div>
-        <div className="flex shrink-0 gap-1">
+        <div className="ml-auto flex shrink-0 gap-1">
           <Button tamanho="pequeno" asChild><Link to={`/emissor/recorrentes/${r.id}?empresa=${empresa.id}`}><Pencil /> Editar</Link></Button>
           <Button tamanho="icone" variante="fantasma" aria-label={r.ativa ? "Pausar" : "Reativar"} disabled={pausar.isPending} onClick={() => pausar.mutate()}>
             {r.ativa ? <Pause /> : <Play />}

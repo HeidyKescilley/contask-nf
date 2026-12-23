@@ -298,7 +298,7 @@ function Recolhivel({ titulo, resumo, forcar, children, className }: {
           <span className="block text-sm font-medium">{titulo}</span>
           {!aberto && <span className="block text-[13px] text-texto-2">{resumo}</span>}
         </span>
-        <span className="shrink-0 text-[13px] font-medium text-destaque">{aberto ? "Fechar" : "Preencher ou ver"}</span>
+        <span className="hidden shrink-0 text-[13px] font-medium text-destaque sm:inline">{aberto ? "Fechar" : "Preencher ou ver"}</span>
         <ChevronDown className={cn("size-4 shrink-0 text-texto-2 transition-transform", aberto && "rotate-180")} aria-hidden />
       </button>
       {aberto && <div className="px-4 pb-4 pt-1">{children}</div>}
