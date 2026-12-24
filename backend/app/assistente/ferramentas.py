@@ -884,6 +884,8 @@ def cancelar_nota(ctx: Contexto, rascunho_id=None) -> dict:
         raise ErroFerramenta(str(ex)) from None
     r.nota_id = n.id
     ctx.db.commit()
+    if n.situacao == "cancelada":  # o PDF com a marca CANCELADA volta para a conversa (WhatsApp, MCP)
+        ctx.anexos.append({"nota_id": n.id, "numero_nfse": n.numero_nfse, "cancelada": True})
     return {**_nota_out(ctx.db, n), "_auditoria": f"cancelamento: {n.situacao}"}
 
 

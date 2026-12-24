@@ -464,6 +464,19 @@ def test_emissao_pelo_whatsapp_com_resumo_sim_e_pdf(cliente, adm, llm, zap, monk
         _responder_fila()
     base = pdfs[antes:]
     assert len(base) == 1 and "Só para conferir" in base[0][2] and "autorizada" not in base[0][2]
+    # Cancelamento confirmado: a nota volta em PDF, como cancelada
+    llm.turnos = [[("ferramentas", [("preparar_cancelamento", {"nota_id": nota_id, "motivo": "1",
+                                                               "justificativa": "Valor informado errado na nota"})]),
+                   ("texto", "Confere o cancelamento e responde sim?")]]
+    _aviso(adm, TEL, "Cancela essa nota")
+    _responder_fila()
+    antes = len(pdfs)
+    llm.turnos = [[("ferramentas", [("cancelar_nota", {})]), ("texto", "Cancelada!")]]
+    _aviso(adm, TEL, "Sim")
+    _responder_fila()
+    assert llm.resultados[-1]["situacao"] == "cancelada", llm.resultados[-1]
+    cancelada = pdfs[antes:]
+    assert len(cancelada) == 1 and cancelada[0][1] == b"%PDF" and "cancelada" in cancelada[0][2]
 
 
 def test_numero_so_do_cadastro_nao_emite(adm, llm, zap):

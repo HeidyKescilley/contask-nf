@@ -7,7 +7,7 @@ As regras são as mesmas do chat do sistema, porque é o mesmo código (app/assi
 - só as empresas que esse usuário pode emitir (o assistente confere a conta e o certificado ou a procuração);
 - o resumo da nota, do cancelamento ou da configuração é escrito pelo servidor e enviado antes da resposta da Luiza;
   a nota só sai com o "sim" curto da pessoa numa mensagem nova, depois do resumo (`confirmacao.eh_confirmacao`);
-- a nota autorizada volta em PDF na conversa; a nota só consultada (base para outra) vai uma vez, com a legenda
+- a nota autorizada volta em PDF na conversa, e a cancelada também (com a marca CANCELADA); a nota só consultada (base para outra) vai uma vez, com a legenda
   "Só para conferir", e não se repete na mesma conversa por 2 horas.
 A conversa fica registrada numa IaConversa do usuário (canal "whatsapp"), com a auditoria do assistente.
 """
@@ -118,7 +118,7 @@ CONFERIR_REPETE_H = 2  # a mesma nota de consulta não volta para a conversa ant
 def pdfs(db: Session, n: Notas, c: AtContato | None = None) -> list[tuple[str, bytes, str]]:
     """(nome, PDF, legenda) das notas desta resposta.
 
-    Nota emitida agora sai sempre, como "autorizada". Nota só consultada (por exemplo, a que serve de base para uma
+    Nota emitida agora sai sempre, como "autorizada"; nota cancelada agora sai com a marca CANCELADA. Nota só consultada (por exemplo, a que serve de base para uma
     nova) sai uma vez, com a legenda deixando claro que é só para conferir, e não volta na mesma conversa nas
     próximas horas, mesmo que a Luiza consulte de novo."""
     from app.emissor.envio_email import ErroEnvio, pacote_emitida
@@ -142,8 +142,12 @@ def pdfs(db: Session, n: Notas, c: AtContato | None = None) -> list[tuple[str, b
             continue
         numero = p.numero or nota.numero_nfse or nota.id
         nome = f"NFSe_{numero}.pdf"
-        legenda = (f"Só para conferir: esta é a NFS-e nº {numero}, já emitida antes. Não é uma nota nova."
-                   if so_consulta else f"NFS-e nº {numero} autorizada.")
+        if p.cancelada and not so_consulta:
+            legenda = f"NFS-e nº {numero} cancelada."
+        elif so_consulta:
+            legenda = f"Só para conferir: esta é a NFS-e nº {numero}, já emitida antes. Não é uma nota nova."
+        else:
+            legenda = f"NFS-e nº {numero} autorizada."
         saida.append((nome, p.pdf, legenda))
     return saida
 
