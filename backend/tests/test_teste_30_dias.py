@@ -38,7 +38,7 @@ def test_cadastro_comeca_30_dias_de_teste(servidor, cliente):
     assert e.teste_ate == escritorios.hoje() + timedelta(days=29)
     uso = cliente.get("/api/uso").json()
     assert uso["teste"] is None  # sem os limites do teste antigo
-    assert uso["periodo_teste"] == {"ate": e.teste_ate.isoformat(), "dias_restantes": 30}
+    assert uso["periodo_teste"] == {"ate": e.teste_ate.isoformat(), "dias_restantes": 30, "oferta": None}
 
 
 def test_teste_completo_libera_tudo(servidor, cliente, sefin):

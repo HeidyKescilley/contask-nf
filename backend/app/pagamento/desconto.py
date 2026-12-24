@@ -100,7 +100,7 @@ def acertar(db: Session, a: Assinatura | None, dia: int = 15) -> list[str]:
     (para o histórico). Pode levantar asaas.ErroAsaas."""
     if a is None or not a.assinatura_asaas or a.situacao == "cancelada":
         return []
-    d = db.get(DescontoAssinatura, a.escritorio_id)
+    d = None if a.ciclo == "anual" else db.get(DescontoAssinatura, a.escritorio_id)  # o anual não soma desconto
     preco = Decimal(a.valor)
     mudou: list[str] = []
     for c in db.scalars(select(Cobranca).where(Cobranca.escritorio_id == a.escritorio_id,

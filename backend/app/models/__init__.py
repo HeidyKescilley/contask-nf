@@ -79,6 +79,8 @@ class Assinatura(Base):
     valor: Mapped[Decimal] = mapped_column(Numeric(10, 2))  # preço cheio do plano
     # Valor que está na assinatura do Asaas (difere do preço com desconto por cliente; vazio = `valor`)
     valor_asaas: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    # mensal | anual (anual: 10 mensalidades por 12 meses, cobrada uma vez por ano; desconto não vale)
+    ciclo: Mapped[str] = mapped_column(String(6), default="mensal", server_default="mensal")
     forma: Mapped[str] = mapped_column(String(12))  # PIX | BOLETO | CREDIT_CARD
     cpf_cnpj: Mapped[str] = mapped_column(String(14))
     # Dados de cobrança mudados pelo suporte (vazio: nome do escritório e e-mail do primeiro usuário)

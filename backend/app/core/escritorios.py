@@ -120,7 +120,9 @@ def periodo_de_teste(db: Session, escritorio_id: int) -> dict | None:
     esc = db.get(Escritorio, escritorio_id)
     if esc is None or esc.situacao != "teste" or esc.teste_ate is None:
         return None
-    return {"ate": esc.teste_ate.isoformat(), "dias_restantes": max((esc.teste_ate - hoje()).days + 1, 0)}
+    from app.pagamento import oferta
+    return {"ate": esc.teste_ate.isoformat(), "dias_restantes": max((esc.teste_ate - hoje()).days + 1, 0),
+            "oferta": oferta.vigente(db, esc)}
 
 
 def iniciar_teste(esc: Escritorio, dias: int) -> None:

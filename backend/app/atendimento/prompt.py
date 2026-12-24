@@ -73,6 +73,9 @@ def tabela_planos() -> str:
             conta = "escritório de contabilidade/BPO" if p.tipo == "contador" else "empresa"
             ia = "com assistente de IA" if p.ia else "sem assistente de IA"
             linhas.append(f"- {p.nome} ({p.codigo}, conta {conta}): até {p.max_cnpjs} CNPJs, {ia}, {p.cnds} certidões de fornecedor por mês, {preco}/mês")
+    linhas.append("- Plano anual (qualquer plano): 12 meses pelo preço de 10, cobrado uma vez por ano; não soma desconto.")
+    linhas.append("- Oferta do fim do teste: 30% na primeira mensalidade do plano mensal, de 3 dias antes do fim do teste "
+                  "até 10 dias depois; o sistema aplica sozinho ao assinar.")
     return "\n".join(linhas)
 
 

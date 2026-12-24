@@ -142,6 +142,13 @@ class Ativo(BaseModel):
     ativo: bool
 
 
+def _passos(db: Session, e) -> dict | None:
+    from app import primeiros_passos
+    s = primeiros_passos.situacao(db, e)
+    return None if s is None else {"feitos": s["feitos"], "total": s["total"],
+                                   "falta": next((p["titulo"] for p in s["passos"] if not p["feito"] and not p["opcional"]), None)}
+
+
 @router.get("/escritorios")
 def listar(db: Session = Depends(sessao), _adm: Usuario = Depends(exigir_admin)):
     n_emp = dict(db.execute(select(Empresa.escritorio_id, func.count()).group_by(Empresa.escritorio_id)).all())
@@ -169,6 +176,7 @@ def _escritorio_out(db: Session, e: Escritorio, n_emp: int, usuarios: list) -> d
         "id": e.id, "nome": e.nome, "tipo": e.tipo, "produto": e.produto,
         "cnds": {"limite": catalogo_planos.limite_cnds(e), "usadas": cnd.usadas(db, e)}, "empresas": n_emp, "usuarios": usuarios,
         "situacao": e.situacao, "teste_ate": e.teste_ate, "bloqueio": regras.motivo_bloqueio(e),
+        "passos": _passos(db, e),
         "plano": e.plano, "cnpjs_ativos": catalogo_planos.cnpjs_em_uso(db, e.id),
         "limite_xmls_mes": e.limite_xmls_mes, "limite_efetivo": regras.limite_xmls(db, e.id),
         "xmls_no_mes": xmls_no_mes(db, e.id),

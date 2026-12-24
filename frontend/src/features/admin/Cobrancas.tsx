@@ -22,7 +22,7 @@ interface Cobranca {
   link: string | null; boleto: string | null; pago_em: string | null; email_enviado_em: string | null; vencida: boolean;
 }
 interface ResumoAssinatura {
-  plano: string; plano_nome: string; valor: number; forma: string; forma_nome: string; situacao: string; situacao_nome: string;
+  plano: string; plano_nome: string; valor: number; ciclo?: "mensal" | "anual"; forma: string; forma_nome: string; situacao: string; situacao_nome: string;
   cpf_cnpj: string; vencimento: string | null; nome_cobranca: string | null; email_cobranca: string | null;
   valor_proxima: number; valor_aberto: number | null;
 }
@@ -243,6 +243,7 @@ function NovaCobranca({ d, inicial, aoFechar }: { d: Resposta; inicial: { conta?
   const [doc, setDoc] = useState(c0?.cpf_cnpj ? formatarDoc(c0.cpf_cnpj) : "");
   const [plano, setPlano] = useState(c0?.assinatura?.plano ?? c0?.plano ?? "");
   const [forma, setForma] = useState(c0?.assinatura?.forma ?? "BOLETO");
+  const [ciclo, setCiclo] = useState<"mensal" | "anual">(c0?.assinatura?.ciclo ?? "mensal");
   const [valor, setValor] = useState(c0?.assinatura ? c0.assinatura.valor.toFixed(2).replace(".", ",") : "");
   const [vencimento, setVencimento] = useState(c0 ? proximoDia15(d.dia_vencimento) : "");
   const [descricao, setDescricao] = useState(c0?.assinatura ? `Mensalidade Contask NF - plano ${c0.assinatura.plano_nome}` : "");
@@ -257,7 +258,7 @@ function NovaCobranca({ d, inicial, aoFechar }: { d: Resposta; inicial: { conta?
   };
   const enviar = useMutation({
     mutationFn: () => tipo === "mensalidade"
-      ? api<{ enviados: number }>("/api/admin/cobrancas/assinatura", { method: "POST", body: JSON.stringify({ escritorio_id: Number(contaId), plano, cpf_cnpj: doc, forma }) })
+      ? api<{ enviados: number }>("/api/admin/cobrancas/assinatura", { method: "POST", body: JSON.stringify({ escritorio_id: Number(contaId), plano, cpf_cnpj: doc, forma, ciclo }) })
       : api("/api/admin/cobrancas/avulsa", { method: "POST", body: JSON.stringify({ escritorio_id: Number(contaId), valor: valor.replace(/\./g, "").replace(",", "."), vencimento, descricao, cpf_cnpj: doc, forma }) }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["admin", "cobrancas"] });
@@ -302,7 +303,15 @@ function NovaCobranca({ d, inicial, aoFechar }: { d: Resposta; inicial: { conta?
           </Campo>
         </div>
         {tipo === "mensalidade" ? (
-          <Campo rotulo="Plano" obrigatorio ajuda={p ? `${moeda(p.preco)} por mês, ${inclui(p)}, vencimento todo dia ${d.dia_vencimento}.` : undefined}>
+          <Campo rotulo="Cobrança">
+            {(cp) => <Select {...cp} value={ciclo} onChange={(e) => setCiclo(e.target.value as "mensal" | "anual")}>
+              <option value="mensal">Mensal</option>
+              <option value="anual">Anual (12 meses pelo preço de 10, sem desconto extra)</option>
+            </Select>}
+          </Campo>
+        ) : null}
+        {tipo === "mensalidade" ? (
+          <Campo rotulo="Plano" obrigatorio ajuda={p ? (ciclo === "anual" ? `${moeda(p.preco * 10)} por ano, ${inclui(p)}, vencimento no dia ${d.dia_vencimento}.` : `${moeda(p.preco)} por mês, ${inclui(p)}, vencimento todo dia ${d.dia_vencimento}.`) : undefined}>
             {(cp) => <Select {...cp} value={plano} onChange={(e) => setPlano(e.target.value)} disabled={!conta}>
               <option value="">{conta ? "Escolha o plano" : "Escolha o cliente primeiro"}</option>
               {planos.map((x) => <option key={x.codigo} value={x.codigo}>{x.nome} · {moeda(x.preco)}</option>)}
@@ -435,13 +444,14 @@ function AlterarAssinatura({ d, conta, aoFechar }: { d: Resposta; conta: Conta; 
   const planos = d.planos.filter((p) => serve(p, conta));
   const [plano, setPlano] = useState(a?.plano ?? planos.find((p) => p.codigo === conta.plano)?.codigo ?? planos.find((p) => p.max_cnpjs >= conta.cnpjs)?.codigo ?? "");
   const [forma, setForma] = useState(a?.forma ?? "BOLETO");
+  const [ciclo, setCiclo] = useState<"mensal" | "anual">(a?.ciclo ?? "mensal");
   const [doc, setDoc] = useState(formatarDoc(a?.cpf_cnpj || conta.cpf_cnpj || ""));
   const [nome, setNome] = useState(conta.assinatura?.nome_cobranca ?? "");
   const [email, setEmail] = useState(conta.assinatura?.email_cobranca ?? "");
   const p = d.planos.find((x) => x.codigo === plano);
   const salvar = useMutation({
     mutationFn: () => api(`/api/admin/cobrancas/assinatura/${conta.id}`, {
-      method: "PUT", body: JSON.stringify({ plano, forma, cpf_cnpj: doc, nome_cobranca: nome, email_cobranca: email }),
+      method: "PUT", body: JSON.stringify({ plano, forma, ciclo, cpf_cnpj: doc, nome_cobranca: nome, email_cobranca: email }),
     }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["admin", "cobrancas"] });
@@ -454,7 +464,13 @@ function AlterarAssinatura({ d, conta, aoFechar }: { d: Resposta; conta: Conta; 
     <DialogContent titulo={a ? "Alterar plano e dados" : "Criar assinatura"} descricao={conta.nome} largo>
       <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); salvar.mutate(); }}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Campo rotulo="Plano" obrigatorio ajuda={p ? `${moeda(p.preco)} por mês, ${inclui(p)}.` : undefined}
+          <Campo rotulo="Cobrança">
+            {(cp) => <Select {...cp} value={ciclo} onChange={(e) => setCiclo(e.target.value as "mensal" | "anual")}>
+              <option value="mensal">Mensal</option>
+              <option value="anual">Anual (12 meses pelo preço de 10, sem desconto extra)</option>
+            </Select>}
+          </Campo>
+          <Campo rotulo="Plano" obrigatorio ajuda={p ? (ciclo === "anual" ? `${moeda(p.preco * 10)} por ano, ${inclui(p)}.` : `${moeda(p.preco)} por mês, ${inclui(p)}.`) : undefined}
             erro={excede ? `A conta tem ${conta.cnpjs} CNPJs ativos.` : undefined}>
             {(cp) => <Select {...cp} value={plano} onChange={(e) => setPlano(e.target.value)}>
               <option value="">Escolha o plano</option>

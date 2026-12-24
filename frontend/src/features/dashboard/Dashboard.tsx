@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/tooltip";
 import { AvisosCaptura } from "@/features/issnet/AvisosCaptura";
 import { Atalhos } from "./Atalhos";
+import { PrimeirosPassos } from "./PrimeirosPassos";
 import { PendenciaEmpresa } from "@/features/issnet/Issnet";
 import { api, type Empresa } from "@/lib/api";
 import { useCentral } from "@/lib/buscas";
@@ -56,12 +57,13 @@ export function Dashboard() {
   );
 
   if (carregando) return <><Cabecalho titulo="Visão geral" /><Esqueleto className="h-96 w-full" /></>;
-  if (!empresa) return <><Cabecalho titulo="Visão geral" descricao="Indicadores mensais da empresa selecionada." /><EstadoSemEmpresa icone={LayoutDashboard} /></>;
+  if (!empresa) return <><Cabecalho titulo="Visão geral" descricao="Indicadores mensais da empresa selecionada." /><PrimeirosPassos className="mb-4" /><EstadoSemEmpresa icone={LayoutDashboard} /></>;
 
   const d = q.data;
   return (
     <>
       <Cabecalho titulo="Visão geral" descricao={`${nomeExibicao(empresa)} · mês por competência`} acoes={navegacao} />
+      <PrimeirosPassos className="mb-4" />
       <AvisoEmpresa e={empresa} />
       <PendenciaEmpresa empresaId={empresa.id} className="mb-4" />
       <AvisosCaptura className="mb-4" />

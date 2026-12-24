@@ -392,3 +392,11 @@ details p a { color: var(--destaque); font-weight: 500; }
 .chamada-zap { max-width: 100%; }
 @media (max-width: 400px) { .fone { width: 290px; height: 560px; } }
 @media (max-width: 640px) { .zap .botao.grande { width: 100%; justify-content: center; } }
+
+/* Páginas das capitais (site/nfse, geradas por ferramentas/seo/gerar_paginas.py) */
+.fonte-cidade { margin: 20px 0 0; color: var(--texto-2); max-width: 62ch; }
+a.recurso.cidade { display: block; color: inherit; text-decoration: none; transition: transform .15s, border-color .15s; }
+a.recurso.cidade:hover { transform: translateY(-2px); border-color: var(--destaque); }
+a.recurso.cidade h3 { margin: 0 0 4px; }
+a.recurso.cidade p { margin: 0; color: var(--texto-2); }
+.nb { white-space: nowrap; }

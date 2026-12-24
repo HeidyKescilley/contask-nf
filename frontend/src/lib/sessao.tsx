@@ -47,7 +47,7 @@ export interface Uso {
     max_exportacoes: number; exportacoes: number; max_dias_exportacao: number;
   } | null;
   /** teste grátis do escritório: último dia (aaaa-mm-dd) e dias que faltam, contando hoje */
-  periodo_teste?: { ate: string; dias_restantes: number } | null;
+  periodo_teste?: { ate: string; dias_restantes: number; oferta?: { percentual: number; ate: string } | null } | null;
 }
 
 /** Frase única de todo recurso fechado no teste grátis. */

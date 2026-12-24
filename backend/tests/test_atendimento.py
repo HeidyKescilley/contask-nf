@@ -563,7 +563,7 @@ def test_marcos_do_teste_e_ativacao(adm, llm, zap):
         db.commit()
         assert cadencia.marcos_do_teste(db) == 1  # D+7 (o D+1, que já passou, não sai atrasado)
         f = db.query(AtFollowup).filter_by(contato_id=c.id).one()
-        assert "D+7" in f.motivo and set(c.pendente["marcos"]) == {"d1", "d7"}
+        assert "D+7" in f.motivo and set(c.pendente["marcos"]) == {"d1", "d2", "d4", "d7"}  # os passados ficam marcados (D+2 e D+4 só para quem travou)
         assert cadencia.marcos_do_teste(db) == 0
         # uso do monitoramento no contexto
         from app.atendimento import base

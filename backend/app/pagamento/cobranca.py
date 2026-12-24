@@ -25,7 +25,7 @@ from app.fiscal.documentos import cnpj_valido, cpf_valido
 from app.models import (
     Assinatura, AvisoEnviado, Cobranca, DescontoAssinatura, Escritorio, EscritorioEvento, PagamentoRegistro, Usuario,
 )
-from app.pagamento import asaas, desconto
+from app.pagamento import asaas, desconto, oferta
 
 log = logging.getLogger(__name__)
 
@@ -95,8 +95,26 @@ def primeiro_vencimento(esc: Escritorio) -> date:
     return dia_15(hoje)
 
 
-def _descricao(p: planos.Plano) -> str:
-    return f"Contask NF - plano {p.nome} (mensal)"
+CICLOS = ("mensal", "anual")
+MESES_COBRADOS_NO_ANUAL = 10  # anual: 12 meses pelo preço de 10 (2 meses grátis)
+
+
+def preco_do_ciclo(p: planos.Plano, ciclo: str) -> Decimal:
+    return (p.preco * MESES_COBRADOS_NO_ANUAL).quantize(Decimal("0.01")) if ciclo == "anual" else p.preco
+
+
+def por_mes(a: Assinatura) -> Decimal:
+    """Quanto a assinatura vale por mês (o anual dividido por 12), para a mensalidade da conta e o MRR."""
+    v = Decimal(a.valor_asaas if a.valor_asaas is not None else a.valor)
+    return (v / 12).quantize(Decimal("0.01")) if a.ciclo == "anual" else v
+
+
+def _descricao(p: planos.Plano, ciclo: str = "mensal") -> str:
+    return f"Contask NF - plano {p.nome} ({ciclo})"
+
+
+def _periodo(ciclo: str) -> str:
+    return "por ano" if ciclo == "anual" else "por mês"
 
 
 def emails_da_conta(db: Session, esc_id: int) -> list[str]:
@@ -122,7 +140,7 @@ def _cliente_existente(db: Session, esc_id: int) -> str | None:
 
 def contratar(db: Session, esc: Escritorio, autor: Usuario | None, codigo: str, forma: str, documento: str,
               email_cliente: str | None = None, nome_cobranca: str | None = None,
-              email_cobranca: str | None = None) -> Assinatura:
+              email_cobranca: str | None = None, ciclo: str = "mensal") -> Assinatura:
     """Cria ou muda a assinatura. `autor` é quem pediu (a própria conta ou o suporte, no histórico).
     `email_cliente` vai no cadastro do Asaas (padrão: o primeiro usuário da conta). O suporte pode mudar
     `nome_cobranca` (nome no boleto) e `email_cobranca` (para onde vão boletos e avisos); "" volta ao padrão."""
@@ -131,6 +149,9 @@ def contratar(db: Session, esc: Escritorio, autor: Usuario | None, codigo: str, 
         raise HTTPException(422, "Escolha um dos planos da conta.")
     if forma not in asaas.FORMAS:
         raise HTTPException(422, "Escolha Pix, boleto ou cartão de crédito.")
+    if ciclo not in CICLOS:
+        raise HTTPException(422, "Escolha o plano mensal ou anual.")
+    preco = preco_do_ciclo(p, ciclo)
     doc = _exigir_documento(documento)
     em_uso = planos.cnpjs_em_uso(db, esc.id)
     if em_uso > p.max_cnpjs:
@@ -157,12 +178,14 @@ def contratar(db: Session, esc: Escritorio, autor: Usuario | None, codigo: str, 
         if a is not None and a.assinatura_asaas and a.situacao != "cancelada":
             if a.cpf_cnpj != doc or dados_mudaram:
                 asaas.atualizar_cliente(a.cliente_asaas, nome, doc, email_cliente)
-            if (a.plano, a.forma, Decimal(a.valor)) != (p.codigo, forma, p.preco):
-                asaas.atualizar_assinatura(a.assinatura_asaas, forma, float(p.preco), _descricao(p))
+            if (a.plano, a.forma, Decimal(a.valor), a.ciclo) != (p.codigo, forma, preco, ciclo):
+                asaas.atualizar_assinatura(a.assinatura_asaas, forma, float(preco), _descricao(p, ciclo), ciclo)
                 a.valor_asaas = None  # preço cheio em tudo; o desconto, se houver, é acertado logo abaixo
                 antigo = planos.PLANOS.get(a.plano)
-                _evento(db, esc.id, f"Assinatura alterada: plano {antigo.nome if antigo else a.plano} para {p.nome}, "
-                                    f"{asaas.FORMAS[forma]}, {_brl(p.preco)} por mês", p.preco, autor, "plano")
+                _evento(db, esc.id, f"Assinatura alterada: plano {antigo.nome if antigo else a.plano} para {p.nome} "
+                                    f"({ciclo}), {asaas.FORMAS[forma]}, {_brl(preco)} {_periodo(ciclo)}", preco, autor,
+                        "plano")
+                a.ciclo = ciclo
                 # Já pagante: o plano novo vale na hora (o número de CNPJs foi conferido acima)
                 if a.situacao in ("ativa", "atrasada") and esc.situacao == "ativo":
                     esc.plano, esc.mensalidade = p.codigo, p.preco
@@ -178,22 +201,24 @@ def contratar(db: Session, esc: Escritorio, autor: Usuario | None, codigo: str, 
                                nome_cobranca=(nome_cobranca or "").strip() or None,
                                email_cobranca=(email_cobranca or "").strip().lower() or None)
                 db.add(a)
-            a.cliente_asaas, a.situacao = cliente, "aguardando"
+            a.cliente_asaas, a.situacao, a.ciclo = cliente, "aguardando", ciclo
             a.cobranca_id = a.link_pagamento = a.vencimento = None
             a.criado_em = _agora()
-            a.plano, a.forma, a.valor, a.cpf_cnpj = p.codigo, forma, p.preco, doc
+            a.plano, a.forma, a.valor, a.cpf_cnpj = p.codigo, forma, preco, doc
             db.flush()  # guarda o cliente antes de criar a assinatura (se ela falhar, não cria outro cliente)
-            desc = db.get(DescontoAssinatura, esc.id)
+            if oferta.aplicar(db, esc, ciclo):
+                _evento(db, esc.id, oferta.MOTIVO, None, autor, "plano")
+            desc = db.get(DescontoAssinatura, esc.id) if ciclo == "mensal" else None  # o anual não soma desconto
             if desc is not None and desc.primeiro_vencimento is None:
                 desc.primeiro_vencimento = venc  # desconto dado antes de contratar: começa na primeira mensalidade
-            primeiro_valor = desconto.valor_em(desc, p.preco, venc, DIA_VENCIMENTO)
+            primeiro_valor = desconto.valor_em(desc, preco, venc, DIA_VENCIMENTO)
             a.assinatura_asaas = asaas.criar_assinatura(cliente, forma, float(primeiro_valor), venc.isoformat(),
-                                                        _descricao(p), f"escritorio:{esc.id}")
-            a.valor_asaas = primeiro_valor if primeiro_valor != p.preco else None
-            _evento(db, esc.id, f"Assinatura criada no Asaas: plano {p.nome}, {asaas.FORMAS[forma]}, "
-                                f"{_brl(p.preco)} por mês, vencimento todo dia {DIA_VENCIMENTO} "
-                                f"(primeiro em {venc:%d/%m/%Y})", p.preco, autor, "plano")
-        a.plano, a.forma, a.valor, a.cpf_cnpj = p.codigo, forma, p.preco, doc
+                                                        _descricao(p, ciclo), f"escritorio:{esc.id}", ciclo)
+            a.valor_asaas = primeiro_valor if primeiro_valor != preco else None
+            _evento(db, esc.id, f"Assinatura criada no Asaas: plano {p.nome} ({ciclo}), {asaas.FORMAS[forma]}, "
+                                f"{_brl(preco)} {_periodo(ciclo)}, vencimento no dia {DIA_VENCIMENTO} "
+                                f"(primeiro em {venc:%d/%m/%Y})", preco, autor, "plano")
+        a.plano, a.forma, a.valor, a.cpf_cnpj, a.ciclo = p.codigo, forma, preco, doc, ciclo
         db.flush()
         sincronizar(db, a)
     except asaas.ErroAsaas as e:
@@ -240,6 +265,8 @@ def dar_desconto(db: Session, esc: Escritorio, autor: Usuario, tipo: str, valor:
     if not 1 <= meses <= desconto.MAX_MESES:
         raise HTTPException(422, f"O desconto vale de 1 a {desconto.MAX_MESES} meses.")
     a = db.get(Assinatura, esc.id)
+    if a is not None and a.situacao != "cancelada" and a.ciclo == "anual":
+        raise HTTPException(409, "O plano anual já tem 2 meses grátis e não soma desconto.")
     preco = a.valor if a is not None and a.situacao != "cancelada" else None
     if preco is None and esc.plano in planos.PLANOS:
         preco = planos.PLANOS[esc.plano].preco
@@ -443,9 +470,10 @@ def confirmar(db: Session, a: Assinatura, p: dict) -> bool:
     valor = Decimal(str(p.get("value"))) if p.get("value") is not None else a.valor
     if esc.situacao != "suspenso":  # suspensão é decisão da administração
         esc.situacao = "ativo"
-    esc.plano, esc.mensalidade = a.plano, a.valor
+    esc.plano, esc.mensalidade = a.plano, (Decimal(a.valor) / 12).quantize(Decimal("0.01")) if a.ciclo == "anual" else a.valor
     esc.dia_vencimento = DIA_VENCIMENTO
-    novo = regras.mes_seguinte(venc, DIA_VENCIMENTO)
+    # o anual cobre 12 meses: até o dia 15 do mesmo mês no ano seguinte
+    novo = desconto.somar_meses(venc, 12, DIA_VENCIMENTO) if a.ciclo == "anual" else regras.mes_seguinte(venc, DIA_VENCIMENTO)
     if esc.proximo_vencimento is None or novo > esc.proximo_vencimento:
         esc.proximo_vencimento = novo
     if a.situacao != "cancelada":
@@ -570,7 +598,8 @@ def resumo(a: Assinatura | None) -> dict | None:
     p = planos.PLANOS.get(a.plano)
     db = object_session(a)
     aberta = db.get(Cobranca, a.cobranca_id) if db is not None and a.cobranca_id else None
-    return {"plano": a.plano, "plano_nome": p.nome if p else a.plano, "valor": float(a.valor), "forma": a.forma,
+    return {"plano": a.plano, "plano_nome": p.nome if p else a.plano, "valor": float(a.valor), "ciclo": a.ciclo,
+            "forma": a.forma,
             "forma_nome": asaas.FORMAS.get(a.forma, a.forma), "situacao": a.situacao,
             "situacao_nome": SITUACOES.get(a.situacao, a.situacao), "cpf_cnpj": a.cpf_cnpj,
             "link_pagamento": a.link_pagamento, "vencimento": a.vencimento.isoformat() if a.vencimento else None,

@@ -1,0 +1,114 @@
+{
+ "conferido_em": "2026-12-24",
+ "fonte": "API Parâmetros Municipais do ADN (adn.nfse.gov.br/parametrizacao)",
+ "capitais": {
+  "rio-branco-ac": {
+   "emissor_nacional": true,
+   "ambiente_nacional": true
+  },
+  "maceio-al": {
+   "emissor_nacional": false,
+   "ambiente_nacional": true
+  },
+  "macapa-ap": {
+   "emissor_nacional": false,
+   "ambiente_nacional": true
+  },
+  "manaus-am": {
+   "emissor_nacional": true,
+   "ambiente_nacional": true
+  },
+  "salvador-ba": {
+   "emissor_nacional": false,
+   "ambiente_nacional": true
+  },
+  "fortaleza-ce": {
+   "emissor_nacional": true,
+   "ambiente_nacional": true
+  },
+  "brasilia-df": {
+   "emissor_nacional": true,
+   "ambiente_nacional": true
+  },
+  "vitoria-es": {
+   "emissor_nacional": true,
+   "ambiente_nacional": true
+  },
+  "goiania-go": {
+   "emissor_nacional": true,
+   "ambiente_nacional": true
+  },
+  "sao-luis-ma": {
+   "emissor_nacional": true,
+   "ambiente_nacional": true
+  },
+  "cuiaba-mt": {
+   "emissor_nacional": true,
+   "ambiente_nacional": true
+  },
+  "campo-grande-ms": {
+   "emissor_nacional": false,
+   "ambiente_nacional": true
+  },
+  "belo-horizonte-mg": {
+   "emissor_nacional": true,
+   "ambiente_nacional": true
+  },
+  "belem-pa": {
+   "emissor_nacional": false,
+   "ambiente_nacional": true
+  },
+  "joao-pessoa-pb": {
+   "emissor_nacional": false,
+   "ambiente_nacional": true
+  },
+  "curitiba-pr": {
+   "emissor_nacional": true,
+   "ambiente_nacional": true
+  },
+  "recife-pe": {
+   "emissor_nacional": true,
+   "ambiente_nacional": true
+  },
+  "teresina-pi": {
+   "emissor_nacional": false,
+   "ambiente_nacional": true
+  },
+  "rio-de-janeiro-rj": {
+   "emissor_nacional": true,
+   "ambiente_nacional": true
+  },
+  "natal-rn": {
+   "emissor_nacional": true,
+   "ambiente_nacional": true
+  },
+  "porto-alegre-rs": {
+   "emissor_nacional": true,
+   "ambiente_nacional": true
+  },
+  "porto-velho-ro": {
+   "emissor_nacional": false,
+   "ambiente_nacional": true
+  },
+  "boa-vista-rr": {
+   "emissor_nacional": true,
+   "ambiente_nacional": true
+  },
+  "florianopolis-sc": {
+   "emissor_nacional": true,
+   "ambiente_nacional": true
+  },
+  "sao-paulo-sp": {
+   "emissor_nacional": true,
+   "ambiente_nacional": true
+  },
+  "aracaju-se": {
+   "emissor_nacional": true,
+   "ambiente_nacional": true
+  },
+  "palmas-to": {
+   "emissor_nacional": false,
+   "ambiente_nacional": true
+  }
+ }
+}

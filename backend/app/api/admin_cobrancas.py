@@ -31,6 +31,7 @@ class NovaAssinatura(BaseModel):
     plano: str
     cpf_cnpj: str
     forma: str = "BOLETO"
+    ciclo: str = "mensal"
 
 
 class DadosAssinatura(BaseModel):
@@ -39,6 +40,7 @@ class DadosAssinatura(BaseModel):
     forma: str = "BOLETO"
     nome_cobranca: str = Field(default="", max_length=200)
     email_cobranca: str = Field(default="", max_length=200)
+    ciclo: str = "mensal"
 
 
 class NovoDesconto(BaseModel):
@@ -219,9 +221,9 @@ def historico(de: date, ate: date, escritorio_id: int | None = None,
 @router.post("/assinatura")
 def gerar_assinatura(d: NovaAssinatura, tarefas: BackgroundTasks, db: Session = Depends(sessao),
                      adm: Usuario = Depends(exigir_admin)):
-    """Assinatura mensal com vencimento todo dia 15; o boleto em aberto vai por e-mail na hora."""
+    """Assinatura mensal ou anual com vencimento no dia 15; o boleto em aberto vai por e-mail na hora."""
     e = _esc(db, d.escritorio_id)
-    cobranca.contratar(db, e, adm, d.plano, d.forma, d.cpf_cnpj)
+    cobranca.contratar(db, e, adm, d.plano, d.forma, d.cpf_cnpj, ciclo=d.ciclo)
     return {"enviados": _mandar_abertas(db, e.id, tarefas)}
 
 
@@ -234,7 +236,8 @@ def alterar_assinatura(escritorio_id: int, d: DadosAssinatura, tarefas: Backgrou
     em = d.email_cobranca.strip()
     if em and ("@" not in em or "." not in em.split("@")[-1]):
         raise HTTPException(422, "E-mail de cobrança inválido.")
-    cobranca.contratar(db, e, adm, d.plano, d.forma, d.cpf_cnpj, nome_cobranca=d.nome_cobranca, email_cobranca=em)
+    cobranca.contratar(db, e, adm, d.plano, d.forma, d.cpf_cnpj, nome_cobranca=d.nome_cobranca, email_cobranca=em,
+                       ciclo=d.ciclo)
     return {"enviados": _mandar_abertas(db, e.id, tarefas), "assinatura": cobranca.resumo(db.get(Assinatura, e.id))}
 
 

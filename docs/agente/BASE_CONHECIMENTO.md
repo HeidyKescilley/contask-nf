@@ -82,6 +82,8 @@ Todos os planos da reforma trazem nota de risco, histórico e PDF da certidão, 
 
 - Mensalidade pelo Asaas: boleto, PIX ou cartão, pago na própria fatura do Asaas (o Contask nunca vê nem guarda dados de cartão).
 - **Vencimento sempre no dia 15.**
+- **Plano anual:** qualquer plano pode ser pago uma vez por ano, 12 meses pelo preço de 10 (2 meses grátis). Ex.: Contador Basic R$ 599,00 por ano. O anual não soma com nenhum desconto (nem a oferta do fim do teste). Escolhe em Plano e pagamento ("Anual") ou pede à equipe. Cancelando, não renova e o acesso vai até o fim do ano pago.
+- **Oferta do fim do teste:** de 3 dias antes do fim do teste até 10 dias depois de vencer, quem assina o plano mensal ganha 30% de desconto na primeira mensalidade. Aparece sozinha no aviso do teste e na tela Plano e pagamento, e vai por e-mail (3 dias antes, 1 e 7 dias depois de vencer). Não soma com outro desconto.
 - O suporte pode dar desconto a um cliente: porcentagem ou valor em reais, por um número de meses (ex.: 20% nos 3 primeiros meses, ou R$ 10 por 12 meses). Depois volta o preço normal. O cliente vê o desconto na tela Plano e pagamento.
 - O acesso é liberado quando o pagamento é confirmado. Com a mensalidade em aberto, a pessoa entra, mas só vê a tela de pagamento.
 - Para assinar: tela "Assinatura" dentro do sistema, ou falar com a equipe pelo WhatsApp ou pelo botão Ajuda.
@@ -224,7 +226,7 @@ Todos os planos da reforma trazem nota de risco, histórico e PDF da certidão, 
 
 **Quantas pessoas podem usar?** Usuários ilimitados em todos os planos.
 
-**Tem fidelidade?** Não.
+**Tem fidelidade?** Não. Quem prefere pagar uma vez por ano tem o plano anual: 12 meses pelo preço de 10.
 
 **Qual a diferença entre os planos?** Número de CNPJs, certidões de fornecedor por mês e o assistente de IA/MCP (só Contador Plus, Contador Pro e Empresa Pro).
 

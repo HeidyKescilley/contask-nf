@@ -22,6 +22,13 @@ import { Topo } from "./Topo";
 
 const CHAVE = "contask-menu-recolhido";
 
+/** No aviso do teste: a oferta do fim do teste (30% na primeira mensalidade) ou o convite para assinar já. */
+function OfertaOuAssinar({ periodo }: { periodo: { oferta?: { percentual: number; ate: string } | null } }) {
+  const o = periodo.oferta;
+  if (o) return <>Assine até {o.ate.split("-").reverse().join("/")} e ganhe <strong>{o.percentual}% de desconto na primeira mensalidade</strong>. <Link to="/assinatura" className="font-medium">Assinar agora</Link></>;
+  return <>Já decidiu? <Link to="/assinatura" className="font-medium">Assinar agora</Link>: o pagamento só vence depois do fim do teste.</>;
+}
+
 /** Aviso do limite mensal de XMLs do plano (a partir de 80%). */
 function AvisoUso() {
   const { data } = useUso();
@@ -34,8 +41,8 @@ function AvisoUso() {
       <div className="mb-5">
         <Aviso tom={periodo.dias_restantes <= 5 ? "alerta" : "info"}>
           <strong>Teste grátis com tudo liberado</strong> até {fim}{" "}
-          ({periodo.dias_restantes === 1 ? "último dia" : `faltam ${periodo.dias_restantes} dias`}).
-          Para continuar depois, <Link to="/assinatura">assine em Plano e pagamento</Link>.
+          ({periodo.dias_restantes === 1 ? "último dia" : `faltam ${periodo.dias_restantes} dias`}).{" "}
+          <OfertaOuAssinar periodo={periodo} />
         </Aviso>
       </div>
     );
@@ -106,7 +113,7 @@ function EstruturaReforma() {
               <Aviso tom={periodo.dias_restantes <= 2 ? "alerta" : "info"}>
                 <strong>Teste grátis</strong> até {periodo.ate.split("-").reverse().join("/")}{" "}
                 ({periodo.dias_restantes === 1 ? "último dia" : `faltam ${periodo.dias_restantes} dias`}).
-                Para continuar depois, <Link to="/assinatura">escolha um plano</Link>.
+                <OfertaOuAssinar periodo={periodo} />
               </Aviso>
             </div>
           )}

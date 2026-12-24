@@ -8,7 +8,8 @@ nem para a conta de demonstração.
 1. Lead do site que nunca falou no WhatsApp: um primeiro contato, até 2 dias depois do formulário.
 2. Lead que conversou e não cadastrou: D+1, D+3 e D+7 depois da última mensagem nossa (com `followup_dias` = 1);
    sem resposta depois da última, vai para "frio".
-3. Conta em teste: D+1 (já emitiu a primeira nota?), D+7 (como está o uso), D+20 (faltam 10 dias, planos),
+3. Conta em teste: D+1 (já emitiu a primeira nota?), D+2 e D+4 (só se parou num dos primeiros passos: ajuda naquele
+   passo, app/primeiros_passos.py), D+7 (como está o uso), D+20 (faltam 10 dias, planos),
    D+27 (fim do teste chegando) e D+31 (teste vencido sem assinatura: perguntar o motivo). Cada marco sai uma vez,
    só se ainda estiver dentro de 3 dias do dia certo (o sistema não dispara marcos antigos de uma vez).
 4. Retorno combinado com a pessoa: a Luiza agenda com `agendar_followup` (quando), sem passar por aqui.
@@ -24,13 +25,17 @@ from sqlalchemy.orm import Session
 
 from app.assistente import provedores
 from app.atendimento import base, configuracao, contatos
+from app import primeiros_passos
 from app.core import escritorios as regras
 from app.models import AtContato, AtFollowup, Escritorio, agora
 
 log = logging.getLogger("contask.atendimento")
 
+TRAVOU = "travou"  # objetivo montado com o passo que falta (primeiros_passos); sem passo faltando, não sai
 MARCOS = [
     (1, "d1", "Primeiro dia do teste: pergunte se já conseguiu emitir a primeira nota e ofereça ajuda no próximo passo."),
+    (2, "d2", TRAVOU),
+    (4, "d4", TRAVOU),
     (7, "d7", "Uma semana de teste: pergunte como está sendo o uso e ofereça ajuda no que ainda falta."),
     (20, "d20", "Faltam 10 dias de teste: lembre com leveza e apresente o plano que cabe no perfil dela."),
     (27, "d27", "O teste termina em poucos dias: ajude a escolher o plano para não perder o acesso."),
@@ -165,6 +170,13 @@ def marcos_do_teste(db: Session) -> int:
                 continue
             d, chave, objetivo = alcancados[-1]
             atraso = dias - d
+            if objetivo == TRAVOU:
+                passo = primeiros_passos.travou_em(db, esc)
+                if passo is None:  # nada travado: o marco conta como feito e não sai mensagem
+                    c.pendente = {**(c.pendente or {}), "marcos": sorted(feitos | {chave})}
+                    continue
+                objetivo = (f"A pessoa parou no passo \"{passo.titulo}\" do teste. Ofereça ajuda só nesse passo, em "
+                            f"poucas linhas, explicando o que fazer: {passo.ajuda} Pergunte se pode ajudar agora.")
         if chave in feitos or atraso > JANELA_MARCO:
             continue
         if not _pode(db, c, abertas) or base.antes(c.ultima_entrada_em, 12) or base.antes(c.ultima_saida_em, 12):
@@ -198,6 +210,11 @@ def proximos_marcos(db: Session, ate: date) -> list[dict]:
         for d, chave, objetivo in MARCOS:
             dia = inicio + timedelta(days=d)
             if chave not in feitos and hoje <= dia <= ate:
+                if objetivo == TRAVOU:
+                    passo = primeiros_passos.travou_em(db, esc)
+                    if passo is None:
+                        continue
+                    objetivo = f"Só se ainda estiver parado em: {passo.titulo}."
                 saida.append({"dia": dia, "contato_id": c.id, "nome": contatos.nome(c), "titulo": f"D+{d} do teste",
                               "detalhe": objetivo})
         if esc.teste_ate and "vencido" not in feitos and hoje <= esc.teste_ate + timedelta(days=1) <= ate:

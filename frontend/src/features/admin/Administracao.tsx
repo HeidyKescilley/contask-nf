@@ -44,6 +44,8 @@ interface EscritorioAdm {
   produto: Produto;
   /** certidões (CND) usadas no mês, ou no teste inteiro */
   cnds: { limite: number; usadas: number };
+  /** primeiros passos do teste (null fora do teste) */
+  passos: { feitos: number; total: number; falta: string | null } | null;
   id: number;
   nome: string;
   tipo: Tipo;
@@ -196,6 +198,7 @@ function CartaoEscritorio({ e, euId, aoSenha, aoNovoUsuario, aoPlano, aoPagament
           <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-texto-2">
             <SeloPlano e={e} />
             <span>Certidões: <span className="font-num">{e.cnds.usadas} / {e.cnds.limite}</span></span>
+            {e.passos && <span>Primeiros passos: <span className="font-num">{e.passos.feitos} / {e.passos.total}</span>{e.passos.falta ? ` (falta: ${e.passos.falta.toLowerCase()})` : " (todos feitos)"}</span>}
             {!e.plano && e.produto !== "reforma" && <span>{e.tipo === "empresa" ? (e.empresas ? "CNPJ cadastrado" : "CNPJ ainda não cadastrado") : `${e.empresas} empresa(s)`}</span>}
             {e.produto !== "reforma" && <span>XMLs no mês: <span className="font-num">{e.xmls_no_mes}{e.limite_efetivo > 0 ? ` / ${e.limite_efetivo}` : ""}</span>{pct !== null && ` (${pct}%)`}</span>}
             <span>Mensalidade: {e.mensalidade !== null ? moeda(e.mensalidade) : "—"}</span>

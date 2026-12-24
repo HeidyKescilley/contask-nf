@@ -64,18 +64,22 @@ def atualizar_cliente(cliente_id: str, nome: str, cpf_cnpj: str, email: str) -> 
                                                     "notificationDisabled": True})
 
 
+CICLOS = {"mensal": "MONTHLY", "anual": "YEARLY"}
+
+
 def criar_assinatura(cliente_id: str, forma: str, valor: float, vencimento: str, descricao: str,
-                     referencia: str) -> str:
+                     referencia: str, ciclo: str = "mensal") -> str:
     d = _requisicao("POST", "/subscriptions", {
         "customer": cliente_id, "billingType": forma, "value": valor, "nextDueDate": vencimento,
-        "cycle": "MONTHLY", "description": descricao[:500], "externalReference": referencia,
+        "cycle": CICLOS[ciclo], "description": descricao[:500], "externalReference": referencia,
     })
     return d["id"]
 
 
-def atualizar_assinatura(assinatura_id: str, forma: str, valor: float, descricao: str) -> None:
+def atualizar_assinatura(assinatura_id: str, forma: str, valor: float, descricao: str, ciclo: str = "mensal") -> None:
     _requisicao("PUT", f"/subscriptions/{assinatura_id}", {
         "billingType": forma, "value": valor, "description": descricao[:500], "updatePendingPayments": True,
+        "cycle": CICLOS[ciclo],
     })
 
 

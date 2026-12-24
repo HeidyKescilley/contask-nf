@@ -20,7 +20,7 @@ from app.core.db import sessao
 from app.core.escritorios import motivo_bloqueio
 from app.models import Assinatura, DescontoAssinatura, Empresa, Escritorio
 from app.reforma import cnd
-from app.pagamento import asaas, cobranca, desconto
+from app.pagamento import asaas, cobranca, desconto, oferta
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/assinatura", tags=["assinatura"])
@@ -31,6 +31,7 @@ class Contratar(BaseModel):
     plano: str
     forma: str = "PIX"
     cpf_cnpj: str
+    ciclo: str = "mensal"  # mensal | anual (anual: 10 mensalidades por 12 meses)
 
 
 def _conta(request: Request, db: Session) -> Escritorio:
@@ -55,6 +56,8 @@ def _estado(db: Session, esc: Escritorio) -> dict:
         "formas": [{"codigo": k, "nome": v} for k, v in asaas.FORMAS.items()],
         "cpf_cnpj_sugerido": sugerido or "",
         "desconto": _desconto(db, esc),
+        "oferta": oferta.vigente(db, esc),
+        "meses_cobrados_no_anual": cobranca.MESES_COBRADOS_NO_ANUAL,
     }
 
 
@@ -75,7 +78,7 @@ def contratar(d: Contratar, request: Request, db: Session = Depends(sessao)):
     from app.core.demonstracao import exigir_conta_real
     exigir_conta_real(db, esc.id, "a contratação de plano")
     u = request.state.usuario
-    cobranca.contratar(db, esc, u, d.plano, d.forma, d.cpf_cnpj, u.email)
+    cobranca.contratar(db, esc, u, d.plano, d.forma, d.cpf_cnpj, u.email, ciclo=d.ciclo)
     return _estado(db, esc)
 
 

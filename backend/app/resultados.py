@@ -150,7 +150,9 @@ def _ativadas(db: Session, ids: set[int]) -> set[int]:
 # ---------------------------------------------------------------------------
 
 def _valor_assinatura(a: Assinatura) -> Decimal:
-    return Decimal(a.valor_asaas if a.valor_asaas is not None else a.valor)
+    """Valor por mês (o plano anual entra dividido por 12)."""
+    v = Decimal(a.valor_asaas if a.valor_asaas is not None else a.valor)
+    return (v / 12).quantize(Decimal("0.01")) if a.ciclo == "anual" else v
 
 
 def mrr_atual(db: Session, cs: dict[int, Conta]) -> tuple[Decimal, int]:
@@ -427,9 +429,11 @@ def calcular(db: Session, m: date, hoje: date | None = None) -> dict:
         mrr, pagantes = mrr_atual(db, cs)
     else:  # mês passado: aproximação pelo que entrou de mensalidade
         pagantes = _pagantes_no_fim(cs, db, m)
-        mrr = sum((Decimal(v) for v in db.scalars(select(Cobranca.valor).where(
-            Cobranca.situacao.in_(PAGO), Cobranca.tipo == "mensalidade", Cobranca.vencimento >= m,
-            Cobranca.vencimento <= fim_do_mes(m)))), Decimal("0"))
+        anuais = set(db.scalars(select(Assinatura.escritorio_id).where(Assinatura.ciclo == "anual")))
+        mrr = sum((Decimal(v) / 12 if e in anuais else Decimal(v) for e, v in db.execute(
+            select(Cobranca.escritorio_id, Cobranca.valor).where(
+                Cobranca.situacao.in_(PAGO), Cobranca.tipo == "mensalidade", Cobranca.vencimento >= m,
+                Cobranca.vencimento <= fim_do_mes(m)))), Decimal("0"))
     arpa = _div(mrr, pagantes)
     cancelados = _cancelados(db, cs, m)
 

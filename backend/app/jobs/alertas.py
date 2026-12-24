@@ -2,6 +2,8 @@
 
 - Administradores: passou de 27 horas sem backup novo, ou a cópia dos backups para fora do servidor falhou.
 - Administradores e equipe: mudança na documentação técnica da NFS-e (uma checagem por dia, jobs/leiaute_nfse.py).
+- Clientes no teste: fim do teste chegando (3 dias antes) e teste vencido (1 e 7 dias depois), com a oferta de
+  30% na primeira mensalidade (app/pagamento/oferta.py).
 - Clientes: resumo das pendências do fechamento, só para quem pediu na tela: diário em dia útil ou às
   segundas-feiras. Sem nada a resolver, não sai e-mail.
 Cada e-mail tem uma chave em `aviso_enviado` e por isso não se repete, nem quando o servidor reinicia.
@@ -159,7 +161,8 @@ class Agendador:
             self._thread.join(timeout=5)
 
     def rodada(self) -> None:
-        for tarefa in (vigiar_backup, enviar_resumos, lembrar_cobrancas, vigiar_fornecedores, vigiar_leiaute_nfse, _limpar):
+        for tarefa in (vigiar_backup, enviar_resumos, lembrar_cobrancas, avisar_fim_do_teste, vigiar_fornecedores,
+                       vigiar_leiaute_nfse, _limpar):
             try:
                 with self._sf() as db:
                     tarefa(db)
@@ -216,6 +219,24 @@ def lembrar_cobrancas(db: Session) -> int:
             n += 1
         except email.ErroEmail as e:
             log.warning("Lembrete de vencimento não enviado: %s", e)
+    return n
+
+
+def avisar_fim_do_teste(db: Session, momento: datetime | None = None) -> int:
+    """Clientes no teste: 3 dias antes do fim e 1 e 7 dias depois de vencer, com a oferta de 30% (pagamento/oferta.py)."""
+    from app.pagamento import oferta
+    local = (momento or agora()).astimezone(BRASILIA)
+    if local.hour < oferta.HORA or not email.configurado():
+        return 0
+    n = 0
+    for para, assunto, texto, corpo, chave in oferta.avisos_do_teste(db, local.date()):
+        try:
+            email.enviar(para, assunto, texto, corpo)
+        except email.ErroEmail as e:
+            log.warning("Aviso do fim do teste não enviado: %s", e)
+            continue
+        _marcar(db, chave)
+        n += 1
     return n
 
 

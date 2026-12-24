@@ -333,3 +333,12 @@ def consumo_do_plano(request: Request, db: Session = Depends(sessao)):
     from app import inicio
     u = _usuario(request)
     return inicio.consumo(db, u.escritorio_id)
+
+
+@router.get("/primeiros-passos")
+def primeiros_passos(request: Request, db: Session = Depends(sessao)):
+    """Roteiro de ativação do teste grátis (vazio fora do teste)."""
+    from app import primeiros_passos as pp
+    from app.models import Escritorio
+    u = _usuario(request)
+    return pp.situacao(db, db.get(Escritorio, u.escritorio_id)) or {"passos": []}

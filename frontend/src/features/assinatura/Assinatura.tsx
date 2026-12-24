@@ -17,12 +17,14 @@ import { cn } from "@/lib/utils";
 
 interface PlanoVenda { codigo: string; nome: string; tipo: string; max_cnpjs: number; ia: boolean; preco: number; cnds: number; produto: string }
 interface AssinaturaAtual {
-  plano: string; plano_nome: string; valor: number; forma: string; forma_nome: string;
+  plano: string; plano_nome: string; valor: number; ciclo: Ciclo; forma: string; forma_nome: string;
   situacao: "aguardando" | "ativa" | "atrasada" | "cancelada"; situacao_nome: string; cpf_cnpj: string;
   link_pagamento: string | null; vencimento: string | null; ultimo_pagamento_em: string | null;
   /** valor da mensalidade em aberto (com desconto, quando houver) */
   valor_aberto: number | null;
 }
+type Ciclo = "mensal" | "anual";
+interface Oferta { percentual: number; ate: string }
 interface Desconto {
   tipo: "percentual" | "valor"; valor: number; meses: number; descricao: string;
   primeiro_vencimento: string | null; ultimo_vencimento: string | null;
@@ -42,6 +44,9 @@ interface Estado {
   formas: { codigo: string; nome: string }[];
   cpf_cnpj_sugerido: string;
   desconto: Desconto | null;
+  /** oferta do fim do teste: 30% na primeira mensalidade do plano mensal */
+  oferta: Oferta | null;
+  meses_cobrados_no_anual: number;
 }
 
 const WHATSAPP = "https://wa.me/5561996543664?text=" + encodeURIComponent("Olá! Quero assinar o Contask NF.");
@@ -81,6 +86,7 @@ export function PainelAssinatura() {
   const a = e?.assinatura ?? null;
   const [plano, setPlano] = useState("");
   const [forma, setForma] = useState("PIX");
+  const [ciclo, setCiclo] = useState<Ciclo>("mensal");
   const [doc, setDoc] = useState("");
   const [erroDoc, setErroDoc] = useState("");
 
@@ -88,6 +94,7 @@ export function PainelAssinatura() {
     if (!e) return;
     setPlano((p) => p || a?.plano || e.conta.plano || sugerirPlano(e));
     setForma((f) => (a?.forma && a.situacao !== "cancelada" ? a.forma : f));
+    if (a?.ciclo && a.situacao !== "cancelada") setCiclo(a.ciclo);
     setDoc((d) => d || (e.cpf_cnpj_sugerido ? formatarDoc(e.cpf_cnpj_sugerido) : ""));
   }, [e, a]);
 
@@ -100,7 +107,7 @@ export function PainelAssinatura() {
     if (!novo.bloqueio) await qc.invalidateQueries({ predicate: (x) => x.queryKey[0] !== "assinatura" });
   };
   const contratar = useMutation({
-    mutationFn: () => api<Estado>("/api/assinatura", { method: "POST", body: JSON.stringify({ plano, forma, cpf_cnpj: doc }) }),
+    mutationFn: () => api<Estado>("/api/assinatura", { method: "POST", body: JSON.stringify({ plano, forma, cpf_cnpj: doc, ciclo }) }),
     onSuccess: async (novo) => {
       await depois(novo);
       toast.success(novo.assinatura?.link_pagamento ? "Pronto. Agora é só pagar no Asaas." : "Assinatura atualizada.");
@@ -128,7 +135,12 @@ export function PainelAssinatura() {
   const soReforma = e.conta.produto === "reforma";
   const ativa = !!a && a.situacao !== "cancelada";
   const escolhido = e.planos.find((p) => p.codigo === plano);
-  const mudou = !ativa || a.plano !== plano || a.forma !== forma;
+  const mudou = !ativa || a.plano !== plano || a.forma !== forma || a.ciclo !== ciclo;
+  const anual = ciclo === "anual";
+  const nAnual = e.meses_cobrados_no_anual;
+  // desconto que vale para esta escolha: o da administração ou a oferta do fim do teste; o anual não soma nenhum
+  const desc: Desconto | null = anual ? null : e.desconto ?? (e.oferta ? { tipo: "percentual", valor: e.oferta.percentual, meses: 1,
+    descricao: `${e.oferta.percentual}% de desconto`, primeiro_vencimento: null, ultimo_vencimento: null } : null);
   const enviar = () => {
     const d = doc.replace(/\W/g, "");
     if (d.length !== 11 && d.length !== 14) return setErroDoc("Informe o CPF ou o CNPJ de quem paga.");
@@ -148,7 +160,7 @@ export function PainelAssinatura() {
         </div>
         <p className="mt-2 text-sm text-texto-2">
           {soReforma ? "Ferramentas da Reforma tributária" : `${e.conta.cnpjs} CNPJ${e.conta.cnpjs === 1 ? "" : "s"} ativo${e.conta.cnpjs === 1 ? "" : "s"}`}
-          {a && <> · Assinatura: plano {a.plano_nome}, {formaNaFrase(a.forma, a.forma_nome)}, {moeda(a.valor)} por mês ({a.situacao_nome.toLowerCase()})</>}
+          {a && <> · Assinatura: plano {a.plano_nome}, {formaNaFrase(a.forma, a.forma_nome)}, {moeda(a.valor)} {a.ciclo === "anual" ? "por ano" : "por mês"} ({a.situacao_nome.toLowerCase()})</>}
         </p>
         {e.desconto && (
           <div className="mt-4 flex items-start gap-3 rounded-xl border border-autorizada/30 bg-autorizada-suave p-4 text-sm">
@@ -161,6 +173,15 @@ export function PainelAssinatura() {
                     : `Vale nas mensalidades de ${dataIso(e.desconto.primeiro_vencimento)} a ${dataIso(e.desconto.ultimo_vencimento)}.`
                   : `Vale a partir da primeira mensalidade.`}{" "}Depois volta o preço normal do plano.
               </div>
+            </div>
+          </div>
+        )}
+        {e.oferta && !ativa && (
+          <div className="mt-4 flex items-start gap-3 rounded-xl border border-autorizada/30 bg-autorizada-suave p-4 text-sm">
+            <BadgePercent className="mt-0.5 size-5 shrink-0 text-autorizada" aria-hidden />
+            <div>
+              <div className="font-bold">Oferta do fim do teste: {e.oferta.percentual}% de desconto na primeira mensalidade</div>
+              <div className="text-texto-2">Vale para quem assinar o plano mensal até {dataIso(e.oferta.ate)}. Depois volta o preço normal do plano.</div>
             </div>
           </div>
         )}
@@ -192,6 +213,21 @@ export function PainelAssinatura() {
         <section className="rounded-2xl border border-borda bg-superficie p-5 shadow-1">
           <h2 className="text-base font-bold">{ativa ? "Mudar plano ou forma de pagamento" : "Escolha o plano"}</h2>
           <fieldset className="mt-4">
+            <legend className="text-sm font-medium">Cobrança</legend>
+            <div className="mt-2 grid max-w-md grid-cols-2 gap-2">
+              {(["mensal", "anual"] as const).map((c) => (
+                <label key={c} className={cn(
+                  "flex min-h-11 cursor-pointer flex-col justify-center rounded-xl border-[1.5px] px-3.5 py-2 text-sm",
+                  ciclo === c ? "border-destaque bg-destaque-suave font-medium" : "border-borda hover:border-borda-forte",
+                )}>
+                  <input type="radio" name="ciclo" value={c} checked={ciclo === c} onChange={() => setCiclo(c)} className="sr-only" />
+                  {c === "mensal" ? "Mensal" : "Anual"}
+                  <span className="text-xs font-normal text-texto-2">{c === "mensal" ? "Sem fidelidade" : `12 meses pelo preço de ${nAnual} (2 meses grátis)`}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="mt-4">
             <legend className="sr-only">Plano</legend>
             <div className="grid gap-3 sm:grid-cols-3">
               {e.planos.map((p) => {
@@ -205,11 +241,16 @@ export function PainelAssinatura() {
                     <input type="radio" name="plano" value={p.codigo} checked={plano === p.codigo} disabled={!cabe}
                       onChange={() => setPlano(p.codigo)} className="sr-only" />
                     <span className="text-sm font-bold">{p.nome}</span>
-                    {e.desconto ? (
+                    {anual ? (
                       <>
-                        <span className="mt-1 font-num text-xl font-bold">{moeda(comDesconto(p.preco, e.desconto))}<span className="text-xs font-medium text-texto-2"> /mês</span></span>
+                        <span className="mt-1 font-num text-xl font-bold">{moeda(p.preco * nAnual)}<span className="text-xs font-medium text-texto-2"> /ano</span></span>
+                        <span className="text-xs text-texto-2">equivale a {moeda(Math.round((p.preco * nAnual / 12) * 100) / 100)} por mês</span>
+                      </>
+                    ) : desc ? (
+                      <>
+                        <span className="mt-1 font-num text-xl font-bold">{moeda(comDesconto(p.preco, desc))}<span className="text-xs font-medium text-texto-2"> /mês</span></span>
                         <span className="text-xs text-texto-2">
-                          {e.desconto.meses === 1 ? "na 1ª mensalidade" : `por ${e.desconto.meses} meses`}, depois {moeda(p.preco)}
+                          {desc.meses === 1 ? "na 1ª mensalidade" : `por ${desc.meses} meses`}, depois {moeda(p.preco)}
                         </span>
                       </>
                     ) : <span className="mt-1 font-num text-xl font-bold">{moeda(p.preco)}<span className="text-xs font-medium text-texto-2"> /mês</span></span>}
@@ -253,10 +294,12 @@ export function PainelAssinatura() {
 
           <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-texto-2">
-              {escolhido && (e.desconto
-                ? <>Mensal, {moeda(comDesconto(escolhido.preco, e.desconto))} com desconto ({e.desconto.meses === 1 ? "1 mensalidade" : `${e.desconto.meses} mensalidades`}), depois {moeda(escolhido.preco)}. </>
-                : <>Mensal, {moeda(escolhido.preco)}. </>)}
-              {e.conta.situacao === "teste" && !e.bloqueio ? `A primeira cobrança vence no dia seguinte ao fim do teste (${dataIso(e.conta.teste_ate)}); dá para pagar antes.` : "Sem fidelidade: cancele quando quiser."}
+              {escolhido && (anual
+                ? <>Anual, {moeda(escolhido.preco * nAnual)} por 12 meses, cobrado uma vez por ano{e.desconto || e.oferta ? " (o anual não soma desconto)" : ""}. </>
+                : desc
+                  ? <>Mensal, {moeda(comDesconto(escolhido.preco, desc))} com desconto ({desc.meses === 1 ? "1 mensalidade" : `${desc.meses} mensalidades`}), depois {moeda(escolhido.preco)}. </>
+                  : <>Mensal, {moeda(escolhido.preco)}. </>)}
+              {e.conta.situacao === "teste" && !e.bloqueio ? `A primeira cobrança vence no dia seguinte ao fim do teste (${dataIso(e.conta.teste_ate)}); dá para pagar antes.` : anual ? "Renova uma vez por ano; cancelando, não renova e o acesso vai até o fim do período pago." : "Sem fidelidade: cancele quando quiser."}
             </p>
             <Button variante="primario" onClick={enviar} disabled={!plano || !mudou || contratar.isPending}>
               {contratar.isPending ? <Loader2 className="animate-spin" /> : <CreditCard />} {ativa ? "Salvar mudança" : "Assinar"}
