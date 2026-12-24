@@ -406,7 +406,7 @@ def listar_empresas(ctx: Contexto) -> dict:
         saida.append({
             "cnpj": doc_fmt(e.cnpj), "nome": _nome(e), "nome_fantasia": e.nome_fantasia,
             "ambiente": "produção (com valor fiscal)" if motor.ambiente(cfg) == 1 else "homologação (sem valor fiscal)",
-            "canal": "ISSNet do DF" if motor.canal(cfg) == motor.ISSNET_DF else "Sefin Nacional",
+            "canal": motor.nome_canal(motor.canal(cfg)),
             "certificado": "procuração" if emite_por_procuracao(ctx.db, e) else "próprio",
             "certificado_validade": data_fmt(cert.validade) if cert else None,
         })
@@ -596,7 +596,7 @@ def resumo_emissao(db: Session, e: Empresa, s: ServicoEmissor, d: dict, ambiente
         linhas.append(f"Valor líquido: {brl(base - desconto - retido)}")
     linhas.append("Ambiente: " + ("Produção (nota com valor fiscal)" if ambiente == 1
                                   else "Homologação (sem valor fiscal)"))
-    linhas.append("Emitida por: " + ("ISSNet do DF" if canal == motor.ISSNET_DF else "Sefin Nacional"))
+    linhas.append("Emitida por: " + motor.nome_canal(canal))
     if canal_conversa == "chat":
         linhas.append('Para emitir, responda "sim". Para mudar algo, diga o que mudar.')
     return "\n".join(linhas)

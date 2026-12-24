@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Aviso, Campo, Input, Select, estiloTexto } from "@/components/ui/campos";
 import { api } from "@/lib/api";
 import {
-  REGIMES, REG_AP_TRIB_SN, REG_ESP_TRIB, apenasDigitos, useAmbienteEmissor, useAtualizarEmissor, useEmpresaEmissora, useRps, useServicos,
+  REGIMES, REG_AP_TRIB_SN, REG_ESP_TRIB, apenasDigitos, semHomologacao, useAmbienteEmissor, useAtualizarEmissor, useEmpresaEmissora, useRps, useServicos,
   useUltimaNota, type CanalEmissao, type ConfigPrestador, type EmpresaEmissora, type RegimeTributario, type ResumoRps, type Servico,
   type UltimaNota,
 } from "@/lib/emissor";
@@ -144,6 +144,8 @@ function PainelAmbiente({ e }: { e: EmpresaEmissora }) {
   return (
     <Painel titulo="Ambiente de emissão" descricao={e.canal === "issnet_df"
       ? "Empresa do DF fora do Simples: as notas saem pelo webservice do ISSNet do DF. Toda empresa começa em produção."
+      : e.canal === "sao_paulo"
+      ? "Empresa da cidade de São Paulo fora do Simples: as notas saem pelo webservice da Prefeitura de São Paulo, com o certificado da própria empresa."
       : "Escolha onde as notas desta empresa são emitidas. Toda empresa começa em produção; use a homologação para testar sem valor fiscal."}>
       {sistema.isLoading && <Esqueleto className="h-10 w-full" />}
       {sistema.isError && <EstadoErro mensagem={(sistema.error as Error).message} tentarDeNovo={() => sistema.refetch()} />}
@@ -152,7 +154,12 @@ function PainelAmbiente({ e }: { e: EmpresaEmissora }) {
           ? <Aviso tom="info">Produção: ISSNet do DF, com valor fiscal. O ISSNet não tem homologação, então as notas desta empresa saem sempre em produção.</Aviso>
           : <Aviso tom="alerta">O ISSNet do DF só tem produção, e a produção está desligada neste sistema (CONTASK_EMISSOR_PRODUCAO): esta empresa não emite.</Aviso>
       )}
-      {sistema.data && e.canal !== "issnet_df" && (
+      {sistema.data && e.canal === "sao_paulo" && (
+        disponivel
+          ? <Aviso tom="info">Produção: Prefeitura de São Paulo, com valor fiscal. A Prefeitura não tem homologação, então as notas desta empresa saem sempre em produção. Ela só aceita o certificado A1 da própria empresa (não aceita procuração).</Aviso>
+          : <Aviso tom="alerta">A Prefeitura de São Paulo só tem produção, e a produção está desligada neste sistema (CONTASK_EMISSOR_PRODUCAO): esta empresa não emite.</Aviso>
+      )}
+      {sistema.data && !semHomologacao(e.canal) && (
         <div role="radiogroup" aria-label="Ambiente de emissão" className="grid gap-3 lg:grid-cols-2">
           <OpcaoAmbiente marcada={!liberada} icone={FlaskConical} titulo="Homologação"
             descricao="Produção restrita da Sefin. As notas não têm valor fiscal: serve para testar."
@@ -162,14 +169,14 @@ function PainelAmbiente({ e }: { e: EmpresaEmissora }) {
             desabilitada={mudar.isPending || (!disponivel && !liberada)} aoEscolher={() => !liberada && setConfirmar(true)} />
         </div>
       )}
-      {sistema.data && e.canal !== "issnet_df" && liberada && !disponivel && (
+      {sistema.data && !semHomologacao(e.canal) && liberada && !disponivel && (
         <div className="mt-3"><Aviso tom="alerta">A produção está desligada neste sistema: enquanto isso, a empresa emite na homologação.</Aviso></div>
       )}
       {mudar.isPending && <p className="mt-2 flex items-center gap-1.5 text-sm text-texto-2"><Loader2 className="size-4 animate-spin" /> Salvando…</p>}
 
       <Dialog open={confirmar} onOpenChange={(v) => !mudar.isPending && setConfirmar(v)}>
         <DialogContent titulo="Emitir em produção?"
-          descricao={<>As próximas notas de <strong>{nomeExibicao(e)}</strong> irão para {e.canal === "issnet_df" ? "o ISSNet do DF" : "a Sefin"} de produção e terão valor fiscal.</>}>
+          descricao={<>As próximas notas de <strong>{nomeExibicao(e)}</strong> irão para {e.canal === "issnet_df" ? "o ISSNet do DF" : e.canal === "sao_paulo" ? "a Prefeitura de São Paulo" : "a Sefin"} de produção e terão valor fiscal.</>}>
           <div className="space-y-4">
             <Aviso tom="alerta">Mude só depois de conferir os dados do prestador e os serviços. {e.canal === "issnet_df" ? "A numeração vem dos RPS liberados no ISSNet." : `A numeração da DPS continua de onde está (próximo nº ${e.config?.proximo_numero}).`}</Aviso>
             {mudar.isError && <Aviso tom="erro">{(mudar.error as Error).message}</Aviso>}
@@ -305,8 +312,8 @@ function FormPrestador({ e, cfg, ultima }: { e: EmpresaEmissora; cfg: ConfigPres
             </Select>
           )}
         </Campo>
-        <Campo rotulo="Inscrição municipal" obrigatorio={e.canal === "issnet_df"}
-          ajuda={e.canal === "issnet_df" ? "Obrigatória no ISSNet do DF (a do cadastro da empresa no ISSNet)." : "Só preencha se o município tiver a inscrição no cadastro nacional (CNC). Informar sem ter gera recusa (E0120)."}>
+        <Campo rotulo={e.canal === "sao_paulo" ? "Inscrição municipal (CCM)" : "Inscrição municipal"} obrigatorio={semHomologacao(e.canal)}
+          ajuda={e.canal === "issnet_df" ? "Obrigatória no ISSNet do DF (a do cadastro da empresa no ISSNet)." : e.canal === "sao_paulo" ? "Obrigatória na Prefeitura de São Paulo (o CCM). Em branco, o sistema tenta descobrir pelo CNPJ na primeira emissão." : "Só preencha se o município tiver a inscrição no cadastro nacional (CNC). Informar sem ter gera recusa (E0120)."}>
           {(p) => <Input {...p} value={d.inscricao_municipal} maxLength={15} onChange={(ev) => setD({ ...d, inscricao_municipal: ev.target.value })} />}
         </Campo>
         <div className="grid grid-cols-6 gap-3">

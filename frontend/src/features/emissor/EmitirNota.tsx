@@ -386,7 +386,8 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
   const codigosAtuais: Partial<CodigosServico> | null = f.servicoId ? servicoAtual : f.servicoNota;
   // Grupo IBS/CBS na nota: empresa fora do Simples (Sefin) ou ISSNet do DF
   const issnet = empresa.canal === "issnet_df";
-  const mostraIbs = !!cfg?.exige_ibscbs || issnet;
+  const saoPaulo = empresa.canal === "sao_paulo";
+  const mostraIbs = !!cfg?.exige_ibscbs || issnet || saoPaulo;
   const cindopFinal = f.cindop || codigosAtuais?.cindop || "";
   const cclasstribFinal = f.cclasstrib || codigosAtuais?.cclasstrib || "";
   // Obra, evento e imóvel exigidos pelo código do serviço e pelo cIndOp (o imóvel só com o grupo IBS/CBS)
@@ -433,6 +434,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
   if (!f.servicoId && !f.servicoNota) falta("servico", "Escolha o serviço.");
   else if (mostraIbs && (!cindopFinal || !cclasstribFinal)) falta("servico", "Escolha o cIndOp e o cClassTrib (IBS/CBS) da nota.");
   if (issnet && usaNota && !f.servicoNota?.ctribmun) falta("servico", "Informe o código municipal do DF (cTribMun) do serviço.");
+  if (saoPaulo && usaNota && (f.servicoNota?.ctribmun ?? "").length !== 5) falta("servico", "Informe o código do serviço na Prefeitura de São Paulo (5 dígitos).");
   if (f.localPrestacao && apenasDigitos(f.localPrestacao).length !== 7) falta("servico", "O local da prestação deve ter o código IBGE de 7 dígitos.");
   falta("servico", ...problemasEspeciais(f.especiais, grupos, issnet, f.localPrestacao));
   falta("servico", ...problemasOperacao(f.especiais.operacao, ctribnacAtual, mostraIbs, modoRec, !f.semTomador && !f.exterior && doc.length === 14));
@@ -611,7 +613,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
         {nota && (
           <Aviso tom={nota.situacao === "pendente" ? "alerta" : "erro"}>
             <p className="font-medium">
-              {nota.situacao === "pendente" ? "Resultado pendente" : issnet ? "O ISSNet recusou a nota" : "A Sefin recusou a nota"} (DPS nº {nota.numero})
+              {nota.situacao === "pendente" ? "Resultado pendente" : issnet ? "O ISSNet recusou a nota" : saoPaulo ? "A Prefeitura de São Paulo recusou a nota" : "A Sefin recusou a nota"} (DPS nº {nota.numero})
             </p>
             {nota.ajuda?.map((a) => (
               <div key={a.codigo} className="mt-2 rounded-lg bg-superficie/70 px-3 py-2">
@@ -912,6 +914,13 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
                       </Button>
                     )}
                   </div>
+                )}
+                {saoPaulo && usaNota && f.servicoNota && (
+                  <Campo rotulo="Código do serviço na Prefeitura de São Paulo" obrigatorio className="max-w-xs"
+                    ajuda="Os 5 dígitos da tabela da Prefeitura, cadastrados para a empresa. A nota nacional não traz este código: confira.">
+                    {(p) => <Input {...p} value={f.servicoNota?.ctribmun ?? ""} inputMode="numeric" maxLength={5} placeholder="Ex.: 02919"
+                      onChange={(ev) => { const v = apenasDigitos(ev.target.value); setF((a) => a.servicoNota ? { ...a, servicoNota: { ...a.servicoNota, ctribmun: v || null } } : a); }} />}
+                  </Campo>
                 )}
                 {issnet && usaNota && f.servicoNota && (
                   <Campo rotulo="Código municipal do DF (cTribMun)" obrigatorio className="max-w-xs"

@@ -57,7 +57,11 @@ export interface EmpresaEmissora {
   canal: CanalEmissao;
 }
 
-export type CanalEmissao = "nacional" | "issnet_df";
+export type CanalEmissao = "nacional" | "issnet_df" | "sao_paulo";
+
+/** Canais sem homologação: a nota sai sempre em produção. */
+export const semHomologacao = (c?: CanalEmissao | null) => c === "issnet_df" || c === "sao_paulo";
+export const NOME_CANAL: Record<CanalEmissao, string> = { nacional: "Sefin Nacional", issnet_df: "ISSNet do DF", sao_paulo: "Prefeitura de São Paulo" };
 
 /** cTribMun do DF (tabela de correlação do ISSNet) */
 export interface CodigoMunicipalDf { codigo: string; descricao: string; aliquota: string | null; ctribnac: string[] }

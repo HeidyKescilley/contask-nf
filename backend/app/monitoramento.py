@@ -43,6 +43,7 @@ FUNCOES = [
     ("fechamento", "Fechamento do mês", ["/fechamento"],
      ["fechamento_concluido", "fechamento_relatorio", "fechamento_resumo"]),
     ("emissor", "Emissor de notas", ["/emissor"], ["emissao", "cancelamento", "servico_salvo", "tomador_salvo"]),
+    ("emissor_sp", "Emissão pela Prefeitura de São Paulo", [], []),
     ("lote", "Emissão em lote", ["/emissor/lote"], ["lote_modelo", "lote_planilha", "emissao_lote"]),
     ("recorrentes", "Notas recorrentes", ["/emissor/recorrentes"], ["recorrente"]),
     ("email", "Envio da nota por e-mail", [], []),
@@ -87,7 +88,7 @@ LANCADAS_EM = {
     "reforma_lote": date(2026, 12, 18),
     "assistente_arquivos": date(2026, 12, 22), "recorrente_aviso": date(2026, 12, 22),
     "assistente_whatsapp": date(2026, 12, 23), "whatsapp_nota": date(2026, 12, 23), "whatsapp_conectar": date(2026, 12, 24),
-    "leiaute_nfse": date(2026, 12, 24),
+    "leiaute_nfse": date(2026, 12, 24), "emissor_sp": date(2026, 12, 24),
 }
 DIAS_NOVA = 60  # até quando a função aparece como nova na adoção
 DIAS_REGISTRO_API = 30  # api_requisicao guarda 30 dias; antes disso valem as notas emitidas pela API
@@ -212,6 +213,10 @@ class Base:
                                                              NotaRecorrente.email_assunto)):
             if aviso or assunto:
                 por(eid, uid, "recorrente_aviso", m)
+        for eid, uid, m in db.execute(select(NotaEmitida.escritorio_id, NotaEmitida.usuario_id, NotaEmitida.criado_em)
+                                      .where(NotaEmitida.canal == "sao_paulo",
+                                             NotaEmitida.situacao.in_(("autorizada", "cancelada")))):
+            por(eid, uid, "emissor_sp", m)
         for eid, uid, m in db.execute(select(IaConversa.escritorio_id, IaConversa.usuario_id, IaMensagem.criado_em)
                                       .join(IaConversa, IaConversa.id == IaMensagem.conversa_id)
                                       .where(IaConversa.canal == "whatsapp", IaMensagem.papel == "usuario")):
@@ -357,7 +362,7 @@ def adocao(b: Base) -> dict:
         por_funcao[r.funcao].append(r)
     antes = Counter(r.funcao for r in b.registros if anterior_de <= r.momento < b.inicio)
     # Nas listas de notas, ver já é usar; nas demais com ação própria, abrir a tela é só curiosidade
-    com_acao = ({fid for fid, _, _, acoes in FUNCOES if acoes} | {"email", "whatsapp_nota", "assistente", "assistente_whatsapp", "servico_nome", "recorrente_aviso"}) - {"notas"}
+    com_acao = ({fid for fid, _, _, acoes in FUNCOES if acoes} | {"email", "whatsapp_nota", "assistente", "assistente_whatsapp", "emissor_sp", "servico_nome", "recorrente_aviso"}) - {"notas"}
     linhas = []
     for fid, rot in [(f[0], f[1]) for f in FUNCOES] + FUNCOES_DO_CADASTRO:
         rs = por_funcao[fid]

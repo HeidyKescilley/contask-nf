@@ -65,7 +65,7 @@ def validar(db: Session, esc: int, ent, consultar_municipio: bool = True) -> dic
     itens.append(Item("empresa", "Empresa e certificado", OK,
                       f"{via}: {cert.titular_nome}, válido até {cert.validade:%d/%m/%Y}. "
                       f"{'Produção (nota com valor fiscal)' if amb == 1 else 'Homologação (sem valor fiscal)'}, "
-                      f"{'ISSNet do DF' if canal == motor.ISSNET_DF else 'Sefin Nacional'}."))
+                      f"{motor.nome_canal(canal)}."))
 
     # 2. Prestador estabelecido no município emissor (E0084)
     cod_receita = str((e.dados_brasilapi or {}).get("codigo_municipio_ibge") or "")

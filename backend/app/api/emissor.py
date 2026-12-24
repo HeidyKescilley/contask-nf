@@ -17,7 +17,7 @@ from app.core.certificados import situacao_validade
 from app.core.db import sessao
 from app.emissor import tabelas
 from app.emissor import textos
-from app.emissor.motor import ISSNET_DF, ambiente, canal, eh_simples, pendencia_canal, producao_disponivel
+from app.emissor.motor import ISSNET_DF, NACIONAL, SEM_HOMOLOGACAO, ambiente, canal, eh_simples, nome_canal, pendencia_canal, producao_disponivel
 from app.fiscal.documentos import cnpj_valido, cpf_valido, raiz_cnpj
 from app.models import Certificado, EmissorEmpresa, Empresa, NotaEmitida, ServicoEmissor, SyncEstado, Tomador
 
@@ -216,7 +216,7 @@ def _item_empresa(db: Session, e: Empresa) -> dict:
     if e.emite_nfse and n_serv == 0:
         avisos.append("Nenhum serviço cadastrado. Cadastre um abaixo ou duplique uma nota já emitida: os códigos do "
                       "serviço vêm da própria nota.")
-    if procuracao and canal(cfg) != ISSNET_DF:
+    if procuracao and canal(cfg) == NACIONAL:
         if ambiente(cfg) == 2:
             pendencias.append("Emissão por procuração só é aceita em produção: a homologação da Sefin recusa (E0718). "
                               "Escolha Produção no ambiente de emissão ou cadastre o certificado da empresa.")
@@ -969,8 +969,8 @@ def liberar_producao(empresa_id: int, dados: LiberacaoIn, db: Session = Depends(
     if dados.liberada and not producao_disponivel():
         raise HTTPException(409, "A emissão em produção está desligada neste sistema (CONTASK_EMISSOR_PRODUCAO).")
     c = config_prestador(db, e)
-    if not dados.liberada and canal(c) == ISSNET_DF:
-        raise HTTPException(409, "O ISSNet do DF não tem homologação: as notas desta empresa saem sempre em produção.")
+    if not dados.liberada and canal(c) in SEM_HOMOLOGACAO:
+        raise HTTPException(409, f"{nome_canal(canal(c))}: não há homologação, as notas desta empresa saem sempre em produção.")
     c.producao_liberada = dados.liberada
     db.commit()
     return _item_empresa(db, e)
@@ -1124,6 +1124,13 @@ def danfse_nota(nota_id: int, download: int = 0, db: Session = Depends(sessao), 
         from app.core.escritorios import exigir_plano
         exigir_plano(db, esc)
     n = _nota(db, nota_id, esc)
+    if not n.xml_nfse_path and n.canal == "sao_paulo":
+        from app.emissor.saopaulo import envio as sp_envio
+        if sp_envio.conciliar(db, n):  # o XML nacional chegou pela busca do ADN
+            db.commit()
+        elif n.situacao in ("autorizada", "cancelada"):
+            raise HTTPException(404, "A nota foi autorizada pela Prefeitura de São Paulo, mas ainda não chegou ao Ambiente "
+                                     "Nacional: o PDF fica pronto quando a busca trouxer a nota.")
     if not n.xml_nfse_path or not (config().dados_dir / n.xml_nfse_path).is_file():
         raise HTTPException(404, "A nota ainda não foi autorizada.")
     marca = ("SUBSTITUÍDA" if n.substituida_por_id else "CANCELADA") if n.situacao == "cancelada" else None

@@ -330,7 +330,7 @@ class NotaEmitida(Base):
     id_dps: Mapped[str] = mapped_column(String(45))
     # enviando | autorizada | rejeitada | pendente (resultado desconhecido) | cancelada
     situacao: Mapped[str] = mapped_column(String(12), index=True)
-    # nacional (Sefin Nacional) | issnet_df (webservice do ISSNet do DF, empresas fora do Simples)
+    # nacional (Sefin Nacional) | issnet_df (ISSNet do DF) | sao_paulo (Prefeitura de SP), empresas fora do Simples
     canal: Mapped[str] = mapped_column(String(10), default="nacional", server_default="nacional")
     competencia: Mapped[date] = mapped_column(Date)
     tomador: Mapped[dict | None] = mapped_column(JSON)  # cópia dos dados do tomador usados na nota
@@ -882,7 +882,7 @@ class FalhaEmissao(Base):
     nota_id: Mapped[int | None] = mapped_column(ForeignKey("nota_emitida.id", ondelete="SET NULL"), index=True)
     codigo: Mapped[str] = mapped_column(String(20))
     mensagem: Mapped[str | None] = mapped_column(Text)
-    canal: Mapped[str] = mapped_column(String(10))       # nacional | issnet_df
+    canal: Mapped[str] = mapped_column(String(10))       # nacional | issnet_df | sao_paulo
     ambiente: Mapped[int] = mapped_column(Integer)
     origem: Mapped[str] = mapped_column(String(12))      # tela | api | recorrente | assistente | mcp
     resolvida_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # a mesma nota saiu depois

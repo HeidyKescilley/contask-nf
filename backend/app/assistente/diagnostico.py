@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.assistente import configuracao, provedores
 from app.models import FalhaEmissao, NotaEmitida
+from app.emissor.motor import nome_canal
 
 SISTEMA = ("Você é especialista em NFS-e do padrão nacional (Sefin Nacional e ADN) e no ISSNet do DF. Recebe um código "
            "de rejeição, a mensagem do fisco e a DPS enviada (sem os dados do tomador). Responda em português do Brasil, "
@@ -46,7 +47,7 @@ def diagnosticar(db: Session, f: FalhaEmissao) -> str:
             dps = dps_sem_tomador((config().dados_dir / n.xml_dps_path).read_bytes())
         except etree.XMLSyntaxError:
             dps = ""
-    texto = (f"Código: {f.codigo}\nCanal: {'ISSNet do DF' if f.canal == 'issnet_df' else 'Sefin Nacional'}\n"
+    texto = (f"Código: {f.codigo}\nCanal: {nome_canal(f.canal)}\n"
              f"Ambiente: {'produção' if f.ambiente == 1 else 'produção restrita'}\nMensagem: {f.mensagem or '-'}\n\n"
              f"DPS (sem tomador):\n{dps or '(não disponível)'}")
     try:

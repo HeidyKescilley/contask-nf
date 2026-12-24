@@ -61,9 +61,9 @@ def test_textos_legais_na_nota(cliente, sefin):
 
     # Lucro presumido: sai do Simples e o texto do Simples não vai, mesmo marcado
     base = {k: cfg[k] for k in ("inscricao_municipal", "op_simples", "reg_ap_trib_sn", "reg_esp_trib", "serie", "proximo_numero")}
-    # (em São Paulo: no DF, fora do Simples, o emissor nacional não aceita a empresa)
+    # (no Rio: no DF e em São Paulo, fora do Simples, a nota sai pelo ISSNet e pela Prefeitura, não pela Sefin)
     r = cliente.put(f"/api/emissor/empresas/{e['id']}/config", json={**base, "proximo_numero": 3, "regime_tributario": "presumido",
-                                                                    "cod_municipio": "3550308"})
+                                                                    "cod_municipio": "3304557"})
     assert r.status_code == 200, r.text
     assert r.json()["config"]["op_simples"] == "1" and r.json()["config"]["simples"] is False
     # fora do Simples o serviço precisa dos códigos do IBS/CBS

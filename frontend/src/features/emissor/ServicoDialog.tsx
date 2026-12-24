@@ -78,6 +78,7 @@ export function ServicoDialog({ empresaId, servico, aberto, aoFechar, aoSalvar, 
   exigeIbsCbs?: boolean;
 }) {
   const issnet = canal === "issnet_df";
+  const saoPaulo = canal === "sao_paulo";
   const ibsObrigatorio = issnet || exigeIbsCbs;
   const atualizar = useAtualizarEmissor();
   const [f, setF] = useState(VAZIO);
@@ -113,7 +114,7 @@ export function ServicoDialog({ empresaId, servico, aberto, aoFechar, aoSalvar, 
 
   const tamMun = apenasDigitos(f.ctribmun).length;
   const valido = f.descricao.trim().length > 0 && f.ctribnac.length === 6 && f.cnbs.length === 9
-    && (issnet ? tamMun >= 1 && tamMun <= 10 : [0, 3].includes(tamMun))
+    && (issnet ? tamMun >= 1 && tamMun <= 10 : saoPaulo ? tamMun === 5 : [0, 3].includes(tamMun))
     && (!ibsObrigatorio || (f.cindop.length === 6 && f.cclasstrib.length === 6));
 
   return (
@@ -173,7 +174,14 @@ export function ServicoDialog({ empresaId, servico, aberto, aoFechar, aoSalvar, 
           {issnet && f.ctribnac && (
             <CodigoMunicipalDf ctribnac={f.ctribnac} valor={f.ctribmun} aoMudar={(v) => setF({ ...f, ctribmun: v })} />
           )}
-          {!issnet && (
+          {saoPaulo && (
+            <Campo rotulo="Código do serviço na Prefeitura de São Paulo" obrigatorio className="max-w-xs"
+              ajuda="Os 5 dígitos da tabela de serviços da Prefeitura (ex.: 02919). Tem que estar no cadastro da empresa na Prefeitura; a alíquota vem desse código.">
+              {(p) => <Input {...p} value={f.ctribmun} inputMode="numeric" maxLength={5}
+                onChange={(e) => setF({ ...f, ctribmun: apenasDigitos(e.target.value) })} placeholder="Ex.: 02919" />}
+            </Campo>
+          )}
+          {!issnet && !saoPaulo && (
             <Campo rotulo="Código municipal" ajuda="Complementar, se o município usar (3 dígitos)." className="max-w-xs">
               {(p) => <Input {...p} value={f.ctribmun} inputMode="numeric" maxLength={3}
                 onChange={(e) => setF({ ...f, ctribmun: apenasDigitos(e.target.value) })} placeholder="Opcional" />}
@@ -181,7 +189,8 @@ export function ServicoDialog({ empresaId, servico, aberto, aoFechar, aoSalvar, 
           )}
           <CamposIbsCbs ctribnac={f.ctribnac} cnbs={f.cnbs} cindop={f.cindop} cclasstrib={f.cclasstrib} obrigatorio={ibsObrigatorio}
             aoMudar={(c) => setF((a) => ({ ...a, ...c }))} />
-          {exigeIbsCbs && !issnet && <Aviso tom="info">Empresa fora do Simples: a nota leva o grupo IBS/CBS com esses códigos. Os valores de IBS e CBS (em 2026, CBS 0,9% e IBS 0,1%, só informativos) são calculados pela Sefin na autorização.</Aviso>}
+          {saoPaulo && <Aviso tom="info">Na Prefeitura de São Paulo, o código do serviço, a NBS e o grupo IBS/CBS (cIndOp e cClassTrib) vão em toda nota.</Aviso>}
+          {exigeIbsCbs && !issnet && !saoPaulo && <Aviso tom="info">Empresa fora do Simples: a nota leva o grupo IBS/CBS com esses códigos. Os valores de IBS e CBS (em 2026, CBS 0,9% e IBS 0,1%, só informativos) são calculados pela Sefin na autorização.</Aviso>}
           {issnet && <Aviso tom="info">No ISSNet do DF, o código municipal e o grupo IBS/CBS (cIndOp e cClassTrib) são obrigatórios. A alíquota do ISS vem do cadastro da empresa no ISSNet.</Aviso>}
 
           {servico && (

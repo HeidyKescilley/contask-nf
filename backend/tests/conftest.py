@@ -50,6 +50,17 @@ def _limite_de_cadastro_zerado():
 
 
 @pytest.fixture(autouse=True)
+def _sem_rede_prefeitura_sp(monkeypatch):
+    """Testes nunca chamam a Prefeitura de São Paulo de verdade (os do canal usam a Prefeitura simulada)."""
+    from app.emissor.saopaulo import envio
+
+    def _bloqueada(*_a, **_k):
+        raise AssertionError("teste tentou chamar a Prefeitura de São Paulo de verdade")
+    monkeypatch.setattr(envio, "fabrica", _bloqueada)
+    monkeypatch.setattr(envio, "_xml_nacional", lambda *a: None)
+
+
+@pytest.fixture(autouse=True)
 def _sem_rede_ibge(monkeypatch):
     """Testes nunca saem para a internet atrás de municípios."""
     from app.core import ibge

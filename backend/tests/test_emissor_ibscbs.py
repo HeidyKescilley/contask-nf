@@ -65,7 +65,7 @@ def _presumido(cliente):
     cfg = cliente.get(f"/api/emissor/empresas/{e['id']}").json()["config"]
     base = {k: cfg[k] for k in ("inscricao_municipal", "op_simples", "reg_ap_trib_sn", "reg_esp_trib", "serie", "proximo_numero")}
     r = cliente.put(f"/api/emissor/empresas/{e['id']}/config",
-                    json={**base, "regime_tributario": "presumido", "cod_municipio": "3550308"})
+                    json={**base, "regime_tributario": "presumido", "cod_municipio": "3304557"})
     assert r.status_code == 200 and r.json()["config"]["exige_ibscbs"] is True
     return e, s
 

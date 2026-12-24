@@ -156,7 +156,7 @@ def test_lote_tem_as_colunas_so_fora_do_simples(cliente, sefin):
     cfg = cliente.get(f"/api/emissor/empresas/{simples['id']}").json()["config"]
     base = {k: cfg[k] for k in ("inscricao_municipal", "op_simples", "reg_ap_trib_sn", "reg_esp_trib", "serie", "proximo_numero")}
     cliente.put(f"/api/emissor/empresas/{simples['id']}/config",
-                json={**base, "regime_tributario": "presumido", "cod_municipio": "3550308"})
+                json={**base, "regime_tributario": "presumido", "cod_municipio": "3304557"})
     assert "Tipo da operação (IBS/CBS)" in cab()
     cols = lote.colunas("codigos", tuple(lote.GRUPOS_COLUNAS))
     linha = {"valor": 100, "tomador_doc": CLIENTE, "tomador_nome": "Prefeitura", "ctribnac": "100501", "cnbs": "113022100",

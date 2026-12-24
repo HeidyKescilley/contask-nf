@@ -132,7 +132,8 @@ def test_mensagens_de_consulta_e_leitura_da_nfse():
 
 @pytest.mark.parametrize("municipio,regime,esperado", [
     ("5300108", "presumido", "issnet_df"), ("5300108", "real", "issnet_df"), ("5300108", "simples", "nacional"),
-    ("3550308", "presumido", "nacional"),
+    ("3550308", "presumido", "sao_paulo"),
+    ("3304557", "presumido", "nacional"),
 ])
 def test_canal_da_empresa(municipio, regime, esperado):
     assert motor.canal(EmissorEmpresa(cod_municipio=municipio, regime_tributario=regime, op_simples="1")) == esperado

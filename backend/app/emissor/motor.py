@@ -6,7 +6,8 @@ Regras de segurança:
   duplicidade (E0014), então não existe nota duplicada.
 - Depois de falha de rede, o resultado é desconhecido: consulta-se /dps/{id} antes de qualquer reenvio.
 - Ambiente: produção restrita, salvo CONTASK_EMISSOR_PRODUCAO=true E a empresa com producao_liberada.
-- Canal: empresa do DF fora do Simples emite pelo webservice do ISSNet do DF; as demais pela Sefin Nacional.
+- Canal: empresa do DF fora do Simples emite pelo webservice do ISSNet do DF; da cidade de São Paulo fora do Simples,
+  pela Prefeitura de São Paulo (saopaulo.envio, RPS com o número do Contask); as demais pela Sefin Nacional.
   No ISSNet o número da DPS (RPS) é do fisco: vem da lista de RPS disponíveis (issnet.rps), reservado antes do
   envio. Depois de falha de rede consulta-se ConsultarNfseDps antes de qualquer reenvio.
 """
@@ -35,6 +36,9 @@ from app.emissor.dps import (
 from app.emissor.issnet import mensagens as issnet_msg
 from app.emissor.issnet import rps as issnet_rps
 from app.emissor.issnet.soap import ClienteIssnet, ErroIssnet
+from app.emissor.saopaulo import envio as sp_envio
+from app.emissor.saopaulo.rps import RpsInvalido
+from app.emissor.saopaulo.soap import ErroSaoPaulo
 from app.emissor.sefin import ClienteSefin, ErroSefin
 from app.fiscal.parser import parse_nfse
 from app.models import EmissorEmpresa, Empresa, NotaEmitida, ServicoEmissor, agora
@@ -57,8 +61,8 @@ def producao_disponivel() -> bool:
 
 def ambiente(cfg: EmissorEmpresa | None = None) -> int:
     """Produção só com a chave geral ligada e a empresa liberada; o resto vai para a produção restrita.
-    O ISSNet do DF não tem homologação para o Contask (decisão de 15/11/2026): é sempre produção."""
-    if producao_disponivel() and cfg is not None and (cfg.producao_liberada or canal(cfg) == ISSNET_DF):
+    O ISSNet do DF (decisão de 15/11/2026) e a Prefeitura de São Paulo não têm homologação: é sempre produção."""
+    if producao_disponivel() and cfg is not None and (cfg.producao_liberada or canal(cfg) in SEM_HOMOLOGACAO):
         return PRODUCAO
     return RESTRITA
 
@@ -74,19 +78,36 @@ def eh_simples(cfg: EmissorEmpresa | None) -> bool:
 
 BRASILIA = "5300108"
 
-NACIONAL, ISSNET_DF = "nacional", "issnet_df"
+SAO_PAULO = sp_envio.MUNICIPIO
+
+NACIONAL, ISSNET_DF, PREFEITURA_SP = "nacional", "issnet_df", "sao_paulo"
+SEM_HOMOLOGACAO = (ISSNET_DF, PREFEITURA_SP)
+NOMES_CANAL = {NACIONAL: "Sefin Nacional", ISSNET_DF: "ISSNet do DF", PREFEITURA_SP: "Prefeitura de São Paulo"}
+
+
+def nome_canal(c: str | None) -> str:
+    return NOMES_CANAL.get(c or NACIONAL, "Sefin Nacional")
 
 
 def canal(cfg: EmissorEmpresa | None) -> str:
-    """Por onde a nota sai: ISSNet do DF para empresa do DF fora do Simples; Sefin Nacional no resto."""
+    """Por onde a nota sai: ISSNet do DF para empresa do DF fora do Simples; Prefeitura de São Paulo para empresa da
+    cidade de SP fora do Simples (o Simples de SP emite pelo Emissor Nacional desde 01/11/2026); Sefin no resto."""
     if cfg is not None and cfg.cod_municipio == BRASILIA and not eh_simples(cfg):
         return ISSNET_DF
+    if cfg is not None and cfg.cod_municipio == SAO_PAULO and not eh_simples(cfg):
+        return PREFEITURA_SP
     return NACIONAL
 
 
 def pendencia_canal(db: Session, e: Empresa, cfg: EmissorEmpresa | None) -> str | None:
-    """O que falta para emitir pelo ISSNet do DF (None quando o canal é a Sefin ou está tudo certo)."""
+    """O que falta para emitir pelo ISSNet do DF ou pela Prefeitura de SP (None quando o canal é a Sefin ou está tudo
+    certo)."""
     from app.api.emissor import certificado_emissor
+    if canal(cfg) == PREFEITURA_SP:
+        if not producao_disponivel():
+            return ("Em São Paulo, empresa fora do Simples emite pela Prefeitura, que não tem homologação: a emissão em "
+                    "produção está desligada neste sistema (CONTASK_EMISSOR_PRODUCAO).")
+        return sp_envio.pendencia(db, e, cfg)
     if canal(cfg) != ISSNET_DF:
         return None
     if not producao_disponivel():
@@ -192,12 +213,21 @@ def _empresa_pronta(db: Session, esc: int, empresa_id: int,
     cfg = config_prestador(db, e)
     if amb_forcado == RESTRITA and canal(cfg) == ISSNET_DF:
         raise ErroEmissao("Esta empresa emite pelo ISSNet do DF, que não tem homologação. Use uma chave de produção.", 409)
+    if amb_forcado == RESTRITA and canal(cfg) == PREFEITURA_SP:
+        raise ErroEmissao("Esta empresa emite pela Prefeitura de São Paulo, que não tem homologação. Use uma chave de "
+                          "produção.", 409)
     if canal(cfg) == NACIONAL and emite_por_procuracao(db, e) and (amb_forcado or ambiente(cfg)) == RESTRITA:
         # Barrado antes de gastar número: a produção restrita não reconhece procurações
         raise ErroEmissao("Na homologação a Sefin recusa a emissão por procuração (E0718). Escolha Produção no ambiente "
                           "de emissão desta empresa ou cadastre o certificado A1 dela.")
     from app.emissor.municipio import garantir_municipio
     municipio_ok = garantir_municipio(db, e, cfg)
+    if canal(cfg) == PREFEITURA_SP:
+        if eh_demonstracao_esc(db, e.escritorio_id):  # nada sai do servidor
+            raise ErroEmissao("Conta de demonstração: a emissão pela Prefeitura de São Paulo não é simulada. Use uma "
+                              "empresa do Simples.", 409)
+        if not (cfg.inscricao_municipal or "").strip():
+            sp_envio.descobrir_ccm(db, e, cfg)  # ConsultaCNPJ (só leitura) preenche o CCM quando dá
     pend = pendencia_canal(db, e, cfg)
     if pend:
         raise ErroEmissao(pend)  # barrado antes de gastar número
@@ -205,6 +235,11 @@ def _empresa_pronta(db: Session, esc: int, empresa_id: int,
         raise ErroEmissao("Não foi possível descobrir o código IBGE do município da empresa. Confira o município e a UF "
                           "no cadastro da empresa ou informe o código nos dados do prestador.")
     return e, cfg
+
+
+def eh_demonstracao_esc(db: Session, esc: int) -> bool:
+    from app.core.demonstracao import eh_demonstracao
+    return eh_demonstracao(db, esc)
 
 
 def _dados(e: Empresa, cfg: EmissorEmpresa, nota: NotaEmitida) -> DadosDps:
@@ -351,6 +386,12 @@ def _preencher(db: Session, nota: NotaEmitida, e: Empresa, cfg: EmissorEmpresa, 
 
 def _xml_assinado(db: Session, e: Empresa, cfg: EmissorEmpresa, nota: NotaEmitida, leiaute: str | None = None) -> bytes:
     from app.api.emissor import certificado_emissor
+    if nota.canal == PREFEITURA_SP:
+        # A mensagem é assinada no envio (soap.ClienteSaoPaulo); aqui só o conteúdo, para validar e guardar
+        try:
+            return etree.tostring(sp_envio.pedido(db, e, cfg, nota), xml_declaration=True, encoding="UTF-8")
+        except RpsInvalido as ex:
+            raise DpsInvalida(str(ex)) from None
     if nota.canal == ISSNET_DF:
         raiz = montar_issnet(_dados(e, cfg, nota))
         pfx, senha = carregar_pfx(certificado_emissor(db, e))
@@ -618,7 +659,7 @@ def emitir(db: Session, esc: int, usuario_id: int | None, ent: Entrada) -> NotaE
         nota.subst_justificativa = " ".join((ent.substituicao.get("justificativa") or "").split())
     # Valida tudo (regras e XSD) antes de gastar um número
     try:
-        nota.numero = cfg.proximo_numero if nota.canal == NACIONAL else 1
+        nota.numero = cfg.proximo_numero if nota.canal != ISSNET_DF else 1
         _xml_assinado(db, e, cfg, nota)
     except DpsInvalida as ex:
         db.rollback()
@@ -654,10 +695,17 @@ def emitir(db: Session, esc: int, usuario_id: int | None, ent: Entrada) -> NotaE
 
     xml = _xml_assinado(db, e, cfg, nota)
     nota.xml_dps_path = _gravar(e, amb, f"{nota.id_dps}.xml", xml)
-    _enviar(db, e, nota, xml, cfg)
+    if nota.canal == PREFEITURA_SP:
+        _enviar_sp(db, e, cfg, nota)
+    else:
+        _enviar(db, e, nota, xml, cfg)
     db.commit()
     _monitorar(db, nota, ent)
     return nota
+
+
+def _enviar_sp(db: Session, e: Empresa, cfg: EmissorEmpresa, nota: NotaEmitida) -> None:
+    sp_envio.enviar(db, e, cfg, nota, autorizar=_autorizar, gravar=_gravar)
 
 
 def _monitorar(db: Session, nota: NotaEmitida, ent: Entrada | None) -> None:
@@ -682,7 +730,15 @@ def reenviar(db: Session, esc: int, nota_id: int, ent: Entrada | None) -> NotaEm
     e, cfg = _empresa_pronta(db, esc, nota.empresa_id, forcado)
     if nota.ambiente != (forcado or ambiente(cfg)):
         raise ErroEmissao("Esta nota é de outro ambiente (homologação x produção).", 409)
-    if nota.situacao == "pendente" and nota.canal == ISSNET_DF:
+    if nota.situacao == "pendente" and nota.canal == PREFEITURA_SP:
+        resultado = sp_envio.recuperar(db, e, cfg, nota, motivo="Conferência antes do reenvio.",
+                                       autorizar=_autorizar, gravar=_gravar)
+        if resultado != "nao_gerada":
+            db.commit()
+            if nota.situacao == "autorizada":
+                _monitorar(db, nota, ent)
+            return nota
+    elif nota.situacao == "pendente" and nota.canal == ISSNET_DF:
         with _cliente_issnet(db, e, nota.ambiente) as cli:
             resultado = _recuperar_issnet(cli, db, e, cfg, nota, motivo="Conferência antes do reenvio.")
         if resultado != "nao_gerada":
@@ -716,6 +772,8 @@ def reenviar(db: Session, esc: int, nota_id: int, ent: Entrada | None) -> NotaEm
     db.commit()
     if nota.canal == ISSNET_DF:
         _enviar_issnet(db, e, cfg, nota, xml)
+    elif nota.canal == PREFEITURA_SP:
+        _enviar_sp(db, e, cfg, nota)
     else:
         _enviar(db, e, nota, xml, cfg)
     db.commit()
@@ -725,10 +783,12 @@ def reenviar(db: Session, esc: int, nota_id: int, ent: Entrada | None) -> NotaEm
 
 def cancelar(db: Session, esc: int, nota_id: int, motivo: str, justificativa: str) -> NotaEmitida:
     nota = _nota(db, esc, nota_id)
-    if nota.situacao != "autorizada" or not nota.chave:
+    if nota.situacao != "autorizada" or not (nota.chave or nota.canal == PREFEITURA_SP):
         raise ErroEmissao("Só dá para cancelar uma nota autorizada.", 409)
     from app.api.emissor import certificado_emissor
     e = db.get(Empresa, nota.empresa_id)
+    if nota.canal == PREFEITURA_SP:
+        return _cancelar_sp(db, e, nota, justificativa)
     if nota.canal == ISSNET_DF:  # no ISSNet a procuração também cancela (testado em 15/11/2026)
         return _cancelar_issnet(db, e, nota, certificado_emissor(db, e), motivo, justificativa)
     # Certificado próprio ou, por procuração, o da contabilidade: autor = prestador, assinatura = procurador.
@@ -772,6 +832,8 @@ def verificar_situacao(db: Session, esc: int, nota_id: int) -> tuple[NotaEmitida
     from app.api.emissor import certificado_emissor
     from app.emissor.situacao import conciliar_com_adn, dados_do_evento, marcar_cancelada, motivo_do_evento
     nota = _nota(db, esc, nota_id)
+    if nota.canal == PREFEITURA_SP and sp_envio.conciliar(db, nota):
+        db.commit()
     if nota.situacao != "autorizada" or not nota.chave:
         return nota, "Só as notas autorizadas são conferidas."
     if conciliar_com_adn(db, nota.empresa_id, {nota.chave}):
@@ -798,6 +860,22 @@ def verificar_situacao(db: Session, esc: int, nota_id: int) -> tuple[NotaEmitida
             db.commit()
             return nota, "A nota foi cancelada fora do Contask. A situação foi atualizada."
     return nota, "Nenhum cancelamento registrado para esta nota. Ela continua autorizada."
+
+
+def _cancelar_sp(db: Session, e: Empresa, nota: NotaEmitida, justificativa: str) -> NotaEmitida:
+    from app.api.emissor import config_prestador
+    try:
+        sp_envio.cancelar(db, e, config_prestador(db, e), nota)
+    except ErroSaoPaulo as ex:
+        raise ErroEmissao(f"{ex} Confira a nota antes de tentar de novo.", 502) from None
+    except ValueError as ex:
+        raise ErroEmissao(str(ex)) from None
+    nota.situacao, nota.cancelado_em = "cancelada", agora()
+    nota.motivo_cancelamento = " ".join(justificativa.split())
+    from app.emissor.prestados import espelhar
+    espelhar(db, nota)
+    db.commit()
+    return nota
 
 
 def _cancelar_issnet(db: Session, e: Empresa, nota: NotaEmitida, cert, motivo: str, justificativa: str) -> NotaEmitida:

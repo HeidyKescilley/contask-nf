@@ -218,7 +218,18 @@ def processar_pagina(db: Session, empresa: Empresa, resp: RespostaDFe) -> Result
         processar_documento(db, empresa, doc, chaves, r)
     db.flush()
     recalcular_status(db, empresa.id, chaves)
+    if chaves:
+        _conciliar_sao_paulo(db, empresa.id, chaves)
     return r
+
+
+def _conciliar_sao_paulo(db: Session, empresa_id: int, chaves: set[str]) -> None:
+    """Notas emitidas pela Prefeitura de São Paulo que esperavam o XML nacional: usa o que a busca trouxe."""
+    from app.emissor.saopaulo import envio as sp_envio
+    from app.models import NotaEmitida
+    for n in db.scalars(select(NotaEmitida).where(NotaEmitida.empresa_id == empresa_id, NotaEmitida.canal == "sao_paulo",
+                                                  NotaEmitida.xml_nfse_path.is_(None), NotaEmitida.chave.in_(chaves))):
+        sp_envio.conciliar(db, n)
 
 
 # ---------------------------------------------------------------------------

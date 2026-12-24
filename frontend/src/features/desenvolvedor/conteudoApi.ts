@@ -7,8 +7,8 @@
  * uma rota pública não estiver documentada (campo `rota`, no formato "MÉTODO /api/v1/caminho").
  */
 
-export const VERSAO = "1.5";
-export const ATUALIZADA_EM = "13/12/2026";
+export const VERSAO = "1.6";
+export const ATUALIZADA_EM = "24/12/2026";
 export const URL_BASE = "https://app.contasknf.com.br/api/v1";
 
 export type Obrigatorio = "sim" | "não" | "condicional";
@@ -411,7 +411,7 @@ Authorization: Bearer cnf_prod_...`,
           { nome: "tomador", tipo: "objeto", obrigatorio: "condicional", descricao: "Quem contratou o serviço (campos abaixo). Recomendado: sem ele, a nota sai sem tomador identificado, o que nem todo município aceita." },
           { nome: "prestador_cnpj", tipo: "texto", obrigatorio: "condicional", descricao: "CNPJ da empresa que emite. Só é obrigatório quando a conta tem mais de uma empresa emissora e a chave não está presa a uma empresa." },
           { nome: "servico_id", tipo: "inteiro", obrigatorio: "não", descricao: "Serviço cadastrado escolhido (o id de GET /servicos). A nota sai com os códigos dele: LC 116, NBS, código municipal, cIndOp e cClassTrib. Sem ele, vale o serviço padrão. Serviço de outra empresa ou desativado: 404." },
-          { nome: "servico", tipo: "objeto", obrigatorio: "não", descricao: "Códigos avulsos, no lugar de um serviço cadastrado: ctribnac (código de tributação nacional, 6 dígitos), cnbs (NBS, 9 dígitos), ctribmun (código municipal, opcional), cindop e cclasstrib (IBS/CBS, opcionais). Com servico, informe também descricao." },
+          { nome: "servico", tipo: "objeto", obrigatorio: "não", descricao: "Códigos avulsos, no lugar de um serviço cadastrado: ctribnac (código de tributação nacional, 6 dígitos), cnbs (NBS, 9 dígitos), ctribmun (código municipal; em São Paulo fora do Simples, o código de serviço da Prefeitura, 5 dígitos), cindop e cclasstrib (IBS/CBS, opcionais). Com servico, informe também descricao." },
           { nome: "descricao", tipo: "texto (até 2.000)", obrigatorio: "não", descricao: "Discriminação do serviço nesta nota. Com servico_id (ou o padrão), substitui a descrição do cadastro só nesta nota e mantém todos os códigos do serviço; o cadastro não muda. Sem ela, vai a descrição cadastrada. Obrigatória com servico (códigos avulsos)." },
           { nome: "competencia", tipo: "data", obrigatorio: "não", descricao: "Competência (aaaa-mm-dd). Padrão: hoje." },
           { nome: "desconto", tipo: "número", obrigatorio: "não", descricao: "Desconto incondicionado. Padrão: 0." },
@@ -811,6 +811,13 @@ export const BOAS_PRATICAS: string[] = [
 ];
 
 export const HISTORICO: { versao: string; data: string; mudancas: string[] }[] = [
+  {
+    versao: "1.6",
+    data: "24/12/2026",
+    mudancas: [
+      "Empresa da cidade de São Paulo fora do Simples emite e cancela pela Prefeitura de São Paulo, sempre em produção e só com o certificado A1 da própria empresa. O ctribmun é o código de serviço da Prefeitura (5 dígitos) e o grupo IBS/CBS (cindop e cclasstrib) é obrigatório.",
+    ],
+  },
   {
     versao: "1.5",
     data: "13/12/2026",

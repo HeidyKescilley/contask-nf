@@ -177,7 +177,7 @@ function DetalheErro({ codigo, dias, fechar }: { codigo: string; dias: number; f
                         {o.resolvida_em && <p className="text-xs text-autorizada">resolvida</p>}</td>
                       <td className="px-3 py-2">{o.escritorio}</td>
                       <td className="px-3 py-2">{o.empresa}</td>
-                      <td className="whitespace-nowrap px-3 py-2">{o.canal === "issnet_df" ? "ISSNet DF" : "Sefin"}{o.ambiente === 2 ? " (homolog.)" : ""}</td>
+                      <td className="whitespace-nowrap px-3 py-2">{o.canal === "issnet_df" ? "ISSNet DF" : o.canal === "sao_paulo" ? "Prefeitura SP" : "Sefin"}{o.ambiente === 2 ? " (homolog.)" : ""}</td>
                       <td className="px-3 py-2">{ORIGEM[o.origem] ?? o.origem}</td>
                       <td className="px-3 py-2 text-xs text-texto-2">{o.mensagem ?? "—"}</td>
                     </tr>

@@ -229,7 +229,7 @@ def _empresa_out(db: Session, e: Empresa, ctx: Contexto) -> dict:
     serv = db.get(ServicoEmissor, pad.servico_id) if pad and pad.servico_id else None
     from app.api.emissor import certificado_emissor, emite_por_procuracao
     from app.core.certificados import situacao_validade
-    from app.emissor.motor import ISSNET_DF, canal
+    from app.emissor.motor import NACIONAL, canal
     cfg = config_prestador(db, e)
     amb = RESTRITA if ctx.ambiente == "homologacao" else ambiente_empresa(cfg)
     cert = certificado_emissor(db, e)
@@ -237,7 +237,7 @@ def _empresa_out(db: Session, e: Empresa, ctx: Contexto) -> dict:
     pendencias = [p for p in item["pendencias"] if "E0718" not in p]  # recalculada abaixo pelo ambiente da chave
     if cert is None:
         pendencias = [p for p in pendencias if "certificado" not in p.lower()] + [MSG_CERTIFICADO]
-    elif procuracao and amb == RESTRITA and canal(cfg) != ISSNET_DF:
+    elif procuracao and amb == RESTRITA and canal(cfg) == NACIONAL:
         pendencias.append(MSG_PROCURACAO_HOMOLOGACAO)
     return {
         "cnpj": e.cnpj, "razao_social": e.razao_social, "nome_fantasia": e.nome_fantasia,

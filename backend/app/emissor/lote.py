@@ -119,10 +119,10 @@ TIPOS_OPERACAO_CURTOS = {"1": "1 - Serviço agora e pagamento depois", "2": "2 -
 
 def leva_ibscbs(db: Session, e: Empresa) -> bool:
     """O grupo IBS/CBS vai na nota desta empresa (fora do Simples ou ISSNet do DF)."""
-    from app.emissor.motor import ISSNET_DF, canal
+    from app.emissor.motor import SEM_HOMOLOGACAO, canal
     from app.models import EmissorEmpresa
     cfg = db.get(EmissorEmpresa, e.id)
-    return cfg is not None and (cfg.op_simples == "1" or canal(cfg) == ISSNET_DF)
+    return cfg is not None and (cfg.op_simples == "1" or canal(cfg) in SEM_HOMOLOGACAO)
 
 
 def grupos_da_empresa(servicos: list[ServicoEmissor]) -> list[str]:
