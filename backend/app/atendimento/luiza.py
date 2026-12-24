@@ -36,6 +36,9 @@ def pausada(c: AtContato) -> bool:
 def descrever_contato(db: Session, c: AtContato) -> str:
     t = contatos.tipo(db, c)
     linhas = [f"- Tipo: {dict(lead='lead (ainda não é cliente)', teste='conta em teste grátis', cliente='cliente')[t]}",
+              *(["- Este número é da equipe do Contask (recebe os avisos do atendimento). Atenda normalmente: pode ser "
+                 "um teste ou alguém da equipe usando o sistema. Não trate como lead nem tente vender."]
+                if contatos.da_equipe(db, c) else []),
               f"- Nome: {c.nome or '(não sabemos)'}; nome no WhatsApp: "
               f"{contatos.nome_perfil(c.nome_whatsapp) or '(o perfil não tem um nome que dê para usar)'}",
               f"- Empresa: {c.empresa or '-'}; segmento: {c.segmento or '-'}; e-mail: {c.email or '-'}",
@@ -170,7 +173,7 @@ def responder(db: Session, contato_id: int) -> list[AtMensagem]:
     c.responder_em = None
     db.commit()
     cfg = configuracao.obter(db)
-    if not cfg.ligado or not configuracao.ia_pronta(db, cfg) or pausada(c) or _e_da_equipe(cfg, c.telefone):
+    if not cfg.ligado or not configuracao.ia_pronta(db, cfg) or pausada(c):
         return []
     ultima = db.scalar(select(AtMensagem).where(AtMensagem.contato_id == c.id).order_by(AtMensagem.id.desc()).limit(1))
     if ultima is None or ultima.direcao != "entrada":
@@ -216,11 +219,6 @@ def responder(db: Session, contato_id: int) -> list[AtMensagem]:
         c.etapa = "conversando" if contatos.tipo(db, c) == "lead" else ("teste" if contatos.tipo(db, c) == "teste" else "cliente")
     db.commit()
     return enviadas
-
-
-def _e_da_equipe(cfg, tel: str) -> bool:
-    equipe = {contatos.telefone(t) for t in (cfg.equipe_whatsapp or [])}
-    return bool(equipe & contatos._variantes(tel))
 
 
 def chamar_equipe(db: Session, c: AtContato, motivo: str) -> int:

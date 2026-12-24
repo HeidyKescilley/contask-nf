@@ -110,7 +110,7 @@ def rodar_gestor(db: Session) -> AtRelatorio:
             continue
         c = validos.get(cid)
         msg = str(f.get("mensagem") or "").strip()
-        if c is None or c.optout or cid in agendados or not msg:
+        if c is None or c.optout or cid in agendados or not msg or contatos.da_equipe(db, c):
             continue
         db.add(AtFollowup(contato_id=cid, quando=agora() + timedelta(days=min(max(dias, 0), 14)),
                           motivo=str(f.get("motivo") or "")[:300], texto=msg[:2000], origem="ia",
@@ -172,7 +172,7 @@ def prospectar(db: Session) -> int:
                              .order_by(AtListaItem.id).limit(restam)):
             c = db.get(AtContato, it.contato_id)
             ja_conversou = c is not None and db.scalar(select(AtMensagem.id).where(AtMensagem.contato_id == c.id).limit(1))
-            if c is None or c.optout or c.escritorio_id or ja_conversou:
+            if c is None or c.optout or c.escritorio_id or ja_conversou or contatos.da_equipe(db, c):
                 it.situacao = "ignorado"
                 continue
             texto = _mensagem_de_lista(db, lista, c)

@@ -191,8 +191,19 @@ def test_chamar_humano_avisa_equipe_no_whatsapp(adm, llm, zap):
     assert r.status_code == 201 and r.json()["autor"] == "humano"
     r = adm.post(f"/api/admin/atendimento/contatos/{c[0]['id']}/devolver")
     assert r.json()["pausada_ate"] is None and not r.json()["precisa_humano"]
-    # Mensagem dos números da equipe para o Contask é ignorada
-    assert _aviso(adm, "5561988887777", "ok, assumi").json()["feito"] == "equipe"
+    # Número da equipe também conversa com a Luiza (testes, notas pelo WhatsApp): gravado e respondido, marcado como
+    # equipe no contexto e fora da cadência
+    llm.turnos = [[("texto", "Oi! Tudo certo por aqui.")]]
+    assert _aviso(adm, "5561988887777", "Oi Luiza, teste").json()["feito"] == "recebida"
+    _responder_fila()
+    assert "Este número é da equipe do Contask" in llm.sistemas[-1]
+    assert ("5561988887777", "Oi! Tudo certo por aqui.") in zap
+    from app.atendimento import cadencia, contatos
+    from app.core.db import nova_sessao
+    from app.models import AtContato
+    with nova_sessao() as db:
+        eq = db.query(AtContato).filter_by(telefone="5561988887777").one()
+        assert contatos.da_equipe(db, eq) and not cadencia._pode(db, eq, set())
 
 
 def test_sair_para_mensagens_ativas(adm, zap):

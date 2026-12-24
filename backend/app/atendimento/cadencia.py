@@ -45,7 +45,7 @@ def _abertas(db: Session) -> set[int]:
 
 def _pode(db: Session, c: AtContato, abertas: set[int]) -> bool:
     from app.atendimento.luiza import pausada
-    if c.optout or c.precisa_humano or pausada(c) or c.id in abertas:
+    if c.optout or c.precisa_humano or pausada(c) or c.id in abertas or contatos.da_equipe(db, c):
         return False
     esc = contatos.conta(db, c)
     return not (esc is not None and esc.demonstracao)

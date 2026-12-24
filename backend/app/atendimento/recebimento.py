@@ -112,9 +112,6 @@ def _uma(db: Session, data: dict) -> str | None:
         return "repetida"
     texto, tipo, corpo = _texto(data)
     cfg = configuracao.obter(db)
-    equipe = {contatos.telefone(t) for t in (cfg.equipe_whatsapp or [])}
-    if equipe & contatos._variantes(tel):
-        return "equipe"
     if k.get("fromMe"):
         if envio.foi_o_sistema(tel, texto, wa_id):
             return "nossa"

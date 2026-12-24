@@ -112,6 +112,15 @@ def tipo(db: Session, c: AtContato) -> str:
     return "lead" if esc.situacao == "teste" else "cliente"
 
 
+def da_equipe(db: Session, c_ou_tel: AtContato | str) -> bool:
+    """Número da equipe (Configuração > números que recebem os avisos). A conversa é gravada e respondida como qualquer
+    outra (a equipe também testa e emite notas pelo WhatsApp), mas fica fora de follow-up, cadência e prospecção."""
+    from app.atendimento import configuracao
+    tel = c_ou_tel if isinstance(c_ou_tel, str) else c_ou_tel.telefone
+    equipe = {telefone(t) for t in (configuracao.obter(db).equipe_whatsapp or [])}
+    return bool(equipe & _variantes(tel))
+
+
 def nome(c: AtContato) -> str:
     return c.nome or nome_perfil(c.nome_whatsapp) or c.telefone
 

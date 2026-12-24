@@ -1,5 +1,6 @@
 """Contask NF: API local em 127.0.0.1 que também serve o frontend compilado."""
 import logging
+import re
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
@@ -19,6 +20,19 @@ from app.core.migracao import migrar
 from app.core.seguranca import ProtecaoLocalMiddleware
 
 log = logging.getLogger("contask")
+
+
+class _SemTokenNoLog(logging.Filter):
+    """Tira token, chave e senha dos endereços no log de acesso (webhook do WhatsApp, agenda .ics, Asaas)."""
+    _padrao = re.compile(r"((?:token|chave|key|senha|apikey)=)[^&\s\"]+", re.I)
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(self._padrao.sub(r"\1***", a) if isinstance(a, str) else a for a in record.args)
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_SemTokenNoLog())
 
 
 def _campo(loc: tuple) -> str:
