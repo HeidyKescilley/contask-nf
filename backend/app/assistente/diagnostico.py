@@ -23,7 +23,7 @@ class ErroDiagnostico(Exception):
 
 
 def dps_sem_tomador(xml: bytes) -> str:
-    raiz = etree.fromstring(xml)
+    raiz = etree.fromstring(xml, parser=etree.XMLParser(resolve_entities=False, no_network=True))
     for el in list(raiz.iter()):
         if isinstance(el.tag, str) and etree.QName(el).localname in GRUPOS_FORA and el.getparent() is not None:
             el.getparent().remove(el)

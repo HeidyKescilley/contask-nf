@@ -54,6 +54,8 @@ def test_cadastro_assume_escritorio_orfao_e_o_seguinte_cria_outro(app_teste):
         assert eu["escritorio"]["id"] != legado
         assert c.get("/api/empresas").json() == []
         assert c.get(f"/api/empresas/{eid}").status_code == 404
+        # A lista de notas emitidas com a empresa de outra conta não toca nela (nem a conciliação)
+        assert c.get(f"/api/emissor/notas?empresa_id={eid}").status_code == 404
 
 
 def test_outro_escritorio_recebe_404_e_exportacao_todas_fica_no_seu(app_teste):

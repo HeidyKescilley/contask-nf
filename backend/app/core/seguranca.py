@@ -168,6 +168,9 @@ class ProtecaoLocalMiddleware(BaseHTTPMiddleware):
         # Telas: SAMEORIGIN (o mapa de calor do Monitoramento abre a própria tela num iframe); API: DENY
         resposta.headers.setdefault("X-Frame-Options", "DENY" if caminho.startswith("/api/") else "SAMEORIGIN")
         resposta.headers.setdefault("Referrer-Policy", "no-referrer")
+        if not caminho.startswith("/api/") and resposta.headers.get("content-type", "").startswith("text/html"):
+            from app.core import csp
+            resposta.headers.setdefault("Content-Security-Policy", csp.para(cfg.frontend_dist))
         if cfg.cookie_secure:
             resposta.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         if caminho.startswith("/api/"):

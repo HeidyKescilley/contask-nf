@@ -1036,6 +1036,8 @@ def listar_notas(empresa_id: int | None = None, situacao: str | None = None, amb
                  limite: int = Query(100, ge=1, le=500),
                  db: Session = Depends(sessao), esc: int = Depends(escritorio_atual)):
     from app.emissor.situacao import conciliar_com_adn
+    if empresa_id:
+        _empresa(db, empresa_id, esc)  # 404 antes de conciliar: empresa de outra conta não é tocada
     if conciliar_com_adn(db, empresa_id) if empresa_id else _conciliar_escritorio(db, esc):
         db.commit()
     stmt = select(NotaEmitida).where(NotaEmitida.escritorio_id == esc)
