@@ -61,6 +61,16 @@ def _sem_rede_prefeitura_sp(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _sem_rede_deepseek(monkeypatch):
+    """Testes nunca leem o saldo da DeepSeek de verdade."""
+    from app import custos_ia
+
+    def _bloqueada(*_a, **_k):
+        raise AssertionError("teste tentou ler o saldo da DeepSeek de verdade")
+    monkeypatch.setattr(custos_ia, "leitor_saldo", _bloqueada)
+
+
+@pytest.fixture(autouse=True)
 def _sem_rede_ibge(monkeypatch):
     """Testes nunca saem para a internet atrás de municípios."""
     from app.core import ibge

@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.api.admin import exigir_admin
 from app.assistente import configuracao, instrucao, provedores
 from app.core import cripto
+from app import custos_ia
 from app.core.db import sessao
 from app.models import Escritorio, IaAuditoria, IaConfig, IaProvedor, IaUso, agora
 
@@ -196,9 +197,12 @@ def uso(dias: int = Query(30, ge=1, le=365), db: Session = Depends(sessao)):
                                                       IaAuditoria.ferramenta == "emitir_nota",
                                                       IaAuditoria.nota_id.is_not(None))))
 
-    def custo(u: IaUso) -> float:
-        pr = precos.get(u.modelo or "")
-        return (u.tokens_entrada * pr[0] + u.tokens_saida * pr[1]) / 1_000_000 if pr else 0.0
+    prop = custos_ia.proporcao_cache(linhas)
+
+    def custo(u: IaUso) -> float:  # tabela oficial (cache e fora do pico) ou o preço informado
+        v = custos_ia.custo_linha(u.provedor, u.modelo, u.criado_em, u.tokens_entrada, u.tokens_cache, u.tokens_saida,
+                                  precos, prop)
+        return v or 0.0
 
     por_dia: dict[str, dict] = defaultdict(lambda: {"mensagens": 0, "tokens": 0, "custo": 0.0, "erros": 0})
     por_esc: dict[int, dict] = defaultdict(lambda: {"mensagens": 0, "tokens": 0, "custo": 0.0, "notas": 0})
@@ -217,7 +221,11 @@ def uso(dias: int = Query(30, ge=1, le=365), db: Session = Depends(sessao)):
         "dias": dias,
         "totais": {"mensagens": len(linhas), "tokens": sum(u.tokens_entrada + u.tokens_saida for u in linhas),
                    "custo": round(sum(custo(u) for u in linhas), 4), "erros": sum(1 for u in linhas if u.erro),
-                   "notas": len(notas), "sem_preco": sorted({u.modelo for u in linhas if u.modelo and u.modelo not in precos})},
+                   "notas": len(notas),
+                   "sem_preco": sorted({u.modelo for u in linhas if u.modelo and u.modelo not in precos
+                                        and not custos_ia.oficial(u.provedor, u.modelo)}),
+                   "cache": sum(u.tokens_cache or 0 for u in linhas),
+                   "oficiais": sorted({u.modelo for u in linhas if custos_ia.oficial(u.provedor, u.modelo)})},
         "por_dia": [{"dia": k, **{**v, "custo": round(v["custo"], 4)}} for k, v in sorted(por_dia.items())],
         "por_escritorio": sorted([{"id": k, "nome": nomes.get(k, f"#{k}"), **{**v, "custo": round(v["custo"], 4)}}
                                   for k, v in por_esc.items()], key=lambda x: -x["mensagens"]),

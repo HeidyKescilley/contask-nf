@@ -142,6 +142,8 @@ def responder(db: Session, u: Usuario, conversa: IaConversa, texto: str,
         while True:
             uso.tokens_entrada += passo.tokens_entrada
             uso.tokens_saida += passo.tokens_saida
+            if passo.tokens_cache is not None:
+                uso.tokens_cache = (uso.tokens_cache or 0) + passo.tokens_cache
             if not passo.chamadas:
                 resposta = passo.texto
                 break

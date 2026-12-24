@@ -43,6 +43,7 @@ def _chamar(db: Session, sistema: str, pedido: str, agente: str, contato_id: int
         raise provedores.ErroProvedor("A IA do atendimento não está configurada.")
     _, passo, uso = _dialogo(db, cfg, sistema, [("user", pedido)], [], agente)
     uso.tokens_entrada, uso.tokens_saida, uso.contato_id = passo.tokens_entrada, passo.tokens_saida, contato_id
+    uso.tokens_cache = passo.tokens_cache
     db.add(uso)
     db.flush()
     return (passo.texto or "").strip()

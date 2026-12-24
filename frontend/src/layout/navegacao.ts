@@ -1,4 +1,4 @@
-import { Activity, Headset, CreditCard, PackageSearch, CalendarCheck2, Calculator, AlertOctagon, BarChart3, Bot, Code2, Database, MessageCircle, MessagesSquare, ArrowDownToLine, Inbox, ArrowUpFromLine, PackageOpen, Building2, FileArchive, LayoutDashboard, Landmark, Link2, Receipt, ReceiptText, Settings, ScrollText, ShieldCheck, UserCog, type LucideIcon } from "lucide-react";
+import { Activity, Headset, CreditCard, PackageSearch, CalendarCheck2, Calculator, AlertOctagon, BarChart3, Bot, Code2, Database, MessageCircle, MessagesSquare, ArrowDownToLine, Inbox, ArrowUpFromLine, PackageOpen, Building2, FileArchive, LayoutDashboard, Landmark, Link2, Receipt, ReceiptText, Settings, ScrollText, ShieldCheck, Target, UserCog, type LucideIcon } from "lucide-react";
 
 export interface ItemNav {
   rota: string;
@@ -64,6 +64,7 @@ export const NAVEGACAO_ADMIN: ItemNav[] = [
   { rota: "/admin", rotulo: "Clientes", icone: ShieldCheck, descricao: "Escritórios, usuários, plano e mensalidade" },
   { rota: "/admin/volume", rotulo: "Volume", icone: Database, descricao: "XMLs capturados e notas emitidas" },
   { rota: "/admin/cobrancas", rotulo: "Cobranças", icone: Receipt, descricao: "Mensalidades, boletos e pagamentos pelo Asaas" },
+  { rota: "/admin/resultados", rotulo: "Resultados", icone: Target, descricao: "Funil, custos, CAC, LTV e metas da equipe" },
   { rota: "/admin/leads", rotulo: "Leads", icone: Inbox, descricao: "Pedidos de teste grátis do site" },
   { rota: "/admin/links", rotulo: "Links rastreados", icone: Link2, descricao: "Links curtos de divulgação, cliques e resultado" },
   { rota: "/admin/acessos", rotulo: "Acessos do site", icone: BarChart3, descricao: "Visitas, canais e conversão do site" },

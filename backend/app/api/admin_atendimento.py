@@ -21,6 +21,7 @@ from app.assistente import provedores
 from app.atendimento import agenda, base, configuracao, contatos, envio, gestor, luiza, prompt, recebimento
 from app.core import cripto, whatsapp
 from app.core.config import config
+from app import custos_ia
 from app.core.db import sessao
 from app.models import (
     AtAcao, AtComunicado, AtContato, AtEnvio, AtFollowup, AtLista, AtListaItem, AtMensagem, AtProvedor, AtRelatorio,
@@ -763,9 +764,12 @@ def uso(dias: int = Query(30, ge=1, le=365), db: Session = Depends(sessao)):
     precos = c.precos or {}
     linhas = list(db.scalars(select(AtUso).where(AtUso.criado_em >= agora() - timedelta(days=dias))))
 
-    def custo(u: AtUso) -> float:
-        pr = precos.get(u.modelo or "")
-        return (u.tokens_entrada * pr[0] + u.tokens_saida * pr[1]) / 1_000_000 if pr else 0.0
+    prop = custos_ia.proporcao_cache(linhas)
+
+    def custo(u: AtUso) -> float:  # tabela oficial (cache e fora do pico) ou o preço informado
+        v = custos_ia.custo_linha(u.provedor, u.modelo, u.criado_em, u.tokens_entrada, u.tokens_cache, u.tokens_saida,
+                                  precos, prop)
+        return v or 0.0
 
     por_agente: dict[str, dict] = {}
     for u in linhas:

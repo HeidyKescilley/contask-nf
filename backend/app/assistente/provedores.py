@@ -42,8 +42,9 @@ class Chamada:
 class Passo:
     texto: str
     chamadas: list[Chamada] = field(default_factory=list)
-    tokens_entrada: int = 0
+    tokens_entrada: int = 0  # todos os tokens de entrada, inclusive os lidos do cache
     tokens_saida: int = 0
+    tokens_cache: int | None = None  # parte da entrada que veio do cache (None = o provedor não informou)
 
 
 class Dialogo(Protocol):
@@ -119,7 +120,10 @@ class DialogoAnthropic:
         self._msgs.append({"role": "assistant", "content": r.content})
         texto = "".join(b.text for b in r.content if b.type == "text").strip()
         chamadas = [Chamada(b.id, b.name, dict(b.input or {})) for b in r.content if b.type == "tool_use"]
-        return Passo(texto, chamadas, r.usage.input_tokens or 0, r.usage.output_tokens or 0)
+        u = r.usage
+        lidos = getattr(u, "cache_read_input_tokens", None) or 0
+        gravados = getattr(u, "cache_creation_input_tokens", None) or 0
+        return Passo(texto, chamadas, (u.input_tokens or 0) + lidos + gravados, u.output_tokens or 0, lidos)
 
     def resultados(self, itens: list[tuple[str, str]]) -> None:
         self._msgs.append({"role": "user", "content": [
@@ -171,11 +175,25 @@ class DialogoOpenAI:
         self._msgs.append(msg)
         u = r.usage
         return Passo((m.content or "").strip(), chamadas, (u.prompt_tokens if u else 0) or 0,
-                     (u.completion_tokens if u else 0) or 0)
+                     (u.completion_tokens if u else 0) or 0, tokens_em_cache(u))
 
     def resultados(self, itens: list[tuple[str, str]]) -> None:
         for i, c in itens:
             self._msgs.append({"role": "tool", "tool_call_id": i, "content": c})
+
+
+def tokens_em_cache(u) -> int | None:
+    """Tokens de entrada lidos do cache: a DeepSeek informa `prompt_cache_hit_tokens`; OpenAI, xAI e OpenRouter,
+    `prompt_tokens_details.cached_tokens`."""
+    if u is None:
+        return None
+    v = getattr(u, "prompt_cache_hit_tokens", None)
+    if v is None and getattr(u, "model_extra", None):
+        v = u.model_extra.get("prompt_cache_hit_tokens")
+    if v is None:
+        det = getattr(u, "prompt_tokens_details", None)
+        v = getattr(det, "cached_tokens", None) if det is not None else None
+    return int(v) if v is not None else None
 
 
 def _criar(provedor: str, chave: str, modelo: str, esforco: str | None, sistema: str, ferramentas: list[dict],

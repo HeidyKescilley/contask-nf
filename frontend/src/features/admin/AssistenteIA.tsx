@@ -246,7 +246,7 @@ function Configuracao({ cfg }: { cfg: Config }) {
 
         <div className="rounded-xl border border-borda p-4">
           <h3 className="text-sm font-medium">Preço por milhão de tokens (US$)</h3>
-          <p className="mt-0.5 text-xs text-texto-2">Usado só para estimar o custo na tela de uso. Confira o preço atual no site do provedor.</p>
+          <p className="mt-0.5 text-xs text-texto-2">Os modelos da DeepSeek já usam a tabela oficial, com a entrada do cache e o desconto fora do pico; o preço daqui vale para os outros modelos. O gasto exato vem da planilha da DeepSeek, em Administração &gt; Resultados.</p>
           {!modelosComPreco.length ? <p className="mt-2 text-xs text-texto-2">Escolha um modelo para informar o preço.</p> : (
             <div className="mt-2 space-y-2">
               {modelosComPreco.map((m) => {

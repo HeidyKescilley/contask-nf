@@ -1010,6 +1010,7 @@ class IaUso(Base):
     modelo: Mapped[str | None] = mapped_column(String(120))
     tokens_entrada: Mapped[int] = mapped_column(Integer, default=0)
     tokens_saida: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_cache: Mapped[int | None] = mapped_column(Integer)  # entrada lida do cache (vazio = não informado)
     ferramentas: Mapped[int] = mapped_column(Integer, default=0)
     erro: Mapped[str | None] = mapped_column(String(300))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
@@ -1470,15 +1471,16 @@ class AtRelatorio(Base):
 
 
 class AtUso(Base):
-    """Uma chamada à IA do atendimento: tokens e ferramentas (luiza, gestor, escrita)."""
+    """Uma chamada à IA do atendimento: tokens e ferramentas (luiza, notas = emissão pelo WhatsApp, gestor, escrita)."""
     __tablename__ = "at_uso"
     id: Mapped[int] = mapped_column(primary_key=True)
-    agente: Mapped[str] = mapped_column(String(10))
+    agente: Mapped[str] = mapped_column(String(10))  # luiza | notas | gestor | escrita
     contato_id: Mapped[int | None] = mapped_column(ForeignKey("at_contato.id", ondelete="SET NULL"))
     provedor: Mapped[str | None] = mapped_column(String(20))
     modelo: Mapped[str | None] = mapped_column(String(120))
     tokens_entrada: Mapped[int] = mapped_column(Integer, default=0)
     tokens_saida: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_cache: Mapped[int | None] = mapped_column(Integer)
     ferramentas: Mapped[int] = mapped_column(Integer, default=0)
     erro: Mapped[str | None] = mapped_column(String(300))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, index=True)
@@ -1507,3 +1509,97 @@ class VigiaLeiaute(Base):
     mudancas: Mapped[list | None] = mapped_column(JSON)  # [{fonte, tipo, titulo, url, importante}]
     assinatura: Mapped[dict | None] = mapped_column(JSON)
     avisados: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class CustoLancamento(Base):
+    """Custo lançado pela equipe em Administração > Resultados (o que o sistema não mede sozinho).
+
+    Recorrente vale todo mês de `inicio` até `fim` (vazio = sem fim); avulso vale só no mês de `inicio`.
+    Categorias: aquisicao (anúncios, comissões, ferramentas de venda: entra no CAC) | operacao (servidor,
+    ferramentas, APIs: custo de servir, rateado pelas contas) | equipe (pessoas, pró-labore) | ia_assistente e
+    ia_atendimento (gasto real da IA visto no painel do provedor, em R$: substitui a estimativa pelos tokens no mês).
+    """
+    __tablename__ = "custo_lancamento"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    categoria: Mapped[str] = mapped_column(String(12))
+    descricao: Mapped[str] = mapped_column(String(200))
+    valor: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    inicio: Mapped[date] = mapped_column(Date)  # primeiro dia do mês
+    fim: Mapped[date | None] = mapped_column(Date)  # primeiro dia do último mês (recorrente)
+    recorrente: Mapped[bool] = mapped_column(Boolean, default=False)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class MetaMensal(Base):
+    """Meta do mês de um indicador (app/resultados.py: INDICADORES_META)."""
+    __tablename__ = "meta_mensal"
+    __table_args__ = (UniqueConstraint("mes", "indicador", name="uq_meta_mensal_mes_indicador"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    mes: Mapped[date] = mapped_column(Date, index=True)  # primeiro dia do mês
+    indicador: Mapped[str] = mapped_column(String(20))
+    valor: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+
+
+class ResultadoConfig(Base):
+    """Preços usados para estimar os custos que o sistema mede sozinho (id = 1). A IA usa a tabela oficial de
+    app/custos_ia.py (em US$), convertida pelo `dolar`."""
+    __tablename__ = "resultado_config"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    dolar: Mapped[Decimal] = mapped_column(Numeric(6, 2), default=Decimal("5.50"))  # R$ por US$ (custo da IA)
+    cnd: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))         # R$ por certidão na FiscalAPI
+    taxa_cobranca: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))  # R$ por pagamento recebido no Asaas
+    churn_estimado: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("5"))  # % ao mês, sem histórico
+    # Nome da chave no painel da DeepSeek -> uso (assistente | atendimento), para a planilha importada
+    chaves_ia: Mapped[dict | None] = mapped_column(JSON)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class IaSaldo(Base):
+    """Saldo da conta do provedor de IA, lido pela API (hoje só a DeepSeek: GET /user/balance), a cada 6 horas.
+
+    O gasto real entre duas leituras é a queda do saldo; quando o saldo sobe houve recarga e aquele intervalo fica
+    com a estimativa pelos tokens. `chave` é uma impressão curta (hash) da chave, nunca a chave.
+    """
+    __tablename__ = "ia_saldo"
+    __table_args__ = (Index("ix_ia_saldo_chave_lido", "chave", "lido_em"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    provedor: Mapped[str] = mapped_column(String(20))
+    chave: Mapped[str] = mapped_column(String(16))
+    usos: Mapped[str] = mapped_column(String(40))  # assistente | atendimento | assistente,atendimento
+    moeda: Mapped[str] = mapped_column(String(3))
+    total: Mapped[Decimal] = mapped_column(Numeric(12, 4))
+    bonus: Mapped[Decimal] = mapped_column(Numeric(12, 4), default=Decimal("0"))
+    recarga: Mapped[Decimal] = mapped_column(Numeric(12, 4), default=Decimal("0"))
+    disponivel: Mapped[bool] = mapped_column(Boolean, default=True)
+    lido_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class IaGastoDia(Base):
+    """Gasto real da IA por dia e por chave, da planilha de uso exportada do painel do provedor (DeepSeek).
+
+    Guarda só o nome da chave, o modelo, os tokens e o custo do dia; nunca a chave (nem o pedaço mascarado) nem o
+    usuário da conta. Importar de novo o mesmo período substitui os dias.
+    """
+    __tablename__ = "ia_gasto_dia"
+    __table_args__ = (UniqueConstraint("dia", "chave_nome", "modelo", name="uq_ia_gasto_dia"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    dia: Mapped[date] = mapped_column(Date, index=True)  # dia em Brasília, como no painel
+    provedor: Mapped[str] = mapped_column(String(20), default="deepseek")
+    chave_nome: Mapped[str] = mapped_column(String(80))
+    modelo: Mapped[str] = mapped_column(String(80))
+    cache: Mapped[int] = mapped_column(Integer, default=0)
+    entrada: Mapped[int] = mapped_column(Integer, default=0)  # entrada fora do cache
+    saida: Mapped[int] = mapped_column(Integer, default=0)
+    requisicoes: Mapped[int] = mapped_column(Integer, default=0)
+    custo_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6))
+
+
+class IaImportacao(Base):
+    """Período coberto por uma planilha importada: dias sem linha nesse período tiveram gasto zero."""
+    __tablename__ = "ia_importacao"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    provedor: Mapped[str] = mapped_column(String(20), default="deepseek")
+    inicio: Mapped[date] = mapped_column(Date)
+    fim: Mapped[date] = mapped_column(Date)  # último dia coberto
+    custo_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)

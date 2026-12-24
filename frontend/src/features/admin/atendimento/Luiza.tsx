@@ -242,14 +242,15 @@ function Modelo({ provedor, valor, aoTrocar, rotulo }: { provedor: string | null
 }
 
 function Uso() {
-  const q = useQuery({ queryKey: ["admin", "atendimento", "uso"], queryFn: () => pedir<{ tokens: number; custo: number; por_agente: Record<string, { chamadas: number; tokens: number; erros: number }> }>("/uso?dias=30") });
+  const q = useQuery({ queryKey: ["admin", "atendimento", "uso"], queryFn: () => pedir<{ tokens: number; custo: number; por_agente: Record<string, { chamadas: number; tokens: number; custo: number; erros: number }> }>("/uso?dias=30") });
   if (!q.data) return null;
-  const nomes: Record<string, string> = { luiza: "Conversas", gestor: "Gestor", escrita: "Comunicados", teste: "Testes" };
+  const nomes: Record<string, string> = { luiza: "Conversas", notas: "Notas pelo WhatsApp (custo do assistente)", gestor: "Gestor", escrita: "Comunicados", teste: "Testes" };
   return (
     <div className="rounded-xl bg-superficie-2 p-3 text-xs">
-      <p className="font-medium">Últimos 30 dias: {q.data.tokens.toLocaleString("pt-BR")} tokens{q.data.custo > 0 && ` · US$ ${q.data.custo.toFixed(2)}`}</p>
+      <p className="font-medium">Últimos 30 dias: {q.data.tokens.toLocaleString("pt-BR")} tokens{q.data.custo > 0 && ` · US$ ${q.data.custo.toFixed(4)}`}</p>
       <ul className="mt-1 space-y-0.5 text-texto-2">{Object.entries(q.data.por_agente).map(([k, v]) => (
-        <li key={k}>{nomes[k] ?? k}: {v.chamadas} chamadas{v.erros ? `, ${v.erros} com erro` : ""}</li>))}</ul>
+        <li key={k}>{nomes[k] ?? k}: {v.chamadas} chamadas{v.custo > 0 ? ` · US$ ${v.custo.toFixed(4)}` : ""}{v.erros ? `, ${v.erros} com erro` : ""}</li>))}</ul>
+      <p className="mt-1 text-texto-2">Custo pela tabela oficial da DeepSeek (cache e desconto fora do pico). O gasto exato fica em Administração &gt; Resultados.</p>
     </div>
   );
 }

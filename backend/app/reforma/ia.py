@@ -46,7 +46,7 @@ def perguntar(db: Session, escritorio_id: int, usuario_id: int | None, sistema: 
     try:
         d = provedores.fabrica_dialogo(c.provedor, chave, c.modelo, c.esforco, sistema, [], [("user", texto)])
         passo = d.passo()
-        uso.tokens_entrada, uso.tokens_saida = passo.tokens_entrada, passo.tokens_saida
+        uso.tokens_entrada, uso.tokens_saida, uso.tokens_cache = passo.tokens_entrada, passo.tokens_saida, passo.tokens_cache
         return passo.texto or ""
     except provedores.ErroProvedor as ex:
         uso.erro = str(ex)[:300]

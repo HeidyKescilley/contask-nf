@@ -41,6 +41,7 @@ const Leads = tela(() => import("@/features/admin/Leads"), "Leads");
 const LinksRastreados = tela(() => import("@/features/admin/Links"), "Links");
 const Cobrancas = tela(() => import("@/features/admin/Cobrancas"), "Cobrancas");
 const Monitoramento = tela(() => import("@/features/admin/Monitoramento"), "Monitoramento");
+const Resultados = tela(() => import("@/features/admin/Resultados"), "Resultados");
 const Volume = tela(() => import("@/features/admin/Volume"), "Volume");
 const Administradores = tela(() => import("@/features/admin/Administradores"), "Administradores");
 const AssistenteIA = tela(() => import("@/features/admin/AssistenteIA"), "AssistenteIA");
@@ -90,6 +91,7 @@ const rotas = createBrowserRouter([
       { path: "volume", element: <Volume /> },
       { path: "leads", element: <Leads /> },
       { path: "cobrancas", element: <Cobrancas /> },
+      { path: "resultados", element: <Resultados /> },
       { path: "links", element: <LinksRastreados /> },
       { path: "acessos", element: <Acessos /> },
       { path: "erros", element: <ErrosEmissao /> },

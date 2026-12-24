@@ -71,6 +71,8 @@ FUNCOES = [
     ("reforma_creditos", "Reforma: monitor de créditos", ["/reforma/creditos"], []),
     # Da equipe, sem uso do cliente: a checagem roda sozinha no servidor (jobs/leiaute_nfse.py)
     ("leiaute_nfse", "Administração: checagem diária do leiaute da NFS-e", [], []),
+    # Da equipe: Administração > Resultados (custo e retorno, metas) e o saldo da IA lido a cada 6 horas
+    ("resultados", "Administração: resultados, custos e metas", [], []),
 ]
 # Só na adoção: é medida pelo cadastro do escritório, sem a pessoa que preencheu
 FUNCOES_DO_CADASTRO = [("servico_nome", "Nome curto do serviço"), ("recorrente_aviso", "Recorrente: aviso de nota emitida e assunto do e-mail")]
@@ -88,7 +90,7 @@ LANCADAS_EM = {
     "reforma_lote": date(2026, 12, 18),
     "assistente_arquivos": date(2026, 12, 22), "recorrente_aviso": date(2026, 12, 22),
     "assistente_whatsapp": date(2026, 12, 23), "whatsapp_nota": date(2026, 12, 23), "whatsapp_conectar": date(2026, 12, 24),
-    "leiaute_nfse": date(2026, 12, 24), "emissor_sp": date(2026, 12, 24),
+    "leiaute_nfse": date(2026, 12, 24), "emissor_sp": date(2026, 12, 24), "resultados": date(2026, 12, 24),
 }
 DIAS_NOVA = 60  # até quando a função aparece como nova na adoção
 DIAS_REGISTRO_API = 30  # api_requisicao guarda 30 dias; antes disso valem as notas emitidas pela API

@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import (
-    acessos, admin, admin_atendimento, admin_cobrancas, admin_whatsapp, assinatura, consulta, termos, admin_assistente, admin_erros, assistente, auth, buscas, dashboard, desenvolvedor, emissor, links, reforma,
+    acessos, admin, admin_atendimento, admin_cobrancas, admin_whatsapp, assinatura, consulta, termos, admin_assistente, admin_erros, admin_resultados, assistente, auth, buscas, dashboard, desenvolvedor, emissor, links, reforma,
     emissor_notas, empresas, entradas, exportacoes, fechamento, importacao, importacao_xml, issnet, leads, mcp, monitoramento, notas, publica, sistema, uso,
 )
 from app.core import cripto
@@ -131,9 +131,18 @@ async def lifespan(_app: FastAPI):
 
         atd = Trabalhador(nova_sessao)
         atd.iniciar()
+    sal = None
+    if cfg.fila_ativa:
+        from app.core.db import nova_sessao
+        from app.custos_ia import VigiaSaldo
+
+        sal = VigiaSaldo(nova_sessao)
+        sal.iniciar()
     try:
         yield
     finally:
+        if sal is not None:
+            sal.parar()
         if atd is not None:
             atd.parar()
         if chk is not None:
@@ -190,6 +199,7 @@ def criar_app() -> FastAPI:
     app.include_router(desenvolvedor.router)
     app.include_router(publica.router)
     app.include_router(admin_erros.router)
+    app.include_router(admin_resultados.router)
     app.include_router(admin_assistente.router)
     app.include_router(assistente.router)
     app.include_router(assistente.perfil)

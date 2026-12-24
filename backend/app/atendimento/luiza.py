@@ -144,6 +144,8 @@ def pensar(db: Session, c: AtContato, hist: list[tuple[str, str]], simulacao: bo
     while True:
         uso.tokens_entrada += passo.tokens_entrada
         uso.tokens_saida += passo.tokens_saida
+        if passo.tokens_cache is not None:
+            uso.tokens_cache = (uso.tokens_cache or 0) + passo.tokens_cache
         if not passo.chamadas:
             texto = passo.texto
             break
@@ -162,6 +164,8 @@ def pensar(db: Session, c: AtContato, hist: list[tuple[str, str]], simulacao: bo
         dialogo.resultados(itens)
         passo = dialogo.passo()
     uso.ferramentas = usadas
+    if notas_ctx is not None and any(n in notas_ctx.nomes and n not in ferramentas.NOMES for n in ctx.acoes):
+        uso.agente = "notas"  # usou o Assistente de Emissão pelo WhatsApp: o custo é do assistente, não do atendimento
     return (texto or "").strip(), ctx, uso
 
 
