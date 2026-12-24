@@ -7,13 +7,15 @@ As regras são as mesmas do chat do sistema, porque é o mesmo código (app/assi
 - só as empresas que esse usuário pode emitir (o assistente confere a conta e o certificado ou a procuração);
 - o resumo da nota, do cancelamento ou da configuração é escrito pelo servidor e enviado antes da resposta da Luiza;
   a nota só sai com o "sim" curto da pessoa numa mensagem nova, depois do resumo (`confirmacao.eh_confirmacao`);
-- a nota autorizada volta em PDF na conversa.
+- a nota autorizada volta em PDF na conversa; a nota só consultada (base para outra) vai uma vez, com a legenda
+  "Só para conferir", e não se repete na mesma conversa por 2 horas.
 A conversa fica registrada numa IaConversa do usuário (canal "whatsapp"), com a auditoria do assistente.
 """
 from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
+from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -110,22 +112,47 @@ def resumos(n: Notas) -> list[str]:
     return [m.texto for m in n.ctx.resumos]
 
 
-def pdfs(db: Session, n: Notas) -> list[tuple[str, bytes, str]]:
-    """(nome, PDF, legenda) das notas autorizadas nesta resposta."""
+CONFERIR_REPETE_H = 2  # a mesma nota de consulta não volta para a conversa antes disso
+
+
+def pdfs(db: Session, n: Notas, c: AtContato | None = None) -> list[tuple[str, bytes, str]]:
+    """(nome, PDF, legenda) das notas desta resposta.
+
+    Nota emitida agora sai sempre, como "autorizada". Nota só consultada (por exemplo, a que serve de base para uma
+    nova) sai uma vez, com a legenda deixando claro que é só para conferir, e não volta na mesma conversa nas
+    próximas horas, mesmo que a Luiza consulte de novo."""
     from app.emissor.envio_email import ErroEnvio, pacote_emitida
-    saida = []
+    por_nota: dict[int, bool] = {}  # nota_id -> só consulta
     for a in n.ctx.anexos:
-        nota = db.get(NotaEmitida, a.get("nota_id"))
+        nid = a.get("nota_id")
+        if isinstance(nid, int):
+            por_nota[nid] = por_nota.get(nid, True) and bool(a.get("so_link"))
+    saida = []
+    for nid, so_consulta in por_nota.items():
+        nota = db.get(NotaEmitida, nid)
         if nota is None or nota.escritorio_id != n.usuario.escritorio_id:
+            continue
+        nome = f"NFSe_{nota.numero_nfse or nota.id}.pdf"
+        if so_consulta and c is not None and c.id and _ja_mandou(db, c, nome):
             continue
         try:
             p = pacote_emitida(db, nota)
         except ErroEnvio as e:
             log.warning("DANFSe da nota %s não saiu pelo WhatsApp: %s", nota.id, e)
             continue
-        numero = p.numero or nota.id
-        saida.append((f"NFSe_{numero}.pdf", p.pdf, f"NFS-e nº {numero} autorizada."))
+        numero = p.numero or nota.numero_nfse or nota.id
+        nome = f"NFSe_{numero}.pdf"
+        legenda = (f"Só para conferir: esta é a NFS-e nº {numero}, já emitida antes. Não é uma nota nova."
+                   if so_consulta else f"NFS-e nº {numero} autorizada.")
+        saida.append((nome, p.pdf, legenda))
     return saida
+
+
+def _ja_mandou(db: Session, c: AtContato, nome: str) -> bool:
+    desde = agora() - timedelta(hours=CONFERIR_REPETE_H)
+    return bool(db.scalar(select(AtMensagem.id).where(
+        AtMensagem.contato_id == c.id, AtMensagem.origem == "nota", AtMensagem.criado_em >= desde,
+        AtMensagem.texto.like(f"[Arquivo: {nome}]%"))))
 
 
 def _fora(linha: str) -> bool:

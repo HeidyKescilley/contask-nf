@@ -212,7 +212,7 @@ def responder(db: Session, contato_id: int) -> list[AtMensagem]:
         enviadas += [envio.mandar(db, c, r, "sistema", origem="resumo") for r in notas.resumos(notas_ctx)]
     enviadas += [envio.mandar(db, c, p, "luiza", digitar=True) for p in envio.partes(texto)]
     if notas_ctx is not None:
-        for nome, pdf, legenda in notas.pdfs(db, notas_ctx):
+        for nome, pdf, legenda in notas.pdfs(db, notas_ctx, c):
             enviadas.append(envio.mandar_arquivo(db, c, pdf, nome, "application/pdf", legenda, "sistema", origem="nota"))
         notas.registrar_resposta(db, notas_ctx, texto)
     if c.etapa == "novo":

@@ -406,7 +406,7 @@ def test_emissao_pelo_whatsapp_com_resumo_sim_e_pdf(cliente, adm, llm, zap, monk
     from tests.test_emissor_motor import _pronta
     from tests.test_empresas import CLIENTE
     pdfs = []
-    monkeypatch.setattr(whatsapp, "enviar_midia", lambda para, conteudo, nome, mime, legenda="": pdfs.append((nome, conteudo[:4])) or "WAP")
+    monkeypatch.setattr(whatsapp, "enviar_midia", lambda para, conteudo, nome, mime, legenda="": pdfs.append((nome, conteudo[:4], legenda)) or "WAP")
     e, s = _pronta(cliente)
     # Sem verificar o número, as ferramentas de nota não aparecem
     _aviso(adm, TEL, "oi")
@@ -450,6 +450,20 @@ def test_emissao_pelo_whatsapp_com_resumo_sim_e_pdf(cliente, adm, llm, zap, monk
         textos = [m.texto for m in db.query(IaMensagem).filter_by(conversa_id=conv.id, papel="usuario")]
         assert textos[-1] == "Sim" and not any(t.isdigit() for t in textos)  # o código não entra
         assert db.query(IaAuditoria).filter_by(ferramenta="emitir_nota").count() == 3
+        nota_id = llm.resultados[-1]["nota_id"]
+        from app.models import AtMensagem, agora
+        for m in db.query(AtMensagem).filter_by(contato_id=c.id, origem="nota"):
+            m.criado_em = agora() - timedelta(hours=3)  # o PDF da emissão saiu há mais tempo
+        db.commit()
+    assert "autorizada" in pdfs[-1][2]
+    # Nota usada como base: vai uma vez, dizendo que é só para conferir, mesmo consultada em duas respostas
+    antes = len(pdfs)
+    for pedido in ("Faz uma igual a essa última", "O tomador é outro"):
+        llm.turnos = [[("ferramentas", [("ver_nota", {"nota_id": nota_id})]), ("texto", "Vou repetir essa nota.")]]
+        _aviso(adm, TEL, pedido)
+        _responder_fila()
+    base = pdfs[antes:]
+    assert len(base) == 1 and "Só para conferir" in base[0][2] and "autorizada" not in base[0][2]
 
 
 def test_numero_so_do_cadastro_nao_emite(adm, llm, zap):
