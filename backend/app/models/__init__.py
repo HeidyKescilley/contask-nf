@@ -1266,3 +1266,203 @@ class AceiteTermo(Base):
     navegador: Mapped[str | None] = mapped_column(String(300))
     origem: Mapped[str] = mapped_column(String(10), default="sistema")  # cadastro | sistema
     aceito_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+# ---------------------------------------------------------------------------
+# Atendimento pelo WhatsApp: a Luiza (agente de atendimento e vendas), o gestor (follow-ups e leads),
+# comunicados e listas de contatos. IA e chaves próprias, separadas do assistente de notas.
+# ---------------------------------------------------------------------------
+
+class AtProvedor(Base):
+    """Chave de um provedor de LLM só do atendimento, cifrada com a chave-mestra (separada de ia_provedor)."""
+    __tablename__ = "at_provedor"
+    id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    chave_cifrada: Mapped[str | None] = mapped_column(Text)
+    final_chave: Mapped[str | None] = mapped_column(String(8))
+    teste_ok: Mapped[bool | None] = mapped_column(Boolean)
+    teste_msg: Mapped[str | None] = mapped_column(Text)
+    testado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class AtConfig(Base):
+    """Configuração única do atendimento (id = 1)."""
+    __tablename__ = "at_config"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ligado: Mapped[bool] = mapped_column(Boolean, default=False)  # a Luiza responde as conversas
+    provedor: Mapped[str | None] = mapped_column(String(20))
+    modelo: Mapped[str | None] = mapped_column(String(120))
+    esforco: Mapped[str | None] = mapped_column(String(10))
+    provedor_reserva: Mapped[str | None] = mapped_column(String(20))
+    modelo_reserva: Mapped[str | None] = mapped_column(String(120))
+    nome_agente: Mapped[str] = mapped_column(String(40), default="Luiza")
+    playbook: Mapped[str | None] = mapped_column(Text)  # roteiro da equipe (comercial, suporte, follow-up)
+    link_agenda: Mapped[str | None] = mapped_column(String(300))  # conversa com consultor
+    # Quem recebe no WhatsApp o pedido para assumir a conversa: ["5561999990000", ...]
+    equipe_whatsapp: Mapped[list | None] = mapped_column(JSON)
+    pausa_humano_min: Mapped[int] = mapped_column(Integer, default=120)
+    followup_dias: Mapped[int] = mapped_column(Integer, default=2)
+    followup_max: Mapped[int] = mapped_column(Integer, default=3)
+    followup_automatico: Mapped[bool] = mapped_column(Boolean, default=False)
+    prospeccao_ligada: Mapped[bool] = mapped_column(Boolean, default=False)
+    prospeccao_dia: Mapped[int] = mapped_column(Integer, default=20)
+    hora_inicio: Mapped[int] = mapped_column(Integer, default=9)   # horário de Brasília dos envios ativos
+    hora_fim: Mapped[int] = mapped_column(Integer, default=18)
+    so_dias_uteis: Mapped[bool] = mapped_column(Boolean, default=True)
+    cobranca_whatsapp: Mapped[bool] = mapped_column(Boolean, default=False)  # avisos de cobrança também no WhatsApp
+    respostas_hora: Mapped[int] = mapped_column(Integer, default=30)  # respostas da Luiza por contato por hora
+    tokens_mes: Mapped[int] = mapped_column(Integer, default=20_000_000)
+    precos: Mapped[dict | None] = mapped_column(JSON)
+    webhook_token_cifrado: Mapped[str | None] = mapped_column(Text)
+    ultimo_gestor_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class AtContato(Base):
+    """Pessoa que fala com o Contask pelo WhatsApp. Cliente quando a conta vinculada é pagante; senão, lead."""
+    __tablename__ = "at_contato"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    telefone: Mapped[str] = mapped_column(String(20), unique=True)  # com DDI, só dígitos
+    nome: Mapped[str | None] = mapped_column(String(200))
+    nome_whatsapp: Mapped[str | None] = mapped_column(String(200))
+    empresa: Mapped[str | None] = mapped_column(String(200))
+    email: Mapped[str | None] = mapped_column(String(200))
+    segmento: Mapped[str | None] = mapped_column(String(20))
+    escritorio_id: Mapped[int | None] = mapped_column(ForeignKey("escritorio.id", ondelete="SET NULL"), index=True)
+    lead_id: Mapped[int | None] = mapped_column(ForeignKey("lead.id", ondelete="SET NULL"))
+    # novo | conversando | interessado | teste | negociando | cliente | perdido
+    etapa: Mapped[str] = mapped_column(String(15), default="novo")
+    origem: Mapped[str] = mapped_column(String(20), default="whatsapp")  # whatsapp | site | lista | manual
+    interesse: Mapped[str | None] = mapped_column(String(300))
+    resumo: Mapped[str | None] = mapped_column(Text)
+    observacoes: Mapped[str | None] = mapped_column(Text)
+    optout: Mapped[bool] = mapped_column(Boolean, default=False)  # pediu para não receber mensagens ativas
+    # A Luiza fica quieta até aqui (humano assumiu ou foi chamado); cada mensagem humana empurra o prazo
+    pausada_ate: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    precisa_humano: Mapped[bool] = mapped_column(Boolean, default=False)
+    motivo_humano: Mapped[str | None] = mapped_column(String(300))
+    responder_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)  # fila de resposta
+    ultima_entrada_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ultima_saida_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    followups_seguidos: Mapped[int] = mapped_column(Integer, default=0)  # sem resposta desde o último contato
+    pendente: Mapped[dict | None] = mapped_column(JSON)  # confirmação de troca de plano, código de verificação
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class AtMensagem(Base):
+    """Histórico próprio das conversas (a Evolution não é a fonte da verdade)."""
+    __tablename__ = "at_mensagem"
+    __table_args__ = (Index("ix_at_mensagem_contato_criado", "contato_id", "criado_em"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    contato_id: Mapped[int] = mapped_column(ForeignKey("at_contato.id", ondelete="CASCADE"))
+    direcao: Mapped[str] = mapped_column(String(8))  # entrada | saida
+    autor: Mapped[str] = mapped_column(String(10))  # contato | luiza | humano | sistema
+    texto: Mapped[str] = mapped_column(Text)
+    tipo: Mapped[str] = mapped_column(String(10), default="texto")  # texto | audio | imagem | documento
+    origem: Mapped[str] = mapped_column(String(30), default="conversa")  # conversa | comunicado | followup | prospeccao | cobranca | historico
+    wa_id: Mapped[str | None] = mapped_column(String(100), unique=True)
+    erro: Mapped[str | None] = mapped_column(String(300))
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class AtFollowup(Base):
+    """Retomada de conversa: sugerida pela IA (espera aprovação), criada pela equipe ou pela regra de dias."""
+    __tablename__ = "at_followup"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    contato_id: Mapped[int] = mapped_column(ForeignKey("at_contato.id", ondelete="CASCADE"), index=True)
+    quando: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    motivo: Mapped[str | None] = mapped_column(String(300))
+    texto: Mapped[str] = mapped_column(Text)
+    situacao: Mapped[str] = mapped_column(String(12), default="sugerido")  # sugerido | agendado | enviado | descartado
+    origem: Mapped[str] = mapped_column(String(10), default="ia")  # ia | equipe | luiza | regra
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    enviado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AtLista(Base):
+    """Lista de contatos para prospecção diária (a IA escreve a primeira mensagem de cada um)."""
+    __tablename__ = "at_lista"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nome: Mapped[str] = mapped_column(String(120))
+    objetivo: Mapped[str | None] = mapped_column(Text)  # o que oferecer e para quem (orienta a IA)
+    mensagem_base: Mapped[str | None] = mapped_column(Text)  # texto com {nome} e {empresa}
+    personalizar: Mapped[bool] = mapped_column(Boolean, default=True)  # a IA adapta a mensagem a cada contato
+    ativa: Mapped[bool] = mapped_column(Boolean, default=False)
+    criado_por: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class AtListaItem(Base):
+    __tablename__ = "at_lista_item"
+    __table_args__ = (UniqueConstraint("lista_id", "contato_id", name="uq_at_lista_contato"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lista_id: Mapped[int] = mapped_column(ForeignKey("at_lista.id", ondelete="CASCADE"), index=True)
+    contato_id: Mapped[int] = mapped_column(ForeignKey("at_contato.id", ondelete="CASCADE"))
+    situacao: Mapped[str] = mapped_column(String(12), default="pendente")  # pendente | na_fila | enviado | ignorado | erro
+    enviado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AtComunicado(Base):
+    """Mensagem para muitos contatos (clientes, leads, uma lista), enviada aos poucos pela fila."""
+    __tablename__ = "at_comunicado"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    titulo: Mapped[str] = mapped_column(String(120))
+    texto: Mapped[str] = mapped_column(Text)
+    publico: Mapped[str] = mapped_column(String(10))  # clientes | leads | teste | todos | lista
+    lista_id: Mapped[int | None] = mapped_column(ForeignKey("at_lista.id", ondelete="SET NULL"))
+    agendado_para: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    situacao: Mapped[str] = mapped_column(String(12), default="rascunho")  # rascunho | agendado | enviando | enviado | cancelado
+    total: Mapped[int] = mapped_column(Integer, default=0)
+    criado_por: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class AtEnvio(Base):
+    """Fila de mensagens ativas (comunicado, follow-up, prospecção, cobrança): sai uma por vez, com intervalo."""
+    __tablename__ = "at_envio"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    contato_id: Mapped[int] = mapped_column(ForeignKey("at_contato.id", ondelete="CASCADE"), index=True)
+    texto: Mapped[str] = mapped_column(Text)
+    origem: Mapped[str] = mapped_column(String(12))  # comunicado | followup | prospeccao | cobranca
+    ref_id: Mapped[int | None] = mapped_column(Integer)
+    situacao: Mapped[str] = mapped_column(String(10), default="pendente", index=True)  # pendente | enviado | erro | cancelado
+    erro: Mapped[str | None] = mapped_column(String(300))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    enviado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AtRelatorio(Base):
+    """Análise do gestor (IA interna): situação dos leads, o que fazer na semana e follow-ups sugeridos."""
+    __tablename__ = "at_relatorio"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    texto: Mapped[str] = mapped_column(Text)
+    sugeridos: Mapped[int] = mapped_column(Integer, default=0)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class AtUso(Base):
+    """Uma chamada à IA do atendimento: tokens e ferramentas (luiza, gestor, escrita)."""
+    __tablename__ = "at_uso"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    agente: Mapped[str] = mapped_column(String(10))
+    contato_id: Mapped[int | None] = mapped_column(ForeignKey("at_contato.id", ondelete="SET NULL"))
+    provedor: Mapped[str | None] = mapped_column(String(20))
+    modelo: Mapped[str | None] = mapped_column(String(120))
+    tokens_entrada: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_saida: Mapped[int] = mapped_column(Integer, default=0)
+    ferramentas: Mapped[int] = mapped_column(Integer, default=0)
+    erro: Mapped[str | None] = mapped_column(String(300))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, index=True)
+
+
+class AtAcao(Base):
+    """Auditoria do que a Luiza fez com ferramentas (troca de plano, conta de teste, chamar humano...)."""
+    __tablename__ = "at_acao"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    contato_id: Mapped[int | None] = mapped_column(ForeignKey("at_contato.id", ondelete="SET NULL"), index=True)
+    ferramenta: Mapped[str] = mapped_column(String(40))
+    entrada: Mapped[dict | None] = mapped_column(JSON)
+    resultado: Mapped[str] = mapped_column(String(300))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)

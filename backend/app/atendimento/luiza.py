@@ -1,0 +1,214 @@
+"""A Luiza: responde quem fala com o Contask pelo WhatsApp, com as ferramentas de ferramentas.py.
+
+Fica quieta enquanto a conversa está com um humano (pausada_ate) e volta sozinha quando a pessoa escreve depois de
+o humano ficar o tempo configurado (2 horas, por padrão) sem mandar mensagem.
+"""
+from __future__ import annotations
+
+import json
+import logging
+from datetime import timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.assistente import provedores
+from app.atendimento import configuracao, contatos, envio, ferramentas, prompt
+from app.core import escritorios as regras
+from app.core import planos, whatsapp
+from app.models import AtContato, AtMensagem, AtUso, agora
+
+log = logging.getLogger("contask.atendimento")
+
+HISTORICO_MAX = 40
+FERRAMENTAS_MAX = 8
+
+
+def _utc(dt):
+    return ferramentas.utc(dt)
+
+
+def pausada(c: AtContato) -> bool:
+    return bool(c.pausada_ate and _utc(c.pausada_ate) > agora())
+
+
+def descrever_contato(db: Session, c: AtContato) -> str:
+    t = contatos.tipo(db, c)
+    linhas = [f"- Tipo: {dict(lead='lead (ainda não é cliente)', teste='conta em teste grátis', cliente='cliente')[t]}",
+              f"- Nome: {c.nome or '(não sabemos)'}; nome no WhatsApp: {c.nome_whatsapp or '-'}",
+              f"- Empresa: {c.empresa or '-'}; segmento: {c.segmento or '-'}; e-mail: {c.email or '-'}",
+              f"- Etapa: {contatos.ETAPAS.get(c.etapa, c.etapa)}; interesse: {c.interesse or '-'}"]
+    esc = contatos.conta(db, c)
+    if esc is not None:
+        p = planos.PLANOS.get(esc.plano or "")
+        linhas.append(f"- Número ligado à conta \"{esc.nome}\" ({'demonstração, ' if esc.demonstracao else ''}"
+                      f"situação {esc.situacao}{', teste até ' + format(esc.teste_ate, '%d/%m/%Y') if esc.teste_ate else ''}"
+                      f"{', plano ' + p.nome if p else ''}). {('Bloqueio: ' + regras.motivo_bloqueio(esc)) if regras.motivo_bloqueio(esc) else ''}")
+    else:
+        linhas.append("- Número não ligado a nenhuma conta.")
+    if c.resumo:
+        linhas.append(f"- Anotações da equipe e do gestor: {c.resumo[:600]}")
+    if c.optout:
+        linhas.append("- Pediu para não receber mensagens ativas (pode conversar normalmente quando ele chamar).")
+    return "\n".join(linhas)
+
+
+def historico(db: Session, c: AtContato, limite: int = HISTORICO_MAX) -> list[tuple[str, str]]:
+    msgs = list(db.scalars(select(AtMensagem).where(AtMensagem.contato_id == c.id, AtMensagem.erro.is_(None))
+                           .order_by(AtMensagem.id.desc()).limit(limite)))
+    saida = []
+    for m in reversed(msgs):
+        if m.direcao == "entrada":
+            saida.append(("user", m.texto))
+        elif m.autor == "humano":
+            saida.append(("assistant", f"[Mensagem da equipe, escrita por uma pessoa] {m.texto}"))
+        elif m.autor == "sistema":
+            saida.append(("assistant", f"[Mensagem automática do Contask ({m.origem})] {m.texto}"))
+        else:
+            saida.append(("assistant", m.texto))
+    return saida
+
+
+def _dialogo(db: Session, cfg, sistema: str, hist: list, defs: list, agente: str):
+    """Abre o diálogo com o principal; se falhar no primeiro passo, tenta o reserva."""
+    def abrir(prov, modelo, esforco):
+        chave = configuracao.chave(db, prov)
+        if not chave:
+            raise provedores.ErroProvedor("Provedor sem chave.")
+        return provedores.fabrica_dialogo(prov, chave, modelo, esforco, sistema, defs, list(hist))
+    uso = AtUso(agente=agente, provedor=cfg.provedor, modelo=cfg.modelo, tokens_entrada=0, tokens_saida=0, ferramentas=0)
+    try:
+        d = abrir(cfg.provedor, cfg.modelo, cfg.esforco)
+        return d, d.passo(), uso
+    except provedores.ErroProvedor:
+        if not (cfg.provedor_reserva and cfg.modelo_reserva):
+            raise
+        uso.provedor, uso.modelo = cfg.provedor_reserva, cfg.modelo_reserva
+        d = abrir(cfg.provedor_reserva, cfg.modelo_reserva, None)
+        return d, d.passo(), uso
+
+
+def pensar(db: Session, c: AtContato, hist: list[tuple[str, str]], simulacao: bool = False,
+           ultima_entrada_id: int = 0) -> tuple[str, ferramentas.Contexto, AtUso]:
+    """Roda a Luiza sobre o histórico e devolve o texto da resposta (pode ser vazio)."""
+    cfg = configuracao.obter(db)
+    sistema = prompt.luiza(cfg.nome_agente or "Luiza", cfg.playbook, cfg.link_agenda, descrever_contato(db, c))
+    ctx = ferramentas.Contexto(db=db, contato=c, ultima_entrada_id=ultima_entrada_id, simulacao=simulacao)
+    dialogo, passo, uso = _dialogo(db, cfg, sistema, hist, ferramentas.DEFINICOES, "luiza")
+    usadas, texto = 0, ""
+    while True:
+        uso.tokens_entrada += passo.tokens_entrada
+        uso.tokens_saida += passo.tokens_saida
+        if not passo.chamadas:
+            texto = passo.texto
+            break
+        if usadas + len(passo.chamadas) > FERRAMENTAS_MAX:
+            texto = passo.texto
+            break
+        itens = []
+        for ch in passo.chamadas:
+            usadas += 1
+            itens.append((ch.id, json.dumps(ferramentas.executar(ctx, ch.nome, ch.args), ensure_ascii=False, default=str)))
+        dialogo.resultados(itens)
+        passo = dialogo.passo()
+    uso.ferramentas = usadas
+    return (texto or "").strip(), ctx, uso
+
+
+def responder(db: Session, contato_id: int) -> list[AtMensagem]:
+    """Responde as mensagens que chegaram. Nada acontece se a Luiza está desligada ou a conversa está com humano."""
+    c = db.get(AtContato, contato_id)
+    if c is None:
+        return []
+    c.responder_em = None
+    db.commit()
+    cfg = configuracao.obter(db)
+    if not cfg.ligado or not configuracao.ia_pronta(db, cfg) or pausada(c) or _e_da_equipe(cfg, c.telefone):
+        return []
+    ultima = db.scalar(select(AtMensagem).where(AtMensagem.contato_id == c.id).order_by(AtMensagem.id.desc()).limit(1))
+    if ultima is None or ultima.direcao != "entrada":
+        return []  # já respondida (ou um humano respondeu)
+    if configuracao.tokens_do_mes(db) >= cfg.tokens_mes:
+        chamar_equipe(db, c, "Limite mensal de tokens do atendimento atingido: a Luiza parou de responder.")
+        db.commit()
+        return []
+    hora = db.scalar(select(func.count()).select_from(AtMensagem).where(
+        AtMensagem.contato_id == c.id, AtMensagem.autor == "luiza", AtMensagem.criado_em >= agora() - timedelta(hours=1))) or 0
+    if hora >= cfg.respostas_hora:
+        chamar_equipe(db, c, "Conversa longa demais com a Luiza na última hora (limite de respostas).")
+        db.commit()
+        return []
+    try:
+        texto, ctx, uso = pensar(db, c, historico(db, c), ultima_entrada_id=ultima.id)
+    except provedores.ErroProvedor as e:
+        db.rollback()
+        db.add(AtUso(agente="luiza", contato_id=c.id, provedor=cfg.provedor, modelo=cfg.modelo, erro=str(e)[:300],
+                     tokens_entrada=0, tokens_saida=0, ferramentas=0))
+        chamar_equipe(db, c, f"A IA do atendimento falhou ({e}). A pessoa está esperando resposta.")
+        db.commit()
+        return []
+    uso.contato_id = c.id
+    db.add(uso)
+    if not texto and ctx.chamou_humano:
+        texto = "Vou chamar alguém da equipe para continuar com você por aqui, tá bom? Já já te respondem."
+    enviadas = [envio.mandar(db, c, p, "luiza", digitar=True) for p in envio.partes(texto)]
+    if c.etapa == "novo":
+        c.etapa = "conversando" if contatos.tipo(db, c) == "lead" else ("teste" if contatos.tipo(db, c) == "teste" else "cliente")
+    db.commit()
+    return enviadas
+
+
+def _e_da_equipe(cfg, tel: str) -> bool:
+    equipe = {contatos.telefone(t) for t in (cfg.equipe_whatsapp or [])}
+    return bool(equipe & contatos._variantes(tel))
+
+
+def chamar_equipe(db: Session, c: AtContato, motivo: str) -> int:
+    """Marca a conversa para um humano, pausa a Luiza e avisa os números da equipe pelo WhatsApp."""
+    cfg = configuracao.obter(db)
+    ja_marcada = c.precisa_humano and pausada(c)
+    c.precisa_humano, c.motivo_humano = True, motivo[:300]
+    c.pausada_ate = agora() + timedelta(minutes=cfg.pausa_humano_min or 120)
+    db.flush()
+    if ja_marcada:
+        return 0
+    ultima = db.scalar(select(AtMensagem.texto).where(AtMensagem.contato_id == c.id, AtMensagem.direcao == "entrada")
+                       .order_by(AtMensagem.id.desc()).limit(1)) or ""
+    from app.core.config import config
+    painel = f"{config().app_url.rstrip('/')}/admin/atendimento?contato={c.id}" if config().app_url else ""
+    tipo = {"lead": "lead", "teste": "em teste", "cliente": "cliente"}[contatos.tipo(db, c)]
+    texto = (f"🔔 *{cfg.nome_agente or 'Luiza'} pediu ajuda no atendimento*\n\n"
+             f"{contatos.nome(c)} ({tipo}) · +{c.telefone}\n"
+             f"Motivo: {motivo}\n"
+             f"Última mensagem: \"{ultima[:300]}\"\n\n"
+             "Responda pelo WhatsApp do Contask (no celular conectado) ou pelo painel. "
+             f"Enquanto alguém da equipe conversar, a {cfg.nome_agente or 'Luiza'} fica quieta."
+             + (f"\n{painel}" if painel else ""))
+    avisados = 0
+    for t in cfg.equipe_whatsapp or []:
+        try:
+            envio.lembrar(t, texto)
+            whatsapp.enviar_texto(t, texto)
+            avisados += 1
+        except whatsapp.ErroWhatsapp as e:
+            log.warning("Aviso à equipe não saiu: %s", e)
+    return avisados
+
+
+def simular(db: Session, mensagens: list[dict], perfil: str = "lead", escritorio_id: int | None = None) -> dict:
+    """Testar a Luiza na administração: nada é gravado nem enviado (as ferramentas só dizem o que fariam)."""
+    cfg = configuracao.obter(db)
+    if not configuracao.ia_pronta(db, cfg):
+        raise provedores.ErroProvedor("Configure o provedor, o modelo e a chave da IA do atendimento primeiro.")
+    c = AtContato(id=0, telefone="5561900000000", nome="Pessoa de teste", etapa="conversando", optout=False,
+                  escritorio_id=escritorio_id if perfil != "lead" else None, origem="manual", precisa_humano=False)
+    hist = [("user" if m.get("de") == "contato" else "assistant", str(m.get("texto") or "")) for m in mensagens]
+    try:
+        texto, ctx, uso = pensar(db, c, hist, simulacao=True, ultima_entrada_id=len(hist))
+    finally:
+        db.rollback()
+    uso.agente = "teste"
+    db.add(uso)
+    db.commit()
+    return {"respostas": envio.partes(texto), "ferramentas": ctx.acoes, "chamou_humano": ctx.chamou_humano,
+            "tokens": uso.tokens_entrada + uso.tokens_saida}

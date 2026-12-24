@@ -48,6 +48,7 @@ const Administradores = tela(() => import("@/features/admin/Administradores"), "
 const AssistenteIA = tela(() => import("@/features/admin/AssistenteIA"), "AssistenteIA");
 const ErrosEmissao = tela(() => import("@/features/admin/ErrosEmissao"), "ErrosEmissao");
 const WhatsAppAdmin = tela(() => import("@/features/admin/WhatsApp"), "WhatsAppAdmin");
+const AtendimentoAdmin = tela(() => import("@/features/admin/atendimento/Atendimento"), "Atendimento");
 const Assistente = tela(() => import("@/features/assistente/Assistente"), "Assistente");
 const ConsultaTributaria = tela(() => import("@/features/consulta/ConsultaTributaria"), "ConsultaTributaria");
 const Reforma = tela(() => import("@/features/reforma/Reforma"), "Reforma");
@@ -94,6 +95,7 @@ const rotas = createBrowserRouter([
       { path: "acessos", element: <Acessos /> },
       { path: "erros", element: <ErrosEmissao /> },
       { path: "whatsapp", element: <WhatsAppAdmin /> },
+      { path: "atendimento", element: <AtendimentoAdmin /> },
       { path: "assistente", element: <AssistenteIA /> },
       { path: "monitoramento", element: <Monitoramento /> },
       { path: "administradores", element: <Administradores /> },

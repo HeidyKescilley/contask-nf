@@ -38,6 +38,9 @@ CONTASK_EVOLUTION_CHAVE=$chave
 CONTASK_EVOLUTION_INSTANCIA=
 CONF
   fi
+  # Mensagens recebidas (atendimento da Luiza): a Evolution chama o sistema pela rede interna
+  grep -q '^CONTASK_EVOLUTION_WEBHOOK_URL=' "$SEGREDOS/evolution.env" \
+    || echo "CONTASK_EVOLUTION_WEBHOOK_URL=http://contask-app:8765/api/publico/whatsapp" >> "$SEGREDOS/evolution.env"
   chmod 600 "$SEGREDOS"/evolution*.env
 }
 
@@ -63,9 +66,9 @@ instalar() {
     --env-file "$SEGREDOS/evolution-servico.env" \
     -e SERVER_TYPE=http -e SERVER_PORT=8080 -e SERVER_URL="http://127.0.0.1:$EVO_PORTA_LOCAL" \
     -e DATABASE_PROVIDER=postgresql -e DATABASE_CONNECTION_CLIENT_NAME=contask \
-    -e DATABASE_SAVE_DATA_INSTANCE=true -e DATABASE_SAVE_DATA_NEW_MESSAGE=false -e DATABASE_SAVE_MESSAGE_UPDATE=false \
-    -e DATABASE_SAVE_DATA_CONTACTS=false -e DATABASE_SAVE_DATA_CHATS=false -e DATABASE_SAVE_DATA_LABELS=false \
-    -e DATABASE_SAVE_DATA_HISTORIC=false \
+    -e DATABASE_SAVE_DATA_INSTANCE=true -e DATABASE_SAVE_DATA_NEW_MESSAGE=true -e DATABASE_SAVE_MESSAGE_UPDATE=false \
+    -e DATABASE_SAVE_DATA_CONTACTS=true -e DATABASE_SAVE_DATA_CHATS=true -e DATABASE_SAVE_DATA_LABELS=false \
+    -e DATABASE_SAVE_DATA_HISTORIC=true \
     -e CACHE_REDIS_ENABLED=false -e CACHE_LOCAL_ENABLED=true \
     -e CONFIG_SESSION_PHONE_CLIENT="Contask NF" -e CONFIG_SESSION_PHONE_NAME=Chrome \
     -e DEL_INSTANCE=false -e TELEMETRY_ENABLED=false -e LANGUAGE=pt-BR -e TZ=America/Sao_Paulo \

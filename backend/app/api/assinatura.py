@@ -110,6 +110,17 @@ def _enviar(para: list[str], assunto: str, texto: str) -> None:
         log.warning("Aviso de pagamento não enviado: %s", e)
 
 
+def _whatsapp(para: list[str], assunto: str, texto: str) -> None:
+    """Se ligado em Administração > Atendimento, o aviso também entra na fila do WhatsApp."""
+    from app.atendimento import gestor as atendimento
+    from app.core.db import nova_sessao
+    try:
+        with nova_sessao() as db:
+            atendimento.avisar_cobranca_por_emails(db, para, assunto, texto)
+    except Exception:  # noqa: BLE001
+        log.exception("Aviso de cobrança pelo WhatsApp não entrou na fila")
+
+
 @publico.post("/api/publico/asaas")
 def webhook(request: Request, tarefas: BackgroundTasks, corpo: dict = Body(...), db: Session = Depends(sessao)):
     """Avisos do Asaas (cobrança criada, paga, vencida, assinatura removida). Responde 200 depressa: o Asaas
@@ -121,4 +132,5 @@ def webhook(request: Request, tarefas: BackgroundTasks, corpo: dict = Body(...),
         return JSONResponse({"detail": "Token inválido."}, status_code=401)
     for para, assunto, texto in cobranca.aplicar_evento(db, corpo):
         tarefas.add_task(_enviar, para, assunto, texto)
+        tarefas.add_task(_whatsapp, para, assunto, texto)
     return {"ok": True}

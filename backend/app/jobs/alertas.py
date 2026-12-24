@@ -205,6 +205,12 @@ def lembrar_cobrancas(db: Session) -> int:
     n = 0
     for para, assunto, texto in cobranca.lembrar_vencimentos(db):
         try:
+            from app.atendimento import gestor as atendimento
+            atendimento.avisar_cobranca_por_emails(db, para, assunto, texto)
+        except Exception:  # noqa: BLE001 - o WhatsApp é extra; o e-mail sai de qualquer jeito
+            log.exception("Aviso de cobrança pelo WhatsApp não entrou na fila")
+            db.rollback()
+        try:
             email.enviar(para, assunto, texto)
             n += 1
         except email.ErroEmail as e:

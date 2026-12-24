@@ -131,8 +131,57 @@ def _post(caminho: str, corpo: dict) -> dict:
     return _json(r)
 
 
-def enviar_texto(para: str, texto: str) -> None:
-    _post("message/sendText", {"number": numero(para), "text": texto})
+def _id(r: dict) -> str | None:
+    return ((r or {}).get("key") or {}).get("id") if isinstance(r, dict) else None
+
+
+def enviar_texto(para: str, texto: str, digitando_ms: int = 0) -> str | None:
+    """Envia e devolve o id da mensagem no WhatsApp. `digitando_ms` mostra "digitando..." antes de chegar."""
+    corpo = {"number": numero(para), "text": texto}
+    if digitando_ms > 0:
+        corpo["delay"] = int(digitando_ms)
+    return _id(_post("message/sendText", corpo))
+
+
+# --- recebimento (atendimento da Luiza) -----------------------------------------------------------
+
+def ligar_webhook(url: str) -> None:
+    """Pede à Evolution que avise o sistema de cada mensagem recebida ou enviada pelo celular."""
+    r = _pedir("POST", f"webhook/set/{instancia()}", {"webhook": {
+        "enabled": True, "url": url, "byEvents": False, "base64": True, "events": ["MESSAGES_UPSERT"]}})
+    if r.status_code >= 400:
+        raise ErroWhatsapp(f"Não foi possível ligar o recebimento de mensagens (código {r.status_code}).")
+
+
+def webhook_atual() -> dict:
+    r = _pedir("GET", f"webhook/find/{instancia()}")
+    d = _json(r) if r.status_code < 400 else {}
+    d = d.get("webhook", d) if isinstance(d, dict) else {}
+    return {"ligado": bool(d.get("enabled")), "url": d.get("url") or None}
+
+
+def midia_base64(mensagem: dict) -> bytes | None:
+    """Arquivo (áudio, imagem, documento) de uma mensagem recebida, quando não veio junto no aviso."""
+    r = _pedir("POST", f"chat/getBase64FromMediaMessage/{instancia()}", {"message": {"key": mensagem.get("key") or {}}})
+    if r.status_code >= 400:
+        return None
+    b64 = _json(r).get("base64")
+    try:
+        return base64.b64decode(b64) if b64 else None
+    except ValueError:
+        return None
+
+
+def historico(telefone: str, limite: int = 100) -> list[dict]:
+    """Mensagens que a própria Evolution guardou desta conversa (só as que chegaram depois de ligar o histórico)."""
+    jid = f"{numero(telefone)}@s.whatsapp.net"
+    r = _pedir("POST", f"chat/findMessages/{instancia()}", {"where": {"key": {"remoteJid": jid}}, "limit": limite})
+    if r.status_code >= 400:
+        raise ErroWhatsapp(f"A Evolution não devolveu o histórico (código {r.status_code}).")
+    d = _json(r)
+    if isinstance(d, dict):
+        d = (d.get("messages") or {}).get("records") if isinstance(d.get("messages"), dict) else d.get("messages")
+    return [m for m in (d or []) if isinstance(m, dict)]
 
 
 def enviar_documento(para: str, conteudo: bytes, nome: str, legenda: str, mimetype: str = "application/pdf") -> None:

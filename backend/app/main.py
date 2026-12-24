@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import (
-    acessos, admin, admin_cobrancas, admin_whatsapp, assinatura, consulta, termos, admin_assistente, admin_erros, assistente, auth, buscas, dashboard, desenvolvedor, emissor, links, reforma,
+    acessos, admin, admin_atendimento, admin_cobrancas, admin_whatsapp, assinatura, consulta, termos, admin_assistente, admin_erros, assistente, auth, buscas, dashboard, desenvolvedor, emissor, links, reforma,
     emissor_notas, empresas, entradas, exportacoes, fechamento, importacao, importacao_xml, issnet, leads, mcp, monitoramento, notas, publica, sistema, uso,
 )
 from app.core import cripto
@@ -110,9 +110,18 @@ async def lifespan(_app: FastAPI):
 
         chk = lote.Trabalhadores(nova_sessao)
         chk.iniciar()
+    atd = None
+    if cfg.fila_ativa:
+        from app.atendimento.trabalhador import Trabalhador
+        from app.core.db import nova_sessao
+
+        atd = Trabalhador(nova_sessao)
+        atd.iniciar()
     try:
         yield
     finally:
+        if atd is not None:
+            atd.parar()
         if chk is not None:
             chk.parar()
         if ale is not None:
@@ -178,6 +187,8 @@ def criar_app() -> FastAPI:
     app.include_router(assinatura.publico)
     app.include_router(admin_cobrancas.router)
     app.include_router(admin_whatsapp.router)
+    app.include_router(admin_atendimento.router)
+    app.include_router(admin_atendimento.publico)
 
     @app.exception_handler(RequestValidationError)
     async def validacao(req: Request, exc: RequestValidationError):

@@ -36,6 +36,7 @@ RUN HF_HUB_OFFLINE=0 python -c "from faster_whisper import WhisperModel; Whisper
 COPY backend/ backend/
 # Rascunhos dos Termos de Uso e do contrato: ponto de partida da primeira versão (Administração > Termos)
 COPY docs/juridico/ docs/juridico/
+COPY docs/agente/ docs/agente/
 COPY --from=frontend /src/frontend/dist frontend/dist
 
 # Usuário sem privilégios; as pastas montadas devem pertencer ao UID 1000

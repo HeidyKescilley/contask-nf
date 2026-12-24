@@ -66,6 +66,9 @@ class Config(BaseSettings):
     evolution_url: str = ""
     evolution_chave: SecretStr | None = None
     evolution_instancia: str = ""
+    # Para onde a Evolution manda as mensagens recebidas (atendimento da Luiza). No servidor, pela rede interna:
+    # http://contask-app:8765/api/publico/whatsapp. Vazio: usa CONTASK_APP_URL.
+    evolution_webhook_url: str = ""
     # Mensalidade pelo Asaas (app/pagamento). Sem a chave, a tela de assinatura mostra o contato do suporte.
     asaas_chave: SecretStr | None = None
     asaas_ambiente: str = "sandbox"  # sandbox (testes, sem dinheiro de verdade) | producao
