@@ -503,6 +503,10 @@ export interface Recorrente {
   email_assunto: string | null;
   /** aviso a quem cuida da recorrência quando a nota sai (ou é recusada) */
   aviso: AvisoRecorrente | null;
+  /** envia o DANFSe ao tomador pelo WhatsApp do Contask; whatsapp_para vazio = telefone do tomador */
+  whatsapp_enviar: boolean;
+  whatsapp_para: string | null;
+  whatsapp_tomador: string | null;
   email_tomador: string | null;
   tomador_nome: string | null;
   tomador_documento: string | null;

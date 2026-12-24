@@ -88,6 +88,32 @@ def mandar(db: Session, c: AtContato, texto: str, autor: str, origem: str = "con
     return m
 
 
+TIPOS_ARQUIVO = {"audio": "audio", "image": "imagem", "video": "video", "document": "documento"}
+ROTULO_ARQUIVO = {"audio": "Áudio", "imagem": "Imagem", "video": "Vídeo", "documento": "Arquivo"}
+
+
+def mandar_arquivo(db: Session, c: AtContato, conteudo: bytes, nome: str, mimetype: str, legenda: str, autor: str,
+                   origem: str = "conversa", usuario_id: int | None = None) -> AtMensagem:
+    """Envia um arquivo (PDF, imagem, documento ou áudio). O arquivo não fica guardado: o histórico registra o nome."""
+    tipo = TIPOS_ARQUIVO[whatsapp.tipo_midia(mimetype)]
+    descricao = f"[{ROTULO_ARQUIVO[tipo]}: {nome}]" + (f"\n{legenda}" if legenda else "")
+    m = AtMensagem(contato_id=c.id, direcao="saida", autor=autor, texto=descricao, tipo=tipo, origem=origem,
+                   usuario_id=usuario_id)
+    lembrar(c.telefone, legenda or "")
+    try:
+        m.wa_id = whatsapp.enviar_midia(c.telefone, conteudo, nome, mimetype, legenda)
+        if m.wa_id:
+            lembrar(c.telefone, legenda or "", m.wa_id)
+            if db.scalar(select(AtMensagem.id).where(AtMensagem.wa_id == m.wa_id)):
+                m.wa_id = None
+    except whatsapp.ErroWhatsapp as e:
+        m.erro = str(e)[:300]
+    db.add(m)
+    c.ultima_saida_em = agora()
+    db.flush()
+    return m
+
+
 def enfileirar(db: Session, c: AtContato, texto: str, origem: str, ref_id: int | None = None) -> AtEnvio | None:
     """Mensagem ativa: entra na fila (nunca para quem pediu para sair)."""
     if c.optout or not (texto or "").strip():

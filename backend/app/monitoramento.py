@@ -22,7 +22,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import (
-    ApiRequisicao, BuscaJob, Certificado, ChaveApi, Empresa, Escritorio, Exportacao, Gravacao, IaAuditoria, IaUso,
+    ApiRequisicao, BuscaJob, Certificado, ChaveApi, Empresa, Escritorio, Exportacao, Gravacao, IaAuditoria, IaConversa, IaMensagem, IaUso,
     NotaEmitida, NotaEnvio, NotaRecorrente, PedidoSuporte, PesquisaResposta, ServicoEmissor, UsoEvento, Usuario,
 )
 
@@ -46,14 +46,19 @@ FUNCOES = [
     ("lote", "Emissão em lote", ["/emissor/lote"], ["lote_modelo", "lote_planilha", "emissao_lote"]),
     ("recorrentes", "Notas recorrentes", ["/emissor/recorrentes"], ["recorrente"]),
     ("email", "Envio da nota por e-mail", [], []),
+    ("whatsapp_nota", "Envio da nota pelo WhatsApp", [], []),
+    ("whatsapp_conectar", "WhatsApp conectado pelo perfil", [], ["whatsapp_conectar"]),
     ("consulta", "Consulta tributária", ["/consulta"], ["consulta_reforma", "consulta_retencoes"]),
     ("assistente", "Assistente de IA", ["/assistente"], []),
     ("assistente_arquivos", "Assistente: PDF, imagem e áudio", [], ["assistente_arquivo"]),
+    ("assistente_whatsapp", "Notas pelo WhatsApp (Luiza)", [], []),
     ("mcp", "Conexão MCP", [], ["mcp_token"]),
     ("api", "API e área do desenvolvedor", ["/desenvolvedor"], ["api_chave", "api_configurada"]),
     ("empresas", "Empresas", ["/empresas", "/contabilidade", "/minha-empresa"],
      ["empresa_cadastrada", "empresas_importadas", "contabilidade_cadastrada"]),
     ("conta", "Configurações e perfil", ["/configuracoes", "/perfil"], []),
+    ("uso_plano", "Configurações > Uso do plano", [], ["uso_plano"]),
+    ("atalhos", "Dashboard: funções mais usadas e sugeridas", [], ["atalho_inicio"]),
     ("assinatura", "Plano e pagamento", ["/assinatura"], ["assinatura", "assinatura_cancelada"]),
     ("novidades", "Janela de novidades", [], ["novidades", "novidade_experimentou"]),
     ("reforma", "Reforma tributária (início)", ["/reforma"], []),
@@ -69,6 +74,7 @@ FUNCOES_DO_CADASTRO = [("servico_nome", "Nome curto do serviço"), ("recorrente_
 # Ações que são só abrir (não contam como uso de verdade na adoção)
 ACOES_DE_ABRIR = {"novidades"}
 LANCADAS_EM = {
+    "uso_plano": date(2026, 12, 24), "atalhos": date(2026, 12, 24),
     "recorrentes": date(2026, 11, 9), "email": date(2026, 11, 25), "api": date(2026, 11, 30),
     "assistente": date(2026, 12, 2), "mcp": date(2026, 12, 2), "entradas": date(2026, 12, 6),
     "importacao_xml": date(2026, 12, 6), "novidades": date(2026, 12, 8), "lote": date(2026, 12, 11),
@@ -78,6 +84,7 @@ LANCADAS_EM = {
     "reforma_fornecedores": date(2026, 12, 17), "reforma_creditos": date(2026, 12, 17),
     "reforma_lote": date(2026, 12, 18),
     "assistente_arquivos": date(2026, 12, 22), "recorrente_aviso": date(2026, 12, 22),
+    "assistente_whatsapp": date(2026, 12, 23), "whatsapp_nota": date(2026, 12, 23), "whatsapp_conectar": date(2026, 12, 24),
 }
 DIAS_NOVA = 60  # até quando a função aparece como nova na adoção
 DIAS_REGISTRO_API = 30  # api_requisicao guarda 30 dias; antes disso valem as notas emitidas pela API
@@ -189,9 +196,10 @@ class Base:
         for eid, cid, m in db.execute(select(NotaEmitida.escritorio_id, NotaEmitida.chave_api_id, NotaEmitida.criado_em)
                                       .where(NotaEmitida.chave_api_id.is_not(None), NotaEmitida.criado_em < corte)):
             por(eid, dono.get(cid), "api", m)
-        for eid, uid, m in db.execute(select(NotaEnvio.escritorio_id, NotaEnvio.usuario_id, NotaEnvio.criado_em)
-                                      .where(NotaEnvio.automatico.is_(False), NotaEnvio.situacao == "enviado")):
-            por(eid, uid, "email", m)
+        for eid, uid, m, para in db.execute(select(NotaEnvio.escritorio_id, NotaEnvio.usuario_id, NotaEnvio.criado_em,
+                                                   NotaEnvio.para)
+                                            .where(NotaEnvio.automatico.is_(False), NotaEnvio.situacao == "enviado")):
+            por(eid, uid, "whatsapp_nota" if (para or "").startswith("WhatsApp") else "email", m)
         for eid, m in db.execute(select(Empresa.escritorio_id, ServicoEmissor.atualizado_em)
                                  .join(Empresa, Empresa.id == ServicoEmissor.empresa_id)
                                  .where(ServicoEmissor.nome.is_not(None))):
@@ -201,6 +209,10 @@ class Base:
                                                              NotaRecorrente.email_assunto)):
             if aviso or assunto:
                 por(eid, uid, "recorrente_aviso", m)
+        for eid, uid, m in db.execute(select(IaConversa.escritorio_id, IaConversa.usuario_id, IaMensagem.criado_em)
+                                      .join(IaConversa, IaConversa.id == IaMensagem.conversa_id)
+                                      .where(IaConversa.canal == "whatsapp", IaMensagem.papel == "usuario")):
+            por(eid, uid, "assistente_whatsapp", m)
         return saida
 
     @property
@@ -342,7 +354,7 @@ def adocao(b: Base) -> dict:
         por_funcao[r.funcao].append(r)
     antes = Counter(r.funcao for r in b.registros if anterior_de <= r.momento < b.inicio)
     # Nas listas de notas, ver já é usar; nas demais com ação própria, abrir a tela é só curiosidade
-    com_acao = ({fid for fid, _, _, acoes in FUNCOES if acoes} | {"email", "assistente", "servico_nome", "recorrente_aviso"}) - {"notas"}
+    com_acao = ({fid for fid, _, _, acoes in FUNCOES if acoes} | {"email", "whatsapp_nota", "assistente", "assistente_whatsapp", "servico_nome", "recorrente_aviso"}) - {"notas"}
     linhas = []
     for fid, rot in [(f[0], f[1]) for f in FUNCOES] + FUNCOES_DO_CADASTRO:
         rs = por_funcao[fid]

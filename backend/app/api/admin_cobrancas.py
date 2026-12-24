@@ -9,7 +9,7 @@ import logging
 from datetime import date
 from decimal import Decimal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -118,6 +118,102 @@ def listar(situacao: str = Query("abertas", pattern="^(abertas|vencidas|pagas|to
                    "valor_vencido": soma(vencidas), "pagas_mes": len(pagas_mes), "valor_pago_mes": soma(pagas_mes)},
         "cobrancas": filtro, "contas": contas, "planos": planos.catalogo(),
     }
+
+
+ESTORNO = {"REFUNDED", "REFUND_REQUESTED", "REFUND_IN_PROGRESS", "CHARGEBACK_REQUESTED", "CHARGEBACK_DISPUTE",
+           "AWAITING_CHARGEBACK_REVERSAL"}
+PAGO_TODO = cobranca.PAGO | {"DUNNING_RECEIVED"}
+
+
+def _mes(d: date) -> str:
+    return d.isoformat()[:7]
+
+
+def historico_dados(db: Session, de: date, ate: date, escritorio_id: int | None = None) -> dict:
+    """Histórico de cobrança e recebimento no período: cobrado pelo vencimento, recebido pela data do pagamento.
+
+    Uma cobrança entra se venceu ou foi paga no período. Cancelada não conta como cobrada; estornada conta
+    como cobrada e aparece à parte (o dinheiro voltou)."""
+    from sqlalchemy import and_, or_
+    if ate < de:
+        raise HTTPException(422, "A data final é antes da inicial.")
+    if (ate - de).days > 366 * 5:
+        raise HTTPException(422, "Escolha um período de até 5 anos.")
+    q = select(Cobranca).where(or_(and_(Cobranca.vencimento >= de, Cobranca.vencimento <= ate),
+                                   and_(Cobranca.pago_em >= de, Cobranca.pago_em <= ate)))
+    if escritorio_id is not None:
+        _esc(db, escritorio_id)
+        q = q.where(Cobranca.escritorio_id == escritorio_id)
+    itens = list(db.scalars(q.order_by(Cobranca.vencimento.desc(), Cobranca.criado_em.desc())))
+    nomes = {e.id: e.nome for e in db.scalars(select(Escritorio))}
+    hoje = regras.hoje()
+    zero = lambda: {"cobrado": 0.0, "recebido": 0.0, "aberto": 0.0, "vencido": 0.0, "estornado": 0.0, "cancelado": 0.0,  # noqa: E731
+                    "cobrancas": 0, "pagamentos": 0}
+    total, meses, clientes = zero(), {}, {}
+
+    def somar(mes: str, esc: int, campo: str, v: float, conta: str | None = None):
+        for alvo in (total, meses.setdefault(mes, zero()), clientes.setdefault(esc, zero())):
+            alvo[campo] = round(alvo[campo] + v, 2)
+            if conta:
+                alvo[conta] += 1
+
+    for c in itens:
+        v = float(c.valor)
+        no_periodo = de <= c.vencimento <= ate
+        if no_periodo:
+            mes = _mes(c.vencimento)
+            if c.situacao == "DELETED":
+                somar(mes, c.escritorio_id, "cancelado", v)
+            else:
+                somar(mes, c.escritorio_id, "cobrado", v, "cobrancas")
+                if c.situacao in cobranca.EM_ABERTO:
+                    somar(mes, c.escritorio_id, "aberto", v)
+                    if c.situacao == "OVERDUE" or c.vencimento < hoje:
+                        somar(mes, c.escritorio_id, "vencido", v)
+                elif c.situacao in ESTORNO:
+                    somar(mes, c.escritorio_id, "estornado", v)
+        if c.situacao in PAGO_TODO and c.pago_em and de <= c.pago_em <= ate:
+            somar(_mes(c.pago_em), c.escritorio_id, "recebido", v, "pagamentos")
+    # todos os meses do período, mesmo os vazios (o gráfico e a tabela não pulam mês)
+    lista_meses, m = [], date(de.year, de.month, 1)
+    while m <= ate:
+        lista_meses.append({"mes": _mes(m), **meses.get(_mes(m), zero())})
+        m = date(m.year + (m.month == 12), m.month % 12 + 1, 1)
+    por_cliente = sorted(({"escritorio_id": k, "escritorio": nomes.get(k), **v} for k, v in clientes.items()),
+                         key=lambda x: (-x["recebido"], -x["cobrado"], x["escritorio"] or ""))
+    pagas = [c for c in itens if c.situacao in PAGO_TODO and c.pago_em and c.vencimento and de <= c.pago_em <= ate]
+    em_dia = sum(1 for c in pagas if c.pago_em <= c.vencimento)
+    return {
+        "de": de.isoformat(), "ate": ate.isoformat(), "escritorio_id": escritorio_id,
+        "escritorio": nomes.get(escritorio_id) if escritorio_id else None,
+        "total": {**total, "inadimplencia": round(100 * total["vencido"] / total["cobrado"], 1) if total["cobrado"] else None,
+                  "pagos_em_dia": round(100 * em_dia / len(pagas), 1) if pagas else None},
+        "meses": lista_meses, "clientes": por_cliente,
+        "lancamentos": [cobranca.cobranca_json(c, nomes.get(c.escritorio_id)) for c in itens],
+    }
+
+
+@router.get("/historico")
+def historico(de: date, ate: date, escritorio_id: int | None = None,
+              formato: str = Query("json", pattern="^(json|csv)$"),
+              db: Session = Depends(sessao), _adm: Usuario = Depends(exigir_admin)):
+    h = historico_dados(db, de, ate, escritorio_id)
+    if formato == "json":
+        return h
+    import csv
+    import io
+    br = lambda v: f"{v:.2f}".replace(".", ",")  # noqa: E731
+    dbr = lambda iso: "/".join(reversed(iso.split("-"))) if iso else ""  # noqa: E731
+    out = io.StringIO()
+    w = csv.writer(out, delimiter=";")
+    w.writerow(["Cliente", "Tipo", "Descrição", "Valor (R$)", "Vencimento", "Pago em", "Situação", "Forma", "Cobrança Asaas"])
+    for c in h["lancamentos"]:
+        w.writerow([c["escritorio"] or f"Conta {c['escritorio_id']}", "Mensalidade" if c["tipo"] == "mensalidade" else "Avulsa",
+                    c["descricao"] or "", br(c["valor"]), dbr(c["vencimento"]), dbr(c["pago_em"]), c["situacao_nome"],
+                    c["forma_nome"] or "", c["id"]])
+    nome = f"cobrancas_{de.isoformat()}_{ate.isoformat()}{f'_conta{escritorio_id}' if escritorio_id else ''}.csv"
+    return Response("\ufeff" + out.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{nome}"'})
 
 
 @router.post("/assinatura")

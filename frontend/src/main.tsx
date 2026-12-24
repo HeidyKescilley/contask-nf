@@ -11,9 +11,7 @@ import { Protegido } from "@/lib/sessao";
 import { ProtegidoAdmin } from "@/lib/sessaoAdmin";
 import { EntrarAdmin, EstruturaAdmin, TrocarSenhaAdmin } from "@/layout/EstruturaAdmin";
 import { TemaProvider } from "@/lib/tema";
-import {
-  Configuracoes, NaoEncontrada,
-} from "@/pages/paginas";
+import { NaoEncontrada } from "@/pages/paginas";
 import { tela } from "@/lib/tela";
 import "./index.css";
 
@@ -57,6 +55,7 @@ const ReformaSimulador = tela(() => import("@/features/reforma/Simulador"), "Sim
 const ReformaSimulacao = tela(() => import("@/features/reforma/Simulador"), "SimulacaoDetalhe");
 const ReformaFornecedores = tela(() => import("@/features/reforma/Fornecedores"), "Fornecedores");
 const ReformaCreditos = tela(() => import("@/features/reforma/Creditos"), "Creditos");
+const Configuracoes = tela(() => import("@/features/configuracoes/Configuracoes"), "Configuracoes");
 const Perfil = tela(() => import("@/features/assistente/Perfil"), "Perfil");
 const CertificadoApi = tela(() => import("@/features/desenvolvedor/Desenvolvedor"), "CertificadoApi");
 const ChavesApi = tela(() => import("@/features/desenvolvedor/Desenvolvedor"), "ChavesApi");

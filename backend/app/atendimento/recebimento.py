@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.atendimento import configuracao, contatos, envio
+from app.atendimento import configuracao, contatos, envio, vinculo
 from app.core import whatsapp
 from app.models import AtContato, AtFollowup, AtMensagem, agora
 
@@ -143,6 +143,15 @@ def _uma(db: Session, data: dict) -> str | None:
     for f in db.scalars(select(AtFollowup).where(AtFollowup.contato_id == c.id, AtFollowup.situacao == "agendado",
                                                   AtFollowup.origem.in_(("regra", "luiza")))):
         f.situacao = "descartado"
+    # CONECTAR 123456: código gerado em Configurações > WhatsApp; liga o número ao usuário sem passar pela IA
+    codigo = vinculo.pedido(texto) if tipo == "texto" else None
+    if codigo:
+        db.flush()
+        m = db.scalar(select(AtMensagem).where(AtMensagem.contato_id == c.id).order_by(AtMensagem.id.desc()))
+        _ligou, resposta = vinculo.confirmar(db, c, codigo, m.id if m else None)
+        c.responder_em = None
+        envio.mandar(db, c, resposta, "sistema", origem="conectar")
+        return "conectado" if _ligou else "conectar_recusado"
     if _quer_sair(texto) and not c.optout:
         c.optout = True
         db.flush()

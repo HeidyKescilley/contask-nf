@@ -44,6 +44,22 @@ export const ROTEIRO = {
     await c.clicar({ css: "button[aria-label='Parar e enviar o áudio']" }, 300);
     await c.texto("Entendido"); await c.esperar(`document.body.innerText.split("Preparei a nota").length > 2`); await dormir(2600); await c.parar(2400);
   },
+  async whatsapp(c) {
+    // O WhatsApp do Contask é simulado na instância; /demo/whatsapp-conectar faz o papel do celular mandando o CONECTAR
+    await c.ir("/configuracoes?aba=whatsapp"); await c.js("window.open=()=>null"); c.iniciar(); await dormir(900);
+    await c.clicar({ texto: "Conectar meu WhatsApp", em: "button" }, 500);
+    await c.texto("Esperando a mensagem"); await dormir(1400); await c.marcarCapa();
+    const codigo = await c.js(`(document.body.innerText.match(/CONECTAR (\\d{6})/)||[])[1]||""`);
+    await fetch(BASE + "/demo/whatsapp-conectar?codigo=" + codigo);
+    await c.texto("Conectado:"); await dormir(2000); await c.marcarCapa();
+    await c.ir("/emissor?empresa=" + E(101), 900);
+    await c.clicar({ css: "button[aria-label^='Ações da nota']", n: 2 }, 700); // a 1ª é cancelada
+    await c.clicar({ texto: "Enviar (e-mail ou WhatsApp)" }, 900);
+    await c.clicar({ texto: "WhatsApp", em: "[role=radiogroup] button" }, 700);
+    await c.preencher({ texto: "WhatsApp", campo: 1 }, "(61) 98888-7777", 45); await dormir(500);
+    await c.clicar({ css: "[role=dialog] button[type=submit]" }, 600);
+    await c.texto("WhatsApp +55"); await dormir(1800); await c.parar(2200);
+  },
   async emitir(c) {
     await c.ir("/emissor/emitir?empresa=" + E(101)); c.iniciar(); await dormir(600);
     await c.preencher({ texto: "CNPJ ou CPF", campo: 1 }, "00000204000100", 40); await c.clicarSe("Buscar dados do tomador", 900);
@@ -64,7 +80,7 @@ export const ROTEIRO = {
     await c.rolar(330, 1100); await dormir(1100); await c.clicar({ texto: "Salvar recorrência", em: "button" }, 1600); await c.clicar({ texto: "Salvar recorrência", em: "button" }, 900); await c.parar(2400);
   },
   async mcp(c) {
-    await c.ir("/perfil?aba=assistente"); await c.js(`{const cobrir=()=>{const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);for(let n;(n=w.nextNode());)if(/cnf_mcp_[A-Za-z0-9_-]/.test(n.data))n.data=n.data.replace(/cnf_mcp_[A-Za-z0-9_-]+/,"cnf_mcp_••••••••••••••••••••••")};new MutationObserver(cobrir).observe(document.body,{subtree:true,childList:true,characterData:true})}`); // token nunca aparece
+    await c.ir("/configuracoes?aba=assistente"); await c.js(`{const cobrir=()=>{const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);for(let n;(n=w.nextNode());)if(/cnf_mcp_[A-Za-z0-9_-]/.test(n.data))n.data=n.data.replace(/cnf_mcp_[A-Za-z0-9_-]+/,"cnf_mcp_••••••••••••••••••••••")};new MutationObserver(cobrir).observe(document.body,{subtree:true,childList:true,characterData:true})}`); // token nunca aparece
     c.iniciar(); await dormir(900);
     await c.clicar("Criar token", 800); await c.preencher({ texto: "Nome", campo: 1 }, "Claude do notebook", 55); await dormir(400); await c.marcarCapa();
     await c.clicar({ texto: "Permitir emitir", em: "label", dx: 9 }, 700); await c.clicar({ texto: "Criar", em: "button" }, 1200);

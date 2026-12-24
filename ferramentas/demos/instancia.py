@@ -52,6 +52,16 @@ from app.assistente import provedores  # noqa: E402
 from tests.adn_simulado import ADNSimulado, evento_xml  # noqa: E402
 from tests.certs import criar_pfx  # noqa: E402
 
+# WhatsApp simulado: o número do Contask aparece conectado e nada sai deste computador
+from app.core import whatsapp as _zap  # noqa: E402
+ZAP_ENVIADOS: list[dict] = []
+_zap.ligado = lambda: True
+_zap.perfil = lambda: {"numero": "5561900000000", "nome": "Contask NF"}
+_zap.enviar_texto = lambda para, texto, digitando_ms=0: ZAP_ENVIADOS.append({"para": para, "texto": texto}) or "demo"
+_zap.enviar_documento = lambda para, conteudo, nome, legenda, mimetype="application/pdf": ZAP_ENVIADOS.append({"para": para, "arquivo": nome}) or "demo"
+_zap.enviar_midia = lambda para, conteudo, nome, mimetype, legenda="": ZAP_ENVIADOS.append({"para": para, "arquivo": nome}) or "demo"
+TELEFONE_DEMO = "5561988887777"  # o "celular" da pessoa nas gravações
+
 # CNPJ fictício tem dígito errado: aqui a conferência aceita qualquer número com 14 posições
 documentos.cnpj_valido.__code__ = (lambda valor: len(limpar_cnpj(valor)) == 14).__code__  # noqa: F821
 
@@ -426,6 +436,14 @@ async def atalhos(req: Request, prox):
     if req.url.path == "/demo/ids":
         from fastapi.responses import JSONResponse
         return JSONResponse({**{str(101 + i): v for i, v in IDS.items()}, "simulacao": SIMULACAO})
+    if req.url.path == "/demo/whatsapp-conectar":
+        # Faz o papel do celular: a mensagem CONECTAR chega como se viesse do WhatsApp da pessoa
+        from fastapi.responses import JSONResponse
+        from app.atendimento import contatos, vinculo
+        with nova_sessao() as db:
+            c = contatos.obter_ou_criar(db, TELEFONE_DEMO, "Ana")
+            ok, resposta = vinculo.confirmar(db, c, req.query_params.get("codigo", ""), None); db.commit()
+        return JSONResponse({"ok": ok, "resposta": resposta})
     if req.url.path == "/demo/entradas":
         with nova_sessao() as db:
             s = db.get(NfeSync, IDS[4]); s.situacao, s.ultima_consulta_em, s.proxima_consulta_em = "em_dia", dt.datetime.now(dt.timezone.utc), dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1); db.commit()

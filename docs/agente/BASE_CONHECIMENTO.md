@@ -125,7 +125,8 @@ Todos os planos da reforma trazem nota de risco, histórico e PDF da certidão, 
 - **Retenções**: ISS retido e retenções federais (PIS, COFINS, CSLL, IRRF e INSS). A pessoa informa a **alíquota (%)** e o sistema calcula o valor em R$ e o valor líquido antes de enviar. IBS/CBS preenchidos conforme o serviço.
 - Textos obrigatórios do Simples Nacional e do PROCON entram sozinhos quando se aplicam.
 - **Emissão em lote por planilha**: cada linha vira uma nota, até 500 notas por planilha, com modelo em Excel. O sistema confere todas, mostra o que está errado e emite as prontas.
-- **Notas recorrentes**: honorários, mensalidades e contratos saem sozinhos todo mês, no dia escolhido, com a descrição ajustada ao mês ("Manutenção {mês anterior}" vira "Manutenção 10/2026"). PDF e XML vão por e-mail ao cliente. Dá para pausar ou mudar o dia.
+- **Notas recorrentes**: honorários, mensalidades e contratos saem sozinhos todo mês, no dia escolhido, com a descrição ajustada ao mês ("Manutenção {mês anterior}" vira "Manutenção 10/2026"). PDF e XML vão por e-mail ao cliente e, se a pessoa marcar, o PDF vai também para o WhatsApp do cliente assim que a nota é autorizada. Dá para pausar ou mudar o dia.
+- **Enviar a nota ao cliente**: qualquer nota autorizada sai por e-mail (PDF e XML) ou pelo WhatsApp do Contask NF (PDF), no botão Enviar da nota.
 - **Duplicar e rascunho**: duplica qualquer nota, inclusive as emitidas fora do sistema, ou deixa uma pronta para depois.
 - **Prévia em PDF** antes de emitir.
 - **Sem nota em dobro**: o número é reservado antes do envio; se a internet cair, o sistema confere no Sistema Nacional antes de reenviar.
@@ -139,6 +140,12 @@ Todos os planos da reforma trazem nota de risco, histórico e PDF da certidão, 
 - O assistente encontra o tomador, o valor e o serviço, mostra o resumo e **só envia depois do "sim"** da pessoa.
 - Emite, consulta e cancela notas na conversa; explica o erro quando a nota é rejeitada; ajuda a cadastrar e configurar empresas.
 - O arquivo enviado é lido na hora e não fica guardado; só o texto lido fica na conversa.
+
+### Emissão pelo WhatsApp (grande novidade de dezembro de 2026; mesmos planos do assistente)
+- A pessoa conecta o número dela uma vez: entra no sistema, abre **Configurações > WhatsApp** e toca em **Conectar meu WhatsApp**. O celular abre a conversa com o Contask NF com a mensagem "CONECTAR" e um código; é só enviar. Chega a confirmação e um e-mail de aviso.
+- Depois, é pedir a nota por texto ou áudio, como numa conversa: a Luiza monta o resumo, espera o **"sim"** e devolve a nota em PDF ali mesmo. Também consulta e cancela notas e ajuda a configurar a empresa.
+- Valem as mesmas regras do assistente do sistema. Só as empresas que a pessoa já usa no sistema; certificado e senha nunca passam pelo WhatsApp; um número por usuário (conectar outro desliga o anterior); dá para desconectar em Configurações > WhatsApp.
+- Quem não consegue entrar no sistema na hora pode receber um código no e-mail cadastrado, pela própria Luiza.
 
 ### Conexão MCP (mesmos planos do assistente)
 - Liga o Contask NF ao Claude ou ao ChatGPT: a pessoa cria um token, cola o endereço no assistente e pede em português.

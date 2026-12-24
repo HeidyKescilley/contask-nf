@@ -1,6 +1,6 @@
 import * as D from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Download, ExternalLink, FileCode2, FileText, Loader2, Lock, Mail, RefreshCw, X } from "lucide-react";
+import { AlertTriangle, Download, ExternalLink, FileCode2, FileText, Loader2, Lock, RefreshCw, Send, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Copiar } from "@/components/Copiar";
 import { Button } from "@/components/ui/button";
@@ -95,7 +95,7 @@ export function PainelNota({ modo, aoFechar, aoTrocar }: { modo: ModoPainel; aoF
                     <Button tamanho="pequeno" asChild><a href={`/api/notas/${id}/pdf?download=1`}><Download /> Baixar PDF</a></Button>
                     <Button tamanho="pequeno" asChild><a href={`/api/notas/${id}/xml`}><FileCode2 /> Baixar XML</a></Button>
                     <Button tamanho="pequeno" variante="fantasma" onClick={() => setEmail({ origem: "adn", id,
-                      rotulo: `NFS-e ${n?.numero ? `nº ${n.numero}` : ""}${n?.emitente_nome ? ` de ${n.emitente_nome}` : ""}` })}><Mail /> Enviar por e-mail</Button>
+                      rotulo: `NFS-e ${n?.numero ? `nº ${n.numero}` : ""}${n?.emitente_nome ? ` de ${n.emitente_nome}` : ""}` })}><Send /> Enviar nota</Button>
                   </>
                 )}
                 {!emTeste && modo?.tipo === "pdf" && pdf.data && (

@@ -239,3 +239,24 @@ def test_adocao_por_escritorio(app_teste, cliente):
     assert f["consulta"]["quem"][0]["escritorio"] == "Contábil Silva"
     linha = d["uso"]["por_usuario"][0]
     assert linha["funcoes"]["assistente"] == 2 and linha["funcoes"]["mcp"] == 1
+
+
+def test_funcoes_mais_usadas_sugestoes_e_consumo(cliente):
+    cliente.post("/api/uso/eventos", json=_lote(
+        {"tipo": "pagina", "nome": "/prestados"}, {"tipo": "pagina", "nome": "/tomados"},
+        {"tipo": "pagina", "nome": "/emissor/recorrentes"}, {"tipo": "pagina", "nome": "/dashboard"}))
+    r = cliente.get("/api/uso/funcoes")
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["mais_usadas"][0] == {"id": "notas", "vezes": 2}
+    assert "dashboard" not in [x["id"] for x in d["mais_usadas"]]
+    ids = [x["id"] for x in d["sugeridas"]]
+    assert ids[0] == "fechamento" and d["sugeridas"][0]["por"] == "notas"
+    assert "notas" not in ids and "recorrentes" not in ids and len(ids) <= 4
+
+    c = cliente.get("/api/uso/consumo")
+    assert c.status_code == 200, c.text
+    j = c.json()
+    assert len(j["serie"]) == 6 and j["serie"][-1]["mes"] == j["mes"]
+    assert "usados" in j["xmls"] and j["cnpjs"] >= 0
+    assert "versao" not in j  # nada técnico para o cliente

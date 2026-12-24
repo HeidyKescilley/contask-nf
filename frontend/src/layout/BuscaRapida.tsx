@@ -1,8 +1,9 @@
 import { CornerDownLeft, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { buscaDaEmpresa } from "@/lib/empresas";
 import { cn } from "@/lib/utils";
-import { NAVEGACAO } from "./navegacao";
+import { NAVEGACAO, NAVEGACAO_EXTRA } from "./navegacao";
 
 const normalizar = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
@@ -12,10 +13,11 @@ export function BuscaRapida() {
   const [termo, setTermo] = useState("");
   const [ativo, setAtivo] = useState(0);
   const navegar = useNavigate();
-  const { search } = useLocation();
+  const { search: busca } = useLocation();
+  const search = buscaDaEmpresa(busca);
 
   const itens = useMemo(
-    () => NAVEGACAO.filter((i) => normalizar(`${i.rotulo} ${i.descricao}`).includes(normalizar(termo))),
+    () => [...NAVEGACAO, ...NAVEGACAO_EXTRA].filter((i) => normalizar(`${i.rotulo} ${i.descricao}`).includes(normalizar(termo))),
     [termo],
   );
 

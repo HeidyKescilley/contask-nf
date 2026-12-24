@@ -50,3 +50,8 @@ docker cp conta_demonstracao.py contask-app:/tmp/ && docker exec contask-app pyt
 ```
 
 A senha aparece só na saída do comando. Se a conta já existir, o script não faz nada.
+
+## WhatsApp
+`whatsapp` grava a conexão em Configurações > WhatsApp e o envio da nota ao cliente. Na instância, o número do Contask aparece
+conectado e nada é enviado (`ZAP_ENVIADOS`); `/demo/whatsapp-conectar?codigo=` faz o papel do celular mandando o CONECTAR.
+As versões das Novidades e dos avisos já vistos vêm do próprio código (`base.mjs`), para nenhuma janela abrir no meio da gravação.

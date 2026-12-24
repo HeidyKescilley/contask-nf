@@ -130,10 +130,11 @@ function Formulario({ c }: { c: Config }) {
 
         <Bloco titulo="Follow-ups e prospecção" descricao="Tudo sai pela fila, um por vez, com intervalo, no horário abaixo. Quem pede para sair não recebe mais nada ativo.">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Campo rotulo="Retomar quem parou de responder depois de">{(p) => <Select {...p} value={f.followup_dias} onChange={(e) => set("followup_dias", Number(e.target.value))}>
+            <Campo rotulo="Primeira retomada de lead depois de" ajuda="As seguintes dobram o intervalo: com 1 dia, D+1, D+3 e D+7 (playbook).">{(p) => <Select {...p} value={f.followup_dias} onChange={(e) => set("followup_dias", Number(e.target.value))}>
               {[1, 2, 3, 5, 7, 10, 15].map((d) => <option key={d} value={d}>{d} {d === 1 ? "dia" : "dias"}</option>)}</Select>}</Campo>
             <Campo rotulo="Máximo de retomadas seguidas">{(p) => <Select {...p} value={f.followup_max} onChange={(e) => set("followup_max", Number(e.target.value))}>
               {[1, 2, 3, 4, 5].map((d) => <option key={d} value={d}>{d}</option>)}</Select>}</Campo>
+            <Campo rotulo="Escritório grande (clientes)" ajuda="A partir disso a Luiza convida para o teste e passa para a equipe. 0 desliga.">{(p) => <Input {...p} type="number" min={0} max={100000} value={f.escritorio_grande} onChange={(e) => set("escritorio_grande", Number(e.target.value))} />}</Campo>
             <Campo rotulo="Primeiras mensagens por dia (listas)">{(p) => <Input {...p} type="number" min={0} max={200} value={f.prospeccao_dia} onChange={(e) => set("prospeccao_dia", Number(e.target.value))} />}</Campo>
             <div className="grid grid-cols-2 gap-3">
               <Campo rotulo="Envio a partir de">{(p) => <Select {...p} value={f.hora_inicio} onChange={(e) => set("hora_inicio", Number(e.target.value))}>

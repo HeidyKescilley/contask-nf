@@ -76,3 +76,9 @@ export function useEmpresaSelecionada(ligado = true) {
 export function nomeExibicao(e: Pick<Empresa, "apelido" | "nome_fantasia" | "razao_social">) {
   return e.apelido || e.nome_fantasia || e.razao_social;
 }
+
+/** Para os links do menu: só a empresa selecionada passa de uma tela para outra ("aba", "mes" e afins ficam). */
+export function buscaDaEmpresa(search: string) {
+  const empresa = new URLSearchParams(search).get("empresa");
+  return empresa ? `?empresa=${encodeURIComponent(empresa)}` : "";
+}

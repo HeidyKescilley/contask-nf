@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import {
   AlertTriangle, BadgeCheck, Ban, Building2, ChevronLeft, ChevronRight, Clock, Copy, Download, FilePen, FileSearch, FileText, Loader2, ShieldCheck,
-  Lock, Mail, MoreHorizontal, Plus, ReceiptText, RefreshCw, Repeat, Replace, RotateCcw, Search, Trash2, X, XCircle,
+  Lock, MoreHorizontal, Plus, ReceiptText, RefreshCw, Repeat, Replace, RotateCcw, Search, Send, Trash2, X, XCircle,
 } from "lucide-react";
 import { type AlvoEmail, EnviarEmailDialog } from "@/features/notas/EnviarEmail";
 import { useEffect, useState } from "react";
@@ -298,7 +298,7 @@ function AcoesNota({ n, comEmpresa, navegar, aoCancelar, aoEnviar }: {
             {emTeste
               ? <DropdownMenuItem disabled title={CONTRATE}><Lock /> E-mail: contrate um plano</DropdownMenuItem>
               : <DropdownMenuItem onSelect={() => aoEnviar({ origem: adn ? "adn" : "emitida", id: n.id,
-                  rotulo: `NFS-e ${n.numero_nfse ? `nº ${n.numero_nfse}` : ""}${n.tomador?.nome ? ` para ${n.tomador.nome}` : ""}` })}><Mail /> Enviar por e-mail</DropdownMenuItem>}
+                  rotulo: `NFS-e ${n.numero_nfse ? `nº ${n.numero_nfse}` : ""}${n.tomador?.nome ? ` para ${n.tomador.nome}` : ""}` })}><Send /> Enviar (e-mail ou WhatsApp)</DropdownMenuItem>}
             {emTeste
               ? <DropdownMenuItem disabled title={CONTRATE}><Lock /> XML: contrate um plano</DropdownMenuItem>
               : <DropdownMenuItem asChild><a href={xml}><Download /> Baixar XML da NFS-e</a></DropdownMenuItem>}

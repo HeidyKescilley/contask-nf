@@ -60,6 +60,7 @@ def registrar(db: Session, u: Usuario | None, tipo: str, nome: str, dados: dict 
 # Ações gravadas pelo servidor quando a rota responde sem erro (middleware de core/seguranca.py)
 ACOES = [
     ("POST", re.compile(r"^/api/empresas/\d+/buscas$"), "busca"),
+    ("GET", re.compile(r"^/api/uso/consumo$"), "uso_plano"),
     ("POST", re.compile(r"^/api/empresas/\d+/exportacoes$"), "exportacao"),
     ("GET", re.compile(r"^/api/exportacoes/\d+/arquivo$"), "exportacao_baixada"),
     ("POST", re.compile(r"^/api/emissor/notas$"), "emissao"),
@@ -92,6 +93,7 @@ ACOES = [
     ("GET", re.compile(r"^/api/consulta/tributaria$"), "consulta_reforma"),
     ("GET", re.compile(r"^/api/consulta/retencoes$"), "consulta_retencoes"),
     ("POST", re.compile(r"^/api/perfil/mcp/tokens$"), "mcp_token"),
+    ("POST", re.compile(r"^/api/perfil/whatsapp/codigo$"), "whatsapp_conectar"),
     ("POST", re.compile(r"^/api/desenvolvedor/chaves$"), "api_chave"),
     ("PUT", re.compile(r"^/api/desenvolvedor/empresas/\d+/(padroes|envio-mensal|certificado)$"), "api_configurada"),
     ("GET", re.compile(r"^/api/reforma/produtos$"), "reforma_produto"),
@@ -313,3 +315,21 @@ def pedir_suporte(d: SuporteIn, request: Request, db: Session = Depends(sessao))
     db.add(p)
     db.commit()
     return {"id": p.id}
+
+
+# ---------------------------------------------------------------------------
+# Para o próprio usuário: atalhos do início e Configurações > Uso
+# ---------------------------------------------------------------------------
+
+@router.get("/funcoes")
+def funcoes_do_usuario(request: Request, db: Session = Depends(sessao)):
+    from app import inicio
+    u = _usuario(request)
+    return inicio.funcoes(db, u.escritorio_id, u.id)
+
+
+@router.get("/consumo")
+def consumo_do_plano(request: Request, db: Session = Depends(sessao)):
+    from app import inicio
+    u = _usuario(request)
+    return inicio.consumo(db, u.escritorio_id)

@@ -1,3 +1,4 @@
+import { VoltarConfiguracoes } from "@/features/configuracoes/Configuracoes";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle, BookOpen, Check, CircleAlert, CircleCheck, Code2, ExternalLink, FlaskConical, KeyRound, Loader2, Mail,
@@ -42,6 +43,7 @@ function Abas() {
 function Pagina({ titulo, descricao, acoes, children }: { titulo: string; descricao: string; acoes?: ReactNode; children: ReactNode }) {
   return (
     <div className="mx-auto max-w-6xl">
+      <VoltarConfiguracoes />
       <Cabecalho titulo={titulo} descricao={descricao} acoes={acoes} />
       <Abas />
       {children}

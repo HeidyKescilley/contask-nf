@@ -475,7 +475,25 @@ class RecorrenteIn(BaseModel):
     email_para: str | None = Field(None, max_length=1200)
     email_mensagem: str | None = Field(None, max_length=2000)
     email_assunto: str | None = Field(None, max_length=200)  # vazio = assunto padrão; aceita as variáveis
+    # Envio do DANFSe ao tomador pelo WhatsApp do Contask (vazio = telefone do tomador)
+    whatsapp_enviar: bool = False
+    whatsapp_para: str | None = Field(None, max_length=30)
     aviso: AvisoIn | None = None
+
+
+def _validar_whatsapp_recorrente(d: "RecorrenteIn", dados: dict) -> tuple[bool, str | None]:
+    from app.core import whatsapp
+    para = (d.whatsapp_para or "").strip()
+    if not d.whatsapp_enviar:
+        return False, para or None
+    alvo = para or ((dados.get("tomador") or {}).get("telefone") or "")
+    if not alvo.strip():
+        raise HTTPException(422, "Para enviar pelo WhatsApp, informe o número ou cadastre o telefone do tomador.")
+    try:
+        numero = whatsapp.numero(alvo)
+    except whatsapp.ErroWhatsapp as ex:
+        raise HTTPException(422, str(ex)) from None
+    return True, numero if para else None
 
 
 def _variaveis_ok(texto: str | None, campo: str) -> None:
@@ -579,6 +597,8 @@ def _recorrente_out(db: Session, r: NotaRecorrente) -> dict:
         "ativa": r.ativa, "dados": d, "proxima_em": prox, "ultima_em": _com_fuso(r.ultima_em, timezone.utc), "ultimo_erro": r.ultimo_erro,
         "email_enviar": bool(r.email_enviar), "email_para": r.email_para, "email_mensagem": r.email_mensagem,
         "email_assunto": r.email_assunto, "aviso": r.aviso,
+        "whatsapp_enviar": bool(r.whatsapp_enviar), "whatsapp_para": r.whatsapp_para,
+        "whatsapp_tomador": t.get("telefone") or None,
         "email_tomador": t.get("email") or None,
         "tomador_nome": t.get("nome") or None, "tomador_documento": t.get("documento") or None, "valor": d.get("valor"),
         "previa": None if prox is None else {
@@ -616,6 +636,7 @@ def criar_recorrente(d: RecorrenteIn, request: Request, db: Session = Depends(se
     r = NotaRecorrente(escritorio_id=esc, empresa_id=d.empresa_id, usuario_id=u.id if u else None, nome=d.nome.strip(),
                        dados=dados, dia=d.dia, competencia=d.competencia, ativa=d.ativa)
     r.email_enviar, r.email_para, r.email_mensagem = _validar_email_recorrente(d, dados)
+    r.whatsapp_enviar, r.whatsapp_para = _validar_whatsapp_recorrente(d, dados)
     r.email_assunto, r.aviso = (d.email_assunto or "").strip() or None, _validar_aviso(d.aviso)
     r.proxima_em = calcular_proxima(r, hoje_brasilia()) if d.ativa else None
     db.add(r)
@@ -631,6 +652,7 @@ def editar_recorrente(recorrente_id: int, d: RecorrenteIn, db: Session = Depends
         raise HTTPException(422, "A recorrência é de outra empresa.")
     r.dados = _validar_recorrente(db, d)
     r.email_enviar, r.email_para, r.email_mensagem = _validar_email_recorrente(d, r.dados)
+    r.whatsapp_enviar, r.whatsapp_para = _validar_whatsapp_recorrente(d, r.dados)
     r.email_assunto, r.aviso = (d.email_assunto or "").strip() or None, _validar_aviso(d.aviso)
     r.nome, r.dia, r.competencia, r.ativa = d.nome.strip(), d.dia, d.competencia, d.ativa
     r.proxima_em = calcular_proxima(r, hoje_brasilia()) if d.ativa else None

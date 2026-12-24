@@ -33,7 +33,7 @@ import {
   CamposComercioExterior, CamposTomadorExterior, comexCorpo, comexDe, comexVazio, ehExterior, problemasComex, problemasExterior,
   type ComexForm,
 } from "./TomadorExterior";
-import { AvisoRecorrencia, ChipsVariaveis } from "./AvisoRecorrencia";
+import { AvisoRecorrencia, ChipsVariaveis, EnvioWhatsappRecorrencia } from "./AvisoRecorrencia";
 import { HabilitarEmissao } from "./HabilitarEmissao";
 import { ServicoDialog } from "./ServicoDialog";
 
@@ -61,6 +61,8 @@ export interface DadosRecorrencia {
   nome: string; dia: string; competencia: "atual" | "anterior"; ativa: boolean;
   /** envio por e-mail assim que a nota for autorizada */
   email_enviar: boolean; email_para: string; email_mensagem: string; email_assunto: string;
+  /** DANFSe ao tomador pelo WhatsApp do Contask (vazio = telefone do tomador) */
+  whatsapp_enviar: boolean; whatsapp_para: string;
   /** aviso de nota emitida, por e-mail e/ou WhatsApp, a quem cuida da recorrência */
   aviso_ativo: boolean; aviso_email: string; aviso_whatsapp: string; aviso_anexo: boolean;
 }
@@ -546,7 +548,8 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
       const { empresa_id, competencia: _c, ...dados } = corpo();
       const body = JSON.stringify({ empresa_id, nome: rec!.nome.trim(), dia: diaRec, competencia: rec!.competencia, ativa: rec!.ativa, dados,
         email_enviar: rec!.email_enviar, email_para: rec!.email_para.trim() || null, email_mensagem: rec!.email_mensagem.trim() || null,
-        email_assunto: rec!.email_assunto.trim() || null, aviso: corpoAviso(rec!) });
+        email_assunto: rec!.email_assunto.trim() || null, whatsapp_enviar: rec!.whatsapp_enviar,
+        whatsapp_para: rec!.whatsapp_para.trim() || null, aviso: corpoAviso(rec!) });
       const id = recorrencia?.existente?.id;
       return id ? api<Recorrente>(`/api/emissor/recorrentes/${id}`, { method: "PUT", body })
         : api<Recorrente>("/api/emissor/recorrentes", { method: "POST", body });
@@ -753,6 +756,8 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
                   </div>
                 )}
               </div>
+              <EnvioWhatsappRecorrencia className="col-span-6" rec={rec} telefoneTomador={t.telefone ?? ""}
+                mudar={(c) => setRec({ ...rec, ...c })} />
               <AvisoRecorrencia className="col-span-6" rec={rec} mudar={(c) => setRec({ ...rec, ...c })} />
             </div>
           </Secao>

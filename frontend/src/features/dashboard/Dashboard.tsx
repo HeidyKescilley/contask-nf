@@ -1,14 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import {
-  AlertTriangle, ArrowDownToLine, ArrowRight, ArrowUpFromLine, Ban, ChevronLeft, ChevronRight, FileStack, FileText,
-  Hourglass, LayoutDashboard, Loader2, ShieldX, Wallet, XCircle,
+  AlertTriangle, ChevronLeft, ChevronRight, FileStack, FileText,
+  LayoutDashboard, Loader2, ShieldX, Wallet,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Cabecalho, EstadoErro, Esqueleto } from "@/components/estados";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/tooltip";
 import { AvisosCaptura } from "@/features/issnet/AvisosCaptura";
+import { Atalhos } from "./Atalhos";
 import { PendenciaEmpresa } from "@/features/issnet/Issnet";
 import { api, type Empresa } from "@/lib/api";
 import { useCentral } from "@/lib/buscas";
@@ -29,13 +30,6 @@ interface DadosDashboard {
 }
 
 const num = (n: number) => n.toLocaleString("pt-BR");
-
-/** Link para a lista já filtrada pelo mesmo critério do card (competência, mês e status). */
-function linkLista(papel: "prestados" | "tomados", d: DadosDashboard, empresaId: number, status?: string) {
-  const p = new URLSearchParams({ empresa: String(empresaId), campo_data: "competencia", inicio: d.inicio, fim: d.fim });
-  if (status) p.set("status", status);
-  return `/${papel}?${p}`;
-}
 
 export function Dashboard() {
   const { empresa, carregando } = useEmpresaSelecionada();
@@ -106,29 +100,7 @@ export function Dashboard() {
               detalhe={`${moeda(d.prestados.valor)} prestados · ${moeda(d.tomados.valor)} tomados`} />
           </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <CardPapel titulo="Serviços Prestados" icone={ArrowUpFromLine} b={d.prestados} mes={mes}
-              href={linkLista("prestados", d, empresa.id, "autorizada")} />
-            <CardPapel titulo="Serviços Tomados" icone={ArrowDownToLine} b={d.tomados} mes={mes}
-              href={linkLista("tomados", d, empresa.id, "autorizada")} />
-          </div>
-
-          <section aria-labelledby="titulo-especiais">
-            <h2 id="titulo-especiais" className="mb-2.5 text-sm font-bold text-texto">Status especiais</h2>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <CardEspecial titulo="Canceladas" icone={XCircle} tom="cancelada" e={d.canceladas}
-                hrefP={linkLista("prestados", d, empresa.id, "cancelada")} hrefT={linkLista("tomados", d, empresa.id, "cancelada")}
-                dica="Inclui canceladas por substituição, por análise fiscal e por ofício." />
-              <CardEspecial titulo="Rejeitadas" icone={Ban} tom="rejeitada" e={d.rejeitadas}
-                hrefP={linkLista("prestados", d, empresa.id, "rejeitada")} hrefT={linkLista("tomados", d, empresa.id, "rejeitada")}
-                dica="Rejeição manifestada (prestador, tomador ou intermediário) e não anulada. Não é cancelamento." />
-            </div>
-            {d.em_analise > 0 && (
-              <p className="mt-3 inline-flex items-center gap-2 text-sm text-texto-2">
-                <Hourglass className="size-4" aria-hidden /> {d.em_analise} nota(s) do mês com análise fiscal de cancelamento pendente (seguem autorizadas).
-              </p>
-            )}
-          </section>
+          <Atalhos />
         </div>
       )}
     </>
@@ -161,101 +133,11 @@ function Indicador({ icone: Icone, rotulo, valor, detalhe, dica, mono }: { icone
   );
 }
 
-/** Minigráfico de barras (6 meses, valor autorizado). Série única: uma cor; mês atual em destaque. */
-function MiniBarras({ serie, mes, rotulo }: { serie: Ponto[]; mes: string; rotulo: string }) {
-  const [foco, setFoco] = useState<number | null>(null);
-  const max = Math.max(...serie.map((p) => p.valor), 0);
-  const W = 240, H = 56, gap = 6, bw = (W - gap * (serie.length - 1)) / serie.length;
-  const ativo = foco !== null ? serie[foco] : null;
-  return (
-    <figure className="relative">
-      {/* Barras esticam com o cartão; os nomes dos meses ficam em HTML para não crescerem junto */}
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-14 w-full" role="img"
-        aria-label={`${rotulo}, valor autorizado nos últimos 6 meses: ${serie.map((p) => `${nomeMes(p.mes, "short")} ${moeda(p.valor)}`).join("; ")}`}
-        onMouseLeave={() => setFoco(null)}>
-        <line x1={0} x2={W} y1={H - 0.5} y2={H - 0.5} stroke="var(--borda)" vectorEffect="non-scaling-stroke" />
-        {serie.map((p, i) => {
-          const h = max > 0 ? Math.max(p.valor > 0 ? 3 : 0, (p.valor / max) * (H - 4)) : 0;
-          const x = i * (bw + gap);
-          const atual = p.mes === mes;
-          return (
-            <g key={p.mes}>
-              {h > 0 && (
-                <rect x={x} y={H - h} width={bw} height={h} rx={3}
-                  fill="var(--destaque)" opacity={atual || foco === i ? 1 : 0.42} />
-              )}
-              {/* área de toque maior que a barra */}
-              <rect x={x - gap / 2} y={0} width={bw + gap} height={H} fill="transparent" onMouseEnter={() => setFoco(i)}
-                tabIndex={0} onFocus={() => setFoco(i)} onBlur={() => setFoco(null)} aria-label={`${nomeMes(p.mes)}: ${p.quantidade} nota(s), ${moeda(p.valor)}`} />
-            </g>
-          );
-        })}
-      </svg>
-      <div className="mt-1.5 flex" aria-hidden>
-        {serie.map((p) => (
-          <span key={p.mes} className={cn("flex-1 text-center text-[11px]", p.mes === mes ? "font-bold text-texto" : "text-texto-2")}>
-            {nomeMes(p.mes, "short")}
-          </span>
-        ))}
-      </div>
-      {ativo && (
-        <div className="pointer-events-none absolute -top-2 right-0 rounded-lg border border-borda bg-superficie px-2.5 py-1.5 text-xs shadow-2">
-          <div className="font-medium">{nomeMes(ativo.mes)}</div>
-          <div className="font-num text-texto-2">{num(ativo.quantidade)} nota(s) · {moeda(ativo.valor)}</div>
-        </div>
-      )}
-    </figure>
-  );
-}
-
-function CardPapel({ titulo, icone: Icone, b, mes, href }: { titulo: string; icone: typeof FileText; b: Bloco; mes: string; href: string }) {
-  const extras = [b.canceladas && `${b.canceladas} cancelada(s)`, b.rejeitadas && `${b.rejeitadas} rejeitada(s)`].filter(Boolean).join(" · ");
-  return (
-    <div className="flex flex-col rounded-2xl border border-borda bg-superficie p-4 shadow-1 sm:p-5">
-      <div className="flex items-center gap-2 text-sm font-bold"><Icone className="size-4 text-texto-2" aria-hidden /> {titulo}</div>
-      <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className="font-num text-2xl font-bold tracking-[-0.02em]">{num(b.quantidade)}</span>
-        <span className="text-sm text-texto-2">nota{b.quantidade === 1 ? "" : "s"} autorizada{b.quantidade === 1 ? "" : "s"} ·</span>
-        <span className="font-num text-lg tabular-nums">{moeda(b.valor)}</span>
-      </div>
-      <div className="h-4 text-xs text-texto-2">{extras && `Fora do valor: ${extras}`}</div>
-      <div className="mt-3"><MiniBarras serie={b.serie} mes={mes} rotulo={titulo} /></div>
-      <Link to={href} className="-mb-1.5 mt-1.5 inline-flex items-center gap-1 self-start py-1.5 text-sm font-medium text-destaque hover:underline">
-        Ver notas <ArrowRight className="size-4" aria-hidden />
-      </Link>
-    </div>
-  );
-}
-
-function CardEspecial({ titulo, icone: Icone, tom, e, hrefP, hrefT, dica }: {
-  titulo: string; icone: typeof FileText; tom: "cancelada" | "rejeitada"; e: Especial; hrefP: string; hrefT: string; dica: string;
-}) {
-  return (
-    <div className="rounded-2xl border border-borda bg-superficie p-4 shadow-1 sm:p-5">
-      <Dica texto={dica} lado="top">
-        <div tabIndex={0} className={cn("inline-flex items-center gap-2 rounded text-sm font-bold", tom === "cancelada" ? "text-cancelada" : "text-rejeitada")}>
-          <Icone className="size-4" aria-hidden /> {titulo}
-        </div>
-      </Dica>
-      <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className="font-num text-2xl font-bold tracking-[-0.02em]">{num(e.quantidade)}</span>
-        <span className="text-sm text-texto-2">nota{e.quantidade === 1 ? "" : "s"} ·</span>
-        <span className="font-num text-lg tabular-nums">{moeda(e.valor)}</span>
-      </div>
-      <div className="-mb-1 mt-2 flex flex-wrap gap-x-4 text-sm">
-        <Link to={hrefP} className="inline-flex items-center gap-1 py-1 font-medium text-destaque hover:underline">{num(e.prestadas)} prestada(s) <ArrowRight className="size-3.5" aria-hidden /></Link>
-        <Link to={hrefT} className="inline-flex items-center gap-1 py-1 font-medium text-destaque hover:underline">{num(e.tomadas)} tomada(s) <ArrowRight className="size-3.5" aria-hidden /></Link>
-      </div>
-    </div>
-  );
-}
-
 function EsqueletoDashboard() {
   return (
     <div className="space-y-4" aria-label="Carregando indicadores">
       <Esqueleto className="h-28 rounded-2xl" />
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">{[0, 1].map((i) => <Esqueleto key={i} className="h-56" />)}</div>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">{[0, 1].map((i) => <Esqueleto key={i} className="h-28" />)}</div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">{[0, 1].map((i) => <Esqueleto key={i} className="h-48" />)}</div>
     </div>
   );
 }

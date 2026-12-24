@@ -5,6 +5,7 @@ import { Cabecalho } from "@/components/estados";
 import { AbasBotoes } from "@/components/ui/abas";
 import { useSessaoAdmin } from "@/lib/sessaoAdmin";
 import { cn } from "@/lib/utils";
+import { Agenda, Funil } from "./Agenda";
 import { Comunicados } from "./Comunicados";
 import { Conversas } from "./Conversas";
 import { Followups, Gestor } from "./Followups";
@@ -12,9 +13,9 @@ import { Listas } from "./Listas";
 import { Luiza } from "./Luiza";
 import { pedir, type Painel } from "./tipos";
 
-type Aba = "conversas" | "followups" | "listas" | "comunicados" | "gestor" | "luiza";
+type Aba = "conversas" | "agenda" | "followups" | "listas" | "comunicados" | "gestor" | "luiza";
 const ABAS: { id: Aba; rotulo: string }[] = [
-  { id: "conversas", rotulo: "Conversas" }, { id: "followups", rotulo: "Follow-ups" }, { id: "listas", rotulo: "Listas" },
+  { id: "conversas", rotulo: "Conversas" }, { id: "agenda", rotulo: "Agenda" }, { id: "followups", rotulo: "Follow-ups" }, { id: "listas", rotulo: "Listas" },
   { id: "comunicados", rotulo: "Comunicados" }, { id: "gestor", rotulo: "Gestor" }, { id: "luiza", rotulo: "Luiza e IA" },
 ];
 
@@ -39,8 +40,10 @@ export function Atendimento() {
         <Numero icone={Sparkles} rotulo="Follow-ups para aprovar" valor={p?.followups_sugeridos} aoClicar={() => trocar("followups")} />
         <Numero icone={Send} rotulo="Na fila de envio" valor={p?.fila} />
       </div>
+      {p?.funil && <Funil linhas={p.funil.canais} />}
       <AbasBotoes rotulo="Seções do atendimento" itens={ABAS} valor={aba} aoTrocar={trocar} className="mb-5" />
       {aba === "conversas" && <Conversas />}
+      {aba === "agenda" && <Agenda />}
       {aba === "followups" && <Followups />}
       {aba === "listas" && <Listas />}
       {aba === "comunicados" && <Comunicados />}

@@ -93,6 +93,7 @@
   <div class="container">
     <a class="marca" href="/" aria-label="Contask NF, início"><img src="/brand/contasknf-logo-horizontal.svg" alt="Contask NF" width="160" height="34"></a>
     <nav class="links" aria-label="Seções">
+      <a href="#whatsapp">WhatsApp</a>
       <a href="#como-funciona">Como funciona</a>
       <a href="#recursos">Recursos</a>
       <a href="#f-assistente">IA e MCP</a>
@@ -129,12 +130,59 @@
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> Sem limite de XML</li>
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> Sem fidelidade</li>
         </ul>
+        <a class="chamada-zap" href="#whatsapp"><span>Novo</span> Emita notas pelo WhatsApp: mande uma mensagem e receba o PDF <svg aria-hidden="true"><use href="#i-seta"/></svg></a>
         <a class="chamada-reforma" href="#reforma"><b>Reforma em 2027:</b> veja quais fornecedores podem deixar o seu cliente sem crédito <svg aria-hidden="true"><use href="#i-seta"/></svg></a>
       </div>
 
       <div class="folhas"><figure class="demo" data-demo="painel" data-abertura>
             <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: o painel de uma empresa fictícia mês a mês" width="1380" height="900"><source src="/demos/painel-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/painel.mp4" type="video/mp4"></video>
           </figure></div>
+    </div>
+  </section>
+
+  <section class="bloco ia zap" id="whatsapp" aria-labelledby="t-zap">
+    <div class="container">
+      <div class="vitrine">
+        <div>
+          <span class="sobre">Novo · Notas pelo WhatsApp</span>
+          <h2 id="t-zap">Mande uma mensagem. A nota sai e o PDF chega na conversa.</h2>
+          <p>Conecte o seu número uma vez, no sistema. Depois é só escrever ou mandar um áudio: “emite uma nota de R$ 1.500,00 para a Clínica Modelo”. A Luiza, assistente do Contask NF, monta o resumo, espera o seu “sim” e devolve a nota em PDF ali mesmo.</p>
+          <ul class="lista-check">
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Emite, consulta e cancela pelo WhatsApp, por texto ou áudio</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> A nota só sai depois do seu “sim” ao resumo</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Só as empresas que você já usa no sistema; certificado e senha nunca passam por lá</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Mande a nota ao seu cliente pelo WhatsApp, inclusive as recorrentes, sozinhas</li>
+          </ul>
+          <p class="planos-ia">Nos planos Contador Plus, Contador Pro e Empresa Pro, e nos 30 dias grátis.</p>
+          <a class="botao oferta grande" href="/30-dias-gratis/#teste">Testar grátis por 30 dias <svg aria-hidden="true"><use href="#i-seta"/></svg></a>
+        </div>
+        <div class="fone-palco">
+          <div class="fone" role="img" aria-label="Animação com dados fictícios: a pessoa pede a nota pelo WhatsApp, recebe o resumo, responde sim e recebe o PDF da nota autorizada.">
+            <div class="fone-topo"><img src="/brand/contasknf-icone-app.svg" alt="" width="32" height="32"><div><b>Contask NF</b><small>Luiza · assistente virtual</small></div></div>
+            <div class="fone-conversa" aria-hidden="true">
+              <p class="msg eu m1"><span class="audio"><svg><use href="#i-play"/></svg><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i> 0:06</span><small>“Emite uma nota de R$ 1.500,00 para a Clínica Modelo, consulta de dezembro”</small></p>
+              <p class="msg m2"><b>Confere?</b><br>Clínica Modelo · Consulta<br>R$ 1.500,00 · competência 12/2026<br>Responda <b>sim</b> para emitir.</p>
+              <p class="msg eu m3">sim</p>
+              <p class="msg m4"><span class="ok"><svg><use href="#i-check"/></svg> NFS-e nº 1043 autorizada</span></p>
+              <p class="msg m5"><span class="pdf"><svg><use href="#i-file"/></svg> NFSe_1043.pdf<small>1 página · PDF</small></span></p>
+              <p class="digitando"><i></i><i></i><i></i></p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="vitrine">
+        <div>
+          <h3>Conectar leva um minuto</h3>
+          <p>Em Configurações &gt; WhatsApp, toque em Conectar meu WhatsApp. O celular abre a conversa com o código pronto: é só enviar. Você recebe a confirmação e um e-mail de aviso, e desconecta quando quiser.</p>
+          <ul class="lista-check">
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> Um número por usuário, com código de uso único</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> No envio da nota, escolha e-mail ou WhatsApp</li>
+          </ul>
+        </div>
+        <figure class="demo" data-demo="whatsapp">
+          <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: o WhatsApp é conectado em Configurações e uma nota é enviada ao cliente pelo WhatsApp" width="1380" height="900"><source src="/demos/whatsapp-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/whatsapp.mp4" type="video/mp4"></video>
+        </figure>
+      </div>
     </div>
   </section>
 
@@ -259,12 +307,13 @@
       <div>
         <span class="sobre">Emissão com IA</span>
         <h2 id="t-ia">Peça a nota por escrito, por áudio ou com o PDF. A IA prepara, você confirma.</h2>
-        <p>Escreva como falaria com alguém da equipe: “emita uma nota de R$ 2.400,00 para a Horizonte”. Ou mande o contrato em PDF, a foto do pedido ou um áudio. O assistente encontra o tomador, o valor e o serviço, mostra o resumo e só envia depois do seu “sim”.</p>
+        <p>Escreva como falaria com alguém da equipe: “emita uma nota de R$ 2.400,00 para a Horizonte”. Ou mande o contrato em PDF, a foto do pedido ou um áudio. O assistente encontra o tomador, o valor e o serviço, mostra o resumo e só envia depois do seu “sim”. Agora também pelo WhatsApp: conecte o seu número no sistema e peça a nota na conversa, com as mesmas regras.</p>
         <ul class="lista-check">
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> Emite, consulta e cancela notas na conversa</li>
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> Lê PDF e foto e entende áudio; o arquivo não fica guardado</li>
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> Explica o erro quando a nota é rejeitada</li>
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> Cadastra e configura empresas com você</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg> Também pelo WhatsApp: resumo, “sim” e o PDF na conversa</li>
         </ul>
         <p class="planos-ia">Nos planos Contador Plus, Contador Pro e Empresa Pro, e nos 30 dias grátis.</p>
         <a class="botao oferta grande" href="/30-dias-gratis/#teste">Testar a IA por 30 dias <svg aria-hidden="true"><use href="#i-seta"/></svg></a>
@@ -285,7 +334,7 @@
       <div class="palco">
         <article class="funcao ativa" id="f-emitir">
           <h3><button type="button" aria-expanded="true" aria-controls="c-emitir"><span class="icone"><svg aria-hidden="true"><use href="#i-send"/></svg></span>Emissão na tela</button></h3>
-          <div class="funcao-corpo" id="c-emitir"><p>Digite o CNPJ do tomador, escolha o serviço e informe o valor. O sistema confere tudo antes de enviar ao Sistema Nacional.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> Tomador preenchido pelo CNPJ e guardado</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> ISS retido, retenções federais e IBS/CBS</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Textos do Simples Nacional e do PROCON incluídos</li></ul></div>
+          <div class="funcao-corpo" id="c-emitir"><p>Digite o CNPJ do tomador, escolha o serviço e informe o valor. O sistema confere tudo antes de enviar ao Sistema Nacional.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> Tomador preenchido pelo CNPJ e guardado</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> ISS retido, retenções federais e IBS/CBS</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Textos do Simples Nacional e do PROCON incluídos</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Envie a nota ao cliente por e-mail ou pelo WhatsApp</li></ul></div>
           <figure class="demo" data-demo="emitir">
             <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a emissão de uma nota do começo até a autorização" width="1380" height="900"><source src="/demos/emitir-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/emitir.mp4" type="video/mp4"></video>
           </figure>
@@ -299,7 +348,7 @@
         </article>
         <article class="funcao" id="f-recorrentes">
           <h3><button type="button" aria-expanded="false" aria-controls="c-recorrentes"><span class="icone"><svg aria-hidden="true"><use href="#i-repeat"/></svg></span>Notas recorrentes</button></h3>
-          <div class="funcao-corpo" id="c-recorrentes"><p>Honorários, mensalidades e contratos saem sozinhos todo mês, no dia escolhido, com a descrição ajustada ao mês.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> PDF e XML enviados por e-mail ao cliente</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Pause ou mude o dia quando quiser</li></ul></div>
+          <div class="funcao-corpo" id="c-recorrentes"><p>Honorários, mensalidades e contratos saem sozinhos todo mês, no dia escolhido, com a descrição ajustada ao mês.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> PDF e XML por e-mail e o PDF no WhatsApp do cliente</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Pause ou mude o dia quando quiser</li></ul></div>
           <figure class="demo" data-demo="recorrentes">
             <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a edição de uma nota que se repete todo mês" width="1380" height="900"><source src="/demos/recorrentes-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/recorrentes.mp4" type="video/mp4"></video>
           </figure>
@@ -668,7 +717,7 @@
     else a.hidden = true;
   });
 </script>
-<script src="/demos.js?v=4" defer></script>
+<script src="/demos.js?v=5" defer></script>
 <script src="/medicao.js?v=5" defer></script>
 </body>
 </html>

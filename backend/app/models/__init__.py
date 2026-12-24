@@ -449,6 +449,9 @@ class NotaRecorrente(Base):
     # Envia a nota por e-mail assim que for autorizada. email_para vazio = e-mail do tomador da nota
     email_enviar: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     email_para: Mapped[str | None] = mapped_column(Text)
+    # Envia o DANFSe pelo WhatsApp do Contask assim que for autorizada. whatsapp_para vazio = telefone do tomador
+    whatsapp_enviar: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    whatsapp_para: Mapped[str | None] = mapped_column(String(30))
     email_mensagem: Mapped[str | None] = mapped_column(Text)
     email_assunto: Mapped[str | None] = mapped_column(Text)  # vazio = assunto padrão; aceita as variáveis de data
     # Aviso a quem cuida da recorrência quando a nota sai: {"email": "a@b", "whatsapp": "5561...", "anexo": true}
@@ -1285,6 +1288,15 @@ class AtProvedor(Base):
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
 
 
+class AtVinculo(Base):
+    """Código de uso único para conectar o WhatsApp a um usuário (Configurações > WhatsApp). Só o hash; vale 10 minutos."""
+    __tablename__ = "at_vinculo"
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuario.id", ondelete="CASCADE"), primary_key=True)
+    hash: Mapped[str] = mapped_column(String(64))
+    expira_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
 class AtConfig(Base):
     """Configuração única do atendimento (id = 1)."""
     __tablename__ = "at_config"
@@ -1301,7 +1313,7 @@ class AtConfig(Base):
     # Quem recebe no WhatsApp o pedido para assumir a conversa: ["5561999990000", ...]
     equipe_whatsapp: Mapped[list | None] = mapped_column(JSON)
     pausa_humano_min: Mapped[int] = mapped_column(Integer, default=120)
-    followup_dias: Mapped[int] = mapped_column(Integer, default=2)
+    followup_dias: Mapped[int] = mapped_column(Integer, default=1)  # cadência D+1, D+3, D+7 (1, 2x, 4x)
     followup_max: Mapped[int] = mapped_column(Integer, default=3)
     followup_automatico: Mapped[bool] = mapped_column(Boolean, default=False)
     prospeccao_ligada: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -1314,6 +1326,8 @@ class AtConfig(Base):
     tokens_mes: Mapped[int] = mapped_column(Integer, default=20_000_000)
     precos: Mapped[dict | None] = mapped_column(JSON)
     webhook_token_cifrado: Mapped[str | None] = mapped_column(Text)
+    agenda_token_cifrado: Mapped[str | None] = mapped_column(Text)  # link .ics da agenda (Google Agenda, Outlook)
+    escritorio_grande: Mapped[int] = mapped_column(Integer, default=50)  # clientes: a partir disso vai para humano
     ultimo_gestor_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
 
@@ -1330,7 +1344,20 @@ class AtContato(Base):
     segmento: Mapped[str | None] = mapped_column(String(20))
     escritorio_id: Mapped[int | None] = mapped_column(ForeignKey("escritorio.id", ondelete="SET NULL"), index=True)
     lead_id: Mapped[int | None] = mapped_column(ForeignKey("lead.id", ondelete="SET NULL"))
-    # novo | conversando | interessado | teste | negociando | cliente | perdido
+    # usuário que confirmou o número pelo código do e-mail: só ele emite notas pelo WhatsApp
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+    ia_conversa_id: Mapped[int | None] = mapped_column(ForeignKey("ia_conversa.id", ondelete="SET NULL"))
+    vinculado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # quando o usuário conectou este número
+    # qualificação do playbook comercial
+    perfil: Mapped[str | None] = mapped_column(String(12))  # pf | mei | pj | escritorio
+    porte: Mapped[str | None] = mapped_column(String(120))  # regime ou número de clientes do escritório
+    rotina: Mapped[str | None] = mapped_column(String(300))  # como emite hoje
+    volume_mes: Mapped[int | None] = mapped_column(Integer)  # notas por mês
+    dor: Mapped[str | None] = mapped_column(String(300))
+    municipio: Mapped[str | None] = mapped_column(String(120))
+    como_conheceu: Mapped[str | None] = mapped_column(String(120))
+    motivo_perda: Mapped[str | None] = mapped_column(String(200))
+    # novo | conversando | qualificado | convidado | teste | ativado | cliente | frio | perdido (contatos.ETAPAS)
     etapa: Mapped[str] = mapped_column(String(15), default="novo")
     origem: Mapped[str] = mapped_column(String(20), default="whatsapp")  # whatsapp | site | lista | manual
     interesse: Mapped[str | None] = mapped_column(String(300))

@@ -221,6 +221,52 @@ def enviar(db: Session, p: Pacote, para: list[str], mensagem: str | None, usuari
     return reg
 
 
+def enviar_whatsapp(db: Session, p: Pacote, para: str, mensagem: str | None, usuario_id: int | None, *,
+                    recorrente_id: int | None = None, automatico: bool = False) -> NotaEnvio:
+    """Manda o DANFSe (PDF) pelo WhatsApp do Contask e registra no mesmo histórico do e-mail ("WhatsApp +55...")."""
+    from app.core import whatsapp
+    from app.core.demonstracao import eh_demonstracao
+    try:
+        numero = whatsapp.numero(para)
+    except whatsapp.ErroWhatsapp as ex:
+        raise ErroEnvio(str(ex)) from None
+    if mensagem and len(mensagem) > 2000:
+        raise ErroEnvio("A mensagem pode ter no máximo 2.000 caracteres.")
+    reg = NotaEnvio(escritorio_id=p.escritorio_id, empresa_id=p.empresa_id, chave=p.chave, nota_id=p.nota_id,
+                    nota_emitida_id=p.nota_emitida_id, recorrente_id=recorrente_id, usuario_id=usuario_id,
+                    para=f"WhatsApp +{numero}", situacao="enviado", automatico=automatico, criado_em=agora())
+    if eh_demonstracao(db, p.escritorio_id):  # demonstração: registra como enviado, sem mandar nada
+        db.add(reg)
+        db.commit()
+        return reg
+    if not whatsapp.ligado():
+        raise ErroEnvio("O WhatsApp do Contask está desconectado agora. Tente mais tarde ou envie por e-mail.", 503)
+    if _enviados_24h(db, p.escritorio_id) >= LIMITE_DIA:
+        raise ErroEnvio(f"Limite de {LIMITE_DIA} envios em 24 horas atingido. Tente mais tarde.", 429)
+    tipo = "NFS-e cancelada" if p.cancelada else "NFS-e"
+    legenda = "\n".join(x for x in (
+        f"*{tipo} nº {p.numero or '-'}*", f"Prestador: {p.prestador}", f"Tomador: {p.tomador}" if p.tomador else None,
+        f"Valor: {_moeda(p.valor)}", f"Chave de acesso: {p.chave}", "", (mensagem or "").strip() or None,
+        "Enviado pelo Contask NF.") if x is not None)
+    nome = f"NFSe_{p.numero or ''}_{p.chave}".replace("__", "_")
+    try:
+        whatsapp.enviar_documento(numero, p.pdf, f"{nome}.pdf", legenda)
+    except whatsapp.ErroWhatsapp as ex:
+        reg.situacao, reg.erro = "erro", str(ex)
+        db.add(reg)
+        db.commit()
+        raise ErroEnvio(str(ex), 502) from None
+    db.add(reg)
+    db.commit()
+    return reg
+
+
+def sugestao_whatsapp(n: NotaEmitida) -> str | None:
+    """Telefone do tomador, quando a nota emitida pelo Contask tem."""
+    tomador = n.tomador if isinstance(n.tomador, dict) else {}
+    return (tomador.get("telefone") or "").strip() or None
+
+
 def envio_out(r: NotaEnvio, nomes: dict[int, str] | None = None) -> dict:
     from datetime import timezone
     criado = r.criado_em if r.criado_em.tzinfo else r.criado_em.replace(tzinfo=timezone.utc)
@@ -247,14 +293,16 @@ def preparar_automatico(rec: NotaRecorrente, nota: NotaEmitida, emissao=None) ->
     from app.emissor import textos
     from app.emissor.recorrencia import hoje_brasilia
     aviso = aviso_valido(rec.aviso)
-    if not rec.email_enviar and not aviso:
+    if not rec.email_enviar and not aviso and not rec.whatsapp_enviar:
         return
     d = emissao or hoje_brasilia()
     para = (rec.email_para or "").strip() or sugestao_emitida(nota) or ""
     nota.email_pendente = {"email": bool(rec.email_enviar), "para": para,
                            "mensagem": textos.aplicar(rec.email_mensagem, d) if rec.email_mensagem else "",
                            "assunto": textos.aplicar(rec.email_assunto, d) if rec.email_assunto else "",
-                           "aviso": aviso, "tentativas": 0}
+                           "aviso": aviso, "tentativas": 0,
+                           "whatsapp": ((rec.whatsapp_para or "").strip() or sugestao_whatsapp(nota) or "")
+                           if rec.whatsapp_enviar else ""}
 
 
 def aviso_valido(aviso: dict | None) -> dict | None:
@@ -346,6 +394,20 @@ def processar_pendentes(db: Session, ids: list[int] | None = None) -> int:
             if falhas and rec is not None and rec.ultima_nota_id == n.id:
                 rec.ultimo_erro = "A nota foi emitida, mas " + "; ".join(falhas) + "." if n.situacao == "autorizada" \
                     else rec.ultimo_erro
+            db.commit()
+        # Nota ao tomador pelo WhatsApp: uma tentativa (o erro fica no histórico de envios e na recorrência)
+        if n.situacao == "autorizada" and pend.get("whatsapp") and not pend.get("whatsapp_feito"):
+            pend["whatsapp_feito"] = True
+            try:
+                enviar_whatsapp(db, pacote_emitida(db, n), pend["whatsapp"], pend.get("mensagem"), n.usuario_id,
+                                recorrente_id=n.recorrente_id, automatico=True)
+            except ErroEnvio as ex:
+                if rec is not None and rec.ultima_nota_id == n.id:
+                    rec.ultimo_erro = f"A nota foi emitida, mas não foi enviada pelo WhatsApp: {ex}"
+            except Exception:  # noqa: BLE001
+                log.exception("Falha inesperada no envio da nota %s pelo WhatsApp", n.id)
+            n = db.get(NotaEmitida, n.id)
+            n.email_pendente = pend
             db.commit()
         if n.situacao != "autorizada" or not pend.get("email", True):
             n.email_pendente = null()  # rejeitada, cancelada ou sem e-mail ao tomador; NULL do SQL, não o JSON null

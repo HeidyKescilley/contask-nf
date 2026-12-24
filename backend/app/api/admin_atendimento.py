@@ -10,15 +10,15 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.admin import exigir_admin
 from app.assistente import provedores
-from app.atendimento import configuracao, contatos, envio, gestor, luiza, prompt, recebimento
+from app.atendimento import agenda, base, configuracao, contatos, envio, gestor, luiza, prompt, recebimento
 from app.core import cripto, whatsapp
 from app.core.config import config
 from app.core.db import sessao
@@ -96,7 +96,7 @@ def _config_out(db: Session) -> dict:
         "followup_automatico": c.followup_automatico, "prospeccao_ligada": c.prospeccao_ligada,
         "prospeccao_dia": c.prospeccao_dia, "hora_inicio": c.hora_inicio, "hora_fim": c.hora_fim,
         "so_dias_uteis": c.so_dias_uteis, "cobranca_whatsapp": c.cobranca_whatsapp, "respostas_hora": c.respostas_hora,
-        "tokens_mes": c.tokens_mes, "precos": c.precos or {}, "ultimo_gestor_em": _utc(c.ultimo_gestor_em),
+        "tokens_mes": c.tokens_mes, "escritorio_grande": c.escritorio_grande, "precos": c.precos or {}, "ultimo_gestor_em": _utc(c.ultimo_gestor_em),
         "provedores": [_provedor_out(pid, provs.get(pid)) for pid in provedores.PROVEDORES],
         "esforcos": list(configuracao.ESFORCOS), "whatsapp": whats, "versao_instrucao": prompt.VERSAO,
         "ia_pronta": configuracao.ia_pronta(db, c),
@@ -122,7 +122,8 @@ class ConfigIn(BaseModel):
     link_agenda: str = Field("", max_length=300)
     equipe_whatsapp: list[str] = Field(default_factory=list, max_length=10)
     pausa_humano_min: int = Field(120, ge=10, le=24 * 60)
-    followup_dias: int = Field(2, ge=1, le=30)
+    followup_dias: int = Field(1, ge=1, le=30)
+    escritorio_grande: int = Field(50, ge=0, le=100000)
     followup_max: int = Field(3, ge=1, le=10)
     followup_automatico: bool = False
     prospeccao_ligada: bool = False
@@ -168,7 +169,7 @@ def salvar_config(d: ConfigIn, db: Session = Depends(sessao), adm: Usuario = Dep
     c.equipe_whatsapp = equipe
     for campo in ("pausa_humano_min", "followup_dias", "followup_max", "followup_automatico", "prospeccao_ligada",
                   "prospeccao_dia", "hora_inicio", "hora_fim", "so_dias_uteis", "cobranca_whatsapp", "respostas_hora",
-                  "tokens_mes"):
+                  "tokens_mes", "escritorio_grande"):
         setattr(c, campo, getattr(d, campo))
     c.precos = {k[:120]: v for k, v in d.precos.items() if len(v) == 2 and all(x >= 0 for x in v)}
     db.commit()
@@ -279,6 +280,9 @@ def painel(db: Session = Depends(sessao)):
     return gestor.painel(db)
 
 
+QUALIFICACAO = ("perfil", "porte", "rotina", "volume_mes", "dor", "municipio", "como_conheceu")
+
+
 def _contato_out(db: Session, c: AtContato, esc: Escritorio | None = None, ultima: AtMensagem | None = None) -> dict:
     esc = esc if esc is not None else contatos.conta(db, c)
     return {
@@ -288,6 +292,7 @@ def _contato_out(db: Session, c: AtContato, esc: Escritorio | None = None, ultim
         "pausada_ate": _utc(c.pausada_ate) if luiza.pausada(c) else None, "precisa_humano": c.precisa_humano,
         "motivo_humano": c.motivo_humano, "ultima_entrada_em": _utc(c.ultima_entrada_em),
         "ultima_saida_em": _utc(c.ultima_saida_em), "criado_em": _utc(c.criado_em),
+        "qualificacao": {k: getattr(c, k) for k in QUALIFICACAO}, "motivo_perda": c.motivo_perda,
         "conta": None if esc is None else {"id": esc.id, "nome": esc.nome, "situacao": esc.situacao, "plano": esc.plano,
                                            "teste_ate": esc.teste_ate},
         "ultima": None if ultima is None else {"texto": ultima.texto[:160], "direcao": ultima.direcao,
@@ -344,7 +349,11 @@ def ver_contato(cid: int, db: Session = Depends(sessao)):
     msgs = list(db.scalars(select(AtMensagem).where(AtMensagem.contato_id == c.id).order_by(AtMensagem.id.desc()).limit(300)))
     follow = list(db.scalars(select(AtFollowup).where(AtFollowup.contato_id == c.id).order_by(AtFollowup.quando.desc()).limit(20)))
     acoes = list(db.scalars(select(AtAcao).where(AtAcao.contato_id == c.id).order_by(AtAcao.id.desc()).limit(30)))
-    return {"contato": _contato_out(db, c), "mensagens": [_msg_out(m) for m in reversed(msgs)],
+    esc = contatos.conta(db, c)
+    uso = base.uso_da_conta(db, esc.id) if esc is not None and not esc.demonstracao else None
+    return {"contato": _contato_out(db, c, esc),
+            "uso": None if uso is None else {**uso, "resumo": base.texto_uso(uso), "proximo_passo": base.proximo_passo(uso)},
+            "mensagens": [_msg_out(m) for m in reversed(msgs)],
             "followups": [_followup_out(f, c) for f in follow],
             "acoes": [{"ferramenta": a.ferramenta, "resultado": a.resultado, "em": _utc(a.criado_em)} for a in acoes]}
 
@@ -359,6 +368,14 @@ class ContatoIn(BaseModel):
     resumo: str | None = Field(None, max_length=4000)
     optout: bool | None = None
     escritorio_id: int | None = None
+    perfil: str | None = None
+    porte: str | None = Field(None, max_length=120)
+    rotina: str | None = Field(None, max_length=300)
+    volume_mes: int | None = Field(None, ge=0, le=1_000_000)
+    dor: str | None = Field(None, max_length=300)
+    municipio: str | None = Field(None, max_length=120)
+    como_conheceu: str | None = Field(None, max_length=120)
+    motivo_perda: str | None = Field(None, max_length=200)
 
 
 @router.post("/contatos", status_code=201)
@@ -376,9 +393,16 @@ def criar_contato(d: ContatoIn, db: Session = Depends(sessao)):
 
 def _editar(db: Session, c: AtContato, d: ContatoIn) -> None:
     campos = d.model_fields_set
-    for k in ("nome", "empresa", "email", "observacoes", "resumo"):
+    for k in ("nome", "empresa", "email", "observacoes", "resumo", "porte", "rotina", "dor", "municipio",
+              "como_conheceu", "motivo_perda"):
         if k in campos:
             setattr(c, k, (getattr(d, k) or "").strip() or None)
+    if "perfil" in campos:
+        if d.perfil not in (None, *contatos.PERFIS):
+            raise HTTPException(422, "Perfil inválido.")
+        c.perfil = d.perfil
+    if "volume_mes" in campos:
+        c.volume_mes = d.volume_mes
     if "etapa" in campos:
         if d.etapa not in contatos.ETAPAS:
             raise HTTPException(422, "Etapa inválida.")
@@ -412,6 +436,32 @@ def responder_como_humano(cid: int, d: MensagemIn, db: Session = Depends(sessao)
     if m.erro:
         db.commit()
         raise HTTPException(502, m.erro)
+    c.pausada_ate = agora() + timedelta(minutes=cfg.pausa_humano_min or 120)
+    c.precisa_humano, c.responder_em = False, None
+    db.commit()
+    return _msg_out(m)
+
+
+ARQUIVO_MAX = 16 * 1024 * 1024
+
+
+@router.post("/contatos/{cid}/arquivos", status_code=201)
+async def enviar_arquivo(cid: int, arquivo: UploadFile = File(...), legenda: str = Form(""),
+                         db: Session = Depends(sessao), adm: Usuario = Depends(exigir_admin)):
+    """A equipe manda PDF, imagem, documento ou áudio (gravado na tela ou arquivo). A Luiza pausa como numa resposta."""
+    c = _contato(db, cid)
+    conteudo = await arquivo.read(ARQUIVO_MAX + 1)
+    if not conteudo:
+        raise HTTPException(422, "O arquivo está vazio.")
+    if len(conteudo) > ARQUIVO_MAX:
+        raise HTTPException(413, "Arquivo grande demais: o limite é 16 MB.")
+    nome = (arquivo.filename or "arquivo").replace("/", "_").replace("\\", "_")[-120:]
+    mime = (arquivo.content_type or "application/octet-stream").split(";")[0].strip().lower()
+    m = envio.mandar_arquivo(db, c, conteudo, nome, mime, legenda.strip()[:1000], "humano", usuario_id=adm.id)
+    if m.erro:
+        db.commit()
+        raise HTTPException(502, m.erro)
+    cfg = configuracao.obter(db)
     c.pausada_ate = agora() + timedelta(minutes=cfg.pausa_humano_min or 120)
     c.precisa_humano, c.responder_em = False, None
     db.commit()
@@ -727,3 +777,43 @@ def uso(dias: int = Query(30, ge=1, le=365), db: Session = Depends(sessao)):
     return {"dias": dias, "por_agente": {k: {**v, "custo": round(v["custo"], 4)} for k, v in por_agente.items()},
             "tokens": sum(u.tokens_entrada + u.tokens_saida for u in linhas),
             "custo": round(sum(custo(u) for u in linhas), 4)}
+
+
+# --- agenda ---------------------------------------------------------------------------------------
+
+def _painel_url() -> str:
+    return f"{config().app_url.rstrip('/')}/admin/atendimento" if config().app_url else ""
+
+
+def _link_agenda(token: str, request: Request | None = None) -> str:
+    # o Google e o Outlook só assinam endereço completo: sem app_url, vale o endereço por onde a administração entrou
+    raiz = (config().app_url or (str(request.base_url) if request else "")).rstrip("/")
+    return f"{raiz}/api/publico/atendimento/agenda.ics?token={token}"
+
+
+@router.get("/agenda")
+def ver_agenda(de: datetime | None = None, dias: int = Query(14, ge=1, le=62), db: Session = Depends(sessao)):
+    from app.core import escritorios as regras
+    inicio = (de.astimezone(regras.BRASILIA) if de else datetime.now(regras.BRASILIA)).date()
+    evs = agenda.eventos(db, inicio, inicio + timedelta(days=dias - 1))
+    cfg = configuracao.obter(db)
+    return {"de": inicio, "dias": dias, "eventos": evs, "link_criado": bool(cfg.agenda_token_cifrado)}
+
+
+@router.post("/agenda/link")
+def link_da_agenda(request: Request, novo: bool = False, db: Session = Depends(sessao), adm: Usuario = Depends(exigir_admin)):
+    """Mostra o link .ics para assinar no Google Agenda ou no Outlook (novo=true troca o link e desliga o antigo)."""
+    t = configuracao.token_agenda(db, novo=novo)
+    db.commit()
+    log.info("Atendimento: link da agenda %s pela administração (usuário %s)", "trocado" if novo else "mostrado", adm.id)
+    return {"url": _link_agenda(t, request)}
+
+
+@publico.get("/api/publico/atendimento/agenda.ics")
+def agenda_ics(token: str = Query("", max_length=200), db: Session = Depends(sessao)):
+    cfg = configuracao.obter(db)
+    if not token or not cfg.agenda_token_cifrado or \
+            not hmac.compare_digest(token, cripto.decifrar_texto(cfg.agenda_token_cifrado)):
+        raise HTTPException(404, "Não encontrado.")
+    return Response(agenda.ics(db, _painel_url()), media_type="text/calendar; charset=utf-8",
+                    headers={"Cache-Control": "no-store", "Content-Disposition": 'inline; filename="atendimento.ics"'})

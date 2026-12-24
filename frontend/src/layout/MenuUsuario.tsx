@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CreditCard, KeyRound, LogOut, Plug, Sparkles, UserRound } from "lucide-react";
+import { BarChart3, CreditCard, KeyRound, MessageCircle, LogOut, Plug, Sparkles, UserRound } from "lucide-react";
 import { abrirNovidades } from "@/features/novidades/Novidades";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -40,9 +40,11 @@ export function MenuUsuario() {
           <div className="truncate text-xs font-normal text-texto-2">{u.email}</div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {!soReforma && <DropdownMenuItem onSelect={() => navegar("/perfil")}><UserRound /> Meu perfil</DropdownMenuItem>}
+        {!soReforma && <DropdownMenuItem onSelect={() => navegar("/configuracoes")}><UserRound /> Meu perfil</DropdownMenuItem>}
+        {!soReforma && <DropdownMenuItem onSelect={() => navegar("/configuracoes?aba=whatsapp")}><MessageCircle /> WhatsApp</DropdownMenuItem>}
+        {!soReforma && <DropdownMenuItem onSelect={() => navegar("/configuracoes?aba=uso")}><BarChart3 /> Uso do plano</DropdownMenuItem>}
         <DropdownMenuItem onSelect={() => navegar("/assinatura")}><CreditCard /> Plano e pagamento</DropdownMenuItem>
-        {!soReforma && <DropdownMenuItem onSelect={() => navegar("/perfil?aba=assistente")}><Plug /> Assistente e MCP</DropdownMenuItem>}
+        {!soReforma && <DropdownMenuItem onSelect={() => navegar("/configuracoes?aba=assistente")}><Plug /> Assistente e MCP</DropdownMenuItem>}
         {!soReforma && <DropdownMenuItem onSelect={() => abrirNovidades()}><Sparkles /> Novidades</DropdownMenuItem>}
         <DropdownMenuItem onSelect={() => navegar("/trocar-senha")}><KeyRound /> Trocar senha</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => sair.mutate()} disabled={sair.isPending}><LogOut /> Sair</DropdownMenuItem>

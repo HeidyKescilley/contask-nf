@@ -1,5 +1,6 @@
 import { ArrowDownToLine, ArrowUpFromLine, Calculator, Landmark, LayoutDashboard, Menu, PackageSearch, ReceiptText, ShieldCheck, type LucideIcon } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
+import { buscaDaEmpresa } from "@/lib/empresas";
 import { useContaEmpresa, useSoReforma } from "@/lib/sessao";
 import { cn } from "@/lib/utils";
 
@@ -28,7 +29,8 @@ const ITEM = "flex min-w-0 flex-1 flex-col items-center justify-center gap-1 tex
 
 /** Celular: as telas mais usadas ao alcance do polegar; "Menu" abre a gaveta com o resto. */
 export function BarraInferior({ abrirMenu }: { abrirMenu: () => void }) {
-  const { pathname, search } = useLocation();
+  const { pathname, search: busca } = useLocation();
+  const search = buscaDaEmpresa(busca);
   const contaEmpresa = useContaEmpresa();
   const atalhos = useSoReforma() ? REFORMA : contaEmpresa ? EMPRESA : CONTADOR;
   const casa = (r: string) => pathname === r || pathname.startsWith(`${r}/`);

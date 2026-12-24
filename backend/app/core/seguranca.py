@@ -24,6 +24,7 @@ ROTAS_PUBLICAS = {
     "/api/publico/produtos",  # consulta de produtos da página /reforma-tributaria do site (limite por IP)
     "/api/publico/asaas",  # webhook do Asaas: autenticado pelo token do cabeçalho asaas-access-token
     "/api/publico/whatsapp",  # mensagens do WhatsApp (Evolution): autenticado pelo token da URL
+    "/api/publico/atendimento/agenda.ics",  # agenda do atendimento (Google Agenda, Outlook): token da URL
 }
 ROTAS_SITE = {"/api/publico/teste", "/api/publico/black-friday", "/api/publico/visita", "/api/publico/evento",
               "/api/publico/produtos", "/api/publico/reforma"}

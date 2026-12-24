@@ -335,3 +335,60 @@ details p a { color: var(--destaque); font-weight: 500; }
   .tambem { grid-template-columns: 1fr; gap: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+
+/* ---- Notas pelo WhatsApp: destaque da página inicial ---- */
+.chamada-zap { display: inline-flex; align-items: center; gap: 8px; margin-top: 28px; padding: 6px 14px 6px 6px; border-radius: 999px; background: var(--brand-50); color: var(--brand-900); font-size: 15px; line-height: 22px; font-weight: 500; text-decoration: none; border: 1px solid var(--brand-200); }
+.chamada-zap span { padding: 2px 10px; border-radius: 999px; background: var(--primaria); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.chamada-zap svg { width: 16px; height: 16px; color: var(--destaque); transition: transform .15s; }
+.chamada-zap:hover svg { transform: translateX(2px); }
+.chamada-zap + .chamada-reforma { display: block; margin-top: 16px; }
+.zap .vitrine { grid-template-columns: 1.1fr 1fr; }
+.zap .vitrine + .vitrine { grid-template-columns: 1fr 1.7fr; margin-top: 96px; }
+.zap h3 { color: #fff; }
+.zap .vitrine p { color: var(--brand-200); }
+.zap .lista-check li { color: #fff; }
+.fone-palco { position: relative; display: flex; justify-content: center; padding: 24px 0; }
+.fone-palco::before { content: ""; position: absolute; inset: 12% 8%; border-radius: 40px; background: var(--brand-400); opacity: .3; filter: blur(48px); }
+.fone { position: relative; width: 320px; height: 600px; padding: 12px; border-radius: 44px; background: #0f0d2e; box-shadow: 0 0 0 2px var(--brand-700), 0 40px 80px rgb(0 0 0 / .35); display: flex; flex-direction: column; }
+.fone-topo { display: flex; align-items: center; gap: 10px; padding: 18px 16px 12px; border-radius: 32px 32px 0 0; background: var(--brand-800, #312e81); color: #fff; }
+.fone-topo img { border-radius: 10px; }
+.fone-topo b { display: block; font-size: 15px; line-height: 20px; }
+.fone-topo small { display: block; font-size: 12px; line-height: 16px; color: var(--brand-200); }
+.fone-conversa { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 14px 12px 18px; border-radius: 0 0 32px 32px; background: var(--brand-50); overflow: hidden; }
+.zap .fone-conversa p, .fone-conversa .msg { margin: 0; max-width: 86%; padding: 9px 12px; border-radius: 14px 14px 14px 4px; background: #fff; color: var(--brand-900); font-size: 14px; line-height: 20px; box-shadow: 0 1px 1px rgb(30 27 75 / .08); }
+.zap .fone-conversa .eu { align-self: flex-end; border-radius: 14px 14px 4px 14px; background: var(--primaria); color: #fff; }
+.fone-conversa .eu small { display: block; margin-top: 6px; font-size: 12px; line-height: 16px; color: var(--brand-200); font-style: italic; }
+.audio { display: flex; align-items: center; gap: 3px; font-size: 12px; }
+.audio svg { width: 14px; height: 14px; margin-right: 4px; }
+.audio i { display: block; width: 3px; border-radius: 2px; background: currentColor; opacity: .85; }
+.audio i:nth-child(3n+2) { height: 14px; } .audio i:nth-child(3n) { height: 8px; } .audio i:nth-child(3n+1) { height: 18px; }
+.audio i:last-of-type { margin-right: 6px; }
+.fone-conversa .ok { display: flex; align-items: center; gap: 6px; font-weight: 700; color: #147a39; }
+.fone-conversa .ok svg { width: 16px; height: 16px; }
+.fone-conversa .pdf { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; font-weight: 500; }
+.fone-conversa .pdf svg { grid-row: span 2; width: 28px; height: 28px; padding: 5px; border-radius: 8px; background: var(--brand-50); color: var(--primaria); }
+.fone-conversa .pdf small { font-size: 12px; color: var(--texto-2); font-weight: 400; }
+.zap .fone-conversa .digitando { display: flex; gap: 4px; padding: 12px 14px; width: max-content; }
+.digitando i { width: 6px; height: 6px; border-radius: 50%; background: var(--brand-400); animation: zap-pula 1s infinite; }
+.digitando i:nth-child(2) { animation-delay: .15s; } .digitando i:nth-child(3) { animation-delay: .3s; }
+@keyframes zap-pula { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-4px); } }
+/* A conversa se monta em 14 s e recomeça; cada mensagem entra na sua vez */
+.fone-conversa .msg, .fone-conversa .digitando { animation-duration: 14s; animation-iteration-count: infinite; animation-timing-function: ease-out; }
+.m1 { animation-name: zap-m1; } .m2 { animation-name: zap-m2; } .m3 { animation-name: zap-m3; } .m4 { animation-name: zap-m4; } .m5 { animation-name: zap-m5; }
+.fone-conversa .digitando { animation-name: zap-dig; }
+@keyframes zap-m1 { 0%, 3% { opacity: 0; transform: translateY(8px); max-height: 0; padding-block: 0; margin-top: -8px; } 7%, 94% { opacity: 1; transform: none; max-height: 200px; } 100% { opacity: 0; } }
+@keyframes zap-m2 { 0%, 22% { opacity: 0; transform: translateY(8px); max-height: 0; padding-block: 0; margin-top: -8px; } 26%, 94% { opacity: 1; transform: none; max-height: 200px; } 100% { opacity: 0; } }
+@keyframes zap-m3 { 0%, 42% { opacity: 0; transform: translateY(8px); max-height: 0; padding-block: 0; margin-top: -8px; } 46%, 94% { opacity: 1; transform: none; max-height: 200px; } 100% { opacity: 0; } }
+@keyframes zap-m4 { 0%, 58% { opacity: 0; transform: translateY(8px); max-height: 0; padding-block: 0; margin-top: -8px; } 62%, 94% { opacity: 1; transform: none; max-height: 200px; } 100% { opacity: 0; } }
+@keyframes zap-m5 { 0%, 68% { opacity: 0; transform: translateY(8px); max-height: 0; padding-block: 0; margin-top: -8px; } 72%, 94% { opacity: 1; transform: none; max-height: 200px; } 100% { opacity: 0; } }
+@keyframes zap-dig { 0%, 9% { opacity: 0; max-height: 0; padding-block: 0; margin-top: -8px; } 10%, 21% { opacity: 1; max-height: 40px; } 22%, 47% { opacity: 0; max-height: 0; padding-block: 0; margin-top: -8px; } 48%, 57% { opacity: 1; max-height: 40px; } 58%, 100% { opacity: 0; max-height: 0; padding-block: 0; margin-top: -8px; } }
+@media (prefers-reduced-motion: reduce) {
+  .fone-conversa .msg { animation: none; } .fone-conversa .digitando { display: none !important; } .digitando i { animation: none; }
+}
+@media (max-width: 1023px) {
+  .zap .vitrine, .zap .vitrine + .vitrine { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .zap .vitrine + .vitrine { margin-top: 72px; }
+}
+.chamada-zap { max-width: 100%; }
+@media (max-width: 400px) { .fone { width: 290px; height: 560px; } }
+@media (max-width: 640px) { .zap .botao.grande { width: 100%; justify-content: center; } }

@@ -184,6 +184,29 @@ def historico(telefone: str, limite: int = 100) -> list[dict]:
     return [m for m in (d or []) if isinstance(m, dict)]
 
 
-def enviar_documento(para: str, conteudo: bytes, nome: str, legenda: str, mimetype: str = "application/pdf") -> None:
-    _post("message/sendMedia", {"number": numero(para), "mediatype": "document", "mimetype": mimetype,
-                                "media": base64.b64encode(conteudo).decode(), "fileName": nome, "caption": legenda})
+def enviar_documento(para: str, conteudo: bytes, nome: str, legenda: str, mimetype: str = "application/pdf") -> str | None:
+    return _id(_post("message/sendMedia", {"number": numero(para), "mediatype": "document", "mimetype": mimetype,
+                                           "media": base64.b64encode(conteudo).decode(), "fileName": nome, "caption": legenda}))
+
+
+def tipo_midia(mimetype: str) -> str:
+    """audio (vai como mensagem de voz), image, video ou document."""
+    m = (mimetype or "").lower()
+    if m.startswith("audio/"):
+        return "audio"
+    if m in ("image/jpeg", "image/png", "image/webp"):
+        return "image"
+    if m in ("video/mp4", "video/3gpp"):
+        return "video"
+    return "document"
+
+
+def enviar_midia(para: str, conteudo: bytes, nome: str, mimetype: str, legenda: str = "") -> str | None:
+    """Imagem, vídeo, documento (PDF, planilha, XML...) ou áudio. Devolve o id da mensagem no WhatsApp."""
+    b64 = base64.b64encode(conteudo).decode()
+    tipo = tipo_midia(mimetype)
+    if tipo == "audio":  # a Evolution converte para o formato de mensagem de voz do WhatsApp
+        return _id(_post("message/sendWhatsAppAudio", {"number": numero(para), "audio": b64, "encoding": True}))
+    corpo = {"number": numero(para), "mediatype": tipo, "mimetype": mimetype or "application/octet-stream",
+             "media": b64, "fileName": nome, "caption": legenda or ""}
+    return _id(_post("message/sendMedia", corpo))

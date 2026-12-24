@@ -1,3 +1,4 @@
+import { VoltarConfiguracoes } from "@/features/configuracoes/Configuracoes";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, BadgePercent, Ban, CreditCard, ExternalLink, FlaskConical, Loader2, LogOut, RefreshCw, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -289,6 +290,7 @@ function sugerirPlano(e: Estado) {
 export function Assinatura() {
   return (
     <div className="mx-auto max-w-4xl">
+      <VoltarConfiguracoes />
       <Cabecalho titulo="Plano e pagamento" descricao="Assine, mude de plano e pague a mensalidade pelo Asaas, com Pix, boleto ou cartão." />
       <PainelAssinatura />
     </div>

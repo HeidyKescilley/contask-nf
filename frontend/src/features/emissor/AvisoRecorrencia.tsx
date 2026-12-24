@@ -76,3 +76,32 @@ export function AvisoRecorrencia({ rec, mudar, className }: {
     </div>
   );
 }
+
+/** Envio do DANFSe (PDF) ao tomador pelo WhatsApp do Contask, assim que a nota da recorrência for autorizada. */
+export function EnvioWhatsappRecorrencia({ rec, mudar, telefoneTomador, className }: {
+  rec: DadosRecorrencia; mudar: (c: Partial<DadosRecorrencia>) => void; telefoneTomador: string; className?: string;
+}) {
+  const canais = useCanaisAviso();
+  const zapLigado = !!canais.data?.whatsapp;
+  return (
+    <div className={cn("border-t border-borda pt-3", className)}>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" className="size-4 accent-destaque" checked={rec.whatsapp_enviar} onChange={(ev) => mudar({ whatsapp_enviar: ev.target.checked })} />
+        <MessageCircle className="size-4 text-texto-2" aria-hidden /> Enviar a nota ao tomador pelo WhatsApp assim que for autorizada
+      </label>
+      <p className="mt-1 pl-6 text-xs text-texto-2">
+        {zapLigado ? "O DANFSe (PDF) sai do WhatsApp do Contask NF, com o número, o valor e a mensagem do e-mail, se houver."
+          : "O WhatsApp do Contask está desconectado agora: a configuração fica salva e o envio volta quando ele reconectar."}
+      </p>
+      {rec.whatsapp_enviar && (
+        <div className="mt-3 grid grid-cols-6 gap-3 pl-6">
+          <Campo rotulo="WhatsApp do tomador" className="col-span-6"
+            ajuda={telefoneTomador ? `Vazio: vai para o telefone do tomador (${telefoneTomador}).` : "Com DDD. Vazio: vai para o telefone do tomador (preencha no tomador abaixo)."}>
+            {(p) => <Input {...p} value={rec.whatsapp_para} inputMode="tel" maxLength={30} placeholder={telefoneTomador || "(61) 99999-9999"}
+              onChange={(ev) => mudar({ whatsapp_para: ev.target.value })} />}
+          </Campo>
+        </div>
+      )}
+    </div>
+  );
+}

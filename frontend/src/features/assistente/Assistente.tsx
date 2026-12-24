@@ -58,7 +58,7 @@ export function Assistente() {
     return (
       <>
         <Cabecalho titulo="Assistente" />
-        <EstadoVazio icone={MessagesSquare} titulo="Assistente indisponível" acao={<Button asChild><Link to="/perfil?aba=assistente">Abrir meu perfil</Link></Button>}>
+        <EstadoVazio icone={MessagesSquare} titulo="Assistente indisponível" acao={<Button asChild><Link to="/configuracoes?aba=assistente">Abrir Configurações</Link></Button>}>
           {estado.data?.motivo}
         </EstadoVazio>
       </>

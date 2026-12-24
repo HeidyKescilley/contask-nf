@@ -1,14 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
 import { KeyRound, LayoutDashboard, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
+import { EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
 import { Button } from "@/components/ui/button";
-import { api, type Saude } from "@/lib/api";
-import { useContaEmpresa, useSessao, useUso } from "@/lib/sessao";
-
-function useSaude() {
-  return useQuery({ queryKey: ["saude"], queryFn: () => api<Saude>("/api/saude") });
-}
+import { useContaEmpresa, useSessao } from "@/lib/sessao";
 
 function IrParaContabilidade() {
   const contaEmpresa = useContaEmpresa();
@@ -48,66 +42,6 @@ export function EstadoSemEmpresa({ icone }: { icone: typeof LayoutDashboard }) {
       acao={<Button variante="primario" asChild><Link to="/empresas/nova"><Plus /> Nova empresa</Link></Button>}>
       Escolha uma empresa no seletor do topo ou cadastre uma nova.
     </EstadoVazio>
-  );
-}
-
-function Linha({ rotulo, valor, ok }: { rotulo: string; valor: string; ok?: boolean }) {
-  return (
-    <div className="flex items-center justify-between border-b border-borda py-2.5 text-sm last:border-0">
-      <span className="text-texto-2">{rotulo}</span>
-      <span className="flex items-center gap-2 font-num text-[13px]">
-        {ok !== undefined && (
-          <span className={ok ? "text-autorizada" : "text-cancelada"} aria-hidden>
-            ●
-          </span>
-        )}
-        {valor}
-      </span>
-    </div>
-  );
-}
-
-export function Configuracoes() {
-  const { data, isLoading, isError, error, refetch } = useSaude();
-  const sessao = useSessao();
-  const uso = useUso();
-  const n = (v: number) => v.toLocaleString("pt-BR");
-  return (
-    <>
-      <Cabecalho titulo="Configurações" descricao="Situação do sistema e uso do plano." />
-      <section className="max-w-xl rounded-2xl border border-borda bg-superficie shadow-1 px-5 py-2">
-        {isLoading && <Esqueleto className="my-3 h-28 w-full" />}
-        {isError && <div className="py-3"><EstadoErro mensagem={(error as Error).message} tentarDeNovo={() => refetch()} /></div>}
-        {data && (
-          <>
-            <Linha rotulo="Versão" valor={data.versao} />
-            <Linha rotulo="Banco de dados" valor={`SQLite (${data.banco.journal_mode.toUpperCase()})`} ok={data.banco.ok} />
-            <Linha
-              rotulo="Chave-mestra dos certificados"
-              valor={data.chave_mestra ? "disponível" : "indisponível"}
-              ok={data.chave_mestra}
-            />
-            <Linha rotulo="Empresas cadastradas" valor={sessao.data ? String(sessao.data.empresas) : "…"} />
-            {uso.isError && <Linha rotulo="XMLs novos no mês" valor="não foi possível consultar" ok={false} />}
-            {uso.data?.teste && (
-              <Linha rotulo="Teste grátis" valor={`${n(uso.data.usados)} XMLs buscados (sem limite)`} />
-            )}
-            {uso.data && !uso.data.teste && (
-              <Linha
-                rotulo={`XMLs novos em ${uso.data.mes.slice(5)}/${uso.data.mes.slice(0, 4)}`}
-                valor={uso.data.limite ? `${n(uso.data.usados)} de ${n(uso.data.limite)}` : `${n(uso.data.usados)} (sem limite)`}
-                ok={uso.data.situacao === "sem_limite" ? undefined : uso.data.situacao !== "atingido"}
-              />
-            )}
-          </>
-        )}
-      </section>
-      {uso.data?.limite && !uso.data.teste && (
-        <p className="mt-3 max-w-xl text-xs text-texto-2">
-          O limite conta os XMLs (notas e eventos) baixados nas buscas do mês. A carga inicial do histórico de cada empresa não conta.
-        </p>
-      )}
-    </>
   );
 }
 

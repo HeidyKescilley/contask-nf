@@ -6,6 +6,7 @@ from datetime import timedelta
 import pytest
 
 from tests.conftest import entrar_admin
+from tests.test_emissor_motor import sefin  # noqa: F401 (fixture)
 
 
 class Roteiro:
@@ -115,7 +116,7 @@ def test_webhook_exige_token(adm):
 
 def test_luiza_responde_e_guarda_historico(adm, llm, zap):
     llm.turnos = [[("ferramentas", [("registrar_lead", {"nome": "Maria", "empresa": "Contábil Sol", "segmento": "contabilidade",
-                                                        "etapa": "interessado"})]),
+                                                        "etapa": "qualificado"})]),
                    ("texto", "Oi, Maria! Tudo bem?\n\nVocês cuidam de quantos CNPJs hoje?")]]
     assert _aviso(adm, TEL, "Oi, quero saber do sistema").json()["feito"] == "recebida"
     _responder_fila()
@@ -123,7 +124,7 @@ def test_luiza_responde_e_guarda_historico(adm, llm, zap):
     assert para_ela == ["Oi, Maria! Tudo bem?\n\nVocês cuidam de quantos CNPJs hoje?"] or len(para_ela) in (1, 2)
     assert "Luiza" in llm.sistemas[0] and "Base de conhecimento" in llm.sistemas[0]
     lista = adm.get("/api/admin/atendimento/contatos").json()["contatos"]
-    assert lista[0]["empresa"] == "Contábil Sol" and lista[0]["etapa"] == "interessado" and lista[0]["tipo"] == "lead"
+    assert lista[0]["empresa"] == "Contábil Sol" and lista[0]["etapa"] == "qualificado" and lista[0]["tipo"] == "lead"
     det = adm.get(f"/api/admin/atendimento/contatos/{lista[0]['id']}").json()
     assert [m["autor"] for m in det["mensagens"]][0] == "contato"
     assert any(m["autor"] == "luiza" for m in det["mensagens"])
@@ -326,3 +327,290 @@ def test_chave_separada_da_ia_de_notas(adm):
 def test_atendimento_so_na_administracao(cliente):
     assert cliente.get("/api/admin/atendimento/config").status_code == 401
     assert cliente.get("/api/admin/atendimento/contatos").status_code == 401
+
+
+def test_equipe_envia_arquivo_e_audio(adm, zap, monkeypatch):
+    from app.core import whatsapp
+    saiu = []
+    monkeypatch.setattr(whatsapp, "enviar_midia", lambda para, conteudo, nome, mime, legenda="": saiu.append((nome, mime, legenda, len(conteudo))) or "WAM1")
+    _aviso(adm, TEL, "oi")
+    cid = adm.get("/api/admin/atendimento/contatos").json()["contatos"][0]["id"]
+    r = adm.post(f"/api/admin/atendimento/contatos/{cid}/arquivos", files={"arquivo": ("boleto.pdf", b"%PDF-1.4 x", "application/pdf")},
+                 data={"legenda": "Segue o boleto"})
+    assert r.status_code == 201, r.text
+    assert r.json()["tipo"] == "documento" and r.json()["texto"].startswith("[Arquivo: boleto.pdf]")
+    r = adm.post(f"/api/admin/atendimento/contatos/{cid}/arquivos", files={"arquivo": ("audio.webm", b"OggS....", "audio/webm;codecs=opus")})
+    assert r.status_code == 201 and r.json()["tipo"] == "audio"
+    assert saiu[0] == ("boleto.pdf", "application/pdf", "Segue o boleto", 10) and saiu[1][1] == "audio/webm"
+    c = adm.get(f"/api/admin/atendimento/contatos/{cid}").json()["contato"]
+    assert c["pausada_ate"]  # mandar arquivo também pausa a Luiza
+    assert whatsapp.tipo_midia("image/png") == "image" and whatsapp.tipo_midia("application/vnd.ms-excel") == "document"
+
+
+def _verificar(adm, llm, monkeypatch, tel=TEL):
+    """Liga o número ao usuário de teste pelo código do e-mail."""
+    import re
+    from app.core import email as correio
+    codigos = []
+    monkeypatch.setattr(correio, "configurado", lambda: True)
+    monkeypatch.setattr(correio, "enviar", lambda para, assunto, texto, html=None: codigos.append(texto))
+    llm.turnos = [[("ferramentas", [("verificar_cliente", {"email": "teste@contask.local"})]), ("texto", "Mandei um código.")]]
+    _aviso(adm, tel, "Sou cliente, meu e-mail é teste@contask.local")
+    _responder_fila()
+    codigo = re.search(r"\b(\d{6})\b", codigos[-1]).group(1)
+    llm.turnos = [[("ferramentas", [("confirmar_codigo", {"codigo": codigo})]), ("texto", "Pronto, confirmado!")]]
+    _aviso(adm, tel, codigo)
+    _responder_fila()
+    assert "usuário" in llm.resultados[-1]["ok"]
+
+
+def test_emissao_pelo_whatsapp_com_resumo_sim_e_pdf(cliente, adm, llm, zap, monkeypatch, sefin):
+    from app.core import whatsapp
+    from tests.test_assistente import _ligar
+    from tests.test_emissor_motor import _pronta
+    from tests.test_empresas import CLIENTE
+    pdfs = []
+    monkeypatch.setattr(whatsapp, "enviar_midia", lambda para, conteudo, nome, mime, legenda="": pdfs.append((nome, conteudo[:4])) or "WAP")
+    e, s = _pronta(cliente)
+    # Sem verificar o número, as ferramentas de nota não aparecem
+    _aviso(adm, TEL, "oi")
+    _responder_fila()
+    assert "Notas pelo WhatsApp" not in llm.sistemas[-1] or "indisponíveis" in llm.sistemas[-1]
+    _verificar(adm, llm, monkeypatch)
+    # Assistente desligado na conta: continua indisponível
+    _aviso(adm, TEL, "quero emitir uma nota")
+    _responder_fila()
+    assert "Notas pelo WhatsApp: indisponíveis" in llm.sistemas[-1]
+    _ligar(cliente)
+    preparo = ("ferramentas", [("preparar_nota", {"cnpj_prestador": e["cnpj"], "valor": 150.5, "tomador_documento": CLIENTE,
+                                                  "tomador_nome": "Tomador Teste Ltda"})])
+    llm.turnos = [[preparo, ("ferramentas", [("emitir_nota", {})]), ("texto", "Confere o resumo e me responde sim?")]]
+    _aviso(adm, TEL, "Emite uma nota de 150,50 para o Tomador Teste")
+    _responder_fila()
+    assert "Sua única função" not in llm.sistemas[-1] and "Configurar empresas" in llm.sistemas[-1] and "Notas fiscais pelo WhatsApp" in llm.sistemas[-1]
+    assert "confirmação" in llm.resultados[-1]["erro"] and sefin.recebidas == []  # sem o "sim", não emite
+    para_ele = [t for n, t in zap if n == TEL]
+    assert "R$ 150,50" in para_ele[-2] and para_ele[-1] == "Confere o resumo e me responde sim?"  # resumo antes
+    # "sim, mas..." não vale
+    llm.turnos = [[("ferramentas", [("emitir_nota", {})]), ("texto", "Ok, ajusto.")]]
+    _aviso(adm, TEL, "sim, mas muda o valor")
+    _responder_fila()
+    assert "confirmação" in llm.resultados[-1]["erro"] and sefin.recebidas == []
+    llm.turnos = [[preparo, ("texto", "Confere de novo?")]]
+    _aviso(adm, TEL, "deixa 150,50 mesmo")
+    _responder_fila()
+    llm.turnos = [[("ferramentas", [("emitir_nota", {})]), ("texto", "Nota emitida!")]]
+    _aviso(adm, TEL, "Sim")
+    _responder_fila()
+    assert llm.resultados[-1]["situacao"] == "autorizada" and len(sefin.recebidas) == 1
+    assert pdfs and pdfs[-1][0].startswith("NFSe_") and pdfs[-1][1] == b"%PDF"
+    # Tudo fica na conversa do usuário no assistente, com auditoria
+    from app.core.db import nova_sessao
+    from app.models import AtContato, IaAuditoria, IaConversa, IaMensagem
+    with nova_sessao() as db:
+        c = db.query(AtContato).filter_by(telefone=TEL).one()
+        conv = db.get(IaConversa, c.ia_conversa_id)
+        assert conv.canal == "whatsapp" and conv.usuario_id == c.usuario_id
+        textos = [m.texto for m in db.query(IaMensagem).filter_by(conversa_id=conv.id, papel="usuario")]
+        assert textos[-1] == "Sim" and not any(t.isdigit() for t in textos)  # o código não entra
+        assert db.query(IaAuditoria).filter_by(ferramenta="emitir_nota").count() == 3
+
+
+def test_numero_so_do_cadastro_nao_emite(adm, llm, zap):
+    """Número ligado à conta só pelo telefone do lead (sem o código do e-mail) não ganha as ferramentas de nota."""
+    from app.atendimento import notas
+    from app.core.db import nova_sessao
+    from app.models import AtContato, Escritorio
+    _aviso(adm, TEL, "oi")
+    _responder_fila()
+    with nova_sessao() as db:
+        c = db.query(AtContato).filter_by(telefone=TEL).one()
+        c.escritorio_id = db.query(Escritorio).first().id
+        db.commit()
+        assert "código" in notas.motivo(db, c) and notas.abrir(db, c) is None
+
+
+# --- playbook comercial: base, cadência, agenda e funil ---------------------------------------------
+
+def _lead_do_site(tel="61977776666", **extra):
+    from app.core.db import nova_sessao
+    from app.models import Lead
+    with nova_sessao() as db:
+        lead = Lead(nome="Contábil Estrela", segmento="contabilidade", email="estrela@exemplo.com", telefone=tel,
+                    origem="/30-dias-gratis/?utm_source=instagram", resultado="oferta", email_status="sem_envio",
+                    contato="Rita", **extra)
+        db.add(lead)
+        db.commit()
+        return lead.id
+
+
+def test_lead_do_site_vira_contato_com_primeiro_contato_para_aprovar(adm, llm, zap):
+    from app.atendimento import cadencia
+    from app.core.db import nova_sessao
+    from app.models import AtContato, AtFollowup
+    _lead_do_site()
+    llm.turnos = [[("texto", "Oi, Rita! Aqui é a Luiza, do Contask NF. Ficou alguma dúvida?")]]
+    with nova_sessao() as db:
+        r = cadencia.rodar(db)
+        assert r["sincronizados"] == 1 and r["primeiro_contato"] == 1
+        c = db.query(AtContato).filter_by(telefone="5561977776666").one()
+        assert c.origem == "site" and c.como_conheceu == "instagram" and c.nome == "Rita"
+        f = db.query(AtFollowup).filter_by(contato_id=c.id).one()
+        assert f.situacao == "sugerido" and f.origem == "cadencia" and "Rita" in f.texto  # espera aprovação
+        # uma vez só: nem contato repetido nem segundo primeiro contato
+        assert cadencia.rodar(db) == {"sincronizados": 0, "primeiro_contato": 0, "leads": 0, "marcos": 0}
+    assert zap == []  # nada saiu sem aprovação
+
+
+def test_cadencia_de_lead_d1_d3_d7_e_frio(adm, llm, zap):
+    from app.atendimento import cadencia
+    from app.core.db import nova_sessao
+    from app.models import AtContato, AtFollowup, agora
+    _aviso(adm, TEL, "oi")
+    _responder_fila()
+    with nova_sessao() as db:
+        c = db.query(AtContato).filter_by(telefone=TEL).one()
+        assert db.get(type(c), c.id).etapa == "conversando"
+        c.ultima_saida_em = agora() - timedelta(hours=20)
+        c.ultima_entrada_em = agora() - timedelta(hours=21)
+        db.commit()
+        assert cadencia.leads(db) == 0  # ainda não fez 1 dia
+        c.ultima_saida_em = agora() - timedelta(days=1, hours=1)
+        c.ultima_entrada_em = agora() - timedelta(days=1, hours=2)
+        db.commit()
+        assert cadencia.leads(db) == 1
+        # sem resposta depois das 3 retomadas: frio
+        db.query(AtFollowup).update({"situacao": "enviado"})
+        c.followups_seguidos, c.ultima_saida_em, c.ultima_entrada_em = 3, agora() - timedelta(days=9), agora() - timedelta(days=10)
+        db.commit()
+        assert cadencia.leads(db) == 0 and db.get(AtContato, c.id).etapa == "frio"
+
+
+def test_marcos_do_teste_e_ativacao(adm, llm, zap):
+    from app.atendimento import cadencia
+    from app.core.db import nova_sessao
+    from app.models import AtContato, AtFollowup, Escritorio, agora
+    with nova_sessao() as db:
+        esc = db.query(Escritorio).first()
+        esc.situacao, esc.criado_em = "teste", agora() - timedelta(days=7, hours=2)
+        esc.teste_ate = (agora() + timedelta(days=23)).date()
+        c = AtContato(telefone="5561966665555", nome="Bia", escritorio_id=esc.id, etapa="teste", origem="site",
+                      optout=False, precisa_humano=False, followups_seguidos=0)
+        db.add(c)
+        db.commit()
+        assert cadencia.marcos_do_teste(db) == 1  # D+7 (o D+1, que já passou, não sai atrasado)
+        f = db.query(AtFollowup).filter_by(contato_id=c.id).one()
+        assert "D+7" in f.motivo and set(c.pendente["marcos"]) == {"d1", "d7"}
+        assert cadencia.marcos_do_teste(db) == 0
+        # uso do monitoramento no contexto
+        from app.atendimento import base
+        u = base.uso_da_conta(db, esc.id)
+        assert u["ativada"] is False and "ainda não ativou" in base.texto_uso(u)
+        assert base.proximo_passo(u)
+
+
+def test_registrar_lead_guarda_qualificacao_e_escritorio_grande(adm, llm, zap):
+    from app.core.db import nova_sessao
+    from app.models import AtContato
+    llm.turnos = [[("ferramentas", [("registrar_lead", {"perfil": "escritorio", "porte": "80 clientes", "volume_mes": 300,
+                                                        "dor": "perde tempo baixando nota", "municipio": "Brasília/DF",
+                                                        "como_conheceu": "Instagram", "etapa": "qualificado"})]),
+                   ("texto", "Entendi!")]]
+    _aviso(adm, TEL, "somos um escritório com 80 clientes")
+    _responder_fila()
+    assert "chamar_humano" in llm.resultados[-1]["ok"]  # 80 >= 50: passa para a equipe depois do convite
+    with nova_sessao() as db:
+        c = db.query(AtContato).filter_by(telefone=TEL).one()
+        assert (c.perfil, c.volume_mes, c.municipio, c.etapa) == ("escritorio", 300, "Brasília/DF", "qualificado")
+    d = adm.get(f"/api/admin/atendimento/contatos/{c.id}").json()
+    assert d["contato"]["qualificacao"]["dor"] == "perde tempo baixando nota"
+    # a equipe edita a qualificação pelo painel
+    r = adm.put(f"/api/admin/atendimento/contatos/{c.id}", json={"perfil": "pj", "volume_mes": 10})
+    assert r.status_code == 200 and r.json()["qualificacao"]["perfil"] == "pj"
+    assert adm.put(f"/api/admin/atendimento/contatos/{c.id}", json={"perfil": "xx"}).status_code == 422
+    funil = adm.get("/api/admin/atendimento/painel").json()["funil"]["canais"]
+    assert funil[0]["canal"] == "total" and funil[0]["qualificados"] == 1
+
+
+def test_retorno_combinado_entra_na_agenda_e_no_ics(adm, llm, zap):
+    from datetime import datetime
+    from app.core.escritorios import BRASILIA
+    quando = (datetime.now(BRASILIA) + timedelta(days=2)).replace(hour=10, minute=30)
+    llm.turnos = [[("ferramentas", [("agendar_followup", {"quando": f"{quando:%d/%m/%Y %H:%M}", "motivo": "pediu para quinta",
+                                                          "mensagem": "Oi! Combinamos de fazer o cadastro juntos hoje."})]),
+                   ("texto", "Combinado!")]]
+    _aviso(adm, TEL, "me chama depois de amanhã às 10h30")
+    _responder_fila()
+    assert "Retomada agendada para" in llm.resultados[-1]["ok"]
+    ag = adm.get("/api/admin/atendimento/agenda").json()
+    ev = [e for e in ag["eventos"] if e["tipo"] == "combinado"]
+    assert len(ev) == 1 and "pediu para quinta" in ev[0]["detalhe"] and ag["link_criado"] is False
+    # o link .ics: público só com o token certo
+    url = adm.post("/api/admin/atendimento/agenda/link").json()["url"]
+    caminho = url[url.index("/api/publico"):]
+    r = adm.get(caminho)
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/calendar")
+    assert "BEGIN:VEVENT" in r.text and "Retorno combinado" in r.text and "\r\n" in r.text
+    assert adm.get("/api/publico/atendimento/agenda.ics?token=errado").status_code == 404
+    novo = adm.post("/api/admin/atendimento/agenda/link?novo=true").json()["url"]
+    assert novo != url and adm.get(caminho).status_code == 404  # o link antigo parou
+
+
+def test_notas_no_whatsapp_seguem_as_instrucoes_do_assistente():
+    """Toda regra do Assistente de Emissão chega à Luiza; sai só o que limita o assunto da conversa."""
+    from app.assistente import instrucao
+    from app.atendimento import notas
+    texto = notas.instrucao_notas()
+    fora = [x for x in instrucao.SISTEMA.split("\n") if x.strip() and x not in texto]
+    assert len(fora) == 3, fora  # o primeiro parágrafo e as duas regras de escopo
+    assert all(notas._fora(x) for x in fora)
+    assert "consulta_tributaria" in texto and "Na emissão, use os serviços já cadastrados" in texto
+    assert "Estilo" in texto and instrucao.VERSAO in texto
+
+
+def test_conectar_o_whatsapp_pelo_perfil(adm, llm, zap, monkeypatch):
+    """Meu perfil > WhatsApp: código de uso único, mensagem CONECTAR do próprio celular, aviso por e-mail, um número por usuário."""
+    from app.atendimento import vinculo
+    from app.core import email as correio
+    from app.core import whatsapp
+    from app.core.db import nova_sessao
+    from app.models import AtContato
+    avisos = []
+    monkeypatch.setattr(correio, "configurado", lambda: True)
+    monkeypatch.setattr(correio, "enviar", lambda para, assunto, texto, html=None: avisos.append((para, assunto)))
+    monkeypatch.setattr(whatsapp, "perfil", lambda: {"numero": "5561900001111", "nome": "Contask"})
+    monkeypatch.setattr(vinculo, "_numero_cache", (0.0, None))
+    s = adm.get("/api/perfil/whatsapp").json()
+    assert s["disponivel"] and s["numero_contask"] == "5561900001111" and s["conectado"] is None
+    r = adm.post("/api/perfil/whatsapp/codigo").json()
+    assert r["link"] == f"https://wa.me/5561900001111?text=CONECTAR%20{r['codigo']}" and len(r["codigo"]) == 6
+    # código errado: não liga, não chama a IA
+    _aviso(adm, TEL, "CONECTAR 000000" if r["codigo"] != "000000" else "CONECTAR 111111")
+    assert "não vale mais" in zap[-1][1] and not llm.sistemas
+    _aviso(adm, TEL, f"conectar {r['codigo']}")
+    assert zap[-1][0] == TEL and "Seu WhatsApp está conectado" in zap[-1][1] and not llm.sistemas
+    assert avisos and avisos[-1][1] == "Seu WhatsApp foi conectado ao Contask NF"
+    with nova_sessao() as db:
+        c = db.query(AtContato).filter_by(telefone=TEL).one()
+        assert c.usuario_id and c.vinculado_em and c.pendente["notas_desde"]
+    s = adm.get("/api/perfil/whatsapp").json()
+    assert s["conectado"]["telefone"] == TEL
+    # o código serve uma vez
+    _aviso(adm, "5561955554444", f"CONECTAR {r['codigo']}")
+    assert "não vale mais" in zap[-1][1]
+    # um número por usuário: conectar outro desliga o primeiro
+    r2 = adm.post("/api/perfil/whatsapp/codigo").json()
+    _aviso(adm, "5561955554444", f"CONECTAR {r2['codigo']}")
+    with nova_sessao() as db:
+        assert db.query(AtContato).filter_by(telefone=TEL).one().usuario_id is None
+        assert db.query(AtContato).filter_by(telefone="5561955554444").one().usuario_id
+    # tentativas erradas demais no mesmo número
+    for _ in range(6):
+        _aviso(adm, "5561933332222", "CONECTAR 123450")
+    assert "Muitas tentativas" in zap[-1][1]
+    assert adm.delete("/api/perfil/whatsapp").status_code == 204
+    assert adm.get("/api/perfil/whatsapp").json()["conectado"] is None
+    # sem o WhatsApp do Contask ligado, não gera código
+    monkeypatch.setattr(whatsapp, "ligado", lambda: False)
+    monkeypatch.setattr(vinculo, "_numero_cache", (0.0, None))
+    assert adm.post("/api/perfil/whatsapp/codigo").status_code == 409

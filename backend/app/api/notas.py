@@ -251,10 +251,13 @@ class EnvioEmailIn(BaseModel):
     mensagem: str | None = Field(None, max_length=2000)
 
 
-def info_envio(db: Session, esc: int, empresa_id: int, chave: str, sugestao: str | None) -> dict:
+def info_envio(db: Session, esc: int, empresa_id: int, chave: str, sugestao: str | None,
+               sugestao_whatsapp: str | None = None) -> dict:
     from app.core import email as email_sistema
+    from app.core import whatsapp
     from app.emissor import envio_email
     return {"sugestao": sugestao, "configurado": email_sistema.configurado(),
+            "whatsapp": whatsapp.ligado(), "sugestao_whatsapp": sugestao_whatsapp,
             "limite_destinatarios": envio_email.LIMITE_DESTINATARIOS,
             "envios": envio_email.historico(db, esc, empresa_id, chave)}
 
@@ -270,6 +273,31 @@ def enviar_pacote(db: Session, request: Request, montar, d: EnvioEmailIn) -> dic
     except envio_email.ErroEnvio as ex:
         raise HTTPException(ex.status, str(ex)) from None
     return envio_email.envio_out(r, {u.id: u.nome or u.email})
+
+
+class EnvioWhatsappIn(BaseModel):
+    para: str = Field(max_length=30)
+    mensagem: str | None = Field(None, max_length=2000)
+
+
+def enviar_pacote_whatsapp(db: Session, request: Request, montar, d: EnvioWhatsappIn) -> dict:
+    from app.core.escritorios import CONTRATE, exigir_plano
+    from app.emissor import envio_email
+    u = request.state.usuario
+    exigir_plano(db, u.escritorio_id, f"O envio da nota pelo WhatsApp não faz parte do teste grátis. {CONTRATE}")
+    try:
+        r = envio_email.enviar_whatsapp(db, montar(), d.para, d.mensagem, u.id)
+    except envio_email.ErroEnvio as ex:
+        raise HTTPException(ex.status, str(ex)) from None
+    return envio_email.envio_out(r, {u.id: u.nome or u.email})
+
+
+@router.post("/notas/{nota_id}/whatsapp")
+def enviar_por_whatsapp(nota_id: int, d: EnvioWhatsappIn, request: Request, db: Session = Depends(sessao),
+                        esc: int = Depends(escritorio_atual)):
+    from app.emissor import envio_email
+    n = obter_nota(db, nota_id, esc)
+    return enviar_pacote_whatsapp(db, request, lambda: envio_email.pacote_adn(db, n), d)
 
 
 @router.get("/notas/{nota_id}/email")

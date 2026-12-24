@@ -1,6 +1,6 @@
 import * as D from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, AudioLines, BadgeCheck, CalendarCheck2, Check, ChevronLeft, ChevronRight, FileText, Mic, PackageOpen, Palette, Paperclip, Sparkles, X } from "lucide-react";
+import { ArrowRight, AudioLines, BadgeCheck, Check, ChevronLeft, ChevronRight, FileText, MessageCircle, Mic, Palette, Paperclip, Send, Sparkles, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ import { cn, gravarLocal, lerLocal } from "@/lib/utils";
  * Mostra só as 3 mais novas, sempre no mesmo tamanho: trocar de página não mexe na janela.
  * Os exemplos são animações com dados fictícios, nunca dados de cliente.
  */
-export const VERSAO_NOVIDADES = "2026-12-arquivos";
+export const VERSAO_NOVIDADES = "2026-12-whatsapp-destaque";
 const CHAVE_VISTO = "contask-novidades-visto";
 export const MAX_PAGINAS = 3;
 const EVENTO_ABRIR = "contask:novidades";
@@ -67,6 +67,8 @@ interface Pagina {
   descricao: string;
   conteudo: ReactNode;
   rodape?: string;
+  /** super destaque: cabeçalho escuro da marca e selo próprio */
+  destaque?: boolean;
 }
 
 function Conteudo({ fechar }: { fechar: () => void }) {
@@ -79,6 +81,23 @@ function Conteudo({ fechar }: { fechar: () => void }) {
 
   // Mais nova primeiro; no máximo 3 (MAX_PAGINAS). Os exemplos usam dados fictícios.
   const paginas: Pagina[] = [
+    {
+      id: "whatsapp", quando: "dezembro de 2026", titulo: "Emita notas pelo WhatsApp", destaque: true,
+      descricao: "Mande uma mensagem e a nota sai, com o PDF na conversa. Conecte o seu número uma vez e peça por texto ou áudio, com as mesmas regras do assistente do sistema.",
+      rodape: "A nota só sai depois do seu “sim” ao resumo. Certificado e senha nunca passam pelo WhatsApp.",
+      conteudo: (
+        <div className="grid gap-px bg-borda md:grid-cols-2">
+          <Bloco icone={<MessageCircle className="size-4" />} selo="Emissão" titulo="Peça a nota numa conversa"
+            texto="Em Configurações > WhatsApp, toque em Conectar meu WhatsApp e envie a mensagem que aparece. Depois é só pedir: a Luiza mostra o resumo, espera o seu “sim” e manda o PDF."
+            exemplo={<ExemploWhatsapp />}
+            acao={<Button variante="primario" onClick={() => ir("/configuracoes?aba=whatsapp")}>Conectar meu WhatsApp <ArrowRight /></Button>} />
+          <Bloco icone={<Send className="size-4" />} selo="Envio" titulo="A nota chega ao cliente pelo WhatsApp"
+            texto="Em qualquer nota autorizada, use Enviar nota e escolha WhatsApp. Nas recorrentes, marque “Enviar a nota ao tomador pelo WhatsApp” e o PDF sai sozinho assim que a nota for autorizada."
+            exemplo={<ExemploEnvioWhatsapp />}
+            acao={<Button onClick={() => ir("/emissor/recorrentes")}>Ver notas recorrentes</Button>} />
+        </div>
+      ),
+    },
     {
       id: "assistente-arquivos", quando: "dezembro de 2026", titulo: "Mande o PDF, a foto ou um áudio para o assistente",
       descricao: "O assistente lê contratos, pedidos, recibos e notas anteriores e entende o que você fala. A nota só sai depois do seu “sim”.",
@@ -116,23 +135,6 @@ function Conteudo({ fechar }: { fechar: () => void }) {
         </div>
       ),
     },
-    {
-      id: "fechamento", quando: "dezembro de 2026", titulo: "Fechamento do mês numa tela só",
-      descricao: "Veja o que está pronto e o que falta em cada empresa antes de gerar as guias.",
-      rodape: "Os relatórios em PDF da exportação também ganharam um visual novo.",
-      conteudo: (
-        <div className="grid gap-px bg-borda md:grid-cols-2">
-          <Bloco icone={<CalendarCheck2 className="size-4" />} selo="Fechamento" titulo="O que falta em cada empresa"
-            texto="Busca parada, certificado vencido, nota recusada ou número pulado aparecem na lista, com os totais e as retenções. Conclua o mês e o sistema avisa se algo mudar depois."
-            exemplo={<ExemploFechamento />}
-            acao={<Button variante="primario" onClick={() => ir("/fechamento")}>Abrir o fechamento <ArrowRight /></Button>} />
-          <Bloco icone={<PackageOpen className="size-4" />} selo="NF-e de entrada" titulo="Ligue a captura em várias empresas"
-            texto="Marque as empresas com certificado próprio e ligue a captura das compras de uma vez, sem abrir uma por uma."
-            exemplo={<ExemploCapturaLote />}
-            acao={<Button onClick={() => ir("/entradas")}>Ver NF-e de entrada</Button>} />
-        </div>
-      ),
-    },
   ];
   const p = paginas[pagina];
   const total = paginas.length;
@@ -143,16 +145,25 @@ function Conteudo({ fechar }: { fechar: () => void }) {
 
   return (
     <>
-      <div className="relative h-[11.5rem] shrink-0 overflow-hidden border-b border-borda bg-superficie-2 px-5 pb-5 pt-5 sm:h-[10.25rem] sm:px-8 sm:pt-7">
+      <div className={cn("relative h-[11.5rem] shrink-0 overflow-hidden border-b px-5 pb-5 pt-5 sm:h-[10.25rem] sm:px-8 sm:pt-7",
+        p.destaque ? "border-transparent bg-[var(--brand-900)] text-white" : "border-borda bg-superficie-2")}>
+        {p.destaque && <div aria-hidden className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-[var(--brand-600)] opacity-40 blur-3xl" />}
         <div className="relative flex items-start gap-3">
           <div className="min-w-0 flex-1">
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-primaria px-2.5 py-1 text-xs font-bold text-primaria-texto">
-              <Sparkles className="size-3.5" aria-hidden /> {pagina === 0 ? "Novidade" : "Novidades"} · {p.quando}
-            </span>
+            {p.destaque ? (
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-white px-2.5 py-1 text-xs font-bold text-[var(--brand-900)]">
+                <Sparkles className="size-3.5 text-[var(--accent-500)]" aria-hidden /> Grande novidade · {p.quando}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-primaria px-2.5 py-1 text-xs font-bold text-primaria-texto">
+                <Sparkles className="size-3.5" aria-hidden /> {pagina === 0 ? "Novidade" : "Novidades"} · {p.quando}
+              </span>
+            )}
             <D.Title className="mt-3 line-clamp-2 text-balance text-xl font-bold tracking-tight sm:line-clamp-1 sm:text-[28px]">{p.titulo}</D.Title>
-            <p className="mt-1.5 line-clamp-3 max-w-2xl text-sm text-texto-2 sm:line-clamp-2">{p.descricao}</p>
+            <p className={cn("mt-1.5 line-clamp-3 max-w-2xl text-sm sm:line-clamp-2", p.destaque ? "text-[var(--brand-200)]" : "text-texto-2")}>{p.descricao}</p>
           </div>
-          <D.Close className="-mr-2 -mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-texto-2 transition-colors duration-150 hover:bg-superficie-2 hover:text-texto" aria-label="Fechar">
+          <D.Close className={cn("-mr-2 -mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors duration-150",
+            p.destaque ? "text-white/80 hover:bg-white/10 hover:text-white" : "text-texto-2 hover:bg-superficie-2 hover:text-texto")} aria-label="Fechar">
             <X className="size-4" />
           </D.Close>
         </div>
@@ -226,45 +237,38 @@ function ExemploReligar() {
 
 
 /** Exemplo da coluna CRF com o detalhe por imposto (dados fictícios). */
-function ExemploFechamento() {
+/** Conversa fictícia: pedido, resumo do sistema, "sim" e o PDF. */
+function ExemploWhatsapp() {
+  const p = usePasso(4);
+  return (
+    <div className="flex h-[220px] flex-col justify-end gap-2 overflow-hidden rounded-xl bg-superficie-2 p-3" role="img"
+      aria-label="Exemplo: a pessoa pede a nota pelo WhatsApp, recebe o resumo, responde sim e recebe o PDF.">
+      <Balao eu visivel={p >= 1}>Emite uma nota de R$ 1.500,00 para a Clínica Modelo</Balao>
+      <Balao visivel={p >= 2}><b>Resumo:</b> Clínica Modelo · Consulta · R$ 1.500,00. Posso emitir?</Balao>
+      <Balao eu visivel={p >= 3}>sim</Balao>
+      <Balao visivel={p >= 4}><span className="flex items-center gap-2"><FileText className="size-4" aria-hidden /> NFSe_1042.pdf</span></Balao>
+    </div>
+  );
+}
+
+/** Envio fictício da nota ao tomador pelo WhatsApp. */
+function ExemploEnvioWhatsapp() {
   const p = usePasso(2);
   return (
-    <div className="flex h-[220px] flex-col justify-center gap-2 overflow-hidden rounded-xl bg-superficie-2 p-3" role="img"
-      aria-label="Exemplo: duas empresas concluídas e uma com certificado vencido.">
-      {[["Padaria Aurora", "R$ 18.400,00", true], ["Clínica Vida", "R$ 52.150,00", p >= 1], ["Oficina Central", "Certificado vencido", false]].map(([n, v, ok]) => (
-        <div key={String(n)} className="flex items-center justify-between gap-3 rounded-lg bg-superficie px-3 py-2.5 text-[13px] ring-1 ring-borda">
-          <span className="min-w-0"><span className="block truncate font-medium">{n}</span><span className="block text-xs text-texto-2">{v}</span></span>
-          <span className={cn("shrink-0 rounded-md px-2 py-1 text-xs font-medium", ok ? "bg-autorizada-suave text-autorizada" : n === "Oficina Central" ? "bg-cancelada-suave text-cancelada" : "bg-destaque-suave text-destaque")}>
-            {ok ? "Concluída" : n === "Oficina Central" ? "Com pendência" : "Pronta"}
-          </span>
-        </div>
-      ))}
+    <div className="flex h-[220px] flex-col justify-center gap-3 overflow-hidden rounded-xl bg-superficie-2 p-4" role="img"
+      aria-label="Exemplo: a nota recorrente é autorizada e o PDF vai para o WhatsApp do tomador.">
+      <div className="flex items-center justify-between rounded-lg bg-superficie p-3 text-sm shadow-1">
+        <span>Honorários · Clínica Modelo</span>
+        <span className={cn("flex items-center gap-1 text-xs font-bold text-autorizada", aparece(p >= 1))}><Check className="size-3.5" /> Autorizada</span>
+      </div>
+      <div className={cn("flex items-center gap-2 rounded-lg bg-superficie p-3 text-sm shadow-1", aparece(p >= 2))}>
+        <MessageCircle className="size-4 shrink-0 text-autorizada" aria-hidden />
+        <span>PDF enviado para <span className="font-num">(61) 9····-1234</span></span>
+      </div>
     </div>
   );
 }
 
-function ExemploCapturaLote() {
-  const p = usePasso(3, 900);
-  return (
-    <div className="flex h-[220px] flex-col justify-center gap-2 overflow-hidden rounded-xl bg-superficie-2 p-3" role="img"
-      aria-label="Exemplo: três empresas marcadas e a captura ligada em todas.">
-      {["Mercado São João", "Padaria Aurora", "Oficina Central"].map((n, i) => (
-        <div key={n} className="flex items-center gap-3 rounded-lg bg-superficie px-3 py-2.5 text-[13px] ring-1 ring-borda">
-          <span className={cn("flex size-4 items-center justify-center rounded border", p > i ? "border-destaque bg-primaria text-primaria-texto" : "border-borda-forte")}>{p > i && <Check className="size-3" />}</span>
-          <span className="flex-1 font-medium">{n}</span>
-          <span className={cn("flex items-center gap-1 text-xs text-autorizada", aparece(p >= 3))}><BadgeCheck className="size-3.5" /> Ligada</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-
-
-
-
-
-/** Exemplo: um PDF anexado vira o resumo da nota (dados fictícios). */
 function ExemploArquivo() {
   const p = usePasso(3);
   return (

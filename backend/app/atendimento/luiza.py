@@ -13,7 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.assistente import provedores
-from app.atendimento import configuracao, contatos, envio, ferramentas, prompt
+from app.atendimento import configuracao, contatos, envio, ferramentas, notas, prompt
 from app.core import escritorios as regras
 from app.core import planos, whatsapp
 from app.models import AtContato, AtMensagem, AtUso, agora
@@ -22,6 +22,7 @@ log = logging.getLogger("contask.atendimento")
 
 HISTORICO_MAX = 40
 FERRAMENTAS_MAX = 8
+FERRAMENTAS_MAX_NOTAS = 14  # emitir pede consultar empresa, serviço e tomador antes de preparar
 
 
 def _utc(dt):
@@ -37,7 +38,17 @@ def descrever_contato(db: Session, c: AtContato) -> str:
     linhas = [f"- Tipo: {dict(lead='lead (ainda não é cliente)', teste='conta em teste grátis', cliente='cliente')[t]}",
               f"- Nome: {c.nome or '(não sabemos)'}; nome no WhatsApp: {c.nome_whatsapp or '-'}",
               f"- Empresa: {c.empresa or '-'}; segmento: {c.segmento or '-'}; e-mail: {c.email or '-'}",
-              f"- Etapa: {contatos.ETAPAS.get(c.etapa, c.etapa)}; interesse: {c.interesse or '-'}"]
+              f"- Etapa: {contatos.ETAPAS.get(c.etapa, c.etapa)}; interesse: {c.interesse or '-'}",
+              "- Qualificação: " + "; ".join(f"{r}: {v}" for r, v in (
+                  ("perfil", contatos.PERFIS.get(c.perfil or "", c.perfil)), ("porte", c.porte), ("rotina", c.rotina),
+                  ("notas/mês", c.volume_mes), ("dor", c.dor), ("município", c.municipio),
+                  ("como conheceu", c.como_conheceu)) if v not in (None, "")) or "- Qualificação: nada ainda"]
+    if c.origem == "site" and c.lead_id:
+        from app.models import Lead
+        lead = db.get(Lead, c.lead_id)
+        if lead is not None:
+            linhas.append(f"- Veio do site em {lead.criado_em.astimezone(regras.BRASILIA):%d/%m/%Y} "
+                          f"(formulário: {lead.resultado.replace('_', ' ')}; página {lead.origem or '-'})")
     esc = contatos.conta(db, c)
     if esc is not None:
         p = planos.PLANOS.get(esc.plano or "")
@@ -46,6 +57,14 @@ def descrever_contato(db: Session, c: AtContato) -> str:
                       f"{', plano ' + p.nome if p else ''}). {('Bloqueio: ' + regras.motivo_bloqueio(esc)) if regras.motivo_bloqueio(esc) else ''}")
     else:
         linhas.append("- Número não ligado a nenhuma conta.")
+    if esc is not None and not esc.demonstracao:
+        from app.atendimento import base
+        uso = base.uso_da_conta(db, esc.id)
+        linhas.append(f"- Uso da conta (monitoramento): {base.texto_uso(uso)}. Próximo passo: {base.proximo_passo(uso)}.")
+    if esc is not None and c.id:
+        m = notas.motivo(db, c)
+        linhas.append("- Notas pelo WhatsApp: " + ("disponíveis (usuário confirmado pelo código do e-mail)" if m is None
+                                                    else f"indisponíveis ({m})"))
     if c.resumo:
         linhas.append(f"- Anotações da equipe e do gestor: {c.resumo[:600]}")
     if c.optout:
@@ -88,13 +107,35 @@ def _dialogo(db: Session, cfg, sistema: str, hist: list, defs: list, agente: str
         return d, d.passo(), uso
 
 
+NOTAS_PROMPT = """# Notas fiscais pelo WhatsApp
+
+Esta pessoa conectou o WhatsApp à conta dela (pelo sistema ou pelo código do e-mail) e a conta tem o assistente de \
+notas liberado. Você pode emitir, consultar e cancelar NFS-e e configurar as empresas dela, com as ferramentas do \
+Assistente de Emissão.
+- Em tudo que for nota fiscal, serviço, tomador, retenção ou configuração de empresa, você age como o Assistente de \
+Emissão: siga à risca as instruções dele, logo abaixo, do mesmo jeito que no chat do sistema. Elas valem mais que o \
+playbook e que o resto deste atendimento. Nos outros assuntos, continue como no resto do atendimento.
+- O resumo da nota, do cancelamento ou da configuração é enviado pelo próprio sistema, numa mensagem antes da sua. \
+Não repita o resumo: diga em uma frase que é só conferir e responder "sim".
+- A nota autorizada chega em PDF na conversa, enviada pelo sistema logo depois da sua mensagem.
+- Certificado digital e senha nunca passam pelo WhatsApp: o certificado A1 só é enviado pela tela Empresas do sistema.
+
+"""
+
+
 def pensar(db: Session, c: AtContato, hist: list[tuple[str, str]], simulacao: bool = False,
-           ultima_entrada_id: int = 0) -> tuple[str, ferramentas.Contexto, AtUso]:
-    """Roda a Luiza sobre o histórico e devolve o texto da resposta (pode ser vazio)."""
+           ultima_entrada_id: int = 0, notas_ctx: "notas.Notas | None" = None) -> tuple[str, ferramentas.Contexto, AtUso]:
+    """Roda a Luiza sobre o histórico e devolve o texto da resposta (pode ser vazio). Com `notas_ctx`, ela também
+    tem as ferramentas do Assistente de Emissão (cliente verificado)."""
     cfg = configuracao.obter(db)
     sistema = prompt.luiza(cfg.nome_agente or "Luiza", cfg.playbook, cfg.link_agenda, descrever_contato(db, c))
+    defs = ferramentas.DEFINICOES
+    if notas_ctx is not None:
+        sistema += "\n\n" + NOTAS_PROMPT + notas.instrucao_notas() + notas_ctx.ctx_dia
+        defs = defs + [d for d in notas.definicoes() if d["name"] not in ferramentas.NOMES]
     ctx = ferramentas.Contexto(db=db, contato=c, ultima_entrada_id=ultima_entrada_id, simulacao=simulacao)
-    dialogo, passo, uso = _dialogo(db, cfg, sistema, hist, ferramentas.DEFINICOES, "luiza")
+    dialogo, passo, uso = _dialogo(db, cfg, sistema, hist, defs, "luiza")
+    limite = FERRAMENTAS_MAX_NOTAS if notas_ctx is not None else FERRAMENTAS_MAX
     usadas, texto = 0, ""
     while True:
         uso.tokens_entrada += passo.tokens_entrada
@@ -102,13 +143,18 @@ def pensar(db: Session, c: AtContato, hist: list[tuple[str, str]], simulacao: bo
         if not passo.chamadas:
             texto = passo.texto
             break
-        if usadas + len(passo.chamadas) > FERRAMENTAS_MAX:
-            texto = passo.texto
+        if usadas + len(passo.chamadas) > limite:
+            texto = passo.texto or "Não consegui concluir agora. Pode me pedir em partes menores?"
             break
         itens = []
         for ch in passo.chamadas:
             usadas += 1
-            itens.append((ch.id, json.dumps(ferramentas.executar(ctx, ch.nome, ch.args), ensure_ascii=False, default=str)))
+            if notas_ctx is not None and ch.nome in notas_ctx.nomes and ch.nome not in ferramentas.NOMES:
+                r = notas.executar(notas_ctx, ch.nome, ch.args)
+                ctx.acoes.append(ch.nome)
+            else:
+                r = ferramentas.executar(ctx, ch.nome, ch.args)
+            itens.append((ch.id, json.dumps(r, ensure_ascii=False, default=str)))
         dialogo.resultados(itens)
         passo = dialogo.passo()
     uso.ferramentas = usadas
@@ -139,7 +185,13 @@ def responder(db: Session, contato_id: int) -> list[AtMensagem]:
         db.commit()
         return []
     try:
-        texto, ctx, uso = pensar(db, c, historico(db, c), ultima_entrada_id=ultima.id)
+        notas_ctx = notas.abrir(db, c)
+    except Exception:  # noqa: BLE001 - sem notas, o atendimento continua
+        log.exception("Contexto de notas do contato %s não abriu", c.id)
+        db.rollback()
+        notas_ctx = None
+    try:
+        texto, ctx, uso = pensar(db, c, historico(db, c), ultima_entrada_id=ultima.id, notas_ctx=notas_ctx)
     except provedores.ErroProvedor as e:
         db.rollback()
         db.add(AtUso(agente="luiza", contato_id=c.id, provedor=cfg.provedor, modelo=cfg.modelo, erro=str(e)[:300],
@@ -151,7 +203,14 @@ def responder(db: Session, contato_id: int) -> list[AtMensagem]:
     db.add(uso)
     if not texto and ctx.chamou_humano:
         texto = "Vou chamar alguém da equipe para continuar com você por aqui, tá bom? Já já te respondem."
-    enviadas = [envio.mandar(db, c, p, "luiza", digitar=True) for p in envio.partes(texto)]
+    enviadas = []
+    if notas_ctx is not None:  # o resumo do servidor chega antes do pedido de "sim"
+        enviadas += [envio.mandar(db, c, r, "sistema", origem="resumo") for r in notas.resumos(notas_ctx)]
+    enviadas += [envio.mandar(db, c, p, "luiza", digitar=True) for p in envio.partes(texto)]
+    if notas_ctx is not None:
+        for nome, pdf, legenda in notas.pdfs(db, notas_ctx):
+            enviadas.append(envio.mandar_arquivo(db, c, pdf, nome, "application/pdf", legenda, "sistema", origem="nota"))
+        notas.registrar_resposta(db, notas_ctx, texto)
     if c.etapa == "novo":
         c.etapa = "conversando" if contatos.tipo(db, c) == "lead" else ("teste" if contatos.tipo(db, c) == "teste" else "cliente")
     db.commit()

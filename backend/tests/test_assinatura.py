@@ -399,3 +399,44 @@ def test_suporte_muda_plano_e_dados_de_cobranca(asaas_ligado, cliente, emails):
         assert cobranca.emails_da_conta(db, esc) == ["teste@contask.local"]
     assert cliente.put(f"/api/admin/cobrancas/assinatura/{esc}", json={"plano": "contador_plus", "cpf_cnpj": CPF,
                                                                        "email_cobranca": "sem-arroba"}).status_code == 422
+
+
+def test_historico_de_cobranca_geral_e_por_cliente(cliente):
+    """Cobrado pelo vencimento, recebido pela data do pagamento; cancelada não conta; filtro por cliente e CSV."""
+    from decimal import Decimal
+
+    from app.models import Cobranca
+    assert cliente.get("/api/admin/cobrancas/historico?de=2026-01-01&ate=2026-12-31").status_code == 401
+    eu = _esc_id(cliente)
+    with nova_sessao() as db:
+        outro = Escritorio(nome="Outra Contabilidade", situacao="ativo")
+        db.add(outro)
+        db.flush()
+        outro_id = outro.id
+        V = Decimal
+        db.add_all([
+            Cobranca(id="pay_1", escritorio_id=eu, valor=V("100"), vencimento=date(2026, 10, 15), situacao="RECEIVED", pago_em=date(2026, 10, 14)),
+            Cobranca(id="pay_2", escritorio_id=eu, valor=V("100"), vencimento=date(2026, 11, 15), situacao="RECEIVED", pago_em=date(2026, 12, 2)),
+            Cobranca(id="pay_3", escritorio_id=eu, valor=V("100"), vencimento=date(2026, 12, 15), situacao="PENDING"),
+            Cobranca(id="pay_4", escritorio_id=outro_id, valor=V("50"), vencimento=date(2026, 11, 15), situacao="OVERDUE"),
+            Cobranca(id="pay_5", escritorio_id=outro_id, valor=V("80"), vencimento=date(2026, 11, 20), situacao="DELETED", tipo="avulsa"),
+            Cobranca(id="pay_6", escritorio_id=outro_id, valor=V("70"), vencimento=date(2025, 9, 15), situacao="RECEIVED", pago_em=date(2025, 9, 15)),
+        ])
+        db.commit()
+    _admin(cliente)
+    h = cliente.get("/api/admin/cobrancas/historico?de=2026-11-01&ate=2026-12-31").json()
+    t = h["total"]
+    assert (t["cobrado"], t["recebido"], t["cancelado"], t["vencido"]) == (250.0, 100.0, 80.0, 50.0 + (100.0 if date.today() > date(2026, 12, 15) else 0))
+    assert [m["mes"] for m in h["meses"]] == ["2026-11", "2026-12"]
+    assert h["meses"][0]["cobrado"] == 150.0 and h["meses"][1]["recebido"] == 100.0  # pago em dezembro, vencido em novembro
+    assert {c["id"] for c in h["lancamentos"]} == {"pay_2", "pay_3", "pay_4", "pay_5"}
+    assert {c["escritorio_id"] for c in h["clientes"]} == {eu, outro_id}
+    # por cliente
+    so = cliente.get(f"/api/admin/cobrancas/historico?de=2026-01-01&ate=2026-12-31&escritorio_id={eu}").json()
+    assert so["total"]["recebido"] == 200.0 and so["total"]["pagamentos"] == 2 and so["total"]["pagos_em_dia"] == 50.0
+    assert len(so["meses"]) == 12 and {c["id"] for c in so["lancamentos"]} == {"pay_1", "pay_2", "pay_3"}
+    assert cliente.get("/api/admin/cobrancas/historico?de=2026-12-01&ate=2026-11-01").status_code == 422
+    assert cliente.get("/api/admin/cobrancas/historico?de=2026-01-01&ate=2026-12-31&escritorio_id=99999").status_code == 404
+    r = cliente.get("/api/admin/cobrancas/historico?de=2026-11-01&ate=2026-12-31&formato=csv")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+    assert "Outra Contabilidade;Avulsa;;80,00;20/11/2026;;Cancelada" in r.text and "02/12/2026" in r.text

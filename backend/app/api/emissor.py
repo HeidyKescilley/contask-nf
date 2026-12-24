@@ -11,7 +11,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.escopo import escritorio_atual
-from app.api.notas import EnvioEmailIn, enviar_pacote
+from app.api.notas import EnvioEmailIn, EnvioWhatsappIn, enviar_pacote, enviar_pacote_whatsapp
 from app.core import brasilapi
 from app.core.certificados import situacao_validade
 from app.core.db import sessao
@@ -1139,7 +1139,7 @@ def envio_email_info(nota_id: int, db: Session = Depends(sessao), esc: int = Dep
     n = _nota(db, nota_id, esc)
     if not n.chave:
         raise HTTPException(409, "Só dá para enviar nota autorizada.")
-    return info_envio(db, esc, n.empresa_id, n.chave, envio_email.sugestao_emitida(n))
+    return info_envio(db, esc, n.empresa_id, n.chave, envio_email.sugestao_emitida(n), envio_email.sugestao_whatsapp(n))
 
 
 @router.post("/notas/{nota_id}/email")
@@ -1148,3 +1148,11 @@ def enviar_por_email(nota_id: int, d: EnvioEmailIn, request: Request, db: Sessio
     from app.emissor import envio_email
     n = _nota(db, nota_id, esc)
     return enviar_pacote(db, request, lambda: envio_email.pacote_emitida(db, n), d)
+
+
+@router.post("/notas/{nota_id}/whatsapp")
+def enviar_por_whatsapp(nota_id: int, d: EnvioWhatsappIn, request: Request, db: Session = Depends(sessao),
+                        esc: int = Depends(escritorio_atual)):
+    from app.emissor import envio_email
+    n = _nota(db, nota_id, esc)
+    return enviar_pacote_whatsapp(db, request, lambda: envio_email.pacote_emitida(db, n), d)

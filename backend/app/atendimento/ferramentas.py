@@ -43,16 +43,31 @@ def _def(nome: str, descricao: str, props: dict | None = None, obrig: list[str] 
 
 
 DEFINICOES = [
-    _def("registrar_lead", "Guarda o que você descobriu sobre a pessoa (nome, empresa, e-mail, segmento, interesse) e a "
-         "etapa do funil.", {
+    _def("registrar_lead", "Guarda cada resposta da qualificação assim que a pessoa responde (só os campos novos) e a "
+         "etapa do funil: conversando (qualificando), qualificado (perfil e dor conhecidos), convidado (recebeu o "
+         "convite do teste), frio (sem resposta) ou perdido (sem interesse, com o motivo).", {
              "nome": {"type": "string"}, "empresa": {"type": "string"}, "email": {"type": "string"},
              "segmento": {"type": "string", "enum": sorted(SEGMENTOS)},
+             "perfil": {"type": "string", "enum": sorted(contatos.PERFIS),
+                        "description": "pf (sem CNPJ), mei, pj (outra empresa) ou escritorio (contabilidade/BPO)"},
+             "porte": {"type": "string", "description": "Regime da empresa (MEI, Simples...) ou quantos clientes o "
+                                                        "escritório atende"},
+             "rotina": {"type": "string", "description": "Como emite as notas hoje (site da prefeitura, contador, sistema X)"},
+             "volume_mes": {"type": "integer", "minimum": 0, "description": "Notas por mês, aproximado"},
+             "dor": {"type": "string", "description": "O que mais dá trabalho hoje, em uma frase"},
+             "municipio": {"type": "string", "description": "Cidade/UF onde emite as notas"},
+             "como_conheceu": {"type": "string", "description": "Instagram, LinkedIn, site, indicação, grupo de "
+                                                               "WhatsApp, evento, Google..."},
              "interesse": {"type": "string", "description": "O que a pessoa precisa, em uma frase"},
-             "etapa": {"type": "string", "enum": [e for e in contatos.ETAPAS if e != "cliente"]}}),
-    _def("agendar_followup", "Agenda uma retomada da conversa se a pessoa parar de responder sem decidir.", {
-        "dias": {"type": "number", "minimum": 0.5, "maximum": 14},
+             "motivo_perda": {"type": "string", "description": "Só com etapa perdido: preço, cidade não atendida, sem "
+                                                              "interesse, sem CNPJ..."},
+             "etapa": {"type": "string", "enum": ["conversando", "qualificado", "convidado", "frio", "perdido"]}}),
+    _def("agendar_followup", "Agenda uma retomada: quando a pessoa pede para ser chamada depois (use quando, no dia e "
+         "horário combinados) ou para a conversa parar sem decisão (use dias).", {
+        "dias": {"type": "number", "minimum": 0.5, "maximum": 30},
+        "quando": {"type": "string", "description": "Dia e hora combinados, dd/mm/aaaa hh:mm (Brasília)"},
         "motivo": {"type": "string"},
-        "mensagem": {"type": "string", "description": "Mensagem curta e útil que será enviada"}}, ["dias", "motivo", "mensagem"]),
+        "mensagem": {"type": "string", "description": "Mensagem curta que retoma de onde parou"}}, ["motivo", "mensagem"]),
     _def("chamar_humano", "Passa a conversa para a equipe: avisa no WhatsApp quem cuida do atendimento e você para de "
          "responder esta pessoa até um humano assumir. Use quando não conseguir resolver, quando o assunto não está "
          "previsto (desconto, negociação, cancelamento, reembolso, erro do sistema, reclamação) ou a pessoa pedir.", {
@@ -113,32 +128,65 @@ def _t_registrar_lead(ctx: Contexto, a: dict) -> dict:
     c = ctx.contato
     if ctx.simulacao:
         return {"ok": "Dados guardados (simulação)."}
-    for campo in ("nome", "empresa", "interesse"):
-        if (a.get(campo) or "").strip():
-            setattr(c, campo, a[campo].strip()[:300 if campo == "interesse" else 200])
+    tamanhos = {"nome": 200, "empresa": 200, "interesse": 300, "porte": 120, "rotina": 300, "dor": 300,
+                "municipio": 120, "como_conheceu": 120, "motivo_perda": 200}
+    for campo, n in tamanhos.items():
+        if str(a.get(campo) or "").strip():
+            setattr(c, campo, " ".join(str(a[campo]).split())[:n])
     if (a.get("email") or "").strip():
         c.email = a["email"].strip().lower()[:200]
     if a.get("segmento") in SEGMENTOS:
         c.segmento = a["segmento"]
-    if a.get("etapa") in contatos.ETAPAS and a["etapa"] != "cliente" and c.etapa != "cliente":
-        c.etapa = a["etapa"]
+    if a.get("perfil") in contatos.PERFIS:
+        c.perfil = a["perfil"]
+    try:
+        if a.get("volume_mes") not in (None, ""):
+            c.volume_mes = max(0, min(int(a["volume_mes"]), 1_000_000))
+    except (TypeError, ValueError):
+        pass
+    etapa = a.get("etapa")
+    # conta criada (teste, ativado, cliente) não volta para etapa de lead
+    if etapa in ("conversando", "qualificado", "convidado", "frio", "perdido") and \
+            (c.etapa not in ("teste", "ativado", "cliente") or etapa == "perdido" and not c.escritorio_id):
+        c.etapa = etapa
+    grande = configuracao.obter(ctx.db).escritorio_grande or 0
+    if c.perfil == "escritorio" and grande and _numero(c.porte) >= grande:
+        return {"ok": f"Dados guardados. Escritório com {grande} clientes ou mais: pelo playbook, passe para a equipe "
+                      "(chamar_humano) depois de convidar para o teste."}
     return {"ok": "Dados guardados."}
+
+
+def _numero(texto: str | None) -> int:
+    import re
+    m = re.search(r"\d+", (texto or "").replace(".", ""))
+    return int(m.group()) if m else 0
 
 
 def _t_agendar_followup(ctx: Contexto, a: dict) -> dict:
     texto = (a.get("mensagem") or "").strip()
     if not texto:
         return {"erro": "Escreva a mensagem da retomada."}
-    dias = min(max(float(a.get("dias") or 2), 0.5), 14)
+    quando = None
+    if (a.get("quando") or "").strip():
+        try:
+            quando = datetime.strptime(a["quando"].strip(), "%d/%m/%Y %H:%M").replace(tzinfo=regras.BRASILIA)
+        except ValueError:
+            return {"erro": "Use dd/mm/aaaa hh:mm em quando."}
+        if quando <= agora() or quando > agora() + timedelta(days=60):
+            return {"erro": "O horário combinado precisa estar entre agora e os próximos 60 dias."}
+    dias = min(max(float(a.get("dias") or 2), 0.5), 30)
+    momento = quando.astimezone(timezone.utc) if quando else agora() + timedelta(days=dias)
+    rotulo = f"para {quando:%d/%m/%Y às %H:%M}" if quando else f"para daqui a {dias:g} dias"
     if ctx.simulacao:
-        return {"ok": f"Retomada agendada para daqui a {dias:g} dias (simulação)."}
+        return {"ok": f"Retomada agendada {rotulo} (simulação)."}
     db, c = ctx.db, ctx.contato
     for f in db.scalars(select(AtFollowup).where(AtFollowup.contato_id == c.id,
                                                   AtFollowup.situacao.in_(("sugerido", "agendado")))):
         f.situacao = "descartado"  # vale a retomada mais nova
-    db.add(AtFollowup(contato_id=c.id, quando=agora() + timedelta(days=dias), motivo=(a.get("motivo") or "")[:300],
-                      texto=texto, situacao="agendado", origem="luiza"))
-    return {"ok": f"Retomada agendada para daqui a {dias:g} dias. Não precisa avisar a pessoa."}
+    db.add(AtFollowup(contato_id=c.id, quando=momento, motivo=(a.get("motivo") or "")[:300],
+                      texto=texto, situacao="agendado", origem="combinado" if quando else "luiza"))
+    return {"ok": f"Retomada agendada {rotulo}." + (" Confirme o dia e o horário com a pessoa." if quando else
+                                                   " Não precisa avisar a pessoa.")}
 
 
 def _t_chamar_humano(ctx: Contexto, a: dict) -> dict:
@@ -268,11 +316,17 @@ def _t_confirmar_codigo(ctx: Contexto, a: dict) -> dict:
     c.pendente = {k: x for k, x in (c.pendente or {}).items() if k != "verificacao"}
     if u is None or not u.escritorio_id:
         return {"erro": "A conta não foi encontrada."}
-    c.escritorio_id, c.email = u.escritorio_id, u.email
+    # um número por usuário: o anterior deixa de valer (igual à conexão pelo sistema)
+    for outro in ctx.db.scalars(select(AtContato).where(AtContato.usuario_id == u.id, AtContato.id != c.id)):
+        outro.usuario_id, outro.ia_conversa_id, outro.vinculado_em = None, None, None
+    c.escritorio_id, c.email, c.usuario_id, c.vinculado_em = u.escritorio_id, u.email, u.id, agora()
+    # a conversa de notas começa depois da verificação (o código não vai para o assistente)
+    c.pendente = {**(c.pendente or {}), "notas_desde": ctx.ultima_entrada_id}
     c.nome = c.nome or u.nome
     if contatos.tipo(ctx.db, c) == "cliente":
         c.etapa = "cliente"
-    return {"ok": "Número ligado à conta. Agora você pode ver a conta, cobranças e plano."}
+    return {"ok": "Número ligado à conta e ao usuário. Agora você pode ver a conta, cobranças e plano e, se o "
+                  "assistente estiver liberado na conta, emitir, consultar e cancelar notas e configurar empresas."}
 
 
 # --- conta e cobrança -----------------------------------------------------------------------------

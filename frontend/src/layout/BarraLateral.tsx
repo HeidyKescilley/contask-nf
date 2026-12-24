@@ -1,6 +1,7 @@
 import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+import { buscaDaEmpresa } from "@/lib/empresas";
 import { Dica } from "@/components/ui/tooltip";
 import { useEstadoAssistente } from "@/features/assistente/estado";
 import { useContaEmpresa, useVariosCnpjs } from "@/lib/sessao";
@@ -38,7 +39,8 @@ export function BarraLateral({ recolhida: recolhidaDesktop, alternar, aberta, fe
   const tablet = useMidia("(min-width: 768px) and (max-width: 1023px)");
   const recolhida = (recolhidaDesktop || tablet) && !celular;
   // Rota ativa calculada aqui: o Slot do tooltip não aceita className em forma de função.
-  const { search, pathname } = useLocation();
+  const { search: busca, pathname } = useLocation();
+  const search = buscaDaEmpresa(busca);
   const contaEmpresa = useContaEmpresa();
   const varios = useVariosCnpjs();
   // Empresa Plus e Pro: "Empresas" (a lista) logo depois de "Minha empresa"
@@ -79,10 +81,10 @@ export function BarraLateral({ recolhida: recolhidaDesktop, alternar, aberta, fe
       </div>
 
       <nav className="sem-barra flex-1 space-y-1 overflow-y-auto px-3 pb-3 pt-1">
-        {itens.map(({ rota, rotulo, icone: Icone }) => {
+        {itens.map(({ rota, rotulo, icone: Icone, tambem }) => {
           const casa = (r: string) => pathname === r || pathname.startsWith(`${r}/`);
           // /admin/leads e /admin/monitoramento acendem só o próprio item, não o de /admin
-          const ativa = casa(rota) && !itens.some((o) => o.rota.length > rota.length && o.rota.startsWith(rota) && casa(o.rota));
+          const ativa = (casa(rota) || !!tambem?.some(casa)) && !itens.some((o) => o.rota.length > rota.length && o.rota.startsWith(rota) && casa(o.rota));
           return (
           <Dica key={rota} texto={rotulo} ativo={recolhida}>
             <NavLink

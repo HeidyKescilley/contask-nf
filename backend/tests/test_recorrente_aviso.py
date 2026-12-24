@@ -141,3 +141,54 @@ def test_admin_conecta_whatsapp(cliente, monkeypatch):
     assert r["estado"] == "open" and r["numero"] == "5561988887777"
     assert adm.post("/api/admin/whatsapp/teste", json={"numero": "(61) 98888-7777"}).status_code == 200
     assert adm.post("/api/admin/whatsapp/desconectar").json()["estado"] == "close"
+
+
+def _zap_falso(monkeypatch):
+    from app.core import whatsapp
+    enviados = []
+
+    def midia(para, conteudo, nome, mimetype, legenda=""):
+        enviados.append({"para": whatsapp.numero(para), "nome": nome, "pdf": conteudo[:4], "legenda": legenda})
+        return "WA1"
+
+    monkeypatch.setattr(whatsapp, "ligado", lambda: True)
+    monkeypatch.setattr(whatsapp, "configurado", lambda: True)
+    monkeypatch.setattr(whatsapp, "enviar_midia", midia)
+    monkeypatch.setattr(whatsapp, "enviar_documento", lambda para, conteudo, nome, legenda="": midia(para, conteudo, nome, "application/pdf", legenda))
+    return enviados
+
+
+def test_envio_manual_da_nota_pelo_whatsapp(cliente, sefin, caixa, monkeypatch):
+    from app.core import whatsapp
+    _, _, n = _emitida(cliente)
+    url = f"/api/emissor/notas/{n['id']}/whatsapp"
+    monkeypatch.setattr(whatsapp, "ligado", lambda: False)
+    r = cliente.post(url, json={"para": "(61) 99999-0000"})
+    assert r.status_code == 503 and "WhatsApp" in r.json()["detail"]  # sem número conectado nada sai
+    enviados = _zap_falso(monkeypatch)
+    assert cliente.post(url, json={"para": "123"}).status_code == 422
+    r = cliente.post(url, json={"para": "(61) 99999-0000", "mensagem": "Segue a nota de novembro."})
+    assert r.status_code == 200, r.text
+    assert enviados[0]["para"] == "5561999990000" and enviados[0]["pdf"] == b"%PDF"
+    assert "Segue a nota de novembro." in enviados[0]["legenda"]
+    info = cliente.get(f"/api/emissor/notas/{n['id']}/email").json()
+    assert info["whatsapp"] is True and any(x["para"] == "WhatsApp +5561999990000" for x in info["envios"]), info
+
+
+def test_recorrente_envia_a_nota_ao_tomador_pelo_whatsapp(cliente, sefin, caixa, monkeypatch):
+    from app.core.db import nova_sessao
+    from app.models import NotaEnvio
+    e, s = _pronta(cliente)
+    corpo = _recorrente(e, s, whatsapp_enviar=True)
+    corpo["dados"]["tomador"].pop("telefone", None)
+    r = cliente.post("/api/emissor/recorrentes", json=corpo)
+    assert r.status_code == 422 and "telefone do tomador" in r.json()["detail"]
+    r = cliente.post("/api/emissor/recorrentes", json={**corpo, "whatsapp_para": "(61) 98888-1111"})
+    assert r.status_code == 201 and r.json()["whatsapp_enviar"] and r.json()["whatsapp_para"] == "5561988881111", r.text
+    enviados = _zap_falso(monkeypatch)
+    assert len(_rodar(r.json()["id"])) == 1
+    assert len(enviados) == 1 and enviados[0]["para"] == "5561988881111" and enviados[0]["pdf"] == b"%PDF"
+    assert caixa.enviados == []  # o e-mail ao tomador está desligado
+    with nova_sessao() as db:
+        env = db.query(NotaEnvio).filter(NotaEnvio.para.like("WhatsApp%")).one()
+        assert env.automatico and env.recorrente_id == r.json()["id"]

@@ -9,8 +9,12 @@ from sqlalchemy.orm import Session
 from app.core import escritorios as regras
 from app.models import AtContato, Escritorio, Lead
 
-ETAPAS = {"novo": "Novo", "conversando": "Conversando", "interessado": "Interessado", "teste": "Em teste",
-          "negociando": "Negociando", "cliente": "Cliente", "perdido": "Perdido"}
+# Estágios do playbook comercial (docs/agente/PLAYBOOK_COMERCIAL.md)
+ETAPAS = {"novo": "Novo", "conversando": "Qualificando", "qualificado": "Qualificado", "convidado": "Convidado",
+          "teste": "Em teste", "ativado": "Ativado", "cliente": "Cliente", "frio": "Frio", "perdido": "Perdido"}
+PERFIS = {"pf": "Pessoa física", "mei": "MEI", "pj": "Empresa (PJ)", "escritorio": "Escritório contábil/BPO"}
+# leads que recebem a cadência de retomada (D+1, D+3, D+7)
+ETAPAS_LEAD = ("conversando", "qualificado", "convidado")
 
 
 def telefone(texto: str | None) -> str | None:

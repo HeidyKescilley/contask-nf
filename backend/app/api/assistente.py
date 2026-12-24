@@ -253,3 +253,30 @@ def revogar_token(tid: int, request: Request, db: Session = Depends(sessao)):
     t = _token(db, u, tid)
     t.revogado_em = agora()
     db.commit()
+
+
+# --- WhatsApp conectado (Configurações > WhatsApp) -------------------------------------------------------
+
+@perfil.get("/whatsapp")
+def whatsapp_situacao(request: Request, db: Session = Depends(sessao)):
+    from app.atendimento import vinculo
+    return vinculo.situacao(db, db.get(Usuario, _usuario(request).id))
+
+
+@perfil.post("/whatsapp/codigo")
+def whatsapp_codigo(request: Request, db: Session = Depends(sessao)):
+    """Código de uso único (10 minutos) e o link que abre o WhatsApp com "CONECTAR 123456" pronto."""
+    from app.atendimento import vinculo
+    try:
+        r = vinculo.gerar(db, db.get(Usuario, _usuario(request).id))
+    except vinculo.ErroVinculo as e:
+        raise HTTPException(409, str(e)) from None
+    db.commit()
+    return r
+
+
+@perfil.delete("/whatsapp", status_code=204)
+def whatsapp_desconectar(request: Request, db: Session = Depends(sessao)):
+    from app.atendimento import vinculo
+    vinculo.desconectar(db, db.get(Usuario, _usuario(request).id))
+    db.commit()

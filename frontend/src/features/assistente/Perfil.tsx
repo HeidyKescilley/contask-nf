@@ -1,17 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, Loader2, Plug, ShieldAlert, Trash2, UserRound } from "lucide-react";
+import { KeyRound, Loader2, ShieldAlert, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Copiar } from "@/components/Copiar";
-import { AbasBotoes } from "@/components/ui/abas";
-import { Cabecalho, EstadoErro, Esqueleto } from "@/components/estados";
+import { EstadoErro, Esqueleto } from "@/components/estados";
 import { Button } from "@/components/ui/button";
 import { Aviso, Campo, Input } from "@/components/ui/campos";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { formatarDataHora } from "@/lib/formato";
-import { useSessao } from "@/lib/sessao";
 
 interface Token { id: number; nome: string; prefixo: string; emitir: boolean; configurar: boolean; limite_dia: number; valor_maximo: number; criado_em: string; ultimo_uso_em: string | null }
 interface PerfilAssistente {
@@ -24,36 +22,14 @@ interface PerfilAssistente {
 const CHAVE = ["perfil", "assistente"];
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-/** Perfil do usuário: conta e a aba "Assistente e MCP". */
+/** O perfil mora em Configurações; /perfil continua valendo (links antigos e e-mails). */
 export function Perfil() {
-  const [params, setParams] = useSearchParams();
-  const aba = params.get("aba") === "assistente" ? "assistente" : "conta";
-  const abas = [{ id: "conta", rotulo: "Conta", icone: UserRound }, { id: "assistente", rotulo: "Assistente e MCP", icone: Plug }] as const;
-  return (
-    <>
-      <Cabecalho titulo="Meu perfil" />
-      <AbasBotoes rotulo="Seções do perfil" className="mb-5" valor={aba}
-        aoTrocar={(id) => setParams(id === "conta" ? {} : { aba: id }, { replace: true })}
-        itens={abas.map((a) => ({ id: a.id, rotulo: <span className="flex items-center gap-2"><a.icone className="size-4" aria-hidden />{a.rotulo}</span> }))} />
-      {aba === "conta" ? <Conta /> : <AbaAssistente />}
-    </>
-  );
+  const [params] = useSearchParams();
+  const aba = params.get("aba");
+  return <Navigate to={aba ? `/configuracoes?aba=${aba}` : "/configuracoes"} replace />;
 }
 
-function Conta() {
-  const { data } = useSessao();
-  const u = data?.usuario;
-  if (!u) return <Esqueleto className="h-24 max-w-xl" />;
-  return (
-    <section className="max-w-xl space-y-3 rounded-2xl border border-borda bg-superficie shadow-1 p-5 text-sm">
-      <p><span className="text-texto-2">Nome:</span> {u.nome}</p>
-      <p><span className="text-texto-2">E-mail:</span> {u.email}</p>
-      <Button asChild><Link to="/trocar-senha"><KeyRound /> Trocar senha</Link></Button>
-    </section>
-  );
-}
-
-function AbaAssistente() {
+export function AbaAssistente() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: CHAVE, queryFn: () => api<PerfilAssistente>("/api/perfil/assistente") });
   const [criando, setCriando] = useState(false);

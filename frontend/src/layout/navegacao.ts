@@ -7,6 +7,8 @@ export interface ItemNav {
   descricao: string;
   /** só aparece quando o assistente está liberado para o usuário */
   assistente?: boolean;
+  /** outras rotas que acendem este item (telas que moram dentro dele) */
+  tambem?: string[];
 }
 
 export const NAVEGACAO: ItemNav[] = [
@@ -21,8 +23,15 @@ export const NAVEGACAO: ItemNav[] = [
   { rota: "/consulta", rotulo: "Consulta tributária", icone: Calculator, descricao: "IBS/CBS da reforma e retenções de um serviço" },
   { rota: "/reforma", rotulo: "Reforma tributária", icone: Landmark, descricao: "Simulador 2027, produtos, fornecedores e créditos (em teste)" },
   { rota: "/empresas", rotulo: "Empresas", icone: Building2, descricao: "Cadastro, certificados e procurações" },
+  { rota: "/configuracoes", rotulo: "Configurações", icone: Settings, descricao: "Conta, WhatsApp, assistente, uso, plano e API", tambem: ["/perfil", "/assinatura", "/desenvolvedor"] },
+];
+
+/** Só na busca rápida (Ctrl+K): telas que moram dentro de Configurações. */
+export const NAVEGACAO_EXTRA: ItemNav[] = [
+  { rota: "/configuracoes?aba=whatsapp", rotulo: "WhatsApp", icone: MessageCircle, descricao: "Conectar o WhatsApp e pedir notas por lá" },
+  { rota: "/configuracoes?aba=uso", rotulo: "Uso do plano", icone: BarChart3, descricao: "XMLs, CNPJs, notas e certidões do mês" },
+  { rota: "/assinatura", rotulo: "Plano e pagamento", icone: CreditCard, descricao: "Plano, mensalidade e faturas" },
   { rota: "/desenvolvedor", rotulo: "Desenvolvedor", icone: Code2, descricao: "API, chaves e envio mensal dos XMLs" },
-  { rota: "/configuracoes", rotulo: "Configurações", icone: Settings, descricao: "Sistema e preferências" },
 ];
 
 /** Conta de empresa: o emissor primeiro e "Minha empresa" no lugar da lista de empresas. */
@@ -38,8 +47,7 @@ export const NAVEGACAO_EMPRESA: ItemNav[] = [
   { rota: "/consulta", rotulo: "Consulta tributária", icone: Calculator, descricao: "IBS/CBS da reforma e retenções de um serviço" },
   { rota: "/reforma", rotulo: "Reforma tributária", icone: Landmark, descricao: "Simulador 2027, produtos, fornecedores e créditos (em teste)" },
   { rota: "/minha-empresa", rotulo: "Minha empresa", icone: Building2, descricao: "Dados e certificado digital" },
-  { rota: "/desenvolvedor", rotulo: "Desenvolvedor", icone: Code2, descricao: "API, chaves e envio mensal dos XMLs" },
-  { rota: "/configuracoes", rotulo: "Configurações", icone: Settings, descricao: "Sistema e preferências" },
+  { rota: "/configuracoes", rotulo: "Configurações", icone: Settings, descricao: "Conta, WhatsApp, assistente, uso, plano e API", tambem: ["/perfil", "/assinatura", "/desenvolvedor"] },
 ];
 
 /** Conta só da reforma tributária: poucas telas, todas da reforma. */

@@ -18,7 +18,7 @@ def obter(db: Session) -> AtConfig:
     c = db.get(AtConfig, 1)
     if c is None:
         c = AtConfig(id=1, ligado=False, nome_agente="Luiza", equipe_whatsapp=[], precos={}, pausa_humano_min=120,
-                     followup_dias=2, followup_max=3, followup_automatico=False, prospeccao_ligada=False,
+                     followup_dias=1, followup_max=3, followup_automatico=False, prospeccao_ligada=False,
                      prospeccao_dia=20, hora_inicio=9, hora_fim=18, so_dias_uteis=True, cobranca_whatsapp=False,
                      respostas_hora=30, tokens_mes=20_000_000)
         db.add(c)
@@ -53,6 +53,17 @@ def no_horario(c: AtConfig, momento: datetime | None = None) -> bool:
     if c.so_dias_uteis and m.weekday() >= 5:
         return False
     return c.hora_inicio <= m.hour < c.hora_fim
+
+
+def token_agenda(db: Session, novo: bool = False) -> str:
+    """Segredo do link .ics da agenda. `novo` troca o link (o antigo para de funcionar)."""
+    c = obter(db)
+    if c.agenda_token_cifrado and not novo:
+        return cripto.decifrar_texto(c.agenda_token_cifrado)
+    t = secrets.token_urlsafe(32)
+    c.agenda_token_cifrado = cripto.cifrar_texto(t)
+    db.flush()
+    return t
 
 
 def token_webhook(db: Session) -> str:

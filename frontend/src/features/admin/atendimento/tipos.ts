@@ -10,7 +10,7 @@ export interface Config {
   playbook_padrao: string; link_agenda: string; equipe_whatsapp: string[]; pausa_humano_min: number;
   followup_dias: number; followup_max: number; followup_automatico: boolean; prospeccao_ligada: boolean;
   prospeccao_dia: number; hora_inicio: number; hora_fim: number; so_dias_uteis: boolean; cobranca_whatsapp: boolean;
-  respostas_hora: number; tokens_mes: number; precos: Record<string, [number, number]>; ultimo_gestor_em: string | null;
+  respostas_hora: number; tokens_mes: number; escritorio_grande: number; precos: Record<string, [number, number]>; ultimo_gestor_em: string | null;
   provedores: Provedor[]; esforcos: string[]; ia_pronta: boolean; versao_instrucao: string;
   whatsapp: { configurado: boolean; conectado: boolean; webhook: { ligado: boolean; url: string | null; nosso?: boolean } | null };
 }
@@ -20,7 +20,10 @@ export interface Contato {
   email: string | null; segmento: string | null; tipo: Tipo; etapa: string; origem: string; interesse: string | null;
   resumo: string | null; observacoes: string | null; optout: boolean; pausada_ate: string | null;
   precisa_humano: boolean; motivo_humano: string | null; ultima_entrada_em: string | null; ultima_saida_em: string | null;
-  criado_em: string; conta: { id: number; nome: string; situacao: string; plano: string | null; teste_ate: string | null } | null;
+  criado_em: string; motivo_perda: string | null;
+  qualificacao: { perfil: string | null; porte: string | null; rotina: string | null; volume_mes: number | null; dor: string | null;
+    municipio: string | null; como_conheceu: string | null };
+  conta: { id: number; nome: string; situacao: string; plano: string | null; teste_ate: string | null } | null;
   ultima: { texto: string; direcao: string; autor: string; em: string } | null;
 }
 export interface Mensagem {
@@ -39,18 +42,40 @@ export interface Comunicado {
   id: number; titulo: string; texto: string; publico: string; lista_id: number | null; agendado_para: string | null;
   situacao: string; total: number; enviados: number; erros: number; pendentes: number; criado_em: string;
 }
+export interface Uso {
+  dias_de_conta: number | null; situacao: string; teste_ate: string | null; plano: string | null; empresas: number;
+  certificados: number; buscas_concluidas: number; exportacoes: number; notas_autorizadas: number; notas_rejeitadas: number;
+  recorrentes: number; ativada: boolean; ultimo_acesso: string | null; dias_ativos_30: number; telas_mais_usadas: string[];
+  resumo: string; proximo_passo: string;
+}
+export interface LinhaFunil {
+  canal: string; contatos: number; responderam: number; qualificados: number; convidados: number; cadastros: number;
+  ativados: number; clientes: number; frios: number; perdidos: number; humano: number;
+  taxa_qualificacao: number | null; taxa_aceite: number | null; taxa_ativacao: number | null; taxa_conversao: number | null;
+  taxa_humano: number | null;
+}
 export interface Painel {
   conversas_hoje: number; esperando_humano: number; fila: number; followups_sugeridos: number;
   por_etapa: Record<string, number>; tokens_mes: number; respostas_luiza_hoje: number; erros_ia_mes: number;
+  funil: { dias: number; canais: LinhaFunil[] };
+}
+export interface Evento {
+  id: string; tipo: "followup" | "combinado" | "marco" | "comunicado" | "humano"; inicio: string; dia_inteiro: boolean;
+  contato_id: number | null; titulo: string; detalhe: string; situacao: string; telefone: string | null;
 }
 
 export const BASE = "/api/admin/atendimento";
 export const pedir = <T,>(caminho: string, metodo = "GET", corpo?: unknown) =>
   api<T>(`${BASE}${caminho}`, { method: metodo, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
 
+/** Estágios do playbook comercial (backend: atendimento/contatos.ETAPAS) */
 export const ETAPAS: Record<string, string> = {
-  novo: "Novo", conversando: "Conversando", interessado: "Interessado", teste: "Em teste", negociando: "Negociando",
-  cliente: "Cliente", perdido: "Perdido",
+  novo: "Novo", conversando: "Qualificando", qualificado: "Qualificado", convidado: "Convidado", teste: "Em teste",
+  ativado: "Ativado", cliente: "Cliente", frio: "Frio", perdido: "Perdido",
 };
+export const PERFIS: Record<string, string> = { pf: "Pessoa física", mei: "MEI", pj: "Empresa (PJ)", escritorio: "Escritório contábil/BPO" };
 export const TIPOS: Record<Tipo, string> = { lead: "Lead", teste: "Em teste", cliente: "Cliente" };
-export const ORIGEM_FOLLOWUP: Record<string, string> = { ia: "Sugerido pelo gestor", equipe: "Equipe", luiza: "Agendado pela Luiza", regra: "Sem resposta" };
+export const ORIGEM_FOLLOWUP: Record<string, string> = {
+  ia: "Sugerido pelo gestor", equipe: "Equipe", luiza: "Agendado pela Luiza", regra: "Sem resposta",
+  cadencia: "Cadência do playbook", combinado: "Retorno combinado",
+};

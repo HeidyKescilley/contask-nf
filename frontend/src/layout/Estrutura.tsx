@@ -1,3 +1,4 @@
+import { FonteNasTelas } from "@/components/FonteOficial";
 import { useEffect, useState } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import { monitor } from "@/lib/monitoramento";
@@ -178,6 +179,7 @@ function EstruturaInterna() {
           <AvisoDemonstracao />
           <AvisoUso />
           <Outlet />
+          <FonteNasTelas />
         </main>
         {medido && <PesquisaNoApp />}
       </div>

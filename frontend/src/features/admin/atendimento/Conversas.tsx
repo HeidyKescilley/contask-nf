@@ -7,12 +7,12 @@ import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
 import { Selo } from "@/components/selos";
-import { Segmentado } from "@/components/ui/abas";
 import { Button } from "@/components/ui/button";
 import { Aviso, Campo, Input, Select, estiloTexto } from "@/components/ui/campos";
 import { formatarDataHora, formatarFone } from "@/lib/formato";
 import { cn } from "@/lib/utils";
-import { ETAPAS, ORIGEM_FOLLOWUP, TIPOS, pedir, type Contato, type Followup, type Mensagem } from "./tipos";
+import { Anexar } from "./Anexar";
+import { ETAPAS, ORIGEM_FOLLOWUP, PERFIS, TIPOS, pedir, type Contato, type Followup, type Mensagem, type Uso } from "./tipos";
 
 type Filtro = "todos" | "humano" | "clientes" | "teste" | "leads" | "optout";
 const FILTROS: { id: Filtro; rotulo: string }[] = [
@@ -59,7 +59,15 @@ export function Conversas() {
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-texto-2" aria-hidden />
             <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome, empresa ou telefone" aria-label="Buscar conversa" className="pl-9" />
           </div>
-          <Segmentado rotulo="Filtrar conversas" itens={FILTROS} valor={filtro} aoTrocar={(f) => mudar("filtro", f === "todos" ? null : f)} pequeno />
+          <div role="group" aria-label="Filtrar conversas" className="flex flex-wrap gap-1.5">
+            {FILTROS.map((f) => (
+              <button key={f.id} type="button" aria-pressed={filtro === f.id} onClick={() => mudar("filtro", f.id === "todos" ? null : f.id)}
+                className={cn("botao h-8 rounded-lg border px-2.5 text-[13px] font-medium",
+                  filtro === f.id ? "border-primaria bg-primaria text-primaria-texto" : "border-borda text-texto-2 hover:border-borda-forte hover:text-texto")}>
+                {f.rotulo}
+              </button>
+            ))}
+          </div>
         </div>
         {lista.isLoading ? <div className="space-y-2 p-3">{[0, 1, 2, 3].map((i) => <Esqueleto key={i} className="h-14" />)}</div>
           : lista.isError ? <div className="p-3"><EstadoErro mensagem={(lista.error as Error).message} tentarDeNovo={() => lista.refetch()} /></div>
@@ -94,7 +102,7 @@ export function Conversas() {
   );
 }
 
-interface Detalhe { contato: Contato; mensagens: Mensagem[]; followups: Followup[]; acoes: { ferramenta: string; resultado: string; em: string }[] }
+interface Detalhe { contato: Contato; uso: Uso | null; mensagens: Mensagem[]; followups: Followup[]; acoes: { ferramenta: string; resultado: string; em: string }[] }
 
 function Conversa({ id, fechar }: { id: number; fechar: () => void }) {
   const qc = useQueryClient();
@@ -151,6 +159,7 @@ function Conversa({ id, fechar }: { id: number; fechar: () => void }) {
       </div>
 
       <form onSubmit={submeter} className="flex items-end gap-2 border-t border-borda p-3">
+        <Anexar contatoId={id} legenda={texto} aoEnviar={() => { setTexto(""); atualizar(); }} />
         <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={2} maxLength={4000}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (texto.trim()) enviar.mutate(); } }}
           placeholder="Responder como equipe (a Luiza pausa nesta conversa)" aria-label="Mensagem" className={cn(estiloTexto, "min-h-11 flex-1 resize-none")} />
@@ -159,7 +168,7 @@ function Conversa({ id, fechar }: { id: number; fechar: () => void }) {
         </Button>
       </form>
 
-      <DadosContato c={c} followups={followups} acoes={acoes} aoSalvar={atualizar} />
+      <DadosContato c={c} uso={q.data?.uso ?? null} followups={followups} acoes={acoes} aoSalvar={atualizar} />
     </section>
   );
 }
@@ -181,13 +190,20 @@ function Balao({ m }: { m: Mensagem }) {
   );
 }
 
-function DadosContato({ c, followups, acoes, aoSalvar }: { c: Contato; followups: Followup[]; acoes: Detalhe["acoes"]; aoSalvar: () => void }) {
-  const [f, setF] = useState({ nome: c.nome ?? "", empresa: c.empresa ?? "", email: c.email ?? "", etapa: c.etapa,
-    observacoes: c.observacoes ?? "", resumo: c.resumo ?? "", optout: c.optout });
-  useEffect(() => { setF({ nome: c.nome ?? "", empresa: c.empresa ?? "", email: c.email ?? "", etapa: c.etapa,
-    observacoes: c.observacoes ?? "", resumo: c.resumo ?? "", optout: c.optout }); }, [c.id]); // eslint-disable-line react-hooks/exhaustive-deps
+const inicial = (c: Contato) => ({
+  nome: c.nome ?? "", empresa: c.empresa ?? "", email: c.email ?? "", etapa: c.etapa, observacoes: c.observacoes ?? "",
+  resumo: c.resumo ?? "", optout: c.optout, perfil: c.qualificacao.perfil ?? "", porte: c.qualificacao.porte ?? "",
+  rotina: c.qualificacao.rotina ?? "", volume_mes: c.qualificacao.volume_mes == null ? "" : String(c.qualificacao.volume_mes),
+  dor: c.qualificacao.dor ?? "", municipio: c.qualificacao.municipio ?? "", como_conheceu: c.qualificacao.como_conheceu ?? "",
+  motivo_perda: c.motivo_perda ?? "",
+});
+
+function DadosContato({ c, uso, followups, acoes, aoSalvar }: { c: Contato; uso: Uso | null; followups: Followup[]; acoes: Detalhe["acoes"]; aoSalvar: () => void }) {
+  const [f, setF] = useState(() => inicial(c));
+  useEffect(() => { setF(inicial(c)); }, [c.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const salvar = useMutation({
-    mutationFn: () => pedir(`/contatos/${c.id}`, "PUT", f),
+    mutationFn: () => pedir(`/contatos/${c.id}`, "PUT", {
+      ...f, perfil: f.perfil || null, volume_mes: f.volume_mes === "" ? null : Number(f.volume_mes) }),
     onSuccess: () => { toast.success("Contato salvo."); aoSalvar(); },
     onError: (e) => toast.error((e as Error).message),
   });
@@ -203,6 +219,21 @@ function DadosContato({ c, followups, acoes, aoSalvar }: { c: Contato; followups
             <Campo rotulo="Etapa">{(p) => <Select {...p} value={f.etapa} onChange={(e) => setF({ ...f, etapa: e.target.value })}>
               {Object.entries(ETAPAS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>}</Campo>
           </div>
+          <fieldset className="space-y-3 rounded-lg border border-borda p-3">
+            <legend className="px-1 text-xs font-bold text-texto-2">Qualificação (playbook)</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Campo rotulo="Perfil">{(p) => <Select {...p} value={f.perfil} onChange={(e) => setF({ ...f, perfil: e.target.value })}>
+                <option value="">Não informado</option>
+                {Object.entries(PERFIS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>}</Campo>
+              <Campo rotulo="Porte" ajuda="Regime ou nº de clientes do escritório">{(p) => <Input {...p} value={f.porte} maxLength={120} onChange={(e) => setF({ ...f, porte: e.target.value })} />}</Campo>
+              <Campo rotulo="Notas por mês">{(p) => <Input {...p} inputMode="numeric" value={f.volume_mes} onChange={(e) => setF({ ...f, volume_mes: e.target.value.replace(/\D/g, "") })} />}</Campo>
+              <Campo rotulo="Município">{(p) => <Input {...p} value={f.municipio} maxLength={120} onChange={(e) => setF({ ...f, municipio: e.target.value })} />}</Campo>
+              <Campo rotulo="Como conheceu">{(p) => <Input {...p} value={f.como_conheceu} maxLength={120} onChange={(e) => setF({ ...f, como_conheceu: e.target.value })} />}</Campo>
+              <Campo rotulo="Motivo da perda">{(p) => <Input {...p} value={f.motivo_perda} maxLength={200} onChange={(e) => setF({ ...f, motivo_perda: e.target.value })} />}</Campo>
+            </div>
+            <Campo rotulo="Rotina atual">{(p) => <Input {...p} value={f.rotina} maxLength={300} onChange={(e) => setF({ ...f, rotina: e.target.value })} />}</Campo>
+            <Campo rotulo="Dor principal">{(p) => <Input {...p} value={f.dor} maxLength={300} onChange={(e) => setF({ ...f, dor: e.target.value })} />}</Campo>
+          </fieldset>
           <Campo rotulo="Anotações para a Luiza" ajuda="Ela lê isto antes de responder (ex.: combinado com o cliente).">
             {(p) => <textarea {...p} className={estiloTexto} value={f.resumo} onChange={(e) => setF({ ...f, resumo: e.target.value })} maxLength={4000} />}</Campo>
           <Campo rotulo="Observações internas">{(p) => <textarea {...p} className={estiloTexto} value={f.observacoes} onChange={(e) => setF({ ...f, observacoes: e.target.value })} maxLength={4000} />}</Campo>
@@ -210,6 +241,13 @@ function DadosContato({ c, followups, acoes, aoSalvar }: { c: Contato; followups
           <Button type="submit" variante="primario" tamanho="pequeno" disabled={salvar.isPending}>{salvar.isPending && <Loader2 className="animate-spin" />}Salvar contato</Button>
         </form>
         <div className="space-y-4 text-sm">
+          {uso && (
+            <div className="rounded-lg border border-borda p-3">
+              <h3 className="mb-1 font-medium">Uso da conta (monitoramento)</h3>
+              <p className="text-texto-2">{uso.resumo}.</p>
+              <p className="mt-1"><span className="text-texto-2">Próximo passo:</span> {uso.proximo_passo}</p>
+            </div>
+          )}
           <div>
             <h3 className="mb-2 font-medium">Follow-ups</h3>
             {followups.length === 0 ? <p className="text-texto-2">Nenhum.</p> : (

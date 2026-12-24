@@ -81,13 +81,16 @@ def rodar_gestor(db: Session) -> AtRelatorio:
         esc = contatos.conta(db, c)
         extra = ""
         if esc is not None:
+            from app.atendimento import base
             extra = f"; conta {esc.situacao}" + (f", teste até {esc.teste_ate:%d/%m/%Y}" if esc.teste_ate else "") + \
-                    (f", bloqueio: {regras.motivo_bloqueio(esc)}" if regras.motivo_bloqueio(esc) else "")
+                    (f", bloqueio: {regras.motivo_bloqueio(esc)}" if regras.motivo_bloqueio(esc) else "") + \
+                    f"; uso (monitoramento): {base.texto_uso(base.uso_da_conta(db, esc.id))}"
         ult = _utc(c.ultima_entrada_em)
         quando = f"{ult.astimezone(regras.BRASILIA):%d/%m/%Y %H:%M}" if ult else "nunca respondeu"
         blocos.append(
             f"## contato_id {c.id}: {contatos.nome(c)} ({contatos.tipo(db, c)}; etapa {c.etapa}{extra})\n"
-            f"Empresa: {c.empresa or '-'}; interesse: {c.interesse or '-'}; saiu da lista: {'sim' if c.optout else 'não'}; "
+            f"Empresa: {c.empresa or '-'}; perfil: {c.perfil or '-'}; dor: {c.dor or '-'}; veio por: "
+            f"{c.como_conheceu or c.origem}; interesse: {c.interesse or '-'}; saiu da lista: {'sim' if c.optout else 'não'}; "
             f"follow-up já agendado: {'sim' if c.id in agendados else 'não'}; esperando humano: {'sim' if c.precisa_humano else 'não'}; "
             f"última mensagem da pessoa: {quando}")
         blocos[-1] += "\n" + (_ultimas(db, c) or "(sem mensagens)")
@@ -135,34 +138,9 @@ def _json(texto: str) -> dict:
 # --- retomadas ------------------------------------------------------------------------------------
 
 def followups_por_regra(db: Session) -> int:
-    """Quem parou de responder: cria a retomada (agendada se o automático estiver ligado; senão, sugerida)."""
-    from app.atendimento.luiza import pausada
-    cfg = configuracao.obter(db)
-    limite = agora() - timedelta(days=cfg.followup_dias or 2)
-    com_followup = set(db.scalars(select(AtFollowup.contato_id).where(AtFollowup.situacao.in_(("sugerido", "agendado", "na_fila")))))
-    n = 0
-    for c in db.scalars(select(AtContato).where(AtContato.optout.is_(False), AtContato.precisa_humano.is_(False),
-                                                AtContato.ultima_saida_em.is_not(None), AtContato.ultima_saida_em <= limite,
-                                                AtContato.etapa.in_(("conversando", "interessado", "teste", "negociando")),
-                                                AtContato.followups_seguidos < (cfg.followup_max or 3))):
-        if c.id in com_followup or pausada(c):
-            continue
-        if _utc(c.ultima_entrada_em) and _utc(c.ultima_entrada_em) > _utc(c.ultima_saida_em):
-            continue  # a última palavra foi da pessoa: não é retomada, é resposta pendente
-        texto = None
-        if configuracao.ia_pronta(db, cfg):
-            try:
-                texto = escrever(db, "Retomada de conversa: a pessoa parou de responder. Retome com algo útil e uma "
-                                     "pergunta simples, sem cobrar resposta.", _ultimas(db, c, 10), c.id)
-            except provedores.ErroProvedor as e:
-                log.info("Retomada sem IA: %s", e)
-        texto = texto or variaveis("Oi, {nome}! Passando para saber se ficou alguma dúvida sobre o Contask NF. "
-                                   "Posso te ajudar com alguma coisa?", c)
-        db.add(AtFollowup(contato_id=c.id, quando=agora(), motivo=f"Sem resposta há {cfg.followup_dias} dias",
-                          texto=texto, origem="regra", situacao="agendado" if cfg.followup_automatico else "sugerido"))
-        n += 1
-    db.commit()
-    return n
+    """Cadência do playbook (cadencia.py): leads do site, leads que pararam de responder e marcos do teste."""
+    from app.atendimento import cadencia
+    return sum(cadencia.rodar(db).values())
 
 
 def followups_vencidos(db: Session) -> int:
@@ -355,4 +333,47 @@ def painel(db: Session) -> dict:
             AtMensagem.autor == "luiza", AtMensagem.criado_em >= inicio)),
         "erros_ia_mes": conta(select(func.count()).select_from(AtUso).where(AtUso.erro.is_not(None),
                                                                             AtUso.criado_em >= inicio - timedelta(days=30))),
+        "funil": funil(db),
     }
+
+
+def funil(db: Session, dias: int = 30) -> dict:
+    """Métricas do playbook nos contatos dos últimos `dias`, no total e por canal (como conheceu / origem)."""
+    from app.atendimento import base
+    from app.models import AtAcao
+    desde = agora() - timedelta(days=dias)
+    humanos = set(db.scalars(select(AtAcao.contato_id).where(AtAcao.ferramenta == "chamar_humano",
+                                                            AtAcao.criado_em >= desde)))
+    grupos: dict[str, dict] = {}
+    pos_qualificado = {"qualificado", "convidado", "teste", "ativado", "cliente"}
+    for c in db.scalars(select(AtContato).where(AtContato.criado_em >= desde)):
+        canal = (c.como_conheceu or {"site": "site", "manual": "cadastro manual", "lista": "lista de prospecção"}
+                 .get(c.origem, "WhatsApp direto")).strip().lower()[:40]
+        esc = contatos.conta(db, c)
+        if esc is not None and esc.demonstracao:
+            continue
+        ativado = c.etapa == "ativado" or (esc is not None and base.ativada(db, esc.id))
+        linha = {
+            "contatos": 1, "responderam": int(c.ultima_entrada_em is not None),
+            "qualificados": int(c.etapa in pos_qualificado or bool(c.perfil and c.dor)),
+            "convidados": int(c.etapa in pos_qualificado - {"qualificado"}),
+            "cadastros": int(esc is not None), "ativados": int(ativado),
+            "clientes": int(esc is not None and esc.situacao == "ativo"), "frios": int(c.etapa == "frio"),
+            "perdidos": int(c.etapa == "perdido"), "humano": int(c.id in humanos),
+        }
+        for g in ("total", canal):
+            alvo = grupos.setdefault(g, {k: 0 for k in linha})
+            for k, v in linha.items():
+                alvo[k] += v
+
+    def taxa(a, b):
+        return round(100 * a / b) if b else None
+    saida = []
+    for nome, g in sorted(grupos.items(), key=lambda x: (x[0] != "total", -x[1]["contatos"])):
+        saida.append({"canal": nome, **g,
+                      "taxa_qualificacao": taxa(g["qualificados"], g["responderam"]),
+                      "taxa_aceite": taxa(g["convidados"], g["qualificados"]),
+                      "taxa_ativacao": taxa(g["ativados"], g["cadastros"]),
+                      "taxa_conversao": taxa(g["clientes"], g["cadastros"]),
+                      "taxa_humano": taxa(g["humano"], g["contatos"])})
+    return {"dias": dias, "canais": saida}

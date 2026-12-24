@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  BadgePercent, Ban, CheckCircle2, Clock, Pencil, UsersRound, ExternalLink, FileText, Loader2, Mail, Plus, Receipt, RefreshCw, Search, ShieldCheck, TriangleAlert,
+  BadgePercent, Ban, CheckCircle2, Clock, History, Pencil, UsersRound, ExternalLink, FileText, Loader2, Mail, Plus, Receipt, RefreshCw, Search, ShieldCheck, TriangleAlert,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ import { api } from "@/lib/api";
 import { formatarData, formatarDataHora, formatarDoc } from "@/lib/formato";
 import { moeda } from "@/lib/notas";
 import { useSessaoAdmin } from "@/lib/sessaoAdmin";
+import { HistoricoCobrancas } from "./HistoricoCobrancas";
 
 type Filtro = "abertas" | "vencidas" | "pagas" | "todas";
 interface Cobranca {
@@ -65,7 +66,8 @@ export function Cobrancas() {
   const admin = !!sessao.data?.usuario;
   const [filtro, setFiltro] = useState<Filtro>("abertas");
   const [busca, setBusca] = useState("");
-  const [aba, setAba] = useState<"cobrancas" | "clientes">("cobrancas");
+  const [aba, setAba] = useState<"cobrancas" | "clientes" | "historico">("cobrancas");
+  const [clienteHist, setClienteHist] = useState<number | null>(null);
   const [nova, setNova] = useState<{ conta?: number; tipo?: "mensalidade" | "avulsa" } | null>(null);
   const [alterar, setAlterar] = useState<Conta | null>(null);
   const [cancelarAss, setCancelarAss] = useState<Conta | null>(null);
@@ -134,7 +136,13 @@ export function Cobrancas() {
             <Button role="tab" aria-selected={aba === "clientes"} variante={aba === "clientes" ? "primario" : "secundario"} tamanho="pequeno" onClick={() => setAba("clientes")}>
               <UsersRound /> Clientes e planos
             </Button>
+            <Button role="tab" aria-selected={aba === "historico"} variante={aba === "historico" ? "primario" : "secundario"} tamanho="pequeno" onClick={() => setAba("historico")}>
+              <History /> Histórico
+            </Button>
           </div>
+          {aba === "historico" ? (
+            <HistoricoCobrancas contas={d.contas} cliente={clienteHist} aoTrocarCliente={setClienteHist} />
+          ) : <>
           <div className="mb-3 flex flex-col gap-2 sm:flex-row">
             <div className="relative sm:w-80">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-texto-2" aria-hidden />
@@ -149,7 +157,8 @@ export function Cobrancas() {
           </div>
           {aba === "clientes" ? (
             <ListaClientes contas={d.contas} busca={busca} disponivel={d.disponivel}
-              aoAlterar={setAlterar} aoGerar={(c) => setNova({ conta: c.id, tipo: "avulsa" })} aoCancelar={setCancelarAss} aoDesconto={setDescontoDe} />
+              aoAlterar={setAlterar} aoGerar={(c) => setNova({ conta: c.id, tipo: "avulsa" })} aoCancelar={setCancelarAss} aoDesconto={setDescontoDe}
+              aoHistorico={(c) => { setClienteHist(c.id); setAba("historico"); }} />
           ) : cobrancas.length === 0 ? (
             <EstadoVazio icone={Receipt} titulo={busca ? "Nada encontrado" : "Nenhuma cobrança aqui"}
               acao={!busca && d.disponivel ? <Button variante="primario" onClick={() => setNova({})}><Plus /> Nova cobrança</Button> : undefined}>
@@ -191,6 +200,7 @@ export function Cobrancas() {
               ))}
             </ul>
           )}
+          </>}
           <Dialog open={!!nova} onOpenChange={(a) => !a && setNova(null)}>
             {nova && <NovaCobranca d={d} inicial={nova} aoFechar={() => setNova(null)} />}
           </Dialog>
@@ -351,9 +361,10 @@ function CancelarDialog({ c, aoFechar }: { c: Cobranca | null; aoFechar: () => v
 }
 
 
-function ListaClientes({ contas, busca, disponivel, aoAlterar, aoGerar, aoCancelar, aoDesconto }: {
+function ListaClientes({ contas, busca, disponivel, aoAlterar, aoGerar, aoCancelar, aoDesconto, aoHistorico }: {
   contas: Conta[]; busca: string; disponivel: boolean;
   aoAlterar: (c: Conta) => void; aoGerar: (c: Conta) => void; aoCancelar: (c: Conta) => void; aoDesconto: (c: Conta) => void;
+  aoHistorico: (c: Conta) => void;
 }) {
   const t = busca.trim().toLowerCase();
   const lista = contas.filter((c) => !t || c.nome.toLowerCase().includes(t) || (c.email ?? "").includes(t));
@@ -407,6 +418,7 @@ function ListaClientes({ contas, busca, disponivel, aoAlterar, aoGerar, aoCancel
                   <BadgePercent /> {c.desconto ? "Desconto" : "Dar desconto"}
                 </Button>
                 <Button tamanho="pequeno" onClick={() => aoGerar(c)} disabled={!disponivel}><Plus /> Gerar boleto</Button>
+                <Button tamanho="pequeno" variante="fantasma" onClick={() => aoHistorico(c)}><History /> Histórico</Button>
                 {ativa && <Button tamanho="pequeno" variante="fantasma" onClick={() => aoCancelar(c)}><Ban /> Cancelar assinatura</Button>}
               </div>
             </div>
