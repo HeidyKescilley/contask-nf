@@ -75,7 +75,7 @@ export function Agenda() {
           <ol className="divide-y divide-borda">
             {[...porDia.entries()].map(([dia, evs]) => (
               <li key={dia} className="p-3">
-                <h3 className={cn("mb-2 text-sm font-bold capitalize", dia === hojeISO() ? "text-primaria" : "text-texto-2")}>
+                <h3 className={cn("mb-2 text-sm font-bold capitalize", dia === hojeISO() ? "text-destaque" : "text-texto-2")}>
                   {rotuloDia(dia)}{dia === hojeISO() && " · hoje"}
                 </h3>
                 <ul className="space-y-2">

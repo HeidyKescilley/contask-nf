@@ -31,7 +31,7 @@ export function BlocoCodigo({ exemplo }: { exemplo: Exemplo }) {
     <figure className="doc-codigo overflow-hidden rounded-xl border border-borda bg-superficie-2">
       <figcaption className="flex items-center justify-between gap-2 border-b border-borda px-3 py-1.5 text-xs text-texto-2">
         <span>{exemplo.titulo}</span>
-        <button type="button" className="doc-sem-impressao inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-superficie hover:text-texto"
+        <button type="button" className="doc-sem-impressao inline-flex min-h-7 items-center gap-1 rounded-md px-2 py-0.5 hover:bg-superficie hover:text-texto"
           onClick={() => navigator.clipboard?.writeText(exemplo.codigo).then(() => { setOk(true); setTimeout(() => setOk(false), 1200); })}
           aria-label={`Copiar: ${exemplo.titulo}`}>
           {ok ? <Check className="size-3.5 text-autorizada" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}

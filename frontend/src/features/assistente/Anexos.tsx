@@ -45,7 +45,7 @@ export function ArquivosPendentes({ arquivos, tirar, desligado }: { arquivos: Fi
         const t = tipoDoArquivo(f), I = ICONE[t];
         return (
           <li key={`${f.name}-${i}`} className="flex max-w-full items-center gap-1.5 rounded-lg border border-borda bg-superficie-2 py-1 pl-2 pr-1 text-xs">
-            <I className="size-3.5 shrink-0 text-primaria" aria-hidden />
+            <I className="size-3.5 shrink-0 text-destaque" aria-hidden />
             <span className="min-w-0 truncate">{f.name}</span>
             <span className="shrink-0 text-texto-2">{tamanhoLegivel(f.size)}</span>
             <button type="button" onClick={() => tirar(i)} disabled={desligado} aria-label={`Tirar ${f.name}`}
@@ -178,7 +178,7 @@ export function BarraGravando({ segundos, cancelar, enviar }: { segundos: number
 /** Contorno que aparece ao arrastar um arquivo sobre o chat. */
 export function AreaSoltar({ ativa }: { ativa: boolean }) {
   return (
-    <div aria-hidden className={cn("pointer-events-none absolute inset-2 z-10 flex items-center justify-center rounded-2xl border-2 border-dashed border-primaria bg-superficie/90 text-sm font-medium text-primaria transition-opacity duration-150",
+    <div aria-hidden className={cn("pointer-events-none absolute inset-2 z-10 flex items-center justify-center rounded-2xl border-2 border-dashed border-primaria bg-superficie/90 text-sm font-medium text-destaque transition-opacity duration-150",
       ativa ? "opacity-100" : "opacity-0")}>
       Solte o PDF, a imagem ou o áudio aqui
     </div>

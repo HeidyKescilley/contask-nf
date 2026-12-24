@@ -30,7 +30,7 @@ export function ChipsVariaveis({ titulo, inserir, inserirAssunto, className }: {
         {VARIAVEIS.map((v) => (
           <button key={v.nome} type="button" title={v.descricao}
             onClick={() => (alvo === "assunto" && inserirAssunto ? inserirAssunto(v.nome) : inserir(v.nome))}
-            className="rounded-md border border-borda bg-superficie-2 px-2 py-1 font-num text-xs text-texto hover:border-primaria hover:text-primaria">
+            className="rounded-md border border-borda bg-superficie-2 px-2 py-1 font-num text-xs text-texto hover:border-primaria hover:text-destaque">
             {`{${v.nome}}`}
           </button>
         ))}

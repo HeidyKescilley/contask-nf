@@ -1,6 +1,24 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { NavLink, type To } from "react-router-dom";
 import { cn } from "@/lib/utils";
+
+/** No celular a faixa de abas rola de lado: a aba ativa (vinda de um link, como ?aba=uso) entra na tela sozinha. */
+function useAbaAtivaVisivel(indice: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const faixa = ref.current;
+    const aba = faixa?.children[indice] as HTMLElement | undefined;
+    if (!faixa || !aba) return;
+    // Depois do primeiro desenho (ícones e fonte já no lugar); sem animação, que a troca de endereço interromperia.
+    const quadro = requestAnimationFrame(() => {
+      if (faixa.scrollWidth <= faixa.clientWidth) return;
+      const f = faixa.getBoundingClientRect(), a = aba.getBoundingClientRect();
+      if (a.left < f.left || a.right > f.right - 28) faixa.scrollLeft += a.left - f.left - 16;
+    });
+    return () => cancelAnimationFrame(quadro);
+  }, [indice]);
+  return ref;
+}
 
 /** Abas de navegação entre seções de uma área. No celular a faixa rola de lado, sem barra e sem quebrar linha. */
 export function AbasNav({ rotulo, itens, className }: {
@@ -8,11 +26,12 @@ export function AbasNav({ rotulo, itens, className }: {
   itens: { para: To; rotulo: ReactNode; ativa: boolean; chave: string }[];
   className?: string;
 }) {
+  const faixa = useAbaAtivaVisivel(itens.findIndex((a) => a.ativa));
   return (
     <nav aria-label={rotulo} className={cn("relative mb-6 border-b border-borda", className)}>
-      <div className="sem-barra -mb-px flex gap-1 overflow-x-auto overflow-y-hidden max-sm:-mx-4 max-sm:px-4 max-sm:pr-8 max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]">
+      <div ref={faixa} className="sem-barra -mb-px flex gap-1 overflow-x-auto overflow-y-hidden max-sm:-mx-4 max-sm:px-4 max-sm:pr-8 max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]">
         {itens.map((a) => (
-          <NavLink key={a.chave} to={a.para} end aria-current={a.ativa ? "page" : undefined}
+          <NavLink key={a.chave} to={a.para} end aria-current={a.ativa ? "page" : false}
             className={cn(
               "relative flex h-11 shrink-0 items-center whitespace-nowrap rounded-t-lg px-3 text-sm transition-colors duration-150",
               "after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:transition-colors after:duration-150",
@@ -36,8 +55,9 @@ export function AbasBotoes<T extends string>({ rotulo, itens, valor, aoTrocar, c
   aoTrocar: (id: T) => void;
   className?: string;
 }) {
+  const faixa = useAbaAtivaVisivel(itens.findIndex((a) => a.id === valor));
   return (
-    <div role="tablist" aria-label={rotulo} className={cn("sem-barra -mb-px flex gap-1 overflow-x-auto overflow-y-hidden border-b border-borda", className)}>
+    <div ref={faixa} role="tablist" aria-label={rotulo} className={cn("sem-barra -mb-px flex gap-1 overflow-x-auto overflow-y-hidden border-b border-borda", className)}>
       {itens.map((a) => {
         const ativa = a.id === valor;
         return (

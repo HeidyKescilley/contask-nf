@@ -110,7 +110,7 @@ export function Dashboard() {
 function AvisoEmpresa({ e }: { e: Empresa }) {
   const { abrir } = useCentral();
   let conteudo: ReactNode = null;
-  if (!e.certificado) conteudo = <><ShieldX className="size-4 text-cancelada" /> Esta empresa está sem certificado: as notas não são atualizadas. <Link className="font-medium text-destaque underline" to={`/empresas/${e.id}?empresa=${e.id}`}>Configurar</Link></>;
+  if (!e.certificado) conteudo = <><ShieldX className="size-4 text-cancelada" /> Esta empresa está sem certificado: as notas não são atualizadas. <Link className="inline-flex min-h-6 items-center font-medium text-destaque underline" to={`/empresas/${e.id}?empresa=${e.id}`}>Configurar</Link></>;
   else if (e.certificado.situacao === "vencido") conteudo = <><ShieldX className="size-4 text-cancelada" /> O certificado usado na busca venceu: as notas não são atualizadas.</>;
   else if (e.busca.situacao === "sem_procuracao") conteudo = <><AlertTriangle className="size-4 text-rejeitada" /> Procuração pendente: a empresa precisa outorgar procuração com o serviço da NFS-e. <Link className="font-medium text-destaque underline" to={`/empresas/${e.id}?empresa=${e.id}`}>Ver instruções</Link></>;
   else if (e.busca.situacao === "buscando" || e.busca.job_pendente) conteudo = <><Loader2 className="size-4 animate-spin text-destaque" /> Busca em andamento: os números podem mudar. <button className="font-medium text-destaque underline" onClick={() => abrir(e.id)}>Acompanhar</button></>;

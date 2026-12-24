@@ -58,7 +58,7 @@ export function ConectarWhatsapp() {
     <div className="max-w-3xl space-y-5">
       <section className="rounded-2xl border border-borda bg-superficie p-5 shadow-1">
         <div className="flex items-start gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primaria/10 text-primaria"><MessageCircle className="size-5" aria-hidden /></span>
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primaria/10 text-destaque"><MessageCircle className="size-5" aria-hidden /></span>
           <div className="min-w-0">
             <h2 className="font-medium">Notas pelo WhatsApp</h2>
             <p className="mt-0.5 text-sm text-texto-2">
@@ -106,7 +106,7 @@ export function ConectarWhatsapp() {
             {codigo && (
               <p className="text-sm text-texto-2">
                 Se o WhatsApp não abriu, mande <b className="font-num text-texto">{codigo.mensagem}</b> para{" "}
-                <a className="font-num text-primaria underline" href={codigo.link} target="_blank" rel="noreferrer">{formatarFone(codigo.numero_contask)}</a>.
+                <a className="font-num text-destaque underline" href={codigo.link} target="_blank" rel="noreferrer">{formatarFone(codigo.numero_contask)}</a>.
                 O código vale 10 minutos e serve uma vez.
               </p>
             )}

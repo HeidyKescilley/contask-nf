@@ -14,11 +14,11 @@ export function Copiar({ texto, exibir, className }: { texto: string; exibir?: s
           setTimeout(() => setOk(false), 1200);
         });
       }}
-      className={cn("group inline-flex items-center gap-1.5 rounded-md font-num text-[13px] text-texto-2 hover:text-texto", className)}
+      className={cn("group inline-flex min-h-6 items-center gap-1.5 rounded-md font-num text-[13px] text-texto-2 hover:text-texto", className)}
       aria-label={`Copiar ${exibir ?? texto}`}
     >
       {exibir ?? texto}
-      {ok ? <Check className="size-3.5 text-autorizada" aria-hidden /> : <Copy className="size-3.5 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden />}
+      {ok ? <Check className="size-3.5 text-autorizada" aria-hidden /> : <Copy className="size-3.5 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-60" aria-hidden />}
     </button>
   );
 }

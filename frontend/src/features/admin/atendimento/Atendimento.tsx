@@ -61,7 +61,7 @@ function Numero({ icone: Icone, rotulo, valor, alerta, aoClicar }: {
     <Tag type={aoClicar ? "button" : undefined} onClick={aoClicar}
       className={cn("flex min-w-0 items-center gap-3 rounded-xl border border-borda bg-superficie p-3 text-left",
         aoClicar && "transition-colors hover:border-borda-forte", alerta && "border-rejeitada/40 bg-rejeitada-suave")}>
-      <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg bg-primaria/10 text-primaria", alerta && "bg-rejeitada/15 text-rejeitada")}>
+      <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg bg-primaria/10 text-destaque", alerta && "bg-rejeitada/15 text-rejeitada")}>
         <Icone className="size-4" aria-hidden />
       </span>
       <span className="min-w-0">

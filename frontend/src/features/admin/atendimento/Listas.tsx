@@ -107,7 +107,7 @@ function ImportarContatos({ lista, fechar, aoSalvar }: { lista: Lista; fechar: (
         <div className="space-y-3">
           <textarea className={estiloTexto + " min-h-48 font-mono text-xs"} value={texto} onChange={(e) => setTexto(e.target.value)}
             placeholder={"Ana Souza; (61) 99999-0000; Contábil Exemplo\nBruno Lima; 61988880000"} aria-label="Contatos" />
-          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-primaria hover:underline">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-destaque hover:underline">
             <Upload className="size-4" aria-hidden /> Escolher arquivo CSV ou TXT
             <input type="file" accept=".csv,.txt,text/csv,text/plain" className="sr-only" onChange={(e) => lerArquivo(e.target.files?.[0])} />
           </label>

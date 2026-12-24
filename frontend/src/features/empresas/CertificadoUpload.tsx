@@ -63,7 +63,7 @@ export function CertificadoUpload({ cnpjEmpresa, valor, onChange }: {
                 className="flex h-9 w-full min-w-0 items-center gap-2 rounded-xl border border-dashed border-borda-forte bg-fundo px-3 text-left text-sm hover:border-primaria"
                 title={arquivo?.name}
               >
-                {arquivo ? <FileKey2 className="size-4 shrink-0 text-primaria" aria-hidden /> : <Upload className="size-4 shrink-0 text-texto-2" aria-hidden />}
+                {arquivo ? <FileKey2 className="size-4 shrink-0 text-destaque" aria-hidden /> : <Upload className="size-4 shrink-0 text-texto-2" aria-hidden />}
                 <span className={arquivo ? "min-w-0 truncate" : "text-texto-2"}>{arquivo ? arquivo.name : "Escolher arquivo…"}</span>
               </button>
             </>
