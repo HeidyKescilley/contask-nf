@@ -104,6 +104,34 @@ def test_uma_vez_por_dia_depois_das_7h(portal):
         assert vig.vigiar(db, datetime(2026, 12, 25, 7, 30, tzinfo=br), portal).situacao == "igual"
 
 
+def test_falha_dois_dias_seguidos_avisa_a_equipe_uma_vez(portal, monkeypatch):
+    br = timezone(timedelta(hours=-3))
+    avisos = []
+    monkeypatch.setattr(vig, "_enviar", lambda db, assunto, texto, curto: avisos.append((assunto, curto)) or 1)
+    with nova_sessao() as db:
+        vig.vigiar(db, datetime(2026, 12, 24, 7, 5, tzinfo=br), portal)
+        portal.fora = True
+        # Primeiro dia de falha, várias tentativas: ainda não avisa
+        assert vig.vigiar(db, datetime(2026, 12, 25, 7, 5, tzinfo=br), portal).avisados == 0
+        assert vig.vigiar(db, datetime(2026, 12, 25, 11, 0, tzinfo=br), portal).avisados == 0
+        assert avisos == []
+        # Segundo dia seguido: avisa uma vez, com a data em que começou
+        assert vig.vigiar(db, datetime(2026, 12, 26, 7, 5, tzinfo=br), portal).avisados == 1
+        assert len(avisos) == 1 and "25/12/2026" in avisos[0][0] and "fora do ar" in avisos[0][1]
+        # Continua caído: não repete
+        vig.vigiar(db, datetime(2026, 12, 26, 11, 0, tzinfo=br), portal)
+        vig.vigiar(db, datetime(2026, 12, 27, 7, 5, tzinfo=br), portal)
+        assert len(avisos) == 1
+        # Voltou e caiu de novo: é outra queda, só avisa depois de mais 2 dias
+        portal.fora = False
+        assert vig.vigiar(db, datetime(2026, 12, 27, 11, 0, tzinfo=br), portal).situacao == "igual"
+        portal.fora = True
+        vig.vigiar(db, datetime(2026, 12, 28, 7, 5, tzinfo=br), portal)
+        assert len(avisos) == 1
+        vig.vigiar(db, datetime(2026, 12, 29, 7, 5, tzinfo=br), portal)
+        assert len(avisos) == 2
+
+
 def test_aviso_vai_por_email_e_whatsapp_da_equipe(portal, monkeypatch):
     from app.atendimento import configuracao
     from app.core import email, whatsapp
@@ -126,7 +154,7 @@ def test_aviso_vai_por_email_e_whatsapp_da_equipe(portal, monkeypatch):
 def test_historico_na_administracao(cliente, monkeypatch):
     portal = Portal()
     monkeypatch.setattr(vig, "buscar_padrao", portal)
-    monkeypatch.setattr(vig.conferir, "__defaults__", (portal, True))
+    monkeypatch.setattr(vig.conferir, "__defaults__", (portal, True, None))
     assert cliente.get("/api/admin/erros/leiaute").status_code == 401
     entrar_admin(cliente)
     assert cliente.get("/api/admin/erros/leiaute").json() == {"leituras": []}

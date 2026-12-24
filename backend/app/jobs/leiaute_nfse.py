@@ -9,7 +9,8 @@ Uma vez por dia, a partir das 7h de Brasília, lê só páginas públicas do por
 - o texto do cronograma das releases da NT 009 e as notícias novas.
 Quando algo muda, avisa os administradores por e-mail e a equipe pelo WhatsApp (`equipe_whatsapp` do
 Atendimento). Cada leitura fica em `vigia_leiaute`, com o que mudou, e aparece em Administração > Erros de
-emissão. Nada aqui emite, cancela ou chama a Sefin ou o ADN.
+emissão. Se o portal não puder ser lido por 2 dias seguidos, a equipe também é avisada (uma vez por
+queda). Nada aqui emite, cancela ou chama a Sefin ou o ADN.
 """
 from __future__ import annotations
 
@@ -30,6 +31,7 @@ log = logging.getLogger("contask.leiaute_nfse")
 
 BRASILIA = timezone(timedelta(hours=-3))
 HORA = 7
+DIAS_FALHA = 2  # dias seguidos sem ler o portal até avisar a equipe
 API = "https://www.gov.br/nfse/++api++/pt-br"
 DOC = "biblioteca/documentacao-tecnica"
 PAGINAS = {
@@ -143,10 +145,9 @@ def _mensagem(mudancas: list[dict]) -> tuple[str, str]:
     return assunto, texto
 
 
-def avisar(db: Session, mudancas: list[dict]) -> int:
+def _enviar(db: Session, assunto: str, texto: str, curto: str) -> int:
     """E-mail aos administradores e WhatsApp à equipe. Devolve quantos avisos saíram."""
     from app.core import email, whatsapp
-    assunto, texto = _mensagem(mudancas)
     n = 0
     destinos = list(db.scalars(select(Usuario.email).where(Usuario.admin_sistema.is_(True), Usuario.ativo.is_(True))))
     if destinos and email.configurado():
@@ -161,9 +162,6 @@ def avisar(db: Session, mudancas: list[dict]) -> int:
     except Exception:  # noqa: BLE001 - sem atendimento configurado, fica só o e-mail
         equipe = []
     if equipe and whatsapp.configurado():
-        curto = f"📄 *{assunto}*\n\n" + "\n".join(
-            f"• {x['fonte']}: {x['titulo']}" for x in sorted(mudancas, key=lambda x: not x["importante"])[:8]) \
-            + "\n\nDetalhes no e-mail e em Administração > Erros de emissão."
         for t in equipe:
             try:
                 envio.lembrar(t, curto)
@@ -174,19 +172,62 @@ def avisar(db: Session, mudancas: list[dict]) -> int:
     return n
 
 
+def avisar(db: Session, mudancas: list[dict]) -> int:
+    """Avisa a equipe do que mudou na documentação. Devolve quantos avisos saíram."""
+    assunto, texto = _mensagem(mudancas)
+    curto = f"📄 *{assunto}*\n\n" + "\n".join(
+        f"• {x['fonte']}: {x['titulo']}" for x in sorted(mudancas, key=lambda x: not x["importante"])[:8]) \
+        + "\n\nDetalhes no e-mail e em Administração > Erros de emissão."
+    return _enviar(db, assunto, texto, curto)
+
+
+def _dia(v: VigiaLeiaute) -> object:
+    quando = v.verificado_em
+    quando = quando.replace(tzinfo=timezone.utc) if quando.tzinfo is None else quando
+    return quando.astimezone(BRASILIA).date()
+
+
+def avisar_falha(db: Session, atual: VigiaLeiaute) -> int:
+    """Depois de DIAS_FALHA dias seguidos sem conseguir ler o portal, avisa a equipe uma vez por queda.
+    Sem isso, uma mudança no portal (fora do ar ou formato novo) deixaria a checagem cega sem ninguém saber."""
+    ultima_ok = db.scalars(select(VigiaLeiaute.id).where(VigiaLeiaute.situacao != "erro")
+                           .order_by(VigiaLeiaute.id.desc()).limit(1)).first()
+    q = select(VigiaLeiaute).where(VigiaLeiaute.situacao == "erro", VigiaLeiaute.id != atual.id)
+    if ultima_ok is not None:
+        q = q.where(VigiaLeiaute.id > ultima_ok)
+    erros = list(db.scalars(q)) + [atual]
+    if any(e.avisados for e in erros) or len({_dia(e) for e in erros}) < DIAS_FALHA:
+        return 0
+    inicio = min(_dia(e) for e in erros).strftime("%d/%m/%Y")
+    assunto = f"Checagem do leiaute da NFS-e sem ler o portal desde {inicio}"
+    texto = (f"A checagem diária da documentação da NFS-e (gov.br/nfse) não consegue ler o portal desde {inicio} "
+             f"({len(erros)} tentativas).\n\nÚltimo erro: {atual.resumo}\n\n"
+             "Enquanto isso, mudanças de leiaute, XSD e notas técnicas não são vistas. Confira se o portal está no ar "
+             "ou se mudou de formato (backend/app/jobs/leiaute_nfse.py). O histórico fica em Administração > "
+             "Erros de emissão, com o botão Conferir agora.\n")
+    curto = (f"⚠️ *{assunto}*\n\n{atual.resumo}\n\nMudanças de leiaute não estão sendo vistas. "
+             "Detalhes em Administração > Erros de emissão.")
+    return _enviar(db, assunto, texto, curto)
+
+
 def ultima_boa(db: Session) -> VigiaLeiaute | None:
     return db.scalars(select(VigiaLeiaute).where(VigiaLeiaute.assinatura.is_not(None))
                       .order_by(VigiaLeiaute.id.desc()).limit(1)).first()
 
 
-def conferir(db: Session, buscar: Buscar = buscar_padrao, avisar_equipe: bool = True) -> VigiaLeiaute:
+def conferir(db: Session, buscar: Buscar = buscar_padrao, avisar_equipe: bool = True,
+             momento: datetime | None = None) -> VigiaLeiaute:
     """Lê o portal, compara com a última leitura boa, grava o resultado e avisa quando muda."""
     try:
         foto = ler_portal(buscar)
     except Exception as e:  # noqa: BLE001 - portal fora do ar ou formato novo: registra e tenta amanhã
         log.warning("Checagem do leiaute da NFS-e falhou: %s", e)
-        v = VigiaLeiaute(situacao="erro", resumo=f"Não foi possível ler o portal: {str(e)[:300]}", mudancas=None)
+        v = VigiaLeiaute(situacao="erro", resumo=f"Não foi possível ler o portal: {str(e)[:300]}", mudancas=None,
+                         verificado_em=momento or agora())
         db.add(v)
+        db.flush()
+        if avisar_equipe:
+            v.avisados = avisar_falha(db, v)
         db.commit()
         return v
     anterior = ultima_boa(db)
@@ -205,6 +246,7 @@ def conferir(db: Session, buscar: Buscar = buscar_padrao, avisar_equipe: bool = 
                              resumo=f"{len(mud)} mudança(s), {imp} importante(s).")
             if avisar_equipe:
                 v.avisados = avisar(db, mud)
+    v.verificado_em = momento or agora()
     db.add(v)
     db.commit()
     return v
@@ -224,4 +266,4 @@ def vigiar(db: Session, momento: datetime | None = None, buscar: Buscar = buscar
             return None
         if ultima.situacao == "erro" and (momento or agora()) - quando < timedelta(hours=3):
             return None
-    return conferir(db, buscar)
+    return conferir(db, buscar, momento=momento)
