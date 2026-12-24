@@ -37,9 +37,10 @@ BRASILIA = timezone(timedelta(hours=-3))
 PAGO = ("RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH")
 CATEGORIAS = {"aquisicao": "Aquisição (anúncios, comissões, vendas)", "operacao": "Operação (servidor, ferramentas, APIs)",
               "equipe": "Equipe (pessoas, pró-labore)",
+              "implantacao": "Implantação e gastos únicos (desenvolvimento, marca, domínio, cursos)",
               "ia_assistente": "IA do assistente de emissão (gasto real do mês, do painel do provedor)",
               "ia_atendimento": "IA do atendimento e comunicação (gasto real do mês, do painel do provedor)"}
-FIXOS = ("aquisicao", "operacao", "equipe")  # as categorias de IA substituem a estimativa, não somam a ela
+FIXOS = ("aquisicao", "operacao", "equipe", "implantacao")  # as categorias de IA substituem a estimativa, não somam a ela
 # indicador -> (rótulo, unidade, o que é)
 INDICADORES_META = {
     "novos_testes": ("Novos testes grátis", "qtd", "Contas criadas no mês"),
@@ -191,13 +192,34 @@ def _recebido(db: Session, cs: dict[int, Conta], m: date) -> tuple[Decimal, int]
 def lancados(db: Session, m: date) -> dict[str, Decimal]:
     total: dict[str, Decimal] = defaultdict(Decimal)
     for c in db.scalars(select(CustoLancamento)):
-        if c.recorrente:
-            vale = c.inicio <= m and (c.fim is None or m <= c.fim)
-        else:
-            vale = mes_de(c.inicio) == m
-        if vale:
+        if custo_vale(c, m):
             total[c.categoria] += Decimal(c.valor)
     return total
+
+
+def custo_vale(c: CustoLancamento, m: date) -> bool:
+    if c.recorrente:
+        return c.inicio <= m and (c.fim is None or m <= c.fim)
+    return mes_de(c.inicio) == m
+
+
+def resumo_custos(db: Session, hoje: date | None = None) -> dict:
+    """Custo fixo que está valendo neste mês e tudo o que já foi gasto até aqui (lançamentos, sem a IA estimada)."""
+    atual = mes_de(hoje or datetime.now(BRASILIA).date())
+    fixo: dict[str, Decimal] = defaultdict(Decimal)
+    investido: dict[str, Decimal] = defaultdict(Decimal)
+    for c in db.scalars(select(CustoLancamento)):
+        if c.recorrente and custo_vale(c, atual):
+            fixo[c.categoria] += Decimal(c.valor)
+        m, ate = mes_de(c.inicio), (min(c.fim, atual) if c.fim else atual) if c.recorrente else mes_de(c.inicio)
+        ate = min(ate, atual)
+        while m <= ate:
+            investido[c.categoria] += Decimal(c.valor)
+            m = proximo(m)
+    return {"mes": atual.isoformat()[:7],
+            "fixo_mensal": _r(sum(fixo.values(), Decimal("0"))), "fixo_por_categoria": {k: _r(v) for k, v in fixo.items()},
+            "gasto_total": _r(sum(investido.values(), Decimal("0"))),
+            "gasto_por_categoria": {k: _r(v) for k, v in investido.items()}}
 
 
 def _escritorio_do_contato(db: Session) -> dict[int, int]:
@@ -466,9 +488,10 @@ def calcular(db: Session, m: date, hoje: date | None = None) -> dict:
             and ia["estimado"]["assistente"] + ia["estimado"]["atendimento"]:
         avisos.append("Parte da IA do mês está estimada pelos tokens. Para o valor exato, importe a planilha de uso do "
                       "painel da DeepSeek (Usage > Export) em Custos e preços.")
-    if cfg.cnd is None and med["certidoes"]:
+    plano_cnd = any(custo_vale(x, m) and "fiscal" in x.descricao.lower() for x in db.scalars(select(CustoLancamento)))
+    if cfg.cnd is None and med["certidoes"] and not plano_cnd:
         avisos.append(f"Sem preço da certidão: {med['certidoes']} certidão(ões) da FiscalAPI no mês não entraram no custo. "
-                      "Informe o preço em Custos e preços.")
+                      "Lance o plano da FiscalAPI como custo mensal ou informe o preço por certidão em Custos e preços.")
     if not any(lan.get(k) for k in FIXOS):
         avisos.append("Nenhum custo lançado neste mês (servidor, anúncios, equipe): o resultado mostra só os custos que o "
                       "sistema mede sozinho.")

@@ -181,3 +181,27 @@ def test_funil_receita_e_metas(cliente):
 def test_so_a_administracao_ve_os_resultados(cliente):
     assert cliente.get("/api/admin/resultados").status_code in (401, 403)
     assert cliente.get("/api/admin/resultados/config").status_code in (401, 403)
+
+
+def test_custos_fixos_gastos_unicos_e_troca_de_plano(cliente):
+    _admin(cliente)
+    url = "/api/admin/resultados/custos"
+    vps = cliente.post(url, json={"categoria": "operacao", "descricao": "Servidor (VPS)", "valor": "60",
+                                  "inicio": "2026-10", "recorrente": True}).json()
+    fiscal = cliente.post(url, json={"categoria": "operacao", "descricao": "FiscalAPI: plano Starter", "valor": "50",
+                                     "inicio": "2026-12", "recorrente": True}).json()
+    cliente.post(url, json={"categoria": "implantacao", "descricao": "Logo", "valor": "300", "inicio": "2026-09"})
+    # FiscalAPI passa para o Pro em fevereiro: dezembro e janeiro continuam no Starter
+    novo = cliente.post(f"{url}/{fiscal['id']}/reajuste", json={"valor": "130", "a_partir": "2027-02"}).json()
+    assert novo["inicio"] == "2027-02" and novo["valor"] == 130
+    jan = resultados.lancados(nova_sessao(), date(2027, 1, 1))
+    fev = resultados.lancados(nova_sessao(), date(2027, 2, 1))
+    assert jan["operacao"] == Decimal("110") and fev["operacao"] == Decimal("190")
+    # servidor encerrado em janeiro deixa de contar em fevereiro
+    assert cliente.put(f"{url}/{vps['id']}", json={"encerrar": True, "fim": "2027-01"}).json()["fim"] == "2027-01"
+    assert resultados.lancados(nova_sessao(), date(2027, 2, 1))["operacao"] == Decimal("130")
+    resumo = resultados.resumo_custos(nova_sessao(), date(2026, 12, 10))
+    assert resumo["fixo_mensal"] == 110.0
+    assert resumo["gasto_total"] == 60 * 3 + 50 + 300  # out, nov, dez do servidor + dez da FiscalAPI + logo
+    assert cliente.get(url).json()["resumo"]["mes"]
+    assert cliente.post(f"{url}/999/reajuste", json={"valor": "1", "a_partir": "2027-01"}).status_code == 404

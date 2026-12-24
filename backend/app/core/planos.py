@@ -30,12 +30,12 @@ class Plano:
 
 
 PLANOS: dict[str, Plano] = {p.codigo: p for p in [
-    Plano("empresa_individual", "Empresa Individual", "empresa", 1, False, Decimal("29.90"), 5),
-    Plano("empresa_plus", "Empresa Plus", "empresa", 3, False, Decimal("49.90"), 10),
-    Plano("empresa_pro", "Empresa Pro", "empresa", 5, True, Decimal("64.90"), 15),
-    Plano("contador_basic", "Contador Basic", "contador", 20, False, Decimal("59.90"), 15),
-    Plano("contador_plus", "Contador Plus", "contador", 50, True, Decimal("79.90"), 30),
-    Plano("contador_pro", "Contador Pro", "contador", 150, True, Decimal("99.90"), 50),
+    Plano("empresa_individual", "Empresa Individual", "empresa", 1, False, Decimal("29.90"), 20),
+    Plano("empresa_plus", "Empresa Plus", "empresa", 3, False, Decimal("49.90"), 40),
+    Plano("empresa_pro", "Empresa Pro", "empresa", 5, True, Decimal("64.90"), 60),
+    Plano("contador_basic", "Contador Basic", "contador", 20, False, Decimal("59.90"), 50),
+    Plano("contador_plus", "Contador Plus", "contador", 50, True, Decimal("79.90"), 80),
+    Plano("contador_pro", "Contador Pro", "contador", 150, True, Decimal("99.90"), 120),
     Plano("reforma_50", "Reforma 50", "contador", 0, True, Decimal("49.90"), 50, "reforma"),
     Plano("reforma_100", "Reforma 100", "contador", 0, True, Decimal("79.90"), 100, "reforma"),
     Plano("reforma_200", "Reforma 200", "contador", 0, True, Decimal("129.90"), 200, "reforma"),

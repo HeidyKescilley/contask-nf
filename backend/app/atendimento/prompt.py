@@ -72,7 +72,7 @@ def tabela_planos() -> str:
         else:
             conta = "escritório de contabilidade/BPO" if p.tipo == "contador" else "empresa"
             ia = "com assistente de IA" if p.ia else "sem assistente de IA"
-            linhas.append(f"- {p.nome} ({p.codigo}, conta {conta}): até {p.max_cnpjs} CNPJs, {ia}, {preco}/mês")
+            linhas.append(f"- {p.nome} ({p.codigo}, conta {conta}): até {p.max_cnpjs} CNPJs, {ia}, {p.cnds} certidões de fornecedor por mês, {preco}/mês")
     return "\n".join(linhas)
 
 

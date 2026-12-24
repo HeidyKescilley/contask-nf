@@ -97,7 +97,7 @@ def _custo_json(c: CustoLancamento) -> dict:
 
 @router.get("/custos")
 def custos(db: Session = Depends(sessao)):
-    return {"categorias": resultados.CATEGORIAS,
+    return {"categorias": resultados.CATEGORIAS, "resumo": resultados.resumo_custos(db),
             "itens": [_custo_json(c) for c in db.scalars(select(CustoLancamento)
                                                          .order_by(CustoLancamento.inicio.desc(), CustoLancamento.id.desc()))]}
 
@@ -116,6 +116,62 @@ def lancar(d: NovoCusto, db: Session = Depends(sessao)):
     db.add(c)
     db.commit()
     return _custo_json(c)
+
+
+class EdicaoCusto(BaseModel):
+    descricao: str | None = Field(default=None, min_length=1, max_length=200)
+    valor: Decimal | None = Field(default=None, gt=0, le=1_000_000)
+    fim: str | None = None  # AAAA-MM; "" tira o fim
+    encerrar: bool = False  # True grava o fim (o recorrente deixa de valer depois dele)
+
+
+def _achar(db: Session, cid: int) -> CustoLancamento:
+    c = db.get(CustoLancamento, cid)
+    if c is None:
+        raise HTTPException(404, "Custo não encontrado.")
+    return c
+
+
+@router.put("/custos/{cid}")
+def editar(cid: int, d: EdicaoCusto, db: Session = Depends(sessao)):
+    c = _achar(db, cid)
+    if d.descricao is not None:
+        c.descricao = d.descricao.strip()
+    if d.valor is not None:
+        c.valor = d.valor
+    if d.encerrar and c.recorrente:
+        fim = _mes(d.fim) if d.fim else None
+        if fim and fim < c.inicio:
+            raise HTTPException(422, "O último mês vem depois do primeiro.")
+        c.fim = fim
+    db.commit()
+    return _custo_json(c)
+
+
+class Reajuste(BaseModel):
+    valor: Decimal = Field(gt=0, le=1_000_000)
+    a_partir: str  # AAAA-MM
+
+
+@router.post("/custos/{cid}/reajuste")
+def reajustar(cid: int, d: Reajuste, db: Session = Depends(sessao)):
+    """Muda o valor de um custo recorrente a partir de um mês, sem mexer nos meses anteriores (troca de plano, reajuste)."""
+    c = _achar(db, cid)
+    if not c.recorrente:
+        raise HTTPException(422, "Só custo que repete todo mês tem reajuste; no pontual, edite o valor.")
+    ini = _mes(d.a_partir)
+    if c.fim and ini > c.fim:
+        raise HTTPException(422, "Esse custo já terminou antes desse mês.")
+    if ini <= c.inicio:
+        c.valor = d.valor
+        db.commit()
+        return _custo_json(c)
+    novo = CustoLancamento(categoria=c.categoria, descricao=c.descricao, valor=d.valor, inicio=ini, fim=c.fim,
+                           recorrente=True)
+    c.fim = resultados.proximo(ini, -1)
+    db.add(novo)
+    db.commit()
+    return _custo_json(novo)
 
 
 @router.delete("/custos/{cid}")

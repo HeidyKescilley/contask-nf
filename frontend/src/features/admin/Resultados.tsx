@@ -55,6 +55,18 @@ interface Config {
   tabela_ia: { provedor: string; modelo: string; cache: number; entrada: number; saida: number }[]; tabela_conferida_em: string;
 }
 interface Custo { id: number; categoria: string; descricao: string; valor: number; inicio: string; fim: string | null; recorrente: boolean }
+interface ResumoCustos { mes: string; fixo_mensal: number; fixo_por_categoria: Record<string, number>; gasto_total: number; gasto_por_categoria: Record<string, number> }
+/** Atalhos para os custos mais comuns: preenchem o formulário, o valor fica com a equipe. */
+const ATALHOS: { rotulo: string; categoria: string; descricao: string; recorrente: boolean }[] = [
+  { rotulo: "Servidor (VPS)", categoria: "operacao", descricao: "Servidor (VPS)", recorrente: true },
+  { rotulo: "Serviço de e-mail", categoria: "operacao", descricao: "Serviço de e-mail", recorrente: true },
+  { rotulo: "FiscalAPI (certidões)", categoria: "operacao", descricao: "FiscalAPI: plano Starter (certidões)", recorrente: true },
+  { rotulo: "Domínio", categoria: "operacao", descricao: "Domínio contasknf.com.br", recorrente: false },
+  { rotulo: "Ferramenta ou assinatura", categoria: "operacao", descricao: "", recorrente: true },
+  { rotulo: "Anúncios", categoria: "aquisicao", descricao: "Anúncios", recorrente: false },
+  { rotulo: "Gasto já feito", categoria: "implantacao", descricao: "", recorrente: false },
+];
+type Edicao = { id: number; modo: "valor" | "fim"; valor: string; mes: string };
 interface Indicador { rotulo: string; unidade: Unidade; explica: string }
 
 const BASE = "/api/admin/resultados";
@@ -248,6 +260,7 @@ function Custos({ p }: { p: Painel }) {
         <Linha rotulo="Aquisição lançada (anúncios, comissões)" valor={c.lancados.aquisicao} />
         <Linha rotulo="Operação lançada (servidor, ferramentas)" valor={c.lancados.operacao} />
         <Linha rotulo="Equipe lançada" valor={c.lancados.equipe} />
+        <Linha rotulo="Implantação e gastos únicos" valor={c.lancados.implantacao ?? 0} />
         <li className="flex items-center justify-between gap-2 py-2.5 text-sm font-medium">
           <span>Total do mês</span><span className="font-num tabular-nums">{brl(c.total)}</span>
         </li>
@@ -419,7 +432,15 @@ function CustosEPrecos({ mes }: { mes: string }) {
   const recarregar = () => qc.invalidateQueries({ queryKey: ["admin", "resultados"] });
   const cfg = useQuery({ queryKey: ["admin", "resultados", "config"], queryFn: () => api<Config>(`${BASE}/config`) });
   const lista = useQuery({ queryKey: ["admin", "resultados", "custos"],
-    queryFn: () => api<{ categorias: Record<string, string>; itens: Custo[] }>(`${BASE}/custos`) });
+    queryFn: () => api<{ categorias: Record<string, string>; resumo: ResumoCustos; itens: Custo[] }>(`${BASE}/custos`) });
+  const [ed, setEd] = useState<Edicao | null>(null);
+  const reajustar = useMutation({
+    mutationFn: (e: Edicao) => e.modo === "valor"
+      ? api(`${BASE}/custos/${e.id}/reajuste`, { method: "POST", body: JSON.stringify({ valor: e.valor.replace(",", "."), a_partir: e.mes }) })
+      : api(`${BASE}/custos/${e.id}`, { method: "PUT", body: JSON.stringify({ encerrar: true, fim: e.mes || null }) }),
+    onSuccess: (_r, e) => { toast.success(e.modo === "valor" ? "Novo valor salvo; os meses anteriores ficam como estavam." : e.mes ? "Custo encerrado." : "Custo sem fim."); setEd(null); recarregar(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const [f, setF] = useState({ categoria: "operacao", descricao: "", valor: "", inicio: mes, fim: "", recorrente: true });
   const [c, setC] = useState<Config | null>(null);
   useEffect(() => { if (cfg.data) setC(cfg.data); }, [cfg.data]);
@@ -514,7 +535,32 @@ function CustosEPrecos({ mes }: { mes: string }) {
         )}
       </Cartao>
 
+      <Cartao titulo="Custos fixos e gastos até aqui">
+        {lista.isLoading ? <Esqueleto className="h-20" /> : lista.isError ? <EstadoErro mensagem={(lista.error as Error).message} tentarDeNovo={() => lista.refetch()} /> : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-xl border border-borda p-4">
+              <p className="text-xs text-texto-2">Custo fixo por mês hoje ({nomeMes(lista.data!.resumo.mes)})</p>
+              <p className="mt-1 font-num text-2xl font-semibold tabular-nums">{brl(lista.data!.resumo.fixo_mensal)}</p>
+              <p className="mt-1 text-xs text-texto-2">Só os custos que repetem todo mês e estão valendo agora. A IA entra à parte, pelo uso.</p>
+            </div>
+            <div className="rounded-xl border border-borda p-4">
+              <p className="text-xs text-texto-2">Gasto lançado desde o início</p>
+              <p className="mt-1 font-num text-2xl font-semibold tabular-nums">{brl(lista.data!.resumo.gasto_total)}</p>
+              <p className="mt-1 text-xs text-texto-2">
+                {Object.entries(lista.data!.resumo.gasto_por_categoria).map(([k, v]) => `${(lista.data!.categorias[k] ?? k).split(" (")[0]}: ${brl(v)}`).join(" · ") || "Nada lançado ainda."}
+              </p>
+            </div>
+          </div>
+        )}
+      </Cartao>
+
       <Cartao titulo="Lançar custo">
+        <p className="text-sm text-texto-2">Lance o que já foi gasto (no mês em que aconteceu) e o que repete todo mês. Atalhos:</p>
+        <div className="mt-2 mb-4 flex flex-wrap gap-2">
+          {ATALHOS.map((x) => (
+            <Button key={x.rotulo} tamanho="pequeno" onClick={() => setF({ ...f, categoria: x.categoria, descricao: x.descricao, recorrente: x.recorrente, fim: "" })}>{x.rotulo}</Button>
+          ))}
+        </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
           <Campo rotulo="Categoria" className="xl:col-span-2">{(a) => (
             <Select {...a} value={f.categoria} onChange={(e) => setF({ ...f, categoria: e.target.value })}>
@@ -522,7 +568,7 @@ function CustosEPrecos({ mes }: { mes: string }) {
             </Select>)}</Campo>
           <Campo rotulo="Descrição" className="xl:col-span-2">{(a) => <Input {...a} value={f.descricao} maxLength={200} placeholder={ehIa ? "Ex.: painel da DeepSeek" : "Ex.: servidor"} onChange={(e) => setF({ ...f, descricao: e.target.value })} />}</Campo>
           <Campo rotulo="Valor (R$)">{(a) => <Input {...a} inputMode="decimal" value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value })} />}</Campo>
-          <Campo rotulo="Mês">{(a) => <Input {...a} type="month" value={f.inicio} onChange={(e) => setF({ ...f, inicio: e.target.value })} />}</Campo>
+          <Campo rotulo={f.recorrente && !ehIa ? "A partir de" : "Mês"}>{(a) => <Input {...a} type="month" value={f.inicio} onChange={(e) => setF({ ...f, inicio: e.target.value })} />}</Campo>
         </div>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
           {!ehIa ? (
@@ -539,21 +585,50 @@ function CustosEPrecos({ mes }: { mes: string }) {
 
       <Cartao titulo="Custos lançados">
         {lista.isLoading ? <Esqueleto className="h-32" /> : lista.isError ? <EstadoErro mensagem={(lista.error as Error).message} tentarDeNovo={() => lista.refetch()} />
-          : !lista.data!.itens.length ? <EstadoVazio icone={BadgeDollarSign} titulo="Nenhum custo lançado">Lance o servidor, as ferramentas, os anúncios e a equipe para o resultado ficar completo.</EstadoVazio> : (
-            <ul className="divide-y divide-borda">
-              {lista.data!.itens.map((x) => (
-                <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                  <div className="min-w-0">
-                    <p className="font-medium">{x.descricao}</p>
-                    <p className="text-xs text-texto-2">{lista.data!.categorias[x.categoria] ?? x.categoria} · {x.recorrente ? `todo mês de ${nomeMes(x.inicio)}${x.fim ? ` a ${nomeMes(x.fim)}` : " em diante"}` : nomeMes(x.inicio)}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-num tabular-nums">{brl(x.valor)}</span>
-                    <Button variante="fantasma" tamanho="pequeno" aria-label={`Apagar ${x.descricao}`} onClick={() => apagar.mutate(x.id)} disabled={apagar.isPending}><Trash2 className="size-4" aria-hidden /></Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+          : !lista.data!.itens.length ? <EstadoVazio icone={BadgeDollarSign} titulo="Nenhum custo lançado">Lance o servidor, o e-mail, a FiscalAPI, os anúncios e o que já foi gasto para o resultado ficar completo.</EstadoVazio> : (
+            <div className="space-y-5">
+              {([["Repetem todo mês e estão valendo", (x: Custo) => x.recorrente && (!x.fim || x.fim >= lista.data!.resumo.mes)],
+                 ["Gastos únicos e custos encerrados", (x: Custo) => !(x.recorrente && (!x.fim || x.fim >= lista.data!.resumo.mes))]] as const).map(([titulo, filtro]) => {
+                const itens = lista.data!.itens.filter(filtro);
+                if (!itens.length) return null;
+                return (
+                  <section key={titulo}>
+                    <h3 className="text-xs font-medium text-texto-2">{titulo}</h3>
+                    <ul className="mt-1 divide-y divide-borda">
+                      {itens.map((x) => (
+                        <li key={x.id} className="py-2 text-sm">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-medium">{x.descricao}</p>
+                              <p className="text-xs text-texto-2">{lista.data!.categorias[x.categoria] ?? x.categoria} · {x.recorrente ? `todo mês de ${nomeMes(x.inicio)}${x.fim ? ` a ${nomeMes(x.fim)}` : " em diante"}` : nomeMes(x.inicio)}</p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span className="mr-1 font-num tabular-nums">{brl(x.valor)}{x.recorrente ? "/mês" : ""}</span>
+                              {x.recorrente && <>
+                                <Button variante="fantasma" tamanho="pequeno" onClick={() => setEd({ id: x.id, modo: "valor", valor: "", mes: mesAtual() })}>Mudar valor</Button>
+                                <Button variante="fantasma" tamanho="pequeno" onClick={() => setEd({ id: x.id, modo: "fim", valor: "", mes: x.fim ?? mesAtual() })}>{x.fim ? "Mudar fim" : "Encerrar"}</Button>
+                              </>}
+                              <Button variante="fantasma" tamanho="pequeno" aria-label={`Apagar ${x.descricao}`} onClick={() => { if (window.confirm(`Apagar "${x.descricao}" de todos os meses? Para parar de contar daqui para a frente, use Encerrar.`)) apagar.mutate(x.id); }} disabled={apagar.isPending}><Trash2 className="size-4" aria-hidden /></Button>
+                            </div>
+                          </div>
+                          {ed?.id === x.id && (
+                            <div className="mt-2 flex flex-wrap items-end gap-3 rounded-xl bg-superficie-2 p-3">
+                              {ed.modo === "valor" && <Campo rotulo="Novo valor (R$)">{(a) => <Input {...a} inputMode="decimal" className="w-32" value={ed.valor} onChange={(e) => setEd({ ...ed, valor: e.target.value })} />}</Campo>}
+                              <Campo rotulo={ed.modo === "valor" ? "A partir de" : "Último mês (vazio = sem fim)"}>{(a) => <Input {...a} type="month" value={ed.mes} onChange={(e) => setEd({ ...ed, mes: e.target.value })} />}</Campo>
+                              <Button variante="primario" tamanho="pequeno" onClick={() => reajustar.mutate(ed)} disabled={reajustar.isPending || (ed.modo === "valor" && (!ed.valor || !ed.mes))}>
+                                {reajustar.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />}Salvar
+                              </Button>
+                              <Button variante="fantasma" tamanho="pequeno" onClick={() => setEd(null)}>Cancelar</Button>
+                              <p className="w-full text-xs text-texto-2">{ed.modo === "valor" ? "Os meses anteriores ficam com o valor antigo. Use para troca de plano (ex.: FiscalAPI Starter para Pro) ou reajuste." : "Depois desse mês o custo para de contar; os meses anteriores continuam."}</p>
+                            </div>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })}
+            </div>
           )}
       </Cartao>
     </div>

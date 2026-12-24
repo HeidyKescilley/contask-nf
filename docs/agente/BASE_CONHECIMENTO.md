@@ -46,17 +46,17 @@ Todos os planos: **sem limite de XML**, sem cobrança por nota emitida, **usuár
 
 | Plano | Preço | CNPJs | Certidões de fornecedor por mês | Assistente de IA e MCP |
 |---|---|---|---|---|
-| Contador Basic | R$ 59,90/mês | até 20 | 15 | não |
-| Contador Plus (mais escolhido) | R$ 79,90/mês | até 50 | 30 | sim |
-| Contador Pro | R$ 99,90/mês | até 150 | 50 | sim |
+| Contador Basic | R$ 59,90/mês | até 20 | 50 | não |
+| Contador Plus (mais escolhido) | R$ 79,90/mês | até 50 | 80 | sim |
+| Contador Pro | R$ 99,90/mês | até 150 | 120 | sim |
 
 ### Empresa (conta da própria empresa)
 
 | Plano | Preço | CNPJs | Certidões de fornecedor por mês | Assistente de IA e MCP |
 |---|---|---|---|---|
-| Empresa Individual | R$ 29,90/mês | 1 | 5 | não |
-| Empresa Plus (mais escolhido) | R$ 49,90/mês | até 3 | 10 | não |
-| Empresa Pro | R$ 64,90/mês | até 5 | 15 | sim |
+| Empresa Individual | R$ 29,90/mês | 1 | 20 | não |
+| Empresa Plus (mais escolhido) | R$ 49,90/mês | até 3 | 40 | não |
+| Empresa Pro | R$ 64,90/mês | até 5 | 60 | sim |
 
 O CNPJ da própria contabilidade (ou da empresa principal) conta no limite. Precisa de mais de 150 CNPJs? Plano sob medida com a equipe.
 

@@ -45,7 +45,11 @@ Tela: Administração > Resultados (`/admin/resultados`). Código: `backend/app/
   - A conversão para reais usa o dólar da configuração. A chave nunca é gravada, só uma impressão (hash). Da planilha, guardamos só o nome da chave, o modelo, os tokens e o custo do dia.
 - **Certidões da FiscalAPI:** preço por certidão. Vazio, não conta.
 - **Taxa do Asaas:** valor por pagamento recebido.
-- **Lançados:** aquisição (anúncios, comissões), operação (servidor, ferramentas) e equipe. Podem repetir todo mês. Operação, equipe e a IA sem conta ligada são rateadas pelas contas do mês.
+- **Lançados:** aquisição (anúncios, comissões), operação (servidor, e-mail, FiscalAPI, ferramentas), equipe e implantação (gastos únicos já feitos: desenvolvimento, marca, domínio). Podem repetir todo mês. Operação, equipe e a IA sem conta ligada são rateadas pelas contas do mês; implantação entra só no total do mês em que aconteceu.
+  - Atalhos na tela preenchem os mais comuns (servidor, e-mail, FiscalAPI, domínio, anúncios, gasto já feito).
+  - "Mudar valor" num custo recorrente grava o novo valor a partir de um mês e deixa os anteriores como estavam (troca do plano da FiscalAPI, reajuste do servidor). "Encerrar" grava o último mês.
+  - O topo mostra o custo fixo que está valendo no mês atual e o total lançado desde o início.
+  - O plano da FiscalAPI lançado como custo mensal (descrição com "FiscalAPI") dispensa o preço por certidão.
 
 ## Indicadores
 - **Custo do teste grátis:** custo medido nas contas em teste mais o rateio da operação.
