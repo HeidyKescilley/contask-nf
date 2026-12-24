@@ -12,3 +12,5 @@ Alterações locais:
   então o padrão foi trocado por `0{0,4}\d{1,5}`.
 - A produção já publica o pacote 1.02 (esquemas-xsd-v1.02-20261208): quando a produção passar para a NT 009,
   o motor troca de leiaute sozinho no E1235 e valida com os esquemas de `restrita/`.
+- 24/12/2026: o pacote de produção `esquemas-xsd-v1.02-20261208.zip` é igual ao de `restrita/`. A checagem diária
+  (`app/jobs/leiaute_nfse.py`) avisa quando sair um pacote novo ou quando um pacote mudar com o mesmo nome.

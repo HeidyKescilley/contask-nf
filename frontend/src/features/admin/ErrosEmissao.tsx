@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertOctagon, Loader2, Sparkles } from "lucide-react";
+import { AlertOctagon, ExternalLink, FileSearch, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
@@ -105,6 +105,7 @@ export function ErrosEmissao() {
             </table>
           </div>
         )}
+      {sessao.data?.usuario && <LeiauteNfse />}
       {aberto && <DetalheErro codigo={aberto} dias={dias} fechar={() => setAberto(null)} />}
     </>
   );
@@ -188,5 +189,79 @@ function DetalheErro({ codigo, dias, fechar }: { codigo: string; dias: number; f
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+interface Mudanca { fonte: string; tipo: string; titulo: string; url: string; importante: boolean }
+type SituacaoLeitura = "primeira" | "igual" | "mudou" | "erro";
+interface Leitura { id: number; verificado_em: string; situacao: SituacaoLeitura; resumo: string; mudancas: Mudanca[]; avisados: number }
+
+const LEITURA: Record<SituacaoLeitura, string> = { primeira: "Primeira leitura", igual: "Sem mudança", mudou: "Mudou", erro: "Falhou" };
+const TIPO_MUDANCA: Record<string, string> = { novo: "Novo", saiu: "Saiu", atualizado: "Atualizado", xsd: "XSD", cronograma: "Cronograma", noticia: "Notícia" };
+
+function SeloLeitura({ s }: { s: SituacaoLeitura }) {
+  return (
+    <span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium",
+      s === "mudou" && "bg-rejeitada-suave text-texto", s === "erro" && "bg-cancelada-suave text-cancelada",
+      (s === "igual" || s === "primeira") && "bg-superficie-2 text-texto-2")}>{LEITURA[s]}</span>
+  );
+}
+
+/** Checagem diária da documentação técnica da NFS-e (gov.br/nfse): histórico e conferência na hora. */
+function LeiauteNfse() {
+  const qc = useQueryClient();
+  const [aberta, setAberta] = useState<number | null>(null);
+  const q = useQuery({ queryKey: ["admin", "leiaute"], queryFn: () => api<{ leituras: Leitura[] }>("/api/admin/erros/leiaute") });
+  const conferir = useMutation({
+    mutationFn: () => api<Leitura>("/api/admin/erros/leiaute/conferir", { method: "POST" }),
+    onSuccess: (v) => { toast.success(v.resumo); setAberta(v.id); qc.invalidateQueries({ queryKey: ["admin", "leiaute"] }); },
+    onError: (e) => toast.error((e as Error).message),
+  });
+  const leituras = q.data?.leituras ?? [];
+  return (
+    <section className="mt-8">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold">Leiaute e regras da NFS-e</h2>
+          <p className="text-sm text-texto-2">Todo dia, a partir das 7h, o servidor lê a documentação técnica pública de gov.br/nfse (notas técnicas,
+            anexos, XSD e cronograma da NT 009) e avisa a equipe por e-mail e WhatsApp quando algo muda. Só leitura: nada é emitido.</p>
+        </div>
+        <Button variante="secundario" onClick={() => conferir.mutate()} disabled={conferir.isPending}>
+          {conferir.isPending ? <Loader2 className="animate-spin" /> : <RefreshCw />} Conferir agora
+        </Button>
+      </div>
+      {q.isLoading ? <Esqueleto className="h-40" />
+        : q.isError ? <EstadoErro mensagem={(q.error as Error).message} tentarDeNovo={() => q.refetch()} />
+        : !leituras.length ? (
+          <EstadoVazio icone={FileSearch} titulo="Nenhuma checagem ainda">A primeira leitura acontece hoje a partir das 7h, ou agora pelo botão Conferir agora.</EstadoVazio>
+        ) : (
+          <ul className="divide-y divide-borda rounded-2xl border border-borda bg-superficie shadow-1">
+            {leituras.map((v) => (
+              <li key={v.id} className="px-4 py-3 text-sm">
+                <button className="flex w-full flex-wrap items-center gap-3 text-left" onClick={() => setAberta(aberta === v.id ? null : v.id)}
+                  aria-expanded={aberta === v.id} disabled={!v.mudancas.length}>
+                  <span className="whitespace-nowrap text-texto-2">{formatarDataHora(v.verificado_em)}</span>
+                  <SeloLeitura s={v.situacao} />
+                  <span className="min-w-0 flex-1">{v.resumo}</span>
+                  {v.situacao === "mudou" && <span className="text-xs text-texto-2">{v.avisados ? `${n(v.avisados)} aviso(s) enviados` : "Nenhum aviso enviado"}</span>}
+                </button>
+                {aberta === v.id && v.mudancas.length > 0 && (
+                  <ul className="mt-3 space-y-1.5">
+                    {v.mudancas.map((m, i) => (
+                      <li key={i} className="flex flex-wrap items-baseline gap-2">
+                        <span className={cn("rounded px-1.5 py-0.5 text-xs", m.importante ? "bg-rejeitada-suave font-medium text-texto" : "bg-superficie-2 text-texto-2")}>
+                          {TIPO_MUDANCA[m.tipo] ?? m.tipo}</span>
+                        <span className="text-texto-2">{m.fonte}:</span>
+                        <a href={m.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 break-all hover:underline">
+                          {m.titulo} <ExternalLink className="size-3 shrink-0" /></a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+    </section>
   );
 }

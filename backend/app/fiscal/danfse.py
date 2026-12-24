@@ -1,4 +1,5 @@
-"""DANFSe v2.0 gerado localmente a partir do XML, conforme a NT SE/CGNFS-e nº 008/2026 (v1.02).
+"""DANFSe v2.0 gerado localmente a partir do XML, conforme a NT SE/CGNFS-e nº 008/2026 (v1.02; Total de Ajustes
+pela v1.03.01. O bloco do Simples Nacional da v1.03 espera os campos da Release 4 da NT 009, que ainda não estão no XSD).
 
 A API de geração do ADN foi suspensa em 03/08/2026; cada sistema gera o próprio DANFSe.
 Regras seguidas:
@@ -193,6 +194,16 @@ class X:
 
     def __bool__(self):
         return self.el is not None
+
+
+def total_ajustes(dps: X, vals: X) -> str | None:
+    """Total de Ajustes (Deduções/Reduções) do ISSQN, NT 008 v1.03.01.
+    Leiaute 1.02 (NT 009): vAjusteBC/vAjusteBCISSQN da DPS + vCalcAjusteBCISSQN da NFS-e.
+    Leiaute 1.01 (NT 004): vDedRed/vDR da DPS ou vCalcDR da NFS-e."""
+    partes = [dps.t("valores/vAjusteBC/vAjusteBCISSQN"), vals.t("vCalcAjusteBCISSQN")]
+    if any(partes):
+        return f"{sum(Decimal(v) for v in partes if v):.2f}"
+    return dps.t("valores/vDedRed/vDR") or vals.t("vCalcDR")
 
 
 @dataclass
@@ -520,12 +531,12 @@ def gerar_danfse(xml: bytes, *, marca_dagua: str | None = None, previa: bool = F
             y += H
         tp_bm = vals.t("tpBM")
         calc_bm = vals.t("vCalcBM") or mun.t("BM/vRedBCBM")
-        ded = dps.t("valores/vDedRed/vDR") or vals.t("vCalcDR")
+        ded = total_ajustes(dps, vals)
         desc_inc = dps.t("valores/vDescCondIncond/vDescIncond")
         if any((tp_bm, calc_bm, ded, desc_inc)):  # nota 5
             d.campo(COLS[0], y, L1, H, "Benefício Municipal", T_BM.get(tp_bm or "", tp_bm))
             d.campo(COLS[1], y, L1, H, "Cálculo do BM", moeda(calc_bm) if calc_bm else None)
-            d.campo(COLS[2], y, L1, H, "Total Deduções/Reduções", moeda(ded) if ded else None)
+            d.campo(COLS[2], y, L1, H, "Total de Ajustes (Deduções/Reduções)", moeda(ded) if ded else None)
             d.campo(COLS[3], y, L1, H, "Desconto Incondicionado", moeda(desc_inc) if desc_inc else None)
             y += H
         d.campo(COLS[0], y, L1, H, "BC ISSQN", moeda(vals.t("vBC")))

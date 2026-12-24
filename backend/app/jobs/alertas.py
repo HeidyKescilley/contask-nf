@@ -1,6 +1,7 @@
 """E-mails automáticos de aviso.
 
 - Administradores: passou de 27 horas sem backup novo, ou a cópia dos backups para fora do servidor falhou.
+- Administradores e equipe: mudança na documentação técnica da NFS-e (uma checagem por dia, jobs/leiaute_nfse.py).
 - Clientes: resumo das pendências do fechamento, só para quem pediu na tela: diário em dia útil ou às
   segundas-feiras. Sem nada a resolver, não sai e-mail.
 Cada e-mail tem uma chave em `aviso_enviado` e por isso não se repete, nem quando o servidor reinicia.
@@ -158,7 +159,7 @@ class Agendador:
             self._thread.join(timeout=5)
 
     def rodada(self) -> None:
-        for tarefa in (vigiar_backup, enviar_resumos, lembrar_cobrancas, vigiar_fornecedores, _limpar):
+        for tarefa in (vigiar_backup, enviar_resumos, lembrar_cobrancas, vigiar_fornecedores, vigiar_leiaute_nfse, _limpar):
             try:
                 with self._sf() as db:
                     tarefa(db)
@@ -216,6 +217,12 @@ def lembrar_cobrancas(db: Session) -> int:
         except email.ErroEmail as e:
             log.warning("Lembrete de vencimento não enviado: %s", e)
     return n
+
+
+def vigiar_leiaute_nfse(db: Session) -> None:
+    """Uma vez por dia: mudanças na documentação técnica da NFS-e em gov.br/nfse (jobs/leiaute_nfse.py)."""
+    from app.jobs import leiaute_nfse
+    leiaute_nfse.vigiar(db)
 
 
 def _limpar(db: Session) -> None:

@@ -1493,3 +1493,17 @@ class AtAcao(Base):
     entrada: Mapped[dict | None] = mapped_column(JSON)
     resultado: Mapped[str] = mapped_column(String(300))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class VigiaLeiaute(Base):
+    """Checagem diária da documentação técnica da NFS-e em gov.br/nfse (jobs/leiaute_nfse.py).
+    `assinatura` guarda a foto do que foi lido (data de alteração das páginas, arquivos e hash dos XSD), para
+    comparar com a próxima. Só leitura de páginas públicas."""
+    __tablename__ = "vigia_leiaute"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    verificado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, index=True)
+    situacao: Mapped[str] = mapped_column(String(12))  # primeira | igual | mudou | erro
+    resumo: Mapped[str] = mapped_column(String(600))
+    mudancas: Mapped[list | None] = mapped_column(JSON)  # [{fonte, tipo, titulo, url, importante}]
+    assinatura: Mapped[dict | None] = mapped_column(JSON)
+    avisados: Mapped[int] = mapped_column(Integer, default=0)

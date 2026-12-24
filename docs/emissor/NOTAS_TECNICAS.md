@@ -171,3 +171,31 @@ O teste foi feito com a CONTELB (ME/EPP do Simples) emitindo para um tomador do 
   - o menu da nota tem **Verificar situação**: confere os eventos já baixados e consulta a Sefin (`GET /nfse/{chave}/eventos/{tipo}/1`, só leitura) para 101101, 105102 e 305101;
   - resposta real da Sefin: 200 com `{"eventos": [{"tipoEvento", "dataHoraRecebimento", "arquivoXml"}]}` (XML em base64 de base64 de gzip) e 404 quando não há o evento. `GET /nfse/{chave}/eventos`, sem tipo, devolve 405.
 
+
+## Conferência da documentação de 24/12/2026 e checagem diária
+
+Fonte: a API de leitura do portal (`https://www.gov.br/nfse/++api++/pt-br/biblioteca/documentacao-tecnica/...`), que
+traz a lista de arquivos e a data de alteração de cada página. O HTML das páginas não traz a lista.
+
+- **Produção continua aceitando o leiaute 1.01 (NT 004):** 249 notas autorizadas, a última em 23/12/2026, sem E1235.
+  O cronograma (atualizado em 23/12) diz que as Releases 1, 2 e 3 da NT 009 entraram em produção em 08/12/2026.
+  Quando a Sefin recusar a 1.01, o motor troca para a 1.02 sozinho no E1235 (`ERROS_ESQUEMA` em `motor.py`).
+- **XSD 1.02 da produção** (`esquemas-xsd-v1.02-20261208.zip`): igual, arquivo por arquivo, ao `xsd/restrita/`. O
+  pacote da produção restrita de 08/12 tem o mesmo SHA-256.
+- **Anexo I v1.02 de 10/12/2026:** em relação ao de 08/12, só corrige "destdor" para "tomador" em 11 descrições.
+  Nenhuma regra muda.
+- **NT 011 v1.0 (11/12/2026) e Anexo X:** NFS-e Digi, para plataformas de streaming (subitens 1.03, 1.05 e 1.09), com
+  envio em Protobuf. Ainda sem data de vigência. Não muda a DPS do Contask.
+- **NT 008 v1.03 (02/12) e v1.03.01 (15/12):** só o DANFSe. A v1.03.01 corrige o Total de Ajustes do ISSQN para
+  `vAjusteBC/vAjusteBCISSQN + vCalcAjusteBCISSQN`, os nomes do leiaute 1.02. O gerador próprio
+  (`fiscal/danfse.py::total_ajustes`) lê os dois leiautes. O bloco do Simples Nacional da v1.03 depende da Release 4.
+- **Release 4 da NT 009 (Simples Nacional, item 2.4):** prevista para 24/12/2026 nos dois ambientes. Ela traz
+  `opSimpNac = 4` (optante pendente), `regApIBSCBSSN`, `cAtvSN` e, na NFS-e, `vReceitaBrutaSN` e `gTribSN`.
+  Esses campos ainda não estão em nenhum XSD nem no Anexo I publicados. Quando sair o novo pacote, rever
+  `dps.py` (o `cAtvSN` é bicondicional para optante do Simples) e o DANFSe.
+
+**Checagem diária** (`jobs/leiaute_nfse.py`, rodada dos alertas): a partir das 7h de Brasília, compara a lista
+de arquivos das páginas, a data de alteração de cada arquivo, o SHA-256 dos pacotes de XSD em uso, o texto do
+cronograma da NT 009 e as notícias. Quando algo muda, avisa por e-mail os administradores e pelo WhatsApp os
+números de `equipe_whatsapp`. O histórico fica em Administração > Erros de emissão (`/api/admin/erros/leiaute`).
+Só lê páginas públicas.

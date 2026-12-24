@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.api.admin import exigir_admin
 from app.core.db import sessao
 from app.emissor.catalogo_erros import QUEM, ajuda
-from app.models import AcompanhamentoErro, Empresa, Escritorio, FalhaEmissao, agora
+from app.models import AcompanhamentoErro, Empresa, Escritorio, FalhaEmissao, VigiaLeiaute, agora
 
 router = APIRouter(prefix="/api/admin/erros", tags=["admin"], dependencies=[Depends(exigir_admin)])
 
@@ -57,6 +57,25 @@ def listar(dias: int = Query(30, ge=1, le=365), db: Session = Depends(sessao)):
         })
     saida.sort(key=lambda g: (g["catalogo"] is not None, g["situacao"] == "resolvido", -g["total"]))
     return {"dias": dias, "total": len(falhas), "grupos": saida}
+
+
+def _leitura(v: VigiaLeiaute) -> dict:
+    return {"id": v.id, "verificado_em": _utc(v.verificado_em), "situacao": v.situacao, "resumo": v.resumo,
+            "mudancas": v.mudancas or [], "avisados": v.avisados}
+
+
+@router.get("/leiaute")
+def leiaute_historico(db: Session = Depends(sessao)):
+    """Checagem diária da documentação técnica da NFS-e (gov.br/nfse): as últimas 60 leituras."""
+    lista = list(db.scalars(select(VigiaLeiaute).order_by(VigiaLeiaute.id.desc()).limit(60)))
+    return {"leituras": [_leitura(v) for v in lista]}
+
+
+@router.post("/leiaute/conferir")
+def leiaute_conferir(db: Session = Depends(sessao)):
+    """Confere agora (só leitura de páginas públicas). Avisa a equipe se achar mudança, como a checagem diária."""
+    from app.jobs import leiaute_nfse
+    return _leitura(leiaute_nfse.conferir(db))
 
 
 @router.get("/{codigo}")
