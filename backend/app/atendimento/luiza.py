@@ -36,7 +36,8 @@ def pausada(c: AtContato) -> bool:
 def descrever_contato(db: Session, c: AtContato) -> str:
     t = contatos.tipo(db, c)
     linhas = [f"- Tipo: {dict(lead='lead (ainda não é cliente)', teste='conta em teste grátis', cliente='cliente')[t]}",
-              f"- Nome: {c.nome or '(não sabemos)'}; nome no WhatsApp: {c.nome_whatsapp or '-'}",
+              f"- Nome: {c.nome or '(não sabemos)'}; nome no WhatsApp: "
+              f"{contatos.nome_perfil(c.nome_whatsapp) or '(o perfil não tem um nome que dê para usar)'}",
               f"- Empresa: {c.empresa or '-'}; segmento: {c.segmento or '-'}; e-mail: {c.email or '-'}",
               f"- Etapa: {contatos.ETAPAS.get(c.etapa, c.etapa)}; interesse: {c.interesse or '-'}",
               "- Qualificação: " + "; ".join(f"{r}: {v}" for r, v in (

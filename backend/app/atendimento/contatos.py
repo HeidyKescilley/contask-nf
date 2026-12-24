@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -15,6 +16,29 @@ ETAPAS = {"novo": "Novo", "conversando": "Qualificando", "qualificado": "Qualifi
 PERFIS = {"pf": "Pessoa física", "mei": "MEI", "pj": "Empresa (PJ)", "escritorio": "Escritório contábil/BPO"}
 # leads que recebem a cadência de retomada (D+1, D+3, D+7)
 ETAPAS_LEAD = ("conversando", "qualificado", "convidado")
+
+
+def nome_perfil(bruto: str | None) -> str | None:
+    """Nome do perfil do WhatsApp que dá para usar na conversa, ou None.
+
+    Tira emojis, símbolos e sinais soltos ("🌸 Maria ✨" vira "Maria") e descarta o que não é nome: traços, pontos,
+    só símbolos, número de telefone, uma letra só. Sem nome válido, a Luiza pergunta como a pessoa quer ser chamada.
+    """
+    if not bruto:
+        return None
+    letras = []
+    for ch in unicodedata.normalize("NFC", bruto):
+        cat = unicodedata.category(ch)
+        if cat[0] in "LM" or ch in " '’-.":
+            letras.append(ch)
+        else:
+            letras.append(" ")  # emoji, símbolo, número ou caractere invisível
+    # palavra feita só de sinais sai; traço e apóstrofo nas pontas também ("-Lucas-"), o ponto de "Dra." fica
+    palavras = [p.strip("-'’").lstrip(".") for p in "".join(letras).split()]
+    limpo = " ".join(p for p in palavras if any(ch.isalpha() for ch in p))
+    if sum(ch.isalpha() for ch in limpo) < 2:
+        return None
+    return limpo[:200]
 
 
 def telefone(texto: str | None) -> str | None:
@@ -42,13 +66,13 @@ def achar(db: Session, tel: str) -> AtContato | None:
 def obter_ou_criar(db: Session, tel: str, nome_whatsapp: str | None = None, origem: str = "whatsapp") -> AtContato:
     c = achar(db, tel)
     if c is None:
-        c = AtContato(telefone=tel, nome_whatsapp=(nome_whatsapp or "")[:200] or None, origem=origem, etapa="novo",
+        c = AtContato(telefone=tel, nome_whatsapp=nome_perfil(nome_whatsapp), origem=origem, etapa="novo",
                       optout=False, precisa_humano=False, followups_seguidos=0)
         db.add(c)
         db.flush()
         identificar(db, c)
-    elif nome_whatsapp and not c.nome_whatsapp:
-        c.nome_whatsapp = nome_whatsapp[:200]
+    elif nome_perfil(nome_whatsapp) and not nome_perfil(c.nome_whatsapp):
+        c.nome_whatsapp = nome_perfil(nome_whatsapp)
     return c
 
 
@@ -89,4 +113,9 @@ def tipo(db: Session, c: AtContato) -> str:
 
 
 def nome(c: AtContato) -> str:
-    return c.nome or c.nome_whatsapp or c.telefone
+    return c.nome or nome_perfil(c.nome_whatsapp) or c.telefone
+
+
+def primeiro_nome(c: AtContato) -> str:
+    """Primeiro nome para chamar a pessoa; vazio quando não sabemos (nunca o telefone)."""
+    return (c.nome or nome_perfil(c.nome_whatsapp) or "").split(" ")[0]

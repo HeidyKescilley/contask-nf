@@ -49,7 +49,7 @@ def _chamar(db: Session, sistema: str, pedido: str, agente: str, contato_id: int
 
 
 def variaveis(texto: str, c: AtContato) -> str:
-    primeiro = (contatos.nome(c) if (c.nome or c.nome_whatsapp) else "").split(" ")[0]
+    primeiro = contatos.primeiro_nome(c)
     return (texto or "").replace("{nome}", primeiro or "tudo bem").replace("{empresa}", c.empresa or "sua empresa").strip()
 
 

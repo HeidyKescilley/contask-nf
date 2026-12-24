@@ -244,7 +244,7 @@ def _t_criar_teste_gratis(ctx: Contexto, a: dict) -> dict:
     local = c.telefone[2:] if c.telefone.startswith("55") else c.telefone
     lead = Lead(nome=nome, segmento=segmento, email=email, telefone=local[:20], origem="WhatsApp (atendimento)",
                 resultado="conta_criada", email_status="pendente", escritorio_id=esc.id, usuario_id=u.id,
-                contato=c.nome or c.nome_whatsapp)
+                contato=c.nome or contatos.nome_perfil(c.nome_whatsapp))
     db.add(lead)
     db.add(EscritorioEvento(escritorio_id=esc.id, tipo="criado", descricao=(
         f"Conta de {regras.TIPO_ROTULO[esc.tipo].lower()} criada pelo atendimento no WhatsApp, teste até "

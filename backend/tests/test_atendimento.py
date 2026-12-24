@@ -132,6 +132,31 @@ def test_luiza_responde_e_guarda_historico(adm, llm, zap):
     assert _aviso(adm, TEL, para_ela[0], de_mim=True, wa_id="WA1").json()["feito"] in ("nossa", "repetida")
 
 
+def test_nome_do_perfil_invalido_faz_a_luiza_perguntar(adm, llm, zap):
+    """Perfil com traços, símbolos ou emojis no lugar do nome: a Luiza não usa e pergunta como chamar."""
+    from app.atendimento import contatos
+    assert contatos.nome_perfil("---") is None and contatos.nome_perfil("💼📈") is None
+    assert contatos.nome_perfil("5561999998888") is None and contatos.nome_perfil(". . .") is None
+    assert contatos.nome_perfil("🌸 Maria ✨") == "Maria" and contatos.nome_perfil("- Lucas -") == "Lucas"
+    assert contatos.nome_perfil("Dra. Paula 🩺") == "Dra. Paula" and contatos.nome_perfil("Ana-Clara") == "Ana-Clara"
+
+    tel = "5561955554444"
+    llm.turnos = [[("texto", "Oi! Como você gosta de ser chamado?")], [("texto", "Prazer, Lucas!")]]
+    _aviso(adm, tel, "Oi", nome="---")
+    _responder_fila()
+    assert "o perfil não tem um nome que dê para usar" in llm.sistemas[0]
+    assert "pergunte com naturalidade como ela gosta de ser chamada" in llm.sistemas[0]
+    c = [x for x in adm.get("/api/admin/atendimento/contatos").json()["contatos"] if x["telefone"] == tel][0]
+    assert c["nome_whatsapp"] is None
+
+    # depois a pessoa põe um nome de verdade no perfil (com emoji): passa a valer, limpo
+    _aviso(adm, tel, "Voltei", nome="Lucas 🚀")
+    _responder_fila()
+    c = [x for x in adm.get("/api/admin/atendimento/contatos").json()["contatos"] if x["telefone"] == tel][0]
+    assert c["nome_whatsapp"] == "Lucas"
+    assert "nome no WhatsApp: Lucas" in llm.sistemas[-1]
+
+
 def test_humano_assume_e_luiza_volta_depois(adm, llm, zap):
     _aviso(adm, TEL, "Bom dia")
     _responder_fila()
