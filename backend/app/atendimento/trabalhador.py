@@ -1,4 +1,4 @@
-"""Thread do atendimento: responde as conversas (a cada poucos segundos), esvazia a fila de envio e roda as rotinas
+"""Thread do atendimento: responde as conversas (a cada poucos segundos), esvazia a fila de envio, confere na Evolution as mensagens que o aviso não trouxe e roda as rotinas
 (retomadas, prospecção, comunicados agendados e o relatório semanal do gestor)."""
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ log = logging.getLogger("contask.atendimento")
 
 PASSO_S = 3
 ROTINAS_S = 600
+RECUPERAR_S = 300  # conferência com a Evolution: mensagens que o aviso não trouxe
 GESTOR_DIAS = 7
 
 
@@ -27,6 +28,7 @@ class Trabalhador:
         self._parar = threading.Event()
         self._thread: threading.Thread | None = None
         self._rotinas_em = 0.0
+        self._recuperar_em = 0.0
 
     def iniciar(self) -> None:
         self._thread = threading.Thread(target=self._laco, name="atendimento", daemon=True)
@@ -56,6 +58,13 @@ class Trabalhador:
                 envio.processar_fila(db)
         except Exception:  # noqa: BLE001
             log.exception("Falha no passo do atendimento")
+        if time.monotonic() - self._recuperar_em >= RECUPERAR_S:
+            self._recuperar_em = time.monotonic()
+            try:
+                with self._sf() as db:
+                    recebimento.recuperar_perdidas(db)
+            except Exception:  # noqa: BLE001
+                log.exception("Falha ao recuperar mensagens do WhatsApp")
         if time.monotonic() - self._rotinas_em >= ROTINAS_S:
             self._rotinas_em = time.monotonic()
             self.rotinas()

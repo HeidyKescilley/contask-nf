@@ -650,3 +650,41 @@ def test_conectar_o_whatsapp_pelo_perfil(adm, llm, zap, monkeypatch):
     monkeypatch.setattr(whatsapp, "ligado", lambda: False)
     monkeypatch.setattr(vinculo, "_numero_cache", (0.0, None))
     assert adm.post("/api/perfil/whatsapp/codigo").status_code == 409
+
+
+def test_recupera_mensagens_que_o_aviso_nao_trouxe(adm, llm, zap, monkeypatch):
+    """A Evolution guardou mensagens que não chegaram pelo aviso (sistema reiniciando): a conferência grava todas,
+    inclusive as do número da equipe e as respostas dadas pelo celular do Contask, e a Luiza só responde quem ficou
+    sem resposta."""
+    import time as _t
+    from app.atendimento import recebimento
+    from app.core import whatsapp
+    from app.core.db import nova_sessao
+    from app.models import AtContato, AtMensagem
+    agora_s = int(_t.time())
+
+    def msg(tel, texto, ts, de_mim=False, wa=None, lid=False):
+        chave = {"remoteJid": f"{tel}@s.whatsapp.net", "fromMe": de_mim, "id": wa}
+        if lid:
+            chave.update(remoteJid="99887766@lid", remoteJidAlt=f"{tel}@s.whatsapp.net")
+        return {"key": chave, "pushName": "Ana", "message": {"conversation": texto}, "messageTimestamp": ts}
+
+    guardadas = [
+        msg("5561911112222", "Oi, alguém aí?", agora_s - 600, wa="R1", lid=True),        # sem resposta: a Luiza responde
+        msg("5561988887777", "Teste da equipe", agora_s - 500, wa="R2"),                 # número da equipe: entra
+        msg("5561933334444", "Quero um orçamento", agora_s - 400, wa="R3"),
+        msg("5561933334444", "Oi! Aqui é a Heidy, já te mando", agora_s - 300, de_mim=True, wa="R4"),  # equipe pelo celular
+        msg("5561955556666", "Antiga", agora_s - 20 * 3600, wa="R5"),                    # fora da janela
+    ]
+    monkeypatch.setattr(whatsapp, "recentes", lambda desde: [m for m in guardadas if m["messageTimestamp"] >= desde.timestamp()])
+    with nova_sessao() as db:
+        assert recebimento.recuperar_perdidas(db) == 4
+        assert recebimento.recuperar_perdidas(db) == 0  # a segunda conferência não duplica
+        por_tel = {c.telefone: c for c in db.query(AtContato).all()}
+        assert "5561955556666" not in por_tel
+        assert por_tel["5561911112222"].responder_em is not None
+        assert por_tel["5561988887777"].responder_em is not None
+        humano = por_tel["5561933334444"]
+        assert humano.responder_em is None and humano.pausada_ate is not None  # a equipe já respondeu: a Luiza espera
+        autores = [m.autor for m in db.query(AtMensagem).filter_by(contato_id=humano.id).order_by(AtMensagem.criado_em)]
+        assert autores == ["contato", "humano"]

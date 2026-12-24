@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import re
 import time
+from datetime import datetime
 
 import httpx
 
@@ -182,6 +183,35 @@ def historico(telefone: str, limite: int = 100) -> list[dict]:
     if isinstance(d, dict):
         d = (d.get("messages") or {}).get("records") if isinstance(d.get("messages"), dict) else d.get("messages")
     return [m for m in (d or []) if isinstance(m, dict)]
+
+
+def recentes(desde: datetime, por_pagina: int = 100, paginas: int = 5) -> list[dict]:
+    """Mensagens que a Evolution guardou desde `desde`, de todas as conversas (a mais nova primeiro).
+
+    A busca da Evolution não filtra por data: as páginas vêm da mais nova para a mais antiga e a leitura para na
+    primeira mensagem anterior a `desde`."""
+    corte = int(desde.timestamp())
+    saida: list[dict] = []
+    for pagina in range(1, paginas + 1):
+        r = _pedir("POST", f"chat/findMessages/{instancia()}", {"where": {}, "limit": por_pagina, "page": pagina})
+        if r.status_code >= 400:
+            raise ErroWhatsapp(f"A Evolution não devolveu as mensagens (código {r.status_code}).")
+        d = _json(r)
+        bloco = d.get("messages") if isinstance(d, dict) else d
+        registros = bloco.get("records") if isinstance(bloco, dict) else bloco
+        registros = [m for m in (registros or []) if isinstance(m, dict)]
+        for m in registros:
+            try:
+                ts = int(m.get("messageTimestamp") or 0)
+            except (TypeError, ValueError):
+                continue
+            if ts < corte:
+                return saida
+            saida.append(m)
+        total_paginas = bloco.get("pages") if isinstance(bloco, dict) else None
+        if len(registros) < por_pagina or (isinstance(total_paginas, int) and pagina >= total_paginas):
+            break
+    return saida
 
 
 def enviar_documento(para: str, conteudo: bytes, nome: str, legenda: str, mimetype: str = "application/pdf") -> str | None:
