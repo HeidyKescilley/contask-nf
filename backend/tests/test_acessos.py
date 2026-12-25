@@ -32,12 +32,12 @@ def _admin(cliente):
 def test_registra_visita_com_canal_sem_guardar_ip(site, cliente):
     assert _visita(cliente, "/black-friday/?utm_source=LinkedIn&utm_medium=social&utm_campaign=bf26").status_code == 204
     assert _visita(cliente, "/", referencia="https://l.instagram.com/?u=x", navegador=CELULAR, largura=390).status_code == 204
-    assert _visita(cliente, "/30-dias-gratis/", referencia=SITE + "/").status_code == 204  # navegação interna
+    assert _visita(cliente, "/teste-gratis/", referencia=SITE + "/").status_code == 204  # navegação interna
     assert _visita(cliente, "/", navegador="Googlebot/2.1").status_code == 204  # robô: ignorado
     with nova_sessao() as db:
         v = db.query(Visita).order_by(Visita.id).all()
         assert [(x.pagina, x.canal, x.dispositivo) for x in v] == [
-            ("/black-friday/", "linkedin", "computador"), ("/", "instagram", "celular"), ("/30-dias-gratis/", "direto", "computador")]
+            ("/black-friday/", "linkedin", "computador"), ("/", "instagram", "celular"), ("/teste-gratis/", "direto", "computador")]
         assert (v[0].meio, v[0].campanha) == ("social", "bf26")
         assert all(len(x.visitante) == 16 and "10.1.1.1" not in x.visitante for x in v)
 
@@ -52,8 +52,8 @@ def test_canais():
     assert canal_do_dominio("www.google.com.br") == "google"
     assert canal_do_dominio("t.co") == "twitter"
     assert canal_do_dominio("lm.facebook.com") == "facebook"
-    assert canal_do_lead("/30-dias-gratis/?utm_source=whatsapp") == "whatsapp"
-    assert canal_do_lead("/30-dias-gratis/ (de www.google.com)") == "google"
+    assert canal_do_lead("/teste-gratis/?utm_source=whatsapp") == "whatsapp"
+    assert canal_do_lead("/teste-gratis/ (de www.google.com)") == "google"
     assert canal_do_lead(None) == "direto"
 
 

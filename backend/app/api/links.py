@@ -49,7 +49,7 @@ MEIOS = {
     "outro": "Outro",
 }
 DESTINOS = {
-    "/": "Página inicial (contadores)", "/emissor/": "Página para empresas", "/30-dias-gratis/": "30 dias grátis",
+    "/": "Página inicial (contadores)", "/emissor/": "Página para empresas", "/teste-gratis/": "Teste grátis (14 dias)", "/reforma-tributaria/": "Reforma tributária",
 }
 
 

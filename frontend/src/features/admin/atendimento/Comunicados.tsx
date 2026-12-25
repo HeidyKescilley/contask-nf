@@ -1,17 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, CheckCircle2, Clock, Loader2, Megaphone, Send, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { Ban, CheckCircle2, Clock, FileVideo, FlaskConical, Loader2, Megaphone, Send, Sparkles, X } from "lucide-react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { confirmar } from "@/components/confirmar";
 import { EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
 import { Selo } from "@/components/selos";
 import { Button } from "@/components/ui/button";
 import { Campo, Input, Select, estiloTexto } from "@/components/ui/campos";
+import { apiForm } from "@/lib/api";
 import { formatarDataHora } from "@/lib/formato";
-import { pedir, type Comunicado, type Lista } from "./tipos";
+import { BASE, pedir, type Comunicado, type Lista } from "./tipos";
 
 const CHAVE = ["admin", "atendimento", "comunicados"];
-const PUBLICOS: Record<string, string> = { clientes: "Clientes", teste: "Contas em teste", leads: "Leads", todos: "Todos", lista: "Uma lista" };
+const PUBLICOS: Record<string, string> = { contas: "Clientes e contas em teste", clientes: "Clientes", teste: "Contas em teste", leads: "Leads", todos: "Todos", lista: "Uma lista" };
+const MIDIA_ACEITA = "video/mp4,video/3gpp,image/jpeg,image/png,image/webp,application/pdf";
+const MIDIA_MAX = 16 * 1024 * 1024;
 
 export function Comunicados() {
   const qc = useQueryClient();
@@ -41,6 +44,7 @@ export function Comunicados() {
                     : c.situacao === "cancelado" ? <Selo tom="neutro" icone={Ban}>Cancelado</Selo>
                     : <Selo tom="neutro" icone={Clock}>{c.situacao === "agendado" ? "Agendado" : "Rascunho"}</Selo>}
                 </div>
+                {c.midia_nome && <p className="mt-2 flex items-center gap-1.5 text-xs text-texto-2"><FileVideo className="size-3.5" /> Antes do texto: {c.midia_nome}</p>}
                 <p className="mt-2 line-clamp-4 whitespace-pre-wrap text-sm text-texto-2">{c.texto}</p>
                 {c.erros > 0 && <p className="mt-1 text-xs text-cancelada">{c.erros} não saíram.</p>}
                 {["agendado", "enviando"].includes(c.situacao) && (
@@ -56,7 +60,14 @@ export function Comunicados() {
 
 function NovoComunicado() {
   const qc = useQueryClient();
-  const [f, setF] = useState({ titulo: "", texto: "", publico: "clientes", lista_id: "", agendado_para: "" });
+  const [f, setF] = useState({ titulo: "", texto: "", publico: "contas", lista_id: "", agendado_para: "" });
+  const [midia, setMidia] = useState<File | null>(null);
+  const entrada = useRef<HTMLInputElement>(null);
+  const escolher = (arq: File | undefined) => {
+    if (!arq) return;
+    if (arq.size > MIDIA_MAX) { toast.error("Arquivo grande demais: o WhatsApp aceita até 16 MB. Comprima o vídeo (720p costuma bastar)."); return; }
+    setMidia(arq);
+  };
   const [pedidoIa, setPedidoIa] = useState("");
   const listas = useQuery({ queryKey: ["admin", "atendimento", "listas"], queryFn: () => pedir<{ listas: Lista[] }>("/listas") });
   const total = useQuery({
@@ -68,20 +79,32 @@ function NovoComunicado() {
     onSuccess: (r) => setF((x) => ({ ...x, texto: r.texto })), onError: (e) => toast.error((e as Error).message),
   });
   const salvar = useMutation({
-    mutationFn: () => pedir<Comunicado>("/comunicados", "POST", {
-      titulo: f.titulo, texto: f.texto, publico: f.publico, lista_id: f.lista_id ? Number(f.lista_id) : null,
-      agendado_para: f.agendado_para ? new Date(f.agendado_para).toISOString() : null, enviar: true }),
+    mutationFn: async () => {
+      const corpo = { titulo: f.titulo, texto: f.texto, publico: f.publico, lista_id: f.lista_id ? Number(f.lista_id) : null,
+        agendado_para: f.agendado_para ? new Date(f.agendado_para).toISOString() : null };
+      if (!midia) return pedir<Comunicado>("/comunicados", "POST", { ...corpo, enviar: true });
+      // Encadeamento: cria o rascunho, anexa o vídeo e só então dispara (ou agenda)
+      const c = await pedir<Comunicado>("/comunicados", "POST", { ...corpo, enviar: false });
+      await apiForm(`${BASE}/comunicados/${c.id}/midia`, { arquivo: midia });
+      return pedir<Comunicado>(`/comunicados/${c.id}/enviar`, "POST");
+    },
     onSuccess: (c) => {
       toast.success(c.situacao === "agendado" ? "Comunicado agendado." : `Comunicado na fila para ${c.total} pessoas.`);
       setF({ titulo: "", texto: "", publico: f.publico, lista_id: f.lista_id, agendado_para: "" });
+      setMidia(null);
       qc.invalidateQueries({ queryKey: ["admin", "atendimento"] });
     },
+    onError: (e) => toast.error((e as Error).message),
+  });
+  const testar = useMutation({
+    mutationFn: () => apiForm<{ enviados: number; erros: number }>(`${BASE}/comunicados/teste`, { texto: f.texto, arquivo: midia }),
+    onSuccess: (r) => toast.success(`Teste enviado para ${r.enviados} ${r.enviados === 1 ? "número" : "números"} da equipe${r.erros ? ` (${r.erros} não saíram)` : ""}.`),
     onError: (e) => toast.error((e as Error).message),
   });
   const enviar = async () => {
     const n = total.data?.total ?? 0;
     if (await confirmar({ titulo: f.agendado_para ? "Agendar o comunicado?" : "Enviar o comunicado?",
-      mensagem: `Vai para ${n} ${n === 1 ? "pessoa" : "pessoas"} pelo WhatsApp do Contask, uma por vez, no horário de envio. Quem saiu da lista não recebe.`,
+      mensagem: `Vai para ${n} ${n === 1 ? "pessoa" : "pessoas"} pelo WhatsApp do Contask, uma por vez, com 25 a 70 segundos entre uma e outra, no horário de envio${midia ? ` (primeiro ${midia.type.startsWith("video/") ? "o vídeo" : "o arquivo"}, uns segundos depois o texto)` : ""}. Quem saiu da lista não recebe.${n > 60 ? ` Leva cerca de ${Math.ceil((n * 50) / 3600)} ${Math.ceil((n * 50) / 3600) === 1 ? "hora" : "horas"}.` : ""}`,
       acao: f.agendado_para ? "Agendar" : "Enviar" })) salvar.mutate();
   };
   const pronto = f.titulo.trim().length >= 2 && f.texto.trim().length >= 2 && (f.publico !== "lista" || !!f.lista_id);
@@ -96,6 +119,22 @@ function NovoComunicado() {
           <option value="">Escolha</option>{listas.data?.listas.map((l) => <option key={l.id} value={l.id}>{l.nome}</option>)}</Select>}</Campo>}
       </div>
       <p className="text-xs text-texto-2">{total.isFetching ? "Contando…" : total.data ? `${total.data.total} pessoas recebem (sem quem saiu da lista).` : ""}</p>
+      <div className="space-y-1.5">
+        <p className="text-sm font-medium">Vídeo, imagem ou PDF antes do texto (opcional)</p>
+        <input ref={entrada} type="file" accept={MIDIA_ACEITA} className="sr-only" aria-label="Escolher vídeo, imagem ou PDF"
+          onChange={(e) => { escolher(e.target.files?.[0]); e.target.value = ""; }} />
+        {midia ? (
+          <div className="flex items-center gap-2 rounded-xl border border-borda px-3 py-2 text-sm">
+            <FileVideo className="size-4 shrink-0 text-destaque" />
+            <span className="min-w-0 flex-1 truncate">{midia.name}</span>
+            <span className="shrink-0 text-xs text-texto-2">{(midia.size / 1024 / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB</span>
+            <Button tamanho="pequeno" variante="fantasma" aria-label="Tirar o arquivo" onClick={() => setMidia(null)}><X /></Button>
+          </div>
+        ) : (
+          <Button tamanho="pequeno" variante="secundario" onClick={() => entrada.current?.click()}><FileVideo /> Escolher arquivo</Button>
+        )}
+        <p className="text-xs text-texto-2">Sai primeiro, sem legenda; o texto vem uns segundos depois. Vídeo MP4 de até 16 MB.</p>
+      </div>
       <Campo rotulo="Mensagem" ajuda="Use {nome} e {empresa}. Até 3.500 caracteres.">
         {(p) => <textarea {...p} className={estiloTexto + " min-h-36"} value={f.texto} onChange={(e) => setF({ ...f, texto: e.target.value })} maxLength={3500} />}</Campo>
       <div className="flex gap-2">
@@ -104,6 +143,8 @@ function NovoComunicado() {
           {escrever.isPending ? <Loader2 className="animate-spin" /> : <Sparkles />}<span className="max-sm:hidden">{f.texto ? "Melhorar" : "Escrever"}</span></Button>
       </div>
       <Campo rotulo="Agendar para (opcional)">{(p) => <Input {...p} type="datetime-local" value={f.agendado_para} onChange={(e) => setF({ ...f, agendado_para: e.target.value })} />}</Campo>
+      <Button variante="secundario" className="w-full" onClick={() => testar.mutate()} disabled={f.texto.trim().length < 2 || testar.isPending}>
+        {testar.isPending ? <Loader2 className="animate-spin" /> : <FlaskConical />} Mandar um teste para a equipe</Button>
       <Button variante="primario" className="w-full" onClick={enviar} disabled={!pronto || salvar.isPending}>
         {salvar.isPending ? <Loader2 className="animate-spin" /> : <Send />} {f.agendado_para ? "Agendar" : "Enviar agora"}</Button>
     </section>

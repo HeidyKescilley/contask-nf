@@ -10,7 +10,7 @@ NAVEGADOR = "Mozilla/5.0 (Linux; Android 14) Chrome/131.0 Mobile Safari/537.36"
 
 
 def _criar(cliente, **extra):
-    corpo = {"nome": "Bio do Instagram", "destino": "/30-dias-gratis/", "origem": "Instagram", "meio": "Bio",
+    corpo = {"nome": "Bio do Instagram", "destino": "/teste-gratis/", "origem": "Instagram", "meio": "Bio",
              "campanha": "Lançamento Dezembro"} | extra
     return cliente.post("/api/admin/links", json=corpo)
 
@@ -43,9 +43,9 @@ def test_clique_conta_e_redireciona_e_lead_volta_para_o_link(site, cliente):  # 
     with nova_sessao() as db:
         assert db.query(LinkClique).count() == 2
     # visita no site e pedido de teste vindos do link
-    cliente.post("/api/publico/visita", json={"pagina": "/30-dias-gratis/" + l["url_final"].split("/30-dias-gratis/")[1], "largura": 390},
+    cliente.post("/api/publico/visita", json={"pagina": "/teste-gratis/" + l["url_final"].split("/teste-gratis/")[1], "largura": 390},
                  headers={"Origin": SITE, "User-Agent": NAVEGADOR, "X-Forwarded-For": "10.9.9.9"})
-    origem = "/30-dias-gratis/?utm_source=instagram&utm_medium=bio&utm_campaign=lancamento-dezembro&utm_content=instagram-bio"
+    origem = "/teste-gratis/?utm_source=instagram&utm_medium=bio&utm_campaign=lancamento-dezembro&utm_content=instagram-bio"
     assert cliente.post("/api/publico/teste", json=PEDIDO | {"origem": origem}, headers={"Origin": SITE}).status_code in (200, 201)
     entrar_admin(cliente)
     d = cliente.get("/api/admin/links?dias=7").json()

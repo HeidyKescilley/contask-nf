@@ -22,6 +22,7 @@ from app.models import AtContato, AtEnvio, AtMensagem, agora
 log = logging.getLogger("contask.atendimento")
 
 LEMBRAR_S = 300
+PAUSA_ENCADEAMENTO_S = (4, 9)  # entre o vídeo e o texto do mesmo comunicado
 INTERVALO_FILA_S = (25, 70)  # entre duas mensagens ativas (o WhatsApp desconfia de envio em rajada)
 _recentes: dict[str, float] = {}
 _ids: dict[str, float] = {}
@@ -143,7 +144,15 @@ def processar_fila(db: Session, forcar: bool = False) -> AtEnvio | None:
         e.situacao, e.erro = "cancelado", "Contato pediu para não receber mensagens."
         db.commit()
         return e
-    m = mandar(db, c, e.texto, "sistema", e.origem)
+    midia = midia_do_comunicado(db, e.ref_id) if e.origem == "comunicado" and e.ref_id else None
+    m = None
+    if midia is not None:  # encadeamento: primeiro o vídeo (ou imagem/PDF), depois o texto
+        conteudo, nome, tipo = midia
+        m = mandar_arquivo(db, c, conteudo, nome, tipo, "", "sistema", e.origem)
+        if not m.erro:
+            time.sleep(random.uniform(*PAUSA_ENCADEAMENTO_S))
+    if m is None or not m.erro:
+        m = mandar(db, c, e.texto, "sistema", e.origem)
     e.situacao, e.erro, e.enviado_em = ("erro", m.erro, None) if m.erro else ("enviado", None, agora())
     if not m.erro and e.origem in ("followup", "prospeccao"):
         c.followups_seguidos = (c.followups_seguidos or 0) + 1
@@ -151,6 +160,32 @@ def processar_fila(db: Session, forcar: bool = False) -> AtEnvio | None:
     db.commit()
     _ultimo_envio_fila.update(em=agora_s, espera=random.uniform(*INTERVALO_FILA_S))
     return e
+
+
+def pasta_comunicados():
+    from app.core.config import config
+    p = config().dados_dir / "comunicados"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def midia_do_comunicado(db: Session, cid: int) -> tuple[bytes, str, str] | None:
+    """(conteúdo, nome, mimetype) do arquivo que sai antes do texto, ou None."""
+    from app.models import AtComunicado
+    com = db.get(AtComunicado, cid)
+    if com is None or not com.midia_nome:
+        return None
+    arq = pasta_comunicados() / str(com.id)
+    if not arq.is_file():
+        return None
+    return arq.read_bytes(), com.midia_nome, com.midia_tipo or "application/octet-stream"
+
+
+def apagar_midia(cid: int) -> None:
+    try:
+        (pasta_comunicados() / str(cid)).unlink(missing_ok=True)
+    except OSError:
+        log.warning("Não foi possível apagar o arquivo do comunicado %s", cid)
 
 
 def _depois_de_enviar(db: Session, e: AtEnvio) -> None:
@@ -168,6 +203,7 @@ def _depois_de_enviar(db: Session, e: AtEnvio) -> None:
         if com is not None and not db.scalar(select(AtEnvio.id).where(
                 AtEnvio.origem == "comunicado", AtEnvio.ref_id == com.id, AtEnvio.situacao == "pendente")):
             com.situacao = "enviado"
+            apagar_midia(com.id)  # terminou: o vídeo não fica guardado
 
 
 def enviados_hoje(db: Session, origem: str) -> int:

@@ -50,6 +50,7 @@ def sincronizar(db: Session, dias: int = DIAS_LEADS) -> int:
                       como_conheceu=_canal(lead.origem))
         db.add(c)
         db.flush()
+        aplicar_qualificacao(db, lead, c)
         if esc is not None:
             t = contatos.tipo(db, c)
             c.etapa = {"teste": "teste", "cliente": "cliente"}.get(t, "convidado")
@@ -58,6 +59,40 @@ def sincronizar(db: Session, dias: int = DIAS_LEADS) -> int:
         n += 1
     db.commit()
     return n
+
+
+def aplicar_qualificacao(db: Session, lead: Lead, c: AtContato | None = None) -> None:
+    """Leva as respostas da segunda etapa do formulário (api/leads.QUALIFICACAO) para o contato da Luiza."""
+    from app.api.leads import COMO_CONHECEU, QUALIFICACAO, texto_qualificacao
+    q = lead.qualificacao or {}
+    if not q:
+        return
+    if c is None:
+        c = db.scalar(select(AtContato).where(AtContato.lead_id == lead.id))
+        if c is None:
+            tel = contatos.telefone(lead.telefone)
+            c = contatos.achar(db, tel) if tel else None
+    if c is None:
+        return  # o contato nasce na próxima sincronização, já com as respostas
+    r, perguntas = q.get("respostas") or {}, QUALIFICACAO.get(q.get("perfil") or "", {})
+    rot = lambda k: perguntas[k][1].get(r[k], r[k]) if k in r and k in perguntas else None  # noqa: E731
+    if q.get("perfil") == "contador":
+        c.perfil = c.perfil or "escritorio"
+        c.porte = c.porte or (f"{rot('empresas')} empresas" if rot("empresas") else None)
+        c.dor = c.dor or rot("dor")
+    elif q.get("perfil") == "empresa":
+        c.perfil = c.perfil or ("mei" if r.get("regime") == "mei" else "pj")
+        c.porte = c.porte or rot("regime")
+        c.volume_mes = c.volume_mes or {"ate_10": 10, "11_50": 50, "51_200": 200, "acima_200": 300}.get(r.get("notas"))
+    else:
+        c.porte = c.porte or rot("faturamento")
+    if q.get("cidade") and not c.municipio:
+        c.municipio = q["cidade"]
+    if q.get("como_conheceu") and not c.como_conheceu:
+        c.como_conheceu = COMO_CONHECEU.get(q["como_conheceu"])
+    linha = f"Formulário do teste: {texto_qualificacao(q)}"
+    if linha not in (c.observacoes or ""):
+        c.observacoes = ((c.observacoes + "\n") if c.observacoes else "") + linha
 
 
 def _canal(origem: str | None) -> str | None:

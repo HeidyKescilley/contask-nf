@@ -7,7 +7,7 @@ export interface Provedor {
 export interface Config {
   ligado: boolean; provedor: string | null; modelo: string | null; esforco: string | null;
   provedor_reserva: string | null; modelo_reserva: string | null; nome_agente: string; playbook: string;
-  playbook_padrao: string; link_agenda: string; equipe_whatsapp: string[]; pausa_humano_min: number;
+  playbook_padrao: string; base_extra: string; base_arquivo: string; link_agenda: string; equipe_whatsapp: string[]; pausa_humano_min: number;
   followup_dias: number; followup_max: number; followup_automatico: boolean; prospeccao_ligada: boolean;
   prospeccao_dia: number; hora_inicio: number; hora_fim: number; so_dias_uteis: boolean; cobranca_whatsapp: boolean;
   respostas_hora: number; tokens_mes: number; escritorio_grande: number; precos: Record<string, [number, number]>; ultimo_gestor_em: string | null;
@@ -41,6 +41,7 @@ export interface Lista {
 export interface Comunicado {
   id: number; titulo: string; texto: string; publico: string; lista_id: number | null; agendado_para: string | null;
   situacao: string; total: number; enviados: number; erros: number; pendentes: number; criado_em: string;
+  midia_nome: string | null; midia_tipo: string | null;
 }
 export interface Uso {
   dias_de_conta: number | null; situacao: string; teste_ate: string | null; plano: string | null; empresas: number;
@@ -77,5 +78,5 @@ export const PERFIS: Record<string, string> = { pf: "Pessoa física", mei: "MEI"
 export const TIPOS: Record<Tipo, string> = { lead: "Lead", teste: "Em teste", cliente: "Cliente" };
 export const ORIGEM_FOLLOWUP: Record<string, string> = {
   ia: "Sugerido pelo gestor", equipe: "Equipe", luiza: "Agendado pela Luiza", regra: "Sem resposta",
-  cadencia: "Cadência do playbook", combinado: "Retorno combinado",
+  cadencia: "Cadência do playbook", combinado: "Retorno combinado", ia_uso: "IA com o uso da conta", resgate: "Resgate de teste antigo",
 };

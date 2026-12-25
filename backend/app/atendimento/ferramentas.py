@@ -73,7 +73,7 @@ DEFINICOES = [
          "previsto (desconto, negociação, cancelamento, reembolso, erro do sistema, reclamação) ou a pessoa pedir.", {
              "motivo": {"type": "string", "description": "O que a equipe precisa saber, em uma ou duas frases"}}, ["motivo"]),
     _def("parar_mensagens", "A pessoa pediu para não receber mais mensagens (comunicados, retomadas e ofertas)."),
-    _def("criar_teste_gratis", "Cria a conta de teste grátis de 30 dias e manda o acesso para o e-mail informado.", {
+    _def("criar_teste_gratis", "Cria a conta de teste grátis de 14 dias e manda o acesso para o e-mail informado.", {
         "nome": {"type": "string", "description": "Nome do escritório ou da empresa"},
         "email": {"type": "string"},
         "segmento": {"type": "string", "enum": sorted(SEGMENTOS),

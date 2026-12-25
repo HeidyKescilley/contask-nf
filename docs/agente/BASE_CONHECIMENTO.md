@@ -72,9 +72,12 @@ Todos os planos da reforma trazem nota de risco, histórico e PDF da certidão, 
 
 ### Teste grátis
 
-- **Contask NF (contador ou empresa): 30 dias grátis, tudo liberado**, inclusive o assistente de IA. Sem cartão de crédito. Na conta de escritório, quantas empresas quiser durante o teste. 5 certidões de fornecedor no teste inteiro.
-- **Reforma: 7 dias grátis com 5 certidões**, sem cartão.
-- Como começar: preencher o formulário em https://contasknf.com.br/30-dias-gratis/ (nome do escritório ou da empresa, e-mail e WhatsApp). O acesso chega por e-mail na hora.
+- **Contask NF (contador ou empresa): 14 dias grátis, tudo liberado**, inclusive o assistente de IA. Sem cartão de crédito. Na conta de escritório, quantas empresas quiser durante o teste. 5 certidões de fornecedor no teste inteiro.
+- **Reforma: 14 dias grátis com 5 certidões**, sem cartão.
+- Contas que começaram o teste até 25/12/2026 continuam com o prazo que tinham (30 dias no Contask NF, 7 na Reforma).
+- **Pesquisa do teste:** a partir do 7º dia do teste aparece no sistema (e chega por e-mail) uma pesquisa de uns 2 minutos sobre o uso, dificuldades, melhorias e funções novas. Quem responde (contando pelo menos uma dificuldade, melhoria ou função nova) ganha 20% de desconto nas 3 primeiras mensalidades, uma vez por conta. Esse desconto substitui o de 30% do fim do teste e não soma com outro desconto nem com o plano anual.
+- **Teste vencido sem assinatura:** a equipe pode liberar mais 14 dias para a pessoa avaliar com calma. A Luiza não libera sozinha: chama a equipe (chamar_humano) com o pedido.
+- Como começar: preencher o formulário em https://contasknf.com.br/teste-gratis/ (nome do escritório ou da empresa, e-mail e WhatsApp). O acesso chega por e-mail na hora.
 - **A nota emitida no teste é real**, com valor fiscal (sai em produção). Para só experimentar, dá para escolher a homologação na página da empresa; aí a nota sai sem valor fiscal.
 - No fim do teste: o acesso fica pausado, as buscas automáticas e as notas recorrentes param e **nada é apagado**. Ao assinar, tudo volta como estava. Não assinou, não paga nada.
 
@@ -197,7 +200,10 @@ Todos os planos da reforma trazem nota de risco, histórico e PDF da certidão, 
 ## 7. Limites e cuidados (para não prometer o que não existe)
 
 - Serve para quem emite e recebe NFS-e pelo **Padrão Nacional** (Emissor Nacional, nfse.gov.br). Alguns municípios ainda usam emissor próprio para parte das empresas. No Distrito Federal, só as empresas do Simples Nacional e os MEI emitem pelo Nacional; as demais emitem no ISSNet, e o Contask só **busca** essas notas (em teste), não emite por lá.
+- **Cidade de São Paulo:** empresa fora do Simples Nacional emite e cancela pelo Contask direto na Prefeitura de São Paulo, com o certificado A1 da própria empresa (procuração não serve lá) e o CCM, que o sistema acha sozinho. Lá não há ambiente de teste: a nota já é de verdade.
+- Páginas por capital, com a situação de cada uma no Emissor Nacional: https://contasknf.com.br/nfse/ (as 27 capitais, conferidas na consulta oficial de parâmetros municipais).
 - Na dúvida sobre a cidade, oferecer conferir o caso antes do teste.
+- Pessoa física sem CNPJ: a emissão é sempre por um CNPJ. Quem pretende abrir empresa fica como contato futuro.
 - A busca precisa da procuração eletrônica do cliente ou do certificado da empresa.
 - Certificado precisa ser A1 (.pfx).
 - O Portal Nacional às vezes fica fora do ar ou atrasa notas; nesses casos as notas chegam quando o portal volta.
@@ -232,7 +238,13 @@ Todos os planos da reforma trazem nota de risco, histórico e PDF da certidão, 
 
 **Sou empresa e tenho mais de um CNPJ.** Empresa Plus (até 3) ou Empresa Pro (até 5). Mais que isso: plano de contador ou conversa com a equipe.
 
-**Serve para a minha cidade?** Se a cidade usa o Padrão Nacional (Emissor Nacional), sim. Senão, confirmar com a equipe.
+**Serve para a minha cidade?** Se a cidade usa o Padrão Nacional (Emissor Nacional), sim; a lista das capitais está em https://contasknf.com.br/nfse/. Brasília: Simples e MEI emitem pelo Nacional, as demais têm só a busca no ISSNet. São Paulo: empresa fora do Simples emite pela Prefeitura. Outra cidade ou dúvida: confirmar com a equipe.
+
+**Sou pessoa física, dá para usar?** A nota sai sempre por um CNPJ. Se você pretende abrir empresa (MEI, por exemplo), a gente conversa quando ela estiver aberta.
+
+**Ganho desconto se responder a pesquisa?** Sim: a pesquisa do teste aparece no sistema no 7º dia e dá 20% nas 3 primeiras mensalidades, uma vez por conta.
+
+**Posso ganhar mais dias de teste?** Quem não conseguiu usar pode pedir; a equipe avalia e libera mais 14 dias.
 
 **Vocês emitem NF-e (mercadoria)?** Não. O Contask emite NFS-e (serviço). Para NF-e ele só **baixa** as notas de entrada.
 
@@ -244,4 +256,5 @@ Todos os planos da reforma trazem nota de risco, histórico e PDF da certidão, 
 
 - Suporte e vendas: WhatsApp (link no site e no botão Ajuda dentro do sistema). Plano sob medida, desconto ou caso fora deste documento: passar para a equipe.
 - WhatsApp: (61) 99654-3664 (https://wa.me/5561996543664).
+- A equipe responde em horário comercial, nos dias úteis; o que chegar fora disso é respondido no próximo dia útil. A Luiza atende 24 horas.
 - Termos de Uso: https://app.contasknf.com.br/termos

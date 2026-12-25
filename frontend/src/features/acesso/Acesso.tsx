@@ -171,7 +171,7 @@ export function Entrar() {
         {sessao.data?.cadastro === "fechado" ? (
           sessao.data?.teste_url ? (
             <p className="text-center text-sm text-texto-2">
-              Não tem conta? <a href={NA_REFORMA ? "/#teste" : sessao.data.teste_url} className="text-destaque hover:underline">{NA_REFORMA ? "Teste 7 dias grátis" : "Teste 30 dias grátis"}</a>
+              Não tem conta? <a href={NA_REFORMA ? "/#teste" : sessao.data.teste_url} className="text-destaque hover:underline">{NA_REFORMA ? "Teste 14 dias grátis" : "Teste 14 dias grátis"}</a>
             </p>
           ) : (
             <p className="text-center text-sm text-texto-2">Não tem conta? Peça o acesso ao suporte do Contask NF.</p>
@@ -228,7 +228,7 @@ export function Cadastrar() {
       <Moldura titulo="Cadastrar" descricao="O cadastro de novas contas é feito pelo suporte do Contask NF.">
         {sessao.data?.teste_url ? (
           <p className="text-sm text-texto-2">
-            Para testar 30 dias grátis, preencha o <a href={sessao.data.teste_url} className="text-destaque hover:underline">formulário do site</a>:
+            Para testar 14 dias grátis, preencha o <a href={sessao.data.teste_url} className="text-destaque hover:underline">formulário do site</a>:
             o acesso chega por e-mail na hora.
           </p>
         ) : (

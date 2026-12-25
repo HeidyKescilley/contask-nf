@@ -53,6 +53,9 @@ def descrever_contato(db: Session, c: AtContato) -> str:
         if lead is not None:
             linhas.append(f"- Veio do site em {lead.criado_em.astimezone(regras.BRASILIA):%d/%m/%Y} "
                           f"(formulário: {lead.resultado.replace('_', ' ')}; página {lead.origem or '-'})")
+            if lead.qualificacao:
+                from app.api.leads import texto_qualificacao
+                linhas.append(f"- Respostas do formulário do teste: {texto_qualificacao(lead.qualificacao)}")
     esc = contatos.conta(db, c)
     if esc is not None:
         p = planos.PLANOS.get(esc.plano or "")
@@ -65,6 +68,9 @@ def descrever_contato(db: Session, c: AtContato) -> str:
         from app.atendimento import base
         uso = base.uso_da_conta(db, esc.id)
         linhas.append(f"- Uso da conta (monitoramento): {base.texto_uso(uso)}. Próximo passo: {base.proximo_passo(uso)}.")
+        from app import pesquisa_teste
+        if (pq := pesquisa_teste.linha_da_conta(db, esc.id)):
+            linhas.append(f"- {pq}")
     if esc is not None and c.id:
         m = notas.motivo(db, c)
         linhas.append("- Notas pelo WhatsApp: " + ("disponíveis (usuário confirmado pelo código do e-mail)" if m is None
@@ -132,7 +138,8 @@ def pensar(db: Session, c: AtContato, hist: list[tuple[str, str]], simulacao: bo
     """Roda a Luiza sobre o histórico e devolve o texto da resposta (pode ser vazio). Com `notas_ctx`, ela também
     tem as ferramentas do Assistente de Emissão (cliente verificado)."""
     cfg = configuracao.obter(db)
-    sistema = prompt.luiza(cfg.nome_agente or "Luiza", cfg.playbook, cfg.link_agenda, descrever_contato(db, c))
+    sistema = prompt.luiza(cfg.nome_agente or "Luiza", cfg.playbook, cfg.link_agenda, descrever_contato(db, c),
+                           cfg.base_extra)
     defs = ferramentas.DEFINICOES
     if notas_ctx is not None:
         sistema += "\n\n" + NOTAS_PROMPT + notas.instrucao_notas() + notas_ctx.ctx_dia

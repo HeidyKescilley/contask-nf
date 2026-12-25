@@ -32,6 +32,8 @@ interface Lead {
   email: string;
   telefone: string;
   origem: string | null;
+  qualificacao: string | null;
+  clique: string | null;
   resultado: "conta_criada" | "email_existente" | "oferta" | "plano_personalizado" | "lista_espera";
   etapa: Etapa;
   observacoes: string | null;
@@ -114,7 +116,7 @@ export function Leads() {
 
   return (
     <>
-      <Cabecalho titulo="Leads" descricao="Pedidos feitos nos formulários do site: teste grátis (a conta de 30 dias é criada na hora e o acesso vai por e-mail) e ofertas de campanha, como a Black Friday."
+      <Cabecalho titulo="Leads" descricao="Pedidos feitos nos formulários do site: teste grátis (a conta de 14 dias é criada na hora e o acesso vai por e-mail) e ofertas de campanha, como a Black Friday."
         acoes={leads.length > 0 && <Button asChild><a href="/api/admin/leads/exportar" download><Download /> Exportar planilha</a></Button>} />
       {lista.data && !lista.data.email_configurado && (
         <div className="mb-4"><Aviso tom="alerta">O e-mail do sistema não está configurado no servidor: as contas são criadas, mas o acesso não é enviado. Configure e use Reenviar acesso em cada lead.</Aviso></div>
@@ -122,7 +124,7 @@ export function Leads() {
       {lista.isLoading && <Esqueleto className="h-64 w-full" />}
       {lista.isError && <EstadoErro mensagem={(lista.error as Error).message} tentarDeNovo={() => lista.refetch()} />}
       {lista.data && leads.length === 0 && (
-        <EstadoVazio icone={Inbox} titulo="Nenhum lead ainda">Os pedidos feitos em contasknf.com.br/30-dias-gratis e /black-friday aparecem aqui.</EstadoVazio>
+        <EstadoVazio icone={Inbox} titulo="Nenhum lead ainda">Os pedidos feitos em contasknf.com.br/teste-gratis e /black-friday aparecem aqui.</EstadoVazio>
       )}
       {leads.length > 0 && (
         <>
@@ -211,6 +213,8 @@ function CartaoLead({ l, aoNotas, aoReenviar, podeEnviar }: { l: Lead; aoNotas: 
             {l.primeiro_acesso_feito === false && <Selo tom="neutro" icone={AlertTriangle}>Ainda não entrou</Selo>}
           </div>
           {l.origem && <div className="truncate text-xs text-texto-2" title={l.origem}>Origem: {l.origem}</div>}
+          {l.clique && <div className="text-xs text-texto-2">Veio de anúncio: {l.clique.startsWith("fbclid") ? "Meta (Instagram ou Facebook)" : "Google Ads"}</div>}
+          {l.qualificacao && <p className="rounded-lg bg-destaque-suave px-3 py-2 text-sm">{l.qualificacao}</p>}
           {l.observacoes && <p className="whitespace-pre-line rounded-lg bg-superficie-2 px-3 py-2 text-sm">{l.observacoes}</p>}
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">

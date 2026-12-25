@@ -198,7 +198,7 @@ function FormLink({ d, link, aoFechar }: { d: Resposta; link: Link | null; aoFec
   const qc = useQueryClient();
   const [nome, setNome] = useState(link?.nome ?? "");
   const destinoConhecido = !link || link.destino in d.destinos;
-  const [destino, setDestino] = useState(link ? (destinoConhecido ? link.destino : "outro") : "/30-dias-gratis/");
+  const [destino, setDestino] = useState(link ? (destinoConhecido ? link.destino : "outro") : "/teste-gratis/");
   const [destinoOutro, setDestinoOutro] = useState(link && !destinoConhecido ? link.destino : "");
   const [origem, setOrigem] = useState(link?.origem ?? "");
   const [meio, setMeio] = useState(link?.meio ?? "");

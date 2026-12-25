@@ -173,6 +173,11 @@ class Lead(Base):
     # ate_100 | 100_500 | 500_1000 | acima_1000
     notas_mes: Mapped[str | None] = mapped_column(String(20))
     aceita_whatsapp: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    # Identificador do clique do anúncio (gclid, gbraid, wbraid ou fbclid), guardado pelo site junto da origem
+    clique: Mapped[str | None] = mapped_column(String(300))
+    # Segunda etapa do formulário (depois da conta criada): {"perfil": ..., "respostas": {...}} (api/leads.QUALIFICACAO)
+    qualificacao: Mapped[dict | None] = mapped_column(JSON)
+    qualificacao_chave: Mapped[str | None] = mapped_column(String(64))  # SHA-256 da chave devolvida ao formulário
 
 
 class Visita(Base):
@@ -202,7 +207,7 @@ class LinkRastreado(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     codigo: Mapped[str] = mapped_column(String(40), unique=True)
     nome: Mapped[str] = mapped_column(String(120))  # onde o link foi usado, ex.: "Bio do Instagram"
-    destino: Mapped[str] = mapped_column(String(300))  # caminho do site ("/30-dias-gratis/") ou URL do sistema
+    destino: Mapped[str] = mapped_column(String(300))  # caminho do site ("/teste-gratis/") ou URL do sistema
     origem: Mapped[str] = mapped_column(String(40))  # utm_source
     meio: Mapped[str] = mapped_column(String(40))  # utm_medium
     campanha: Mapped[str] = mapped_column(String(60))  # utm_campaign
@@ -1312,6 +1317,8 @@ class AtConfig(Base):
     modelo_reserva: Mapped[str | None] = mapped_column(String(120))
     nome_agente: Mapped[str] = mapped_column(String(40), default="Luiza")
     playbook: Mapped[str | None] = mapped_column(Text)  # roteiro da equipe (comercial, suporte, follow-up)
+    # Perguntas e respostas da equipe, somadas à base de conhecimento (docs/agente/BASE_CONHECIMENTO.md) no prompt
+    base_extra: Mapped[str | None] = mapped_column(Text)
     link_agenda: Mapped[str | None] = mapped_column(String(300))  # conversa com consultor
     # Quem recebe no WhatsApp o pedido para assumir a conversa: ["5561999990000", ...]
     equipe_whatsapp: Mapped[list | None] = mapped_column(JSON)
@@ -1440,7 +1447,10 @@ class AtComunicado(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     titulo: Mapped[str] = mapped_column(String(120))
     texto: Mapped[str] = mapped_column(Text)
-    publico: Mapped[str] = mapped_column(String(10))  # clientes | leads | teste | todos | lista
+    publico: Mapped[str] = mapped_column(String(10))  # clientes | teste | contas (clientes e teste) | leads | todos | lista
+    # Vídeo, imagem ou PDF que sai antes do texto (encadeamento); o arquivo fica em dados/comunicados/<id> até o fim do envio
+    midia_nome: Mapped[str | None] = mapped_column(String(160))
+    midia_tipo: Mapped[str | None] = mapped_column(String(80))
     lista_id: Mapped[int | None] = mapped_column(ForeignKey("at_lista.id", ondelete="SET NULL"))
     agendado_para: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     situacao: Mapped[str] = mapped_column(String(12), default="rascunho")  # rascunho | agendado | enviando | enviado | cancelado
@@ -1511,6 +1521,26 @@ class VigiaLeiaute(Base):
     mudancas: Mapped[list | None] = mapped_column(JSON)  # [{fonte, tipo, titulo, url, importante}]
     assinatura: Mapped[dict | None] = mapped_column(JSON)
     avisados: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class PesquisaTeste(Base):
+    """Pesquisa do teste grátis (app/pesquisa_teste.py): aparece no 7º dia do teste; quem responde ganha 20% nas 3
+    primeiras mensalidades (um desconto por conta). `adiada` = a pessoa pediu para responder depois."""
+    __tablename__ = "pesquisa_teste"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"), index=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuario.id", ondelete="CASCADE"), index=True)
+    momento: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    adiada: Mapped[bool] = mapped_column(Boolean, default=False)
+    nps: Mapped[int | None] = mapped_column(Integer)  # 0 a 10
+    facilidade: Mapped[int | None] = mapped_column(Integer)  # 1 (muito difícil) a 5 (muito fácil)
+    gostou: Mapped[list | None] = mapped_column(JSON)  # funções que mais ajudaram (ids de pesquisa_teste.FUNCOES)
+    dificuldade: Mapped[str | None] = mapped_column(Text)  # onde travou ou achou difícil
+    melhorias: Mapped[str | None] = mapped_column(Text)
+    nova_funcao: Mapped[str | None] = mapped_column(Text)
+    pretende: Mapped[str | None] = mapped_column(String(10))  # sim | talvez | nao
+    motivo: Mapped[str | None] = mapped_column(String(20))  # por que talvez/não (pesquisa_teste.MOTIVOS)
+    desconto: Mapped[str | None] = mapped_column(String(12))  # dado | ja_tinha | anual (o que aconteceu com os 20%)
 
 
 class CustoLancamento(Base):

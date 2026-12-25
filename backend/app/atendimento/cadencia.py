@@ -9,9 +9,10 @@ nem para a conta de demonstração.
 2. Lead que conversou e não cadastrou: D+1, D+3 e D+7 depois da última mensagem nossa (com `followup_dias` = 1);
    sem resposta depois da última, vai para "frio".
 3. Conta em teste: D+1 (já emitiu a primeira nota?), D+2 e D+4 (só se parou num dos primeiros passos: ajuda naquele
-   passo, app/primeiros_passos.py), D+7 (como está o uso), D+20 (faltam 10 dias, planos),
-   D+27 (fim do teste chegando) e D+31 (teste vencido sem assinatura: perguntar o motivo). Cada marco sai uma vez,
-   só se ainda estiver dentro de 3 dias do dia certo (o sistema não dispara marcos antigos de uma vez).
+   passo, app/primeiros_passos.py), D+7 (como está o uso) e, contados do fim do teste (valem para o de 14 dias e para
+   os antigos de 30): faltam 10 dias (só em teste de 21 dias ou mais), faltam 4 dias (planos), último dia e o dia
+   seguinte ao vencimento sem assinatura (perguntar o motivo). Cada marco sai uma vez, só se ainda estiver dentro de
+   3 dias do dia certo (o sistema não dispara marcos antigos de uma vez).
 4. Retorno combinado com a pessoa: a Luiza agenda com `agendar_followup` (quando), sem passar por aqui.
 A mensagem é escrita pela IA do atendimento com o que o monitoramento mostra do uso da conta.
 """
@@ -36,10 +37,39 @@ MARCOS = [
     (1, "d1", "Primeiro dia do teste: pergunte se já conseguiu emitir a primeira nota e ofereça ajuda no próximo passo."),
     (2, "d2", TRAVOU),
     (4, "d4", TRAVOU),
-    (7, "d7", "Uma semana de teste: pergunte como está sendo o uso e ofereça ajuda no que ainda falta."),
-    (20, "d20", "Faltam 10 dias de teste: lembre com leveza e apresente o plano que cabe no perfil dela."),
-    (27, "d27", "O teste termina em poucos dias: ajude a escolher o plano para não perder o acesso."),
+    (7, "d7", "Uma semana de teste: pergunte como está sendo o uso e ofereça ajuda no que ainda falta. Conte que a "
+              "pesquisa do teste está no sistema (2 minutos) e dá 20% nas 3 primeiras mensalidades, se ainda não "
+              "respondeu."),
 ]
+# Contados do último dia do teste (teste_ate): (dias antes do fim, chave, objetivo, duração mínima do teste)
+MARCOS_DO_FIM = [
+    (9, "faltam10", "Faltam 10 dias de teste: lembre com leveza e apresente o plano que cabe no perfil dela.", 21),
+    (3, "faltam4", "Faltam 4 dias de teste: lembre com leveza e apresente o plano que cabe no perfil dela, com a "
+                   "oferta de 30% na primeira mensalidade se ela valer para a conta.", 0),
+    (0, "ultimo", "Hoje é o último dia do teste: ajude a escolher o plano para não perder o acesso.", 0),
+]
+APELIDOS = {"d20": "faltam10", "d27": "faltam4"}  # chaves dos marcos antigos (teste de 30 dias)
+APRESENTACAO = "Aqui é a {nome}, da equipe do Contask NF"
+
+
+def marcos_da_conta(esc: Escritorio) -> list[tuple[date, str, str]]:
+    """(dia, chave, objetivo) de cada marco do teste, em ordem; vazio sem data de início."""
+    if esc.criado_em is None:
+        return []
+    inicio = base._utc(esc.criado_em).astimezone(regras.BRASILIA).date()
+    lista = [(inicio + timedelta(days=d), k, o) for d, k, o in MARCOS]
+    if esc.teste_ate is not None:
+        duracao = (esc.teste_ate - inicio).days + 1
+        ultimo_do_comeco = lista[-1][0]
+        for antes_, k, o, minimo in MARCOS_DO_FIM:
+            dia = esc.teste_ate - timedelta(days=antes_)
+            if duracao >= minimo and dia > ultimo_do_comeco:
+                lista.append((dia, k, o))
+    return sorted(lista, key=lambda m: m[0])
+
+
+def _feitos(c: AtContato) -> set[str]:
+    return {APELIDOS.get(k, k) for k in ((c.pendente or {}).get("marcos") or [])}
 JANELA_MARCO = 3  # dias de tolerância para um marco ainda sair
 ABERTAS = ("sugerido", "agendado", "na_fila")
 
@@ -63,15 +93,16 @@ def _texto(db: Session, c: AtContato, objetivo: str, padrao: str) -> str:
         esc = contatos.conta(db, c)
         uso = base.uso_da_conta(db, esc.id) if esc else {}
         referencia = (f"Pessoa: {contatos.nome(c)}; empresa: {c.empresa or '-'}; perfil: {c.perfil or c.segmento or '-'}; "
-                      f"dor: {c.dor or '-'}; rotina: {c.rotina or '-'}.\n"
+                      f"porte: {c.porte or '-'}; dor: {c.dor or '-'}; rotina: {c.rotina or '-'}.\n"
+                      f"Anotações e respostas do formulário: {(c.observacoes or '-')[:600]}\n"
                       + (f"Uso da conta (monitoramento): {base.texto_uso(uso)}.\nPróximo passo dela: "
                          f"{base.proximo_passo(uso)}.\n" if esc else "Ainda não tem conta.\n")
-                      + "Link do teste: https://contasknf.com.br/30-dias-gratis/?utm_source=whatsapp-agente\n"
+                      + "Link do teste: https://contasknf.com.br/teste-gratis/?utm_source=whatsapp-agente\n"
                       + "Últimas mensagens:\n" + (gestor._ultimas(db, c, 8) or "(nunca conversamos pelo WhatsApp)"))
         try:
-            t = gestor.escrever(db, objetivo + " Uma pergunta só, 1 a 3 linhas, sem cobrar resposta. Apresente-se "
-                                            f"como {cfg.nome_agente}, assistente virtual do Contask NF, se nunca "
-                                            "conversaram.", referencia, c.id)
+            t = gestor.escrever(db, objetivo + " Uma pergunta só, 1 a 3 linhas, sem cobrar resposta. Se nunca "
+                                            "conversaram, apresente-se assim: \"" + APRESENTACAO.format(
+                                                nome=cfg.nome_agente or "Luiza") + "\".", referencia, c.id)
             if t:
                 return t
         except provedores.ErroProvedor as e:
@@ -96,9 +127,11 @@ def primeiro_contato(db: Session) -> int:
             continue
         tem_conta = c.escritorio_id is not None
         objetivo = ("A pessoa criou a conta de teste no site e ainda não conversou com a gente: dê as boas-vindas e "
-                    "ofereça ajuda no próximo passo dela." if tem_conta else
+                    "ofereça ajuda no próximo passo dela. Se ela respondeu que ainda não tem o certificado digital, "
+                    "diga em uma frase as opções (comprar um A1 ou, na contabilidade, a procuração dos clientes) e "
+                    "ofereça uma conversa rápida." if tem_conta else
                     "A pessoa deixou o contato no site e não chegou a criar o teste: pergunte se ficou alguma dúvida e "
-                    "convide para o teste de 30 dias.")
+                    "convide para o teste grátis de 14 dias.")
         padrao = ("Oi, {nome}! Aqui é do Contask NF. Vi que você começou o teste grátis: posso te ajudar com o "
                   "primeiro passo?" if tem_conta else
                   "Oi, {nome}! Aqui é do Contask NF. Vi seu interesse pelo site: ficou alguma dúvida que eu possa "
@@ -132,13 +165,13 @@ def leads(db: Session) -> int:
         if k >= maximo:
             c.etapa = "frio"  # playbook: 3 tentativas sem resposta, sai da cadência
             continue
-        objetivo = ["A pessoa parou de responder: pergunte se ficou alguma dúvida e lembre que o teste de 30 dias "
+        objetivo = ["A pessoa parou de responder: pergunte se ficou alguma dúvida e lembre que o teste grátis de 14 dias "
                     "está a um link.",
                     "Segunda retomada: lembre a dor que ela contou e ofereça ajuda para configurar isso no teste.",
                     "Último contato: deixe o link do teste para quando quiser e diga que é só chamar."][min(k, 2)]
         _criar(db, c, f"Cadência de lead: retomada {k + 1} de {maximo}", _texto(
-            db, c, objetivo, "Oi, {nome}! Ficou alguma dúvida sobre o Contask NF? O teste de 30 dias é grátis: "
-                             "https://contasknf.com.br/30-dias-gratis/"))
+            db, c, objetivo, "Oi, {nome}! Ficou alguma dúvida sobre o Contask NF? O teste de 14 dias é grátis: "
+                             "https://contasknf.com.br/teste-gratis/"))
         abertas.add(c.id)
         n += 1
     db.commit()
@@ -146,7 +179,7 @@ def leads(db: Session) -> int:
 
 
 def marcos_do_teste(db: Session) -> int:
-    """Marcos de quem está no teste (D+1, D+7, D+20, D+27) e do teste vencido sem assinatura (D+31)."""
+    """Marcos de quem está no teste (marcos_da_conta) e do teste vencido sem assinatura."""
     abertas, n = _abertas(db), 0
     hoje = agora().astimezone(regras.BRASILIA).date()
     for c in db.scalars(select(AtContato).where(AtContato.escritorio_id.is_not(None),
@@ -156,20 +189,18 @@ def marcos_do_teste(db: Session) -> int:
             continue
         if c.etapa in ("teste", "convidado", "novo", "conversando", "qualificado") and base.ativada(db, esc.id):
             c.etapa = "ativado"
-        feitos = set((c.pendente or {}).get("marcos") or [])
+        feitos = _feitos(c)
         inicio = base._utc(esc.criado_em).astimezone(regras.BRASILIA).date()
+        marcos = marcos_da_conta(esc)
         if esc.teste_ate is not None and esc.teste_ate < hoje:
-            d, chave = (esc.teste_ate - inicio).days + 1, "vencido"
+            dia, chave = esc.teste_ate + timedelta(days=1), "vencido"
             objetivo = ("O teste venceu sem assinatura: pergunte com cuidado o motivo e se pode ajudar a continuar "
                         "(sem pressionar).")
-            atraso = (hoje - esc.teste_ate).days - 1
         else:
-            dias = (hoje - inicio).days
-            alcancados = [m for m in MARCOS if m[0] <= dias]
+            alcancados = [m for m in marcos if m[0] <= hoje]
             if not alcancados:
                 continue
-            d, chave, objetivo = alcancados[-1]
-            atraso = dias - d
+            dia, chave, objetivo = alcancados[-1]
             if objetivo == TRAVOU:
                 passo = primeiros_passos.travou_em(db, esc)
                 if passo is None:  # nada travado: o marco conta como feito e não sai mensagem
@@ -177,12 +208,13 @@ def marcos_do_teste(db: Session) -> int:
                     continue
                 objetivo = (f"A pessoa parou no passo \"{passo.titulo}\" do teste. Ofereça ajuda só nesse passo, em "
                             f"poucas linhas, explicando o que fazer: {passo.ajuda} Pergunte se pode ajudar agora.")
+        atraso = (hoje - dia).days
         if chave in feitos or atraso > JANELA_MARCO:
             continue
         if not _pode(db, c, abertas) or base.antes(c.ultima_entrada_em, 12) or base.antes(c.ultima_saida_em, 12):
             continue  # conversaram há pouco: tenta na próxima rodada
-        c.pendente = {**(c.pendente or {}), "marcos": sorted(feitos | {k for dia_m, k, _obj in MARCOS if dia_m <= d} | {chave})}
-        rotulo = "teste vencido" if chave == "vencido" else f"D+{d} do teste"
+        c.pendente = {**(c.pendente or {}), "marcos": sorted(feitos | {k for dia_m, k, _obj in marcos if dia_m <= dia} | {chave})}
+        rotulo = "teste vencido" if chave == "vencido" else f"D+{(dia - inicio).days} do teste"
         _criar(db, c, f"Marco do teste: {rotulo}", _texto(
             db, c, objetivo, "Oi, {nome}! Como está sendo o teste do Contask NF? Posso te ajudar com alguma coisa?"))
         abertas.add(c.id)
@@ -206,16 +238,15 @@ def proximos_marcos(db: Session, ate: date) -> list[dict]:
         if esc is None or esc.demonstracao or esc.situacao != "teste" or esc.criado_em is None:
             continue
         inicio = base._utc(esc.criado_em).astimezone(regras.BRASILIA).date()
-        feitos = set((c.pendente or {}).get("marcos") or [])
-        for d, chave, objetivo in MARCOS:
-            dia = inicio + timedelta(days=d)
+        feitos = _feitos(c)
+        for dia, chave, objetivo in marcos_da_conta(esc):
             if chave not in feitos and hoje <= dia <= ate:
                 if objetivo == TRAVOU:
                     passo = primeiros_passos.travou_em(db, esc)
                     if passo is None:
                         continue
                     objetivo = f"Só se ainda estiver parado em: {passo.titulo}."
-                saida.append({"dia": dia, "contato_id": c.id, "nome": contatos.nome(c), "titulo": f"D+{d} do teste",
+                saida.append({"dia": dia, "contato_id": c.id, "nome": contatos.nome(c), "titulo": f"D+{(dia - inicio).days} do teste",
                               "detalhe": objetivo})
         if esc.teste_ate and "vencido" not in feitos and hoje <= esc.teste_ate + timedelta(days=1) <= ate:
             saida.append({"dia": esc.teste_ate + timedelta(days=1), "contato_id": c.id, "nome": contatos.nome(c),

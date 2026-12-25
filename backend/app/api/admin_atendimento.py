@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.api.admin import exigir_admin
 from app.assistente import provedores
-from app.atendimento import agenda, base, configuracao, contatos, envio, gestor, luiza, prompt, recebimento
+from app.atendimento import agenda, base, configuracao, contatos, envio, gestor, luiza, prompt, recebimento, sugestoes
 from app.core import cripto, whatsapp
 from app.core.config import config
 from app import custos_ia
@@ -92,6 +92,7 @@ def _config_out(db: Session) -> dict:
         "ligado": c.ligado, "provedor": c.provedor, "modelo": c.modelo, "esforco": c.esforco,
         "provedor_reserva": c.provedor_reserva, "modelo_reserva": c.modelo_reserva,
         "nome_agente": c.nome_agente, "playbook": c.playbook or "", "playbook_padrao": prompt.PLAYBOOK_PADRAO,
+        "base_extra": c.base_extra or "", "base_arquivo": prompt.base_conhecimento(),
         "link_agenda": c.link_agenda or "", "equipe_whatsapp": c.equipe_whatsapp or [],
         "pausa_humano_min": c.pausa_humano_min, "followup_dias": c.followup_dias, "followup_max": c.followup_max,
         "followup_automatico": c.followup_automatico, "prospeccao_ligada": c.prospeccao_ligada,
@@ -120,6 +121,7 @@ class ConfigIn(BaseModel):
     modelo_reserva: str | None = Field(None, max_length=120)
     nome_agente: str = Field("Luiza", min_length=2, max_length=40)
     playbook: str = Field("", max_length=30000)
+    base_extra: str = Field("", max_length=20000)
     link_agenda: str = Field("", max_length=300)
     equipe_whatsapp: list[str] = Field(default_factory=list, max_length=10)
     pausa_humano_min: int = Field(120, ge=10, le=24 * 60)
@@ -167,6 +169,7 @@ def salvar_config(d: ConfigIn, db: Session = Depends(sessao), adm: Usuario = Dep
     c.ligado, c.provedor, c.modelo, c.esforco = d.ligado, prov, modelo, d.esforco
     c.provedor_reserva, c.modelo_reserva = reserva, modelo_res if reserva else None
     c.nome_agente, c.playbook, c.link_agenda = d.nome_agente.strip(), d.playbook.strip() or None, link or None
+    c.base_extra = d.base_extra.strip() or None
     c.equipe_whatsapp = equipe
     for campo in ("pausa_humano_min", "followup_dias", "followup_max", "followup_automatico", "prospeccao_ligada",
                   "prospeccao_dia", "hora_inicio", "hora_fim", "so_dias_uteis", "cobranca_whatsapp", "respostas_hora",
@@ -552,6 +555,46 @@ def editar_followup(fid: int, d: FollowupIn, db: Session = Depends(sessao)):
     return _followup_out(f, db.get(AtContato, f.contato_id))
 
 
+class LoteIn(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=500)
+    acao: Literal["aprovar", "descartar"]
+
+
+@router.post("/followups/lote")
+def followups_em_lote(d: LoteIn, db: Session = Depends(sessao), adm: Usuario = Depends(exigir_admin)):
+    """Aprova ou descarta várias sugestões de uma vez (as selecionadas na tela)."""
+    feitos = 0
+    for f in db.scalars(select(AtFollowup).where(AtFollowup.id.in_(set(d.ids)))):
+        if d.acao == "aprovar" and f.situacao == "sugerido":
+            f.situacao, f.usuario_id = "agendado", adm.id
+            feitos += 1
+        elif d.acao == "descartar" and f.situacao in ("sugerido", "agendado", "na_fila"):
+            f.situacao = "descartado"
+            for e in db.scalars(select(AtEnvio).where(AtEnvio.origem == "followup", AtEnvio.ref_id == f.id,
+                                                      AtEnvio.situacao == "pendente")):
+                e.situacao = "cancelado"
+            feitos += 1
+    db.commit()
+    if d.acao == "aprovar" and feitos:
+        gestor.followups_vencidos(db)
+    return {"feitos": feitos, "ignorados": len(set(d.ids)) - feitos}
+
+
+@router.post("/followups/sugestoes-ia", status_code=202)
+def atualizar_sugestoes_ia(db: Session = Depends(sessao)):
+    """Atualiza as sugestões com a IA e o uso de cada conta, em segundo plano (atendimento/sugestoes.py)."""
+    if not configuracao.ia_pronta(db, configuracao.obter(db)):
+        raise HTTPException(409, "Configure a IA do atendimento primeiro (aba Luiza).")
+    if not sugestoes.iniciar():
+        raise HTTPException(409, "A atualização das sugestões já está rodando.")
+    return sugestoes.estado()
+
+
+@router.get("/followups/sugestoes-ia")
+def estado_sugestoes_ia():
+    return sugestoes.estado()
+
+
 @router.post("/followups/{fid}/aprovar")
 def aprovar_followup(fid: int, db: Session = Depends(sessao), adm: Usuario = Depends(exigir_admin)):
     f = db.get(AtFollowup, fid)
@@ -671,7 +714,7 @@ def _comunicado_out(db: Session, com: AtComunicado) -> dict:
     return {"id": com.id, "titulo": com.titulo, "texto": com.texto, "publico": com.publico, "lista_id": com.lista_id,
             "agendado_para": _utc(com.agendado_para), "situacao": com.situacao, "total": com.total,
             "enviados": cont.get("enviado", 0), "erros": cont.get("erro", 0), "pendentes": cont.get("pendente", 0),
-            "criado_em": _utc(com.criado_em)}
+            "criado_em": _utc(com.criado_em), "midia_nome": com.midia_nome, "midia_tipo": com.midia_tipo}
 
 
 @router.get("/comunicados")
@@ -683,7 +726,7 @@ def listar_comunicados(db: Session = Depends(sessao)):
 class ComunicadoIn(BaseModel):
     titulo: str = Field(min_length=2, max_length=120)
     texto: str = Field(min_length=2, max_length=3500)
-    publico: Literal["clientes", "teste", "leads", "todos", "lista"]
+    publico: Literal["clientes", "teste", "contas", "leads", "todos", "lista"]
     lista_id: int | None = None
     agendado_para: datetime | None = None
     enviar: bool = False  # True: agenda (ou dispara agora, sem data)
@@ -730,11 +773,80 @@ def cancelar_comunicado(cid: int, db: Session = Depends(sessao)):
         e.situacao = "cancelado"
     com.situacao = "cancelado"
     db.commit()
+    envio.apagar_midia(com.id)
     return _comunicado_out(db, com)
 
 
+MIDIA_TIPOS = ("video/mp4", "video/3gpp", "image/jpeg", "image/png", "image/webp", "application/pdf")
+
+
+async def _ler_midia(arquivo: UploadFile) -> tuple[bytes, str, str]:
+    conteudo = await arquivo.read(ARQUIVO_MAX + 1)
+    if not conteudo:
+        raise HTTPException(422, "O arquivo está vazio.")
+    if len(conteudo) > ARQUIVO_MAX:
+        raise HTTPException(413, "Arquivo grande demais: o limite do WhatsApp para vídeo é 16 MB. Comprima o vídeo "
+                                 "(720p costuma bastar) e tente de novo.")
+    mime = (arquivo.content_type or "").split(";")[0].strip().lower()
+    if mime not in MIDIA_TIPOS:
+        raise HTTPException(422, "Use vídeo MP4, imagem (JPG, PNG ou WebP) ou PDF.")
+    nome = (arquivo.filename or "arquivo").replace("/", "_").replace("\\", "_")[-150:]
+    return conteudo, nome, mime
+
+
+@router.post("/comunicados/{cid}/midia")
+async def anexar_midia(cid: int, arquivo: UploadFile = File(...), db: Session = Depends(sessao)):
+    """Vídeo (ou imagem/PDF) que sai antes do texto. Fica guardado só até o fim do envio."""
+    com = db.get(AtComunicado, cid)
+    if com is None or com.situacao not in ("rascunho", "agendado"):
+        raise HTTPException(409, "Só dá para anexar em comunicado que ainda não começou a sair.")
+    conteudo, nome, mime = await _ler_midia(arquivo)
+    (envio.pasta_comunicados() / str(com.id)).write_bytes(conteudo)
+    com.midia_nome, com.midia_tipo = nome, mime
+    db.commit()
+    return _comunicado_out(db, com)
+
+
+@router.delete("/comunicados/{cid}/midia")
+def tirar_midia(cid: int, db: Session = Depends(sessao)):
+    com = db.get(AtComunicado, cid)
+    if com is None or com.situacao not in ("rascunho", "agendado"):
+        raise HTTPException(409, "Só dá para mudar comunicado que ainda não começou a sair.")
+    envio.apagar_midia(com.id)
+    com.midia_nome = com.midia_tipo = None
+    db.commit()
+    return _comunicado_out(db, com)
+
+
+@router.post("/comunicados/teste")
+async def testar_comunicado(texto: str = Form(..., min_length=2, max_length=3500), arquivo: UploadFile | None = File(None),
+                            db: Session = Depends(sessao)):
+    """Manda o encadeamento agora para os números da equipe (Configuração da Luiza), para conferir antes do disparo."""
+    cfg = configuracao.obter(db)
+    if not cfg.equipe_whatsapp:
+        raise HTTPException(409, "Cadastre os números da equipe na aba Luiza primeiro.")
+    midia = await _ler_midia(arquivo) if arquivo is not None and arquivo.filename else None
+    erros, n = [], 0
+    for tel in cfg.equipe_whatsapp:
+        c = contatos.obter_ou_criar(db, tel, origem="equipe")
+        if midia is not None:
+            m = envio.mandar_arquivo(db, c, *midia, "", "sistema", "comunicado")
+            if m.erro:
+                erros.append(m.erro)
+                continue
+        m = envio.mandar(db, c, gestor.variaveis(texto, c), "sistema", "comunicado")
+        if m.erro:
+            erros.append(m.erro)
+        else:
+            n += 1
+    db.commit()
+    if erros and not n:
+        raise HTTPException(502, erros[0])
+    return {"enviados": n, "erros": len(erros)}
+
+
 @router.get("/comunicados/publico")
-def contar_publico(publico_: str = Query(..., alias="publico", pattern="^(clientes|teste|leads|todos|lista)$"),
+def contar_publico(publico_: str = Query(..., alias="publico", pattern="^(clientes|teste|contas|leads|todos|lista)$"),
                    lista_id: int | None = None, db: Session = Depends(sessao)):
     """Quantas pessoas recebem (sem quem saiu da lista)."""
     n = len(gestor.publico(db, AtComunicado(titulo="", texto="", publico=publico_, lista_id=lista_id)))

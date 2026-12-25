@@ -27,7 +27,8 @@ from app.models import (
 log = logging.getLogger("contask.atendimento")
 
 RODAPE_SAIR = "Se preferir não receber mensagens por aqui, é só responder SAIR."
-PUBLICOS = {"clientes": "Clientes", "teste": "Contas em teste", "leads": "Leads", "todos": "Todos", "lista": "Uma lista"}
+PUBLICOS = {"clientes": "Clientes", "teste": "Contas em teste", "contas": "Clientes e contas em teste", "leads": "Leads",
+            "todos": "Todos", "lista": "Uma lista"}
 
 
 def _utc(dt):
@@ -191,7 +192,7 @@ def _mensagem_de_lista(db: Session, lista: AtLista, c: AtContato) -> str:
     if lista.personalizar or not base:
         try:
             texto = escrever(db, "Primeira mensagem para um possível cliente que nunca falou com a gente. Apresente-se "
-                                 "pelo nome, diga em uma frase por que está chamando e termine com uma pergunta simples. "
+                                 "como 'Aqui é a [nome], da equipe do Contask NF' (nunca como assistente virtual), diga em uma frase por que está chamando e termine com uma pergunta simples. "
                                  "Nada de link nem preço na primeira mensagem.",
                              f"Objetivo da campanha: {lista.objetivo or '-'}\nMensagem base: {base or '-'}\n"
                              f"Contato: {contatos.nome(c)}; empresa: {c.empresa or '-'}", c.id)
@@ -200,7 +201,7 @@ def _mensagem_de_lista(db: Session, lista: AtLista, c: AtContato) -> str:
         except provedores.ErroProvedor as e:
             log.info("Prospecção sem IA: %s", e)
     cfg = configuracao.obter(db)
-    return base or variaveis(f"Oi, {{nome}}! Aqui é a {cfg.nome_agente}, do Contask NF. Ajudamos escritórios e empresas a "
+    return base or variaveis(f"Oi, {{nome}}! Aqui é a {cfg.nome_agente}, da equipe do Contask NF. Ajudamos escritórios e empresas a "
                              "buscar e emitir notas de serviço sem abrir o portal. Posso te mostrar como funciona?", c)
 
 
@@ -260,6 +261,8 @@ def publico(db: Session, com: AtComunicado) -> list[AtContato]:
         lista = contatos_das_contas(db, ("ativo",))
     elif com.publico == "teste":
         lista = contatos_das_contas(db, ("teste",))
+    elif com.publico == "contas":  # clientes e testes (inclusive os vencidos sem assinatura)
+        lista = contatos_das_contas(db, ("ativo", "teste"))
     elif com.publico == "leads":
         lista = [c for c in db.scalars(select(AtContato).where(AtContato.escritorio_id.is_(None)))]
     else:

@@ -1,4 +1,4 @@
-"""Formulário de teste grátis do site: lead, conta de teste de 30 dias e e-mail de acesso."""
+"""Formulário de teste grátis do site: lead, conta de teste de 14 dias e e-mail de acesso."""
 import re
 from datetime import timedelta
 
@@ -10,7 +10,7 @@ from app.models import Escritorio, Lead, Usuario
 
 SITE = "https://contasknf.com.br"
 PEDIDO = {"nome": "Contábil Exemplo Ltda", "segmento": "contabilidade", "email": "Contato@Exemplo.com.br",
-          "telefone": "(61) 99999-8888", "origem": "/30-dias-gratis/?utm_source=google"}
+          "telefone": "(61) 99999-8888", "origem": "/teste-gratis/?utm_source=google"}
 
 
 @pytest.fixture()
@@ -48,12 +48,12 @@ def test_formulario_cria_conta_de_teste_e_envia_o_acesso(site, cliente):
         esc = db.get(Escritorio, lead.escritorio_id)
         u = db.get(Usuario, lead.usuario_id)
         assert (lead.segmento, lead.telefone, lead.resultado, lead.email_status) == ("contabilidade", "61999998888", "conta_criada", "enviado")
-        assert lead.origem.startswith("/30-dias-gratis/")
+        assert lead.origem.startswith("/teste-gratis/")
         assert esc.nome == "Contábil Exemplo Ltda" and esc.tipo == "contador" and esc.situacao == "teste"
-        assert esc.teste_ate == escritorios.hoje() + timedelta(days=29)
+        assert esc.teste_ate == escritorios.hoje() + timedelta(days=13)
         assert u.trocar_senha
     (msg,) = site
-    assert msg["para"] == "contato@exemplo.com.br" and "30 dias" in msg["assunto"]
+    assert msg["para"] == "contato@exemplo.com.br" and "14 dias" in msg["assunto"]
     assert "https://app.contasknf.com.br/entrar" in msg["texto"] and esc.teste_ate.strftime("%d/%m/%Y") in msg["texto"]
     # a senha do e-mail entra e pede a troca
     entrada = cliente.post("/api/auth/entrar", json={"email": "contato@exemplo.com.br", "senha": _senha(msg["texto"])})

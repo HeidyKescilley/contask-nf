@@ -56,7 +56,7 @@ O Contask NF transmite as notas exatamente com os dados informados pelo usuário
 ## 6. Planos, teste grátis e pagamento
 
 1. Os planos, preços e limites estão no contrato (cláusula 6) e na página de vendas. Os planos limitam o número de CNPJs ativos e de certidões de fornecedor por mês; não há limite de XMLs. A conta **só da Reforma tributária** usa apenas as ferramentas da reforma, sem empresas, notas nem emissor.
-2. O teste grátis dura 30 dias (7 dias na conta só da Reforma tributária), sem cobrança, com os limites informados no cadastro. Terminado o teste, o acesso fica restrito à tela de pagamento até a escolha de um plano.
+2. O teste grátis dura 14 dias (também na conta só da Reforma tributária), sem cobrança, com os limites informados no cadastro. Terminado o teste, o acesso fica restrito à tela de pagamento até a escolha de um plano.
 3. A mensalidade é paga pelo Asaas (boleto, Pix ou cartão de crédito), com vencimento todo dia 15. O Contask NF não vê nem guarda dados de cartão.
 4. Mensalidade em aberto por mais de 5 dias depois do vencimento restringe o acesso à tela de pagamento. Os dados continuam guardados, e o acesso volta assim que o pagamento é confirmado.
 

@@ -412,7 +412,7 @@ body{margin:0;background:var(--f);color:var(--t);font:16px/1.55 "DM Sans",system
 a.o{display:block;margin-top:16px;padding:20px;background:var(--c);border:1px solid var(--b);border-radius:16px;color:inherit;text-decoration:none}a.o:hover,a.o:focus-visible{border-color:var(--p)}a.o b{color:var(--p);font-size:18px}footer{margin-top:28px;font-size:14px}footer a{color:var(--p)}</style>
 <main><h1>Ver o sistema como cliente</h1><p>Empresas, notas e certidões são inventadas. Nada é consultado nem cobrado, e os dados voltam ao início quando você abre de novo.</p>
 <a class="o" href="/demo/entrar?conta=reforma&para=/reforma"><b>Cliente só da reforma</b><p>Conta já em uso: simulação pronta e check-up feito.</p></a>
-<a class="o" href="/demo/entrar?conta=nova&para=/reforma"><b>Cliente novo da reforma</b><p>Primeiro acesso no teste grátis de 7 dias, sem nada preenchido.</p></a>
+<a class="o" href="/demo/entrar?conta=nova&para=/reforma"><b>Cliente novo da reforma</b><p>Primeiro acesso no teste grátis de 14 dias, sem nada preenchido.</p></a>
 <a class="o" href="/demo/entrar?para=/dashboard"><b>Escritório de contabilidade</b><p>O Contask NF completo, com várias empresas, e a reforma no menu.</p></a>
 <footer><p>Para testar o check-up em lote, baixe os <a href="/demo/compras.zip" download="compras.zip">XMLs de compra de exemplo</a> e importe em Check-up de fornecedor. Para trocar de conta, volte a esta página.</p></footer></main></html>"""
 

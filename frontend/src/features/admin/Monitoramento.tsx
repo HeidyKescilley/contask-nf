@@ -59,6 +59,12 @@ interface Resumo {
     respostas: number; meta_decepcao: number; decepcao: Record<"muito" | "pouco" | "nada", number>; pct_muito: number | null;
     nps: number | null; nps_respostas: number; nps_distribuicao: number[]; horas_media: number | null; horas_mediana: number | null;
     comentarios: { momento: string; nome: string; escritorio: string; texto: string; nps: number | null; decepcao: string | null }[];
+    teste: {
+      respostas: number; nps: number | null; facilidade_media: number | null; descontos: number;
+      pretende: Record<"sim" | "talvez" | "nao", number>; gostou: { rotulo: string; valor: number }[]; motivos: { rotulo: string; valor: number }[];
+      respostas_lista: { momento: string; nome: string; escritorio: string; nps: number | null; facilidade: number | null; pretende: string | null;
+        motivo: string | null; dificuldade: string | null; melhorias: string | null; nova_funcao: string | null; desconto: string | null }[];
+    };
   };
   erros: {
     buscas_com_erro: number; buscas_por_categoria: { categoria: string; vezes: number }[];
@@ -436,7 +442,39 @@ function AbaPesquisa({ r }: { r: Resumo }) {
         <div className="mt-3"><Tabela cabecalho={["Quando", "Quem", "Comentário"]} vazio="Nenhum comentário ainda."
           linhas={p.comentarios.map((c) => [formatarData(c.momento), <div><p>{c.nome}</p><p className="text-xs text-texto-2">{c.escritorio}{c.nps !== null && ` · nota ${c.nps}`}</p></div>, c.texto])} /></div>
       </Painel>
+      <PesquisaDoTeste t={p.teste} />
     </div>
+  );
+}
+
+function PesquisaDoTeste({ t }: { t: Resumo["pesquisa"]["teste"] }) {
+  return (
+    <section className="space-y-4 border-t border-borda pt-5" aria-labelledby="t-pesquisa-teste">
+      <div>
+        <h2 id="t-pesquisa-teste" className="text-lg font-bold">Pesquisa do teste grátis</h2>
+        <p className="text-xs text-texto-2">Aparece no 7º dia do teste (e vai por e-mail). Quem responde ganha 20% nas 3 primeiras mensalidades. Uma resposta por conta.</p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-4">
+        <Kpi rotulo="Respostas" valor={num(t.respostas)} detalhe={`${t.descontos} desconto(s) dado(s)`} />
+        <Kpi rotulo="NPS do teste" valor={num(t.nps)} detalhe="promotores (9–10) menos detratores (0–6)" />
+        <Kpi rotulo="Facilidade de uso" valor={t.facilidade_media === null ? "—" : `${num(t.facilidade_media)} de 5`} detalhe="média" />
+        <Kpi rotulo="Pretendem assinar" valor={num(t.pretende.sim)} detalhe={`talvez ${t.pretende.talvez} · não ${t.pretende.nao}`} />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Painel titulo="O que mais ajudou"><div className="mt-4"><Barras itens={t.gostou} vazio="Nenhuma resposta ainda." /></div></Painel>
+        <Painel titulo="Por que talvez ou não"><div className="mt-4"><Barras itens={t.motivos} vazio="Nenhuma resposta ainda." /></div></Painel>
+      </div>
+      <Painel titulo="Respostas">
+        <div className="mt-3"><Tabela cabecalho={["Quando", "Quem", "Dificuldades, melhorias e funções novas"]} vazio="Nenhuma resposta ainda."
+          linhas={t.respostas_lista.map((r) => [formatarData(r.momento),
+            <div><p>{r.nome}</p><p className="text-xs text-texto-2">{r.escritorio}{r.nps !== null && ` · nota ${r.nps}`}{r.pretende && ` · assinar: ${r.pretende}`}{r.motivo && ` (${r.motivo})`}</p></div>,
+            <div className="space-y-1 text-sm">
+              {r.dificuldade && <p><span className="font-medium">Travou:</span> {r.dificuldade}</p>}
+              {r.melhorias && <p><span className="font-medium">Melhorias:</span> {r.melhorias}</p>}
+              {r.nova_funcao && <p><span className="font-medium">Função nova:</span> {r.nova_funcao}</p>}
+            </div>])} /></div>
+      </Painel>
+    </section>
   );
 }
 

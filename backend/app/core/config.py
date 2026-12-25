@@ -42,7 +42,7 @@ class Config(BaseSettings):
     # Dias de teste de quem se cadastra pela tela (0 = a conta nasce ativa, como na instalação local)
     cadastro_teste_dias: int = 0
     # Dias do teste grátis criado pelo formulário do site (tudo liberado; depois, o acesso trava)
-    lead_teste_dias: int = 30
+    lead_teste_dias: int = 14
     # Emissor de NFS-e: falso = produção restrita (homologação, sem valor fiscal). Ligar só com
     # liberação expressa de quem é dono do projeto (CONTASK_EMISSOR_PRODUCAO=true).
     emissor_producao: bool = False
@@ -84,7 +84,7 @@ class Config(BaseSettings):
     fiscalapi_chave: SecretStr | None = None
     # Produto só da reforma: endereço próprio (reforma.contasknf.com.br); vazio = o mesmo do sistema
     reforma_url: str = ""
-    reforma_teste_dias: int = 7
+    reforma_teste_dias: int = 14
 
     # Motor de busca
     adn_url: str = "https://adn.nfse.gov.br"

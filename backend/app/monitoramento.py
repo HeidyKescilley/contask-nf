@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.models import (
     ApiRequisicao, BuscaJob, Certificado, ChaveApi, Empresa, Escritorio, Exportacao, Gravacao, IaAuditoria, IaConversa, IaMensagem, IaUso,
-    NotaEmitida, NotaEnvio, NotaRecorrente, PedidoSuporte, PesquisaResposta, ServicoEmissor, UsoEvento, Usuario,
+    NotaEmitida, NotaEnvio, NotaRecorrente, PedidoSuporte, PesquisaResposta, PesquisaTeste, ServicoEmissor, UsoEvento, Usuario,
 )
 
 BRASILIA = timezone(timedelta(hours=-3))
@@ -74,6 +74,7 @@ FUNCOES = [
     # Da equipe: Administração > Resultados (custo e retorno, metas) e o saldo da IA lido a cada 6 horas
     ("resultados", "Administração: resultados, custos e metas", [], []),
     ("primeiros_passos", "Dashboard: primeiros passos do teste grátis", [], ["primeiro_passo"]),
+    ("pesquisa_teste", "Pesquisa do teste grátis (7º dia, 20% de desconto)", [], ["pesquisa_teste"]),
 ]
 # Só na adoção: é medida pelo cadastro do escritório, sem a pessoa que preencheu
 FUNCOES_DO_CADASTRO = [("servico_nome", "Nome curto do serviço"), ("recorrente_aviso", "Recorrente: aviso de nota emitida e assunto do e-mail")]
@@ -93,6 +94,7 @@ LANCADAS_EM = {
     "assistente_whatsapp": date(2026, 12, 23), "whatsapp_nota": date(2026, 12, 23), "whatsapp_conectar": date(2026, 12, 24),
     "leiaute_nfse": date(2026, 12, 24), "emissor_sp": date(2026, 12, 24), "resultados": date(2026, 12, 24),
     "primeiros_passos": date(2026, 12, 25),
+    "pesquisa_teste": date(2026, 12, 25),
 }
 DIAS_NOVA = 60  # até quando a função aparece como nova na adoção
 DIAS_REGISTRO_API = 30  # api_requisicao guarda 30 dias; antes disso valem as notas emitidas pela API
@@ -528,6 +530,33 @@ def pesquisa(b: Base) -> dict:
         "comentarios": [{"momento": _utc(r.momento), "nome": (b.usuario(r.usuario_id) or Usuario(nome="?")).nome,
                          "escritorio": b.nome_esc(r.escritorio_id), "texto": r.comentario, "nps": r.nps, "decepcao": r.decepcao}
                         for r in rs if r.comentario][:50],
+        "teste": pesquisa_teste(b),
+    }
+
+
+def pesquisa_teste(b: Base) -> dict:
+    """Pesquisa do teste grátis (app/pesquisa_teste.py): uma resposta por conta."""
+    from app import pesquisa_teste as pt
+    rs = [r for r in b.db.scalars(select(PesquisaTeste).where(PesquisaTeste.adiada.is_(False))
+                                  .order_by(PesquisaTeste.momento.desc())) if r.escritorio_id in b.escritorios]
+    notas = [r.nps for r in rs if r.nps is not None]
+    nps = round(100 * (sum(1 for n in notas if n >= 9) - sum(1 for n in notas if n <= 6)) / len(notas)) if notas else None
+    gostou = Counter(f for r in rs for f in (r.gostou or []))
+    pretende = Counter(r.pretende for r in rs if r.pretende)
+    motivos = Counter(r.motivo for r in rs if r.motivo)
+    fac = [r.facilidade for r in rs if r.facilidade]
+    return {
+        "respostas": len(rs), "nps": nps, "facilidade_media": round(statistics.mean(fac), 1) if fac else None,
+        "descontos": sum(1 for r in rs if r.desconto == "dado"),
+        "pretende": {k: pretende.get(k, 0) for k in pt.PRETENDE},
+        "gostou": [{"rotulo": pt.FUNCOES.get(k, k), "valor": v} for k, v in gostou.most_common()],
+        "motivos": [{"rotulo": pt.MOTIVOS.get(k, k), "valor": v} for k, v in motivos.most_common()],
+        "respostas_lista": [{"momento": _utc(r.momento), "nome": (b.usuario(r.usuario_id) or Usuario(nome="?")).nome,
+                             "escritorio": b.nome_esc(r.escritorio_id), "nps": r.nps, "facilidade": r.facilidade,
+                             "pretende": pt.PRETENDE.get(r.pretende or "", None), "motivo": pt.MOTIVOS.get(r.motivo or "", None),
+                             "dificuldade": r.dificuldade, "melhorias": r.melhorias, "nova_funcao": r.nova_funcao,
+                             "desconto": r.desconto}
+                            for r in rs][:100],
     }
 
 

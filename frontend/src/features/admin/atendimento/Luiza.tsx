@@ -12,10 +12,10 @@ import { cn } from "@/lib/utils";
 import { pedir, type Config, type Provedor } from "./tipos";
 
 const CHAVE = ["admin", "atendimento", "config"];
-type Form = Omit<Config, "provedores" | "esforcos" | "whatsapp" | "versao_instrucao" | "ia_pronta" | "playbook_padrao" | "ultimo_gestor_em">;
+type Form = Omit<Config, "provedores" | "esforcos" | "whatsapp" | "versao_instrucao" | "ia_pronta" | "playbook_padrao" | "base_arquivo" | "ultimo_gestor_em">;
 
 function paraForm(c: Config): Form {
-  const { provedores: _p, esforcos: _e, whatsapp: _w, versao_instrucao: _v, ia_pronta: _i, playbook_padrao: _pp, ultimo_gestor_em: _u, ...f } = c;
+  const { provedores: _p, esforcos: _e, whatsapp: _w, versao_instrucao: _v, ia_pronta: _i, playbook_padrao: _pp, base_arquivo: _ba, ultimo_gestor_em: _u, ...f } = c;
   return f;
 }
 
@@ -125,7 +125,19 @@ function Formulario({ c }: { c: Config }) {
               onChange={(e) => set("playbook", e.target.value)} placeholder={c.playbook_padrao} />}
           </Campo>
           {!f.playbook && <Button type="button" tamanho="pequeno" variante="fantasma" onClick={() => set("playbook", c.playbook_padrao)}><RotateCcw /> Começar pelo padrão</Button>}
-          <p className="text-xs text-texto-2">Ela também lê a base de conhecimento do Contask NF (funções, planos e regras) e nunca inventa preço, prazo ou desconto. Instrução {c.versao_instrucao}.</p>
+          <p className="text-xs text-texto-2">Ela nunca inventa preço, prazo ou desconto. Instrução {c.versao_instrucao}.</p>
+        </Bloco>
+
+        <Bloco titulo="Base de conhecimento" descricao="O que a Luiza sabe para responder dúvidas. A base do Contask NF (funções, planos, segurança, perguntas frequentes) vai em toda conversa; aqui a equipe soma perguntas e respostas próprias, que valem acima da base.">
+          <Campo rotulo="Perguntas e respostas da equipe" ajuda={`Escreva uma pergunta por linha seguida da resposta, por exemplo: "Vocês emitem NF-e de produto? Ainda não, só NFS-e (serviço)." ${f.base_extra.length.toLocaleString("pt-BR")} de 20.000 caracteres.`}>
+            {(p) => <textarea {...p} className={cn(estiloTexto, "min-h-40 text-sm")} value={f.base_extra} maxLength={20000}
+              onChange={(e) => set("base_extra", e.target.value)} placeholder={"Pergunta: ...\nResposta: ..."} />}
+          </Campo>
+          <details className="rounded-xl border border-borda">
+            <summary className="cursor-pointer select-none px-3 py-2 text-sm font-medium">Ver a base do Contask NF ({c.base_arquivo.length.toLocaleString("pt-BR")} caracteres)</summary>
+            <pre className="max-h-96 overflow-auto whitespace-pre-wrap border-t border-borda px-3 py-2 font-sans text-xs text-texto-2">{c.base_arquivo}</pre>
+            <p className="border-t border-borda px-3 py-2 text-xs text-texto-2">Ela muda com o sistema (docs/agente/BASE_CONHECIMENTO.md). Para corrigir algo daqui, escreva a resposta certa nas perguntas e respostas da equipe.</p>
+          </details>
         </Bloco>
 
         <Bloco titulo="Follow-ups e prospecção" descricao="Tudo sai pela fila, um por vez, com intervalo, no horário abaixo. Quem pede para sair não recebe mais nada ativo.">

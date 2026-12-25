@@ -68,7 +68,7 @@ Licença de uso, por assinatura mensal, do sistema Contask NF, com as funções 
    Nos outros planos, as certidões por mês são 5 (Empresa Individual), 10 (Empresa Plus), 15 (Empresa Pro e Contador Basic), 30 (Contador Plus) e 50 (Contador Pro). O saldo não passa para o mês seguinte.
 
    Condições negociadas à parte (como planos personalizados ou ofertas de campanha) valem como registradas na conta da CONTRATANTE.
-2. **Teste grátis.** A conta nova tem 30 dias de teste grátis (7 dias na conta só da Reforma tributária), sem cobrança e sem obrigação de contratar.
+2. **Teste grátis.** A conta nova tem 14 dias de teste grátis (também na conta só da Reforma tributária), sem cobrança e sem obrigação de contratar.
 3. **Vencimento e forma de pagamento.** A mensalidade vence todo dia 15 e é paga pelo Asaas, por boleto, Pix ou cartão de crédito, conforme a forma escolhida. O boleto e os avisos de cobrança vão para o e-mail de cobrança da conta. A primeira mensalidade vence no dia 15 seguinte à contratação ou ao fim do teste grátis.
 4. **Cobranças avulsas.** Serviços fora da mensalidade, como implantação ou treinamento, só são cobrados quando combinados com a CONTRATANTE.
 5. **Atraso.** Com a mensalidade em aberto por mais de 5 dias depois do vencimento, o acesso fica restrito à tela de pagamento até a confirmação do pagamento. Os dados continuam guardados. Não há multa nem juros cobrados pelo Contask NF além dos que constarem no próprio boleto.

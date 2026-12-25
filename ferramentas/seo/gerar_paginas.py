@@ -40,7 +40,7 @@ SPRITE = """<svg width="0" height="0" style="position:absolute" aria-hidden="tru
 
 def teste(slug: str) -> str:
     """Link do teste grátis com a origem marcada (o formulário guarda utm_* no lead)."""
-    return f"/30-dias-gratis/?perfil=empresa&amp;utm_source=pagina-cidade&amp;utm_medium=organico&amp;utm_campaign=nfse-{slug}#teste"
+    return f"/teste-gratis/?perfil=empresa&amp;utm_source=pagina-cidade&amp;utm_medium=organico&amp;utm_campaign=nfse-{slug}#teste"
 
 
 def whats(texto: str) -> str:
@@ -98,7 +98,7 @@ def pagina(cmun: str, nome: str, uf: str, slug: str, conv: dict, conferido: str)
     s = situacao(nome, uf, slug, conv)
     titulo = f"Como emitir NFS-e em {nome} ({uf})"
     desc = (f"{s['resumo']} Veja como emitir e guardar as notas de serviço da sua empresa em {nome} com o Contask NF. "
-            "30 dias grátis.")
+            "14 dias grátis.")
     url = f"{DOMINIO}/nfse/{slug}/"
     perguntas = [
         (f"{nome} usa o Emissor Nacional da NFS-e?", s["resumo"]),
@@ -175,7 +175,7 @@ def pagina(cmun: str, nome: str, uf: str, slug: str, conv: dict, conferido: str)
     </nav>
     <div class="acoes-topo">
       <a class="botao secundario" href="https://app.contasknf.com.br/entrar?perfil=empresa">Entrar</a>
-      <a class="botao oferta" href="{teste(slug)}">30 dias grátis</a>
+      <a class="botao oferta" href="{teste(slug)}">14 dias grátis</a>
     </div>
   </div>
 </header>
@@ -192,7 +192,7 @@ def pagina(cmun: str, nome: str, uf: str, slug: str, conv: dict, conferido: str)
           <a class="botao secundario grande" href="#como-funciona">Ver como funciona</a>
         </div>
         <ul class="garantias">
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg> 30 dias grátis</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg> 14 dias grátis</li>
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> Sem cartão de crédito</li>
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> Sem fidelidade</li>
         </ul>
@@ -229,7 +229,7 @@ def pagina(cmun: str, nome: str, uf: str, slug: str, conv: dict, conferido: str)
   <section class="final bloco" id="contato" aria-labelledby="t-final">
     <div class="container">
       <h2 id="t-final">{"Emita a próxima nota da sua empresa em " + E(nome) if s["pode_emitir"] else "Tenha todas as notas da sua empresa em " + E(nome) + " num lugar só"}</h2>
-      <p>São 30 dias grátis, com tudo liberado e sem cartão de crédito. Na dúvida, conferimos o seu caso antes do teste.</p>
+      <p>São 14 dias grátis, com tudo liberado e sem cartão de crédito. Na dúvida, conferimos o seu caso antes do teste.</p>
       <div class="acoes">
         <a class="botao primario" href="{teste(slug)}">Criar conta grátis <svg aria-hidden="true"><use href="#i-seta"/></svg></a>
         <a class="botao secundario" href="{E(whats(f"Olá! Tenho uma empresa em {nome} ({uf}) e quero saber como o Contask NF funciona para as minhas notas."))}" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-whats"/></svg> Falar no WhatsApp</a>
@@ -242,7 +242,7 @@ def pagina(cmun: str, nome: str, uf: str, slug: str, conv: dict, conferido: str)
   <div class="container">
     <div><img class="logo-rodape" src="/brand/contasknf-logo-horizontal-dark.svg" alt="Contask NF" width="160" height="34">© 2026 Contask NF<br><small class="empresa-rodape">Contask NF é uma marca da VERTICE FOUR LTDA · CNPJ 57.606.932/0001-08 · Brasília/DF</small></div>
     <nav aria-label="Rodapé">
-      <a href="/30-dias-gratis/">30 dias grátis</a>
+      <a href="/teste-gratis/">14 dias grátis</a>
       <a href="/emissor/">Emissor para empresas</a>
       <a href="/">Para contadores</a>
       <a href="/nfse/">NFS-e nas capitais</a>
@@ -251,7 +251,7 @@ def pagina(cmun: str, nome: str, uf: str, slug: str, conv: dict, conferido: str)
     </nav>
   </div>
 </footer>
-<script src="/medicao.js?v=5" defer></script>
+<script src="/medicao.js?v=6" defer></script>
 </body>
 </html>
 """
@@ -296,7 +296,7 @@ def indice(convs: dict, conferido: str) -> str:
     <nav class="links" aria-label="Seções"><a href="/emissor/">Emissor</a><a href="/">Para contadores</a></nav>
     <div class="acoes-topo">
       <a class="botao secundario" href="https://app.contasknf.com.br/entrar?perfil=empresa">Entrar</a>
-      <a class="botao oferta" href="{teste("capitais")}">30 dias grátis</a>
+      <a class="botao oferta" href="{teste("capitais")}">14 dias grátis</a>
     </div>
   </div>
 </header>
@@ -317,10 +317,10 @@ def indice(convs: dict, conferido: str) -> str:
 <footer>
   <div class="container">
     <div><img class="logo-rodape" src="/brand/contasknf-logo-horizontal-dark.svg" alt="Contask NF" width="160" height="34">© 2026 Contask NF</div>
-    <nav aria-label="Rodapé"><a href="/30-dias-gratis/">30 dias grátis</a><a href="/emissor/">Emissor para empresas</a><a href="/">Para contadores</a><a href="https://app.contasknf.com.br/termos">Termos de Uso</a></nav>
+    <nav aria-label="Rodapé"><a href="/teste-gratis/">14 dias grátis</a><a href="/emissor/">Emissor para empresas</a><a href="/">Para contadores</a><a href="https://app.contasknf.com.br/termos">Termos de Uso</a></nav>
   </div>
 </footer>
-<script src="/medicao.js?v=5" defer></script>
+<script src="/medicao.js?v=6" defer></script>
 </body>
 </html>
 """

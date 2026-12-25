@@ -61,6 +61,7 @@ def registrar(db: Session, u: Usuario | None, tipo: str, nome: str, dados: dict 
 ACOES = [
     ("POST", re.compile(r"^/api/empresas/\d+/buscas$"), "busca"),
     ("GET", re.compile(r"^/api/uso/consumo$"), "uso_plano"),
+    ("POST", re.compile(r"^/api/uso/pesquisa-teste$"), "pesquisa_teste"),
     ("POST", re.compile(r"^/api/empresas/\d+/exportacoes$"), "exportacao"),
     ("GET", re.compile(r"^/api/exportacoes/\d+/arquivo$"), "exportacao_baixada"),
     ("POST", re.compile(r"^/api/emissor/notas$"), "emissao"),
@@ -258,6 +259,10 @@ def pesquisa_pendente(request: Request, db: Session = Depends(sessao)):
     u = _usuario(request)
     if u.admin_sistema:
         return {"mostrar": False}
+    from app.models import Escritorio
+    esc = db.get(Escritorio, u.escritorio_id) if u.escritorio_id else None
+    if esc is not None and esc.situacao == "teste":
+        return {"mostrar": False}  # no teste vale a pesquisa do teste (app/pesquisa_teste.py)
     agora = datetime.now(timezone.utc)
     criado = u.criado_em if u.criado_em.tzinfo else u.criado_em.replace(tzinfo=timezone.utc)
     if agora - criado < timedelta(days=7) or _dias_de_acesso(db, u) < 3:
@@ -288,6 +293,58 @@ def responder_pesquisa(d: PesquisaIn, request: Request, db: Session = Depends(se
                             horas=d.horas, nps=d.nps, comentario=(d.comentario or "").strip() or None))
     db.commit()
     return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# Pesquisa do teste grátis (app/pesquisa_teste.py): 7º dia, 20% nas 3 primeiras mensalidades
+# ---------------------------------------------------------------------------
+
+@router.get("/pesquisa-teste")
+def pesquisa_teste_pendente(request: Request, db: Session = Depends(sessao)):
+    from app import pesquisa_teste
+    return pesquisa_teste.pendente(db, _usuario(request))
+
+
+class PesquisaTesteIn(BaseModel):
+    adiada: bool = False
+    nps: int | None = Field(None, ge=0, le=10)
+    facilidade: int | None = Field(None, ge=1, le=5)
+    gostou: list[str] = Field(default_factory=list, max_length=12)
+    dificuldade: str | None = Field(None, max_length=2000)
+    melhorias: str | None = Field(None, max_length=2000)
+    nova_funcao: str | None = Field(None, max_length=2000)
+    pretende: Literal["sim", "talvez", "nao"] | None = None
+    motivo: str | None = Field(None, max_length=20)
+
+
+@router.post("/pesquisa-teste", status_code=201)
+def responder_pesquisa_teste(d: PesquisaTesteIn, request: Request, db: Session = Depends(sessao)):
+    from app import pesquisa_teste as pt
+    from app.models import Escritorio, PesquisaTeste
+    u = _usuario(request)
+    esc = db.get(Escritorio, u.escritorio_id) if u.escritorio_id else None
+    if not pt.no_prazo(db, esc):
+        raise HTTPException(409, "A pesquisa do teste não está disponível para esta conta.")
+    limpo = lambda t: (t or "").strip() or None  # noqa: E731
+    if d.adiada:
+        db.add(PesquisaTeste(escritorio_id=esc.id, usuario_id=u.id, adiada=True))
+        db.commit()
+        return {"ok": True}
+    if d.nps is None or d.pretende is None:
+        raise HTTPException(422, "Responda a nota de 0 a 10 e se pretende assinar.")
+    if not (limpo(d.melhorias) or limpo(d.nova_funcao) or limpo(d.dificuldade)):
+        raise HTTPException(422, "Conte pelo menos uma melhoria, função nova ou dificuldade: é isso que vale o desconto.")
+    if pt.respondida(db, esc.id) is not None:
+        raise HTTPException(409, "A pesquisa desta conta já foi respondida. Obrigado!")
+    r = PesquisaTeste(escritorio_id=esc.id, usuario_id=u.id, nps=d.nps, facilidade=d.facilidade,
+                      gostou=[f for f in dict.fromkeys(d.gostou) if f in pt.FUNCOES] or None,
+                      dificuldade=limpo(d.dificuldade), melhorias=limpo(d.melhorias), nova_funcao=limpo(d.nova_funcao),
+                      pretende=d.pretende, motivo=d.motivo if d.motivo in pt.MOTIVOS and d.pretende != "sim" else None)
+    db.add(r)
+    db.flush()
+    r.desconto = pt.dar_desconto(db, esc)
+    db.commit()
+    return {"ok": True, "desconto": r.desconto, "mensagem": pt.texto_desconto(r.desconto)}
 
 
 # ---------------------------------------------------------------------------

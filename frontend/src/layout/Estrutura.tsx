@@ -4,6 +4,7 @@ import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import { monitor } from "@/lib/monitoramento";
 import { useSessao } from "@/lib/sessao";
 import { PesquisaNoApp } from "./Pesquisa";
+import { PesquisaTeste } from "./PesquisaTeste";
 import { CentralBuscas } from "@/features/buscas/CentralBuscas";
 import { CentralProvider, useEventosTempoReal } from "@/lib/buscas";
 import { Aviso } from "@/components/ui/campos";
@@ -120,6 +121,7 @@ function EstruturaReforma() {
           {liberada ? <Outlet /> : <Navigate to="/reforma" replace />}
         </main>
         {medido && <PesquisaNoApp />}
+        {medido && <PesquisaTeste />}
       </div>
       <BarraInferior abrirMenu={() => setMenuAberto(true)} />
     </div>
@@ -189,6 +191,7 @@ function EstruturaInterna() {
           <FonteNasTelas />
         </main>
         {medido && <PesquisaNoApp />}
+        {medido && <PesquisaTeste />}
       </div>
       <BarraInferior abrirMenu={() => setMenuAberto(true)} />
       <AssistenteFlutuante />

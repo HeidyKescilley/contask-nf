@@ -317,7 +317,7 @@ def test_fiscalapi_espera_a_emissao_e_le_a_certidao(app_teste, monkeypatch):
 
 
 def test_conta_so_da_reforma(app_teste, certidao, cnpj_publico, monkeypatch):
-    """Formulário do site: conta de 7 dias, 5 certidões, só as rotas da reforma e só os planos dela."""
+    """Formulário do site: conta de 14 dias, 5 certidões, só as rotas da reforma e só os planos dela."""
     from fastapi.testclient import TestClient
     from app.api import leads
     from app.core import autenticacao as auth
@@ -330,7 +330,7 @@ def test_conta_so_da_reforma(app_teste, certidao, cnpj_publico, monkeypatch):
         c.post("/api/auth/senha", json={"senha_atual": "Senha-Provisoria-9", "senha_nova": "Outra-Senha-2026"})
         esc = c.get("/api/auth/eu").json()["escritorio"]
         assert esc["produto"] == "reforma"
-        assert c.get("/api/uso").json()["periodo_teste"]["dias_restantes"] == 7
+        assert c.get("/api/uso").json()["periodo_teste"]["dias_restantes"] == 14
         for rota in ("/api/empresas", "/api/emissor/notas", "/api/buscas", "/api/consulta/tributaria"):
             assert c.get(rota).status_code == 403, rota
         assert c.get("/api/reforma/fornecedores").json()["certidoes"] == {"limite": 5, "usadas": 0, "restantes": 5, "teste": True, "ativa": True}

@@ -9,9 +9,11 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import re
-from datetime import date, datetime, timezone
+import secrets
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
@@ -54,6 +56,7 @@ class PedidoTeste(BaseModel):
     telefone: str = Field(max_length=30)
     origem: str | None = Field(None, max_length=300)
     produto: Literal["completo", "reforma"] = "completo"  # reforma: conta só das ferramentas da reforma
+    clique: str | None = Field(None, max_length=300)  # gclid/fbclid do anúncio (site/medicao.js)
     # Campo escondido no formulário: só robô preenche
     site: str | None = None
 
@@ -72,7 +75,7 @@ def _app_url() -> str:
 def _texto_acesso(nome: str, email: str, senha: str, ate: date | None, reforma: bool = False) -> tuple[str, str, str]:
     url = f"{(config().reforma_url.rstrip('/') if reforma else '') or _app_url()}/entrar"
     prazo = f"O teste vai até {_br(ate)}, com tudo liberado." if ate else "O teste tem tudo liberado."
-    assunto = "Seu acesso ao Contask NF: 30 dias grátis"
+    assunto = f"Seu acesso ao Contask NF: {config().lead_teste_dias} dias grátis"
     comeco = "Para começar, cadastre o certificado digital A1 (.pfx) e o sistema busca as notas no Ambiente Nacional."
     if reforma:
         prazo = f"O teste vai até {_br(ate)}, com {planos.CNDS_TESTE} certidões de fornecedor incluídas." if ate else prazo
@@ -154,7 +157,7 @@ def pedir_teste(d: PedidoTeste, request: Request, tarefas: BackgroundTasks, db: 
     nome = " ".join(d.nome.split())
     lead = Lead(nome=nome, segmento=d.segmento, email=email, telefone=telefone, ip=ip,
                 origem=(d.origem or request.headers.get("referer") or "")[:300] or None,
-                resultado="conta_criada", email_status="pendente")
+                resultado="conta_criada", email_status="pendente", clique=_clique(d.clique))
     limitador_leads.falhou(ip)  # conta o pedido
     if reforma:
         lead.campanha, lead.aceita_whatsapp = "reforma", True
@@ -189,11 +192,95 @@ def pedir_teste(d: PedidoTeste, request: Request, tarefas: BackgroundTasks, db: 
                                       + f" criada pelo formulário do site "
                                       f"({SEGMENTOS[d.segmento]}), teste até {_br(esc.teste_ate)}, usuário {email}"))
     lead.escritorio_id, lead.usuario_id = esc.id, u.id
+    chave = secrets.token_urlsafe(24)
+    lead.qualificacao_chave = hashlib.sha256(chave.encode()).hexdigest()
     db.add(lead)
     db.commit()
     tarefas.add_task(enviar_acesso, lead.id, senha)
     return {"situacao": "conta_criada", "email": email, "teste_ate": esc.teste_ate,
-            "envio": "email" if correio.configurado() else "equipe"}
+            "envio": "email" if correio.configurado() else "equipe", "chave": chave,
+            "perfil": "reforma" if reforma else TIPO_DA_CONTA[d.segmento]}
+
+
+def _clique(v: str | None) -> str | None:
+    """gclid=...&fbclid=... vindo do site: só letras, números, -, _, =, & e ponto."""
+    v = (v or "").strip()
+    return v[:300] if v and re.fullmatch(r"[A-Za-z0-9_\-=&.]+", v) else None
+
+
+# Segunda etapa do formulário do teste (depois da conta criada): perguntas por perfil e as opções aceitas
+QUALIFICACAO: dict[str, dict[str, tuple[str, dict[str, str]]]] = {
+    "contador": {
+        "empresas": ("Empresas atendidas", {"ate_20": "até 20", "21_50": "21 a 50", "51_150": "51 a 150",
+                                            "acima_150": "mais de 150"}),
+        "certificado": ("Certificado e procuração", {"os_dois": "tem o certificado A1 e a procuração dos clientes",
+                                                     "so_certificado": "tem só o certificado A1",
+                                                     "ainda_nao": "ainda não tem", "nao_sei": "não sabe"}),
+        "dor": ("O que mais quer resolver", {"baixar_nfse": "baixar as NFS-e dos clientes",
+                                             "emitir": "emitir as notas dos clientes", "entradas": "NF-e de entrada",
+                                             "fechamento": "fechamento do mês", "reforma": "reforma tributária"}),
+        "sistema": ("Sistema contábil", {"dominio": "Domínio", "alterdata": "Alterdata", "questor": "Questor",
+                                         "fortes": "Fortes", "outro": "outro"}),
+    },
+    "empresa": {
+        "regime": ("Regime", {"mei": "MEI", "simples": "Simples Nacional", "presumido_real": "Lucro Presumido ou Real",
+                              "nao_sei": "não sabe"}),
+        "notas": ("Notas por mês", {"ate_10": "até 10", "11_50": "11 a 50", "51_200": "51 a 200",
+                                    "acima_200": "mais de 200"}),
+        "certificado": ("Certificado A1 da empresa", {"sim": "tem", "nao": "não tem", "contador": "o contador cuida"}),
+    },
+    "reforma": {
+        "papel": ("Quem é", {"dono": "dono ou sócio", "financeiro": "financeiro", "compras": "compras",
+                             "contador": "contador"}),
+        "fornecedores": ("Fornecedores ativos", {"ate_20": "até 20", "21_100": "21 a 100", "acima_100": "mais de 100"}),
+        "faturamento": ("Faturamento por ano", {"ate_4_8mi": "até R$ 4,8 milhões", "ate_78mi": "até R$ 78 milhões",
+                                                "acima": "acima de R$ 78 milhões"}),
+    },
+}
+COMO_CONHECEU = {"google": "Google", "instagram": "Instagram", "facebook": "Facebook", "linkedin": "LinkedIn",
+                 "indicacao": "Indicação", "whatsapp": "WhatsApp", "outro": "Outro"}
+QUALIFICACAO_HORAS = 6  # a chave vale por este tempo depois do cadastro
+
+
+class Qualificacao(BaseModel):
+    chave: str = Field(min_length=10, max_length=100)
+    respostas: dict[str, str] = Field(default_factory=dict)
+    cidade: str | None = Field(None, max_length=80)
+
+
+def texto_qualificacao(q: dict | None) -> str | None:
+    """Uma linha legível (painel de leads e Luiza)."""
+    if not q:
+        return None
+    perguntas = QUALIFICACAO.get(q.get("perfil") or "", {})
+    partes = [f"{perguntas[k][0]}: {perguntas[k][1].get(v, v)}" for k, v in (q.get("respostas") or {}).items()
+              if k in perguntas]
+    if q.get("cidade"):
+        partes.append(f"Cidade: {q['cidade']}")
+    if q.get("como_conheceu"):
+        partes.append(f"Como conheceu: {COMO_CONHECEU.get(q['como_conheceu'], q['como_conheceu'])}")
+    return "; ".join(partes) or None
+
+
+@publico.post("/teste/qualificacao")
+def qualificar(d: Qualificacao, db: Session = Depends(sessao)):
+    """Respostas opcionais da tela de sucesso. A chave só existe na resposta do cadastro e vale por algumas horas."""
+    lead = db.scalar(select(Lead).where(Lead.qualificacao_chave == hashlib.sha256(d.chave.encode()).hexdigest()))
+    criado = _utc(lead.criado_em) if lead else None
+    if lead is None or criado is None or datetime.now(timezone.utc) - criado > timedelta(hours=QUALIFICACAO_HORAS):
+        raise HTTPException(404, "Não encontramos o seu cadastro. Se precisar, fale com a gente no WhatsApp.")
+    perfil = "reforma" if lead.campanha == "reforma" else TIPO_DA_CONTA.get(lead.segmento, "empresa")
+    perguntas = QUALIFICACAO[perfil]
+    respostas = {k: v for k, v in d.respostas.items() if k in perguntas and v in perguntas[k][1]}
+    como = d.respostas.get("como_conheceu")
+    q = {"perfil": perfil, "respostas": respostas,
+         "cidade": " ".join((d.cidade or "").split())[:80] or None,
+         "como_conheceu": como if como in COMO_CONHECEU else None}
+    lead.qualificacao = q
+    from app.atendimento import base
+    base.aplicar_qualificacao(db, lead)
+    db.commit()
+    return {"ok": True}
 
 
 class PedidoBlackFriday(BaseModel):
@@ -273,7 +360,8 @@ def _lead_out(lead: Lead, esc: Escritorio | None, u: Usuario | None) -> dict:
         "escritorio_id": lead.escritorio_id, "campanha": lead.campanha,
         "campanha_rotulo": CAMPANHAS.get(lead.campanha) if lead.campanha else None, "contato": lead.contato,
         "notas_mes": lead.notas_mes, "notas_mes_rotulo": NOTAS_MES.get(lead.notas_mes) if lead.notas_mes else None,
-        "aceita_whatsapp": lead.aceita_whatsapp,
+        "aceita_whatsapp": lead.aceita_whatsapp, "qualificacao": texto_qualificacao(lead.qualificacao),
+        "clique": lead.clique,
         "escritorio": None if esc is None else {"nome": esc.nome, "tipo": esc.tipo, "situacao": esc.situacao,
                                                 "teste_ate": esc.teste_ate, "bloqueio": regras.motivo_bloqueio(esc)},
         "primeiro_acesso_feito": None if u is None else not u.trocar_senha,

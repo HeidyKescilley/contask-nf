@@ -161,8 +161,8 @@ class Agendador:
             self._thread.join(timeout=5)
 
     def rodada(self) -> None:
-        for tarefa in (vigiar_backup, enviar_resumos, lembrar_cobrancas, avisar_fim_do_teste, vigiar_fornecedores,
-                       vigiar_leiaute_nfse, _limpar):
+        for tarefa in (vigiar_backup, enviar_resumos, lembrar_cobrancas, avisar_fim_do_teste, convidar_pesquisa_teste,
+                       vigiar_fornecedores, vigiar_leiaute_nfse, _limpar):
             try:
                 with self._sf() as db:
                     tarefa(db)
@@ -234,6 +234,25 @@ def avisar_fim_do_teste(db: Session, momento: datetime | None = None) -> int:
             email.enviar(para, assunto, texto, corpo)
         except email.ErroEmail as e:
             log.warning("Aviso do fim do teste não enviado: %s", e)
+            continue
+        _marcar(db, chave)
+        n += 1
+    return n
+
+
+def convidar_pesquisa_teste(db: Session, momento: datetime | None = None) -> int:
+    """No 7º dia do teste: e-mail com o convite para a pesquisa (20% nas 3 primeiras mensalidades), uma vez por conta."""
+    from app import pesquisa_teste
+    from app.pagamento import oferta
+    local = (momento or agora()).astimezone(BRASILIA)
+    if local.hour < oferta.HORA or not email.configurado():
+        return 0
+    n = 0
+    for para, assunto, texto, corpo, chave in pesquisa_teste.convites(db, local.date()):
+        try:
+            email.enviar(para, assunto, texto, corpo)
+        except email.ErroEmail as e:
+            log.warning("Convite da pesquisa do teste não enviado: %s", e)
             continue
         _marcar(db, chave)
         n += 1

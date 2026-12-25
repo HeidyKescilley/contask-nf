@@ -64,6 +64,7 @@ O teste `test_toda_tela_e_acao_tem_funcao` falha se uma tela ou ação ficar sem
 
 - **Quando aparece:** depois de 7 dias de conta e 3 dias de uso, 20 s após abrir a tela.
 - **Repetição:** a cada 90 dias. Se a pessoa clicar em "Responder depois", a pesquisa volta em 14 dias.
+- **No teste grátis** essa pesquisa não aparece: vale a pesquisa do teste (`app/pesquisa_teste.py`, tabela `pesquisa_teste`), no 7º dia, com 20% nas 3 primeiras mensalidades para quem responde. O resultado fica na mesma aba, em "Pesquisa do teste grátis" (NPS, facilidade, o que mais ajudou, por que talvez ou não, e as respostas em texto).
 
 ## Limites conhecidos
 

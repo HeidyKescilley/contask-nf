@@ -23,7 +23,7 @@ const diaCurto = (iso: string) => iso.slice(8, 10) + "/" + iso.slice(5, 7);
 const n = (v: number) => v.toLocaleString("pt-BR");
 const pct = (v: number | null) => (v === null ? "—" : `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`);
 const NOME_CANAL: Record<string, string> = { direto: "Direto" };
-const NOME_PAGINA: Record<string, string> = { "/": "Página inicial", "/emissor/": "Emissor", "/30-dias-gratis/": "30 dias grátis", "/black-friday/": "Black Friday", "/desenvolvedores": "Documentação da API" };
+const NOME_PAGINA: Record<string, string> = { "/": "Página inicial", "/emissor/": "Emissor", "/teste-gratis/": "Teste grátis", "/30-dias-gratis/": "Teste grátis (endereço antigo)", "/black-friday/": "Black Friday", "/desenvolvedores": "Documentação da API" };
 const NOME_CLIQUE: Record<string, string> = { ver_planos: "Aba dos planos", clique_plano: "Botão do plano", clique_cta: "Teste grátis", contato_whatsapp: "WhatsApp", ver_funcao: "Função vista" };
 
 export function Acessos() {
