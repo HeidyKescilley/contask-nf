@@ -7,8 +7,8 @@
  * uma rota pública não estiver documentada (campo `rota`, no formato "MÉTODO /api/v1/caminho").
  */
 
-export const VERSAO = "1.6";
-export const ATUALIZADA_EM = "24/12/2026";
+export const VERSAO = "1.7";
+export const ATUALIZADA_EM = "25/12/2026";
 export const URL_BASE = "https://app.contasknf.com.br/api/v1";
 
 export type Obrigatorio = "sim" | "não" | "condicional";
@@ -256,6 +256,8 @@ export const EXEMPLO_NOTA = `{
   "mensagem": null,
   "erros": [],
   "cancelamento": null,
+  "substitui": null,
+  "substituida_por": null,
   "email": { "situacao": "enviado", "para": "financeiro@cliente.com.br", "erro": null, "em": "2026-11-30T13:45:12Z" },
   "links": {
     "nota": "/api/v1/nfse/1842",
@@ -280,7 +282,9 @@ export const CAMPOS_NOTA: CampoDoc[] = [
   { nome: "servico", tipo: "objeto", descricao: "id e nome do serviço cadastrado usado (null com códigos avulsos), descricao que saiu na nota, ctribnac, cnbs, ctribmun, cindop e cclasstrib." },
   { nome: "mensagem", tipo: "texto | null", descricao: "Observação do Contask ou da Sefin (ex.: motivo da pendência)." },
   { nome: "erros", tipo: "lista", descricao: "Erros da Sefin na rejeição: codigo (ex.: E0160), descricao e complemento." },
-  { nome: "cancelamento", tipo: "objeto | null", descricao: "em (data e hora) e justificativa, quando cancelada." },
+  { nome: "cancelamento", tipo: "objeto | null", descricao: "em (data e hora) e justificativa, quando cancelada (inclusive quando foi substituída)." },
+  { nome: "substitui", tipo: "objeto | null", descricao: "Na nota substituta: chave_acesso, motivo e justificativa da substituição, e nota_id da original (null quando a original foi emitida fora do Contask)." },
+  { nome: "substituida_por", tipo: "objeto | null", descricao: "Na nota original, depois que a substituta é autorizada: nota_id, numero_nfse e chave_acesso da substituta. A original fica com situacao cancelada." },
   { nome: "email", tipo: "objeto | null", descricao: "Último envio da nota por e-mail: situacao (enviado, erro ou pendente), para, erro e em." },
   { nome: "links", tipo: "objeto", descricao: "Caminhos da nota, do PDF e do XML (pdf e xml são null até a autorização)." },
 ];
@@ -401,6 +405,7 @@ Authorization: Bearer cnf_prod_...`,
       "Mínimo necessário, com o serviço padrão configurado: valor e tomador (documento; e o nome quando for CPF novo).",
       "Mande referencia em toda chamada: é o que garante que uma repetição não gere nota em dobro (veja Referência e chamadas repetidas).",
       "Os valores de ISS são calculados pela Sefin. Empresa do Simples com ISS retido precisa informar aliquota_iss.",
+      "Nota substituta: mande a nota corrigida inteira, com o campo substituicao apontando a nota errada. Quando a substituta é autorizada, a Sefin cancela a original sozinha (não chame o cancelamento) e as duas ficam ligadas em substitui e substituida_por. Veja o exemplo Nota substituta.",
     ],
     campos: [
       {
@@ -430,9 +435,19 @@ Authorization: Bearer cnf_prod_...`,
           { nome: "obra/evento/imovel.endereco", tipo: "objeto", obrigatorio: "condicional", descricao: "cep, logradouro, numero e bairro obrigatórios; complemento e cod_municipio (IBGE) opcionais. Na obra e no evento, o CEP tem de ser do município do local da prestação (E0380/E0398): sem municipio_prestacao, vale o cod_municipio do endereço." },
           { nome: "enviar_email", tipo: "booleano", obrigatorio: "não", descricao: "Envia o PDF e o XML por e-mail assim que a nota for autorizada. Padrão: a opção configurada na empresa." },
           { nome: "email_para", tipo: "texto ou lista", obrigatorio: "não", descricao: "Até 5 e-mails. Padrão: o e-mail do tomador. Informar email_para já liga o envio. Com enviar_email: true e sem destino, a nota não é emitida (422)." },
+          { nome: "substituicao", tipo: "objeto", obrigatorio: "não", descricao: "A nota sai como substituta de outra (campos abaixo). Pela Sefin Nacional e pelo ISSNet do DF; na Prefeitura de São Paulo, cancele e emita outra." },
         ],
       },
       { titulo: "Campos do tomador", itens: TOMADOR },
+      {
+        titulo: "Campos da substituicao",
+        itens: [
+          { nome: "nota_id", tipo: "inteiro", obrigatorio: "condicional", descricao: "id da nota a substituir, como a API devolveu na emissão (vale também para nota emitida na plataforma). Informe nota_id ou chave_acesso." },
+          { nome: "chave_acesso", tipo: "texto (50 dígitos)", obrigatorio: "condicional", descricao: "Chave de acesso da nota a substituir. Serve também para nota emitida fora do Contask, desde que ela já tenha chegado pelo Portal Nacional entre as prestadas da empresa." },
+          { nome: "motivo", tipo: "texto", obrigatorio: "sim", descricao: "01 desenquadramento do Simples Nacional, 02 enquadramento no Simples Nacional, 03 inclusão retroativa de imunidade ou isenção, 04 exclusão retroativa de imunidade ou isenção, 05 rejeição pelo tomador ou intermediário, 99 outros (erro de preenchimento, tomador, valor, descrição). Aceita também número (99)." },
+          { nome: "justificativa", tipo: "texto", obrigatorio: "sim", descricao: "De 15 a 255 caracteres. Vai na nota substituta e no cancelamento da original." },
+        ],
+      },
     ],
     exemplos: [
       {
@@ -512,6 +527,21 @@ Authorization: Bearer cnf_prod_...`,
 }`,
       },
       {
+        titulo: "Nota substituta (corrige a nota 1842)",
+        linguagem: "json",
+        codigo: `{
+  "referencia": "PEDIDO-1001-CORRIGIDA",
+  "valor": 1650.00,
+  "tomador": { "documento": "11444777000161" },
+  "descricao": "Consultoria tributária - novembro/2026 (valor corrigido)",
+  "substituicao": {
+    "nota_id": 1842,
+    "motivo": "99",
+    "justificativa": "Valor do servico informado errado na nota original"
+  }
+}`,
+      },
+      {
         titulo: "Resposta (201: autorizada)",
         linguagem: "json",
         codigo: EXEMPLO_NOTA,
@@ -536,6 +566,7 @@ Authorization: Bearer cnf_prod_...`,
       { status: "422", quando: "Dados inválidos (nada foi transmitido) ou nota rejeitada pela Sefin (corpo com detail e nota)." },
       { status: "402", quando: "Teste grátis: a emissão do teste já foi usada." },
       { status: "409", quando: "Empresa sem certificado (nem próprio nem da contabilidade por procuração), ou sem condição de emitir naquele ambiente (ex.: ISSNet com chave de homologação)." },
+      { status: "404 / 409", quando: "Substituição: nota a substituir não encontrada nesta empresa (404); não autorizada, de outro ambiente, já com substituta em andamento ou autorizada, ou empresa da Prefeitura de São Paulo (409)." },
       { status: "422", quando: "Empresa por procuração com chave de homologação: a produção restrita da Sefin recusa procuração (E0718). Nada é transmitido." },
     ],
   },
@@ -624,12 +655,13 @@ Authorization: Bearer cnf_prod_...`,
     detalhes: [
       "Só nota autorizada. Os prazos e regras de cancelamento do município valem (a Sefin pode recusar).",
       "O cancelamento é assinado com o mesmo certificado da emissão: o A1 da própria empresa ou, por procuração, o da contabilidade (a Sefin aceita desde dezembro de 2026).",
+      "Para corrigir uma nota (valor, tomador, descrição), prefira a nota substituta em POST /nfse com o campo substituicao: a original é cancelada sozinha e as duas ficam ligadas.",
     ],
     campos: [
       {
         titulo: "Corpo da requisição",
         itens: [
-          { nome: "motivo", tipo: "texto", obrigatorio: "sim", descricao: "1 (erro na emissão), 2 (serviço não prestado) ou 9 (outros)." },
+          { nome: "motivo", tipo: "texto", obrigatorio: "sim", descricao: "1 (erro na emissão), 2 (serviço não prestado) ou 9 (outros). Aceita texto (\"1\") ou número (1)." },
           { nome: "justificativa", tipo: "texto", obrigatorio: "sim", descricao: "De 15 a 255 caracteres." },
         ],
       },
@@ -811,6 +843,15 @@ export const BOAS_PRATICAS: string[] = [
 ];
 
 export const HISTORICO: { versao: string; data: string; mudancas: string[] }[] = [
+  {
+    versao: "1.7",
+    data: "25/12/2026",
+    mudancas: [
+      "Nota substituta: campo substituicao em POST /nfse (nota_id ou chave_acesso, motivo e justificativa). Autorizada a substituta, a Sefin cancela a original sozinha.",
+      "A nota devolvida traz substitui e substituida_por (null quando não se aplica).",
+      "O motivo do cancelamento e o da substituição aceitam número, além de texto (1 ou \"1\").",
+    ],
+  },
   {
     versao: "1.6",
     data: "24/12/2026",

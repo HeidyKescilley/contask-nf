@@ -285,10 +285,15 @@ def _comex(c: dict | None) -> ComercioExterior | None:
                             mdic=c.get("mdic", "0"))
 
 
-def _substituida(db: Session, esc: int, e: Empresa, amb: int, sub: dict) -> tuple[str, NotaEmitida | None]:
-    """Chave da NFS-e a substituir (e a nota do Contask, quando é dele). Só nota autorizada da mesma empresa."""
+def _substituida(db: Session, esc: int, e: Empresa, amb: int, sub: dict,
+                 canal_nota: str = NACIONAL) -> tuple[str, NotaEmitida | None]:
+    """Chave da NFS-e a substituir (e a nota do Contask, quando é dele). Só nota autorizada da mesma empresa. Pela
+    Sefin e pelo ISSNet do DF (grupo subst da DPS); a Prefeitura de SP não tem substituição pelo web service."""
     from sqlalchemy import select
     from app.models import Nota
+    if canal_nota == PREFEITURA_SP:
+        raise ErroEmissao("A Prefeitura de São Paulo não recebe nota substituta pelo web service: cancele a nota e "
+                          "emita outra.", 409)
     original = None
     if sub.get("nota_id"):
         original = db.get(NotaEmitida, sub["nota_id"])
@@ -654,7 +659,7 @@ def emitir(db: Session, esc: int, usuario_id: int | None, ent: Entrada) -> NotaE
                        chave_api_id=ent.chave_api_id, referencia=ent.referencia)
     _preencher(db, nota, e, cfg, ent)
     if ent.substituicao:
-        nota.subst_chave, _ = _substituida(db, esc, e, amb, ent.substituicao)
+        nota.subst_chave, _ = _substituida(db, esc, e, amb, ent.substituicao, nota.canal)
         nota.subst_motivo = ent.substituicao.get("motivo")
         nota.subst_justificativa = " ".join((ent.substituicao.get("justificativa") or "").split())
     # Valida tudo (regras e XSD) antes de gastar um número

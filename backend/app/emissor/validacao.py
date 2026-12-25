@@ -82,7 +82,7 @@ def validar(db: Session, esc: int, ent, consultar_municipio: bool = True) -> dic
     try:
         motor._preencher(db, nota, e, cfg, ent)
         if ent.substituicao:
-            nota.subst_chave, _ = motor._substituida(db, esc, e, amb, ent.substituicao)
+            nota.subst_chave, _ = motor._substituida(db, esc, e, amb, ent.substituicao, canal)
             nota.subst_motivo = ent.substituicao.get("motivo")
             nota.subst_justificativa = " ".join((ent.substituicao.get("justificativa") or "").split())
         nota.id_dps = id_dps(cfg.cod_municipio, e.cnpj, nota.serie, nota.numero)

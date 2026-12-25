@@ -14,7 +14,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -27,7 +27,7 @@ from app.core import chaves_api
 from app.core.db import sessao
 from app.emissor.dps import PRODUCAO, RESTRITA
 from app.models import (
-    ApiEmpresa, ChaveApi, Empresa, Escritorio, NotaEmitida, NotaEnvio, ServicoEmissor, Tomador,
+    ApiEmpresa, ChaveApi, Empresa, Escritorio, Nota, NotaEmitida, NotaEnvio, ServicoEmissor, Tomador,
 )
 
 PREFIXO = "/api/v1"
@@ -115,6 +115,28 @@ class RetencoesIn(BaseModel):
     inss: Decimal = Field(Decimal("0"), ge=0)
 
 
+def _codigo_texto(v, digitos: int):
+    """Aceita o código como texto ("1", "99") ou número (1, 99); número ganha zeros à esquerda até `digitos`."""
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, int):
+        return str(v).zfill(digitos)
+    return v.strip() if isinstance(v, str) else v
+
+
+class SubstituicaoApiIn(BaseModel):
+    """A nota sai como substituta: autorizada, a Sefin cancela a original sozinha (evento 105102)."""
+    nota_id: int | None = None                          # id da nota emitida pela API ou pela plataforma
+    chave_acesso: str | None = Field(None, max_length=60)  # ou a chave de acesso (50 dígitos), também de nota de fora
+    motivo: str = Field(pattern="^(01|02|03|04|05|99)$")
+    justificativa: str = Field(min_length=15, max_length=255)
+
+    @field_validator("motivo", mode="before")
+    @classmethod
+    def _motivo(cls, v):
+        return _codigo_texto(v, 2)
+
+
 class NfseIn(BaseModel):
     referencia: str | None = Field(None, min_length=1, max_length=60, pattern=r"^[A-Za-z0-9._:/\-]+$")
     prestador_cnpj: str | None = None
@@ -142,11 +164,17 @@ class NfseIn(BaseModel):
     tipo_imunidade: str | None = Field(None, pattern="^[0-5]$")
     enviar_email: bool | None = None
     email_para: str | list[str] | None = None
+    substituicao: SubstituicaoApiIn | None = None
 
 
 class CancelamentoApiIn(BaseModel):
     motivo: str = Field(pattern="^[129]$")  # 1 erro na emissão | 2 serviço não prestado | 9 outros
     justificativa: str = Field(min_length=15, max_length=255)
+
+    @field_validator("motivo", mode="before")
+    @classmethod
+    def _motivo(cls, v):
+        return _codigo_texto(v, 1)
 
 
 class EmailApiIn(BaseModel):
@@ -216,9 +244,54 @@ def saida(db: Session, n: NotaEmitida) -> dict:
                   for x in (n.erros or [])],
         "cancelamento": {"em": _utc(n.cancelado_em), "justificativa": n.motivo_cancelamento}
         if n.situacao == "cancelada" else None,
+        "substitui": {"chave_acesso": n.subst_chave, "motivo": n.subst_motivo, "justificativa": n.subst_justificativa,
+                      "nota_id": _id_da_chave(db, n, n.subst_chave)} if n.subst_chave else None,
+        "substituida_por": _ref_substituta(db, n) if n.substituida_por_id else None,
         "email": _email_da_nota(db, n),
         "links": {"nota": base, "pdf": f"{base}/pdf" if autorizada else None, "xml": f"{base}/xml" if autorizada else None},
     }
+
+
+def _id_da_chave(db: Session, n: NotaEmitida, chave: str | None) -> int | None:
+    """id da nota do Contask com esta chave (da mesma empresa), ou None quando foi emitida fora dele."""
+    if not chave:
+        return None
+    return db.scalar(select(NotaEmitida.id).where(NotaEmitida.empresa_id == n.empresa_id, NotaEmitida.chave == chave,
+                                                  NotaEmitida.id != n.id))
+
+
+def _ref_substituta(db: Session, n: NotaEmitida) -> dict | None:
+    s = db.get(NotaEmitida, n.substituida_por_id)
+    if s is None or s.empresa_id != n.empresa_id:
+        return None
+    return {"nota_id": s.id, "numero_nfse": s.numero_nfse, "chave_acesso": s.chave}
+
+
+def _substituicao(db: Session, e: Empresa, ctx: Contexto, s: SubstituicaoApiIn | None) -> dict | None:
+    """Traduz a substituição da API para o emissor: nota do Contask pelo id ou pela chave; nota de fora pela chave
+    (prestada da empresa que chegou pelo ADN). Sempre da empresa que emite."""
+    if s is None:
+        return None
+    if bool(s.nota_id) == bool(s.chave_acesso):
+        raise HTTPException(422, "Na substituição, informe nota_id ou chave_acesso (um dos dois).")
+    base = {"motivo": s.motivo, "justificativa": s.justificativa}
+    if s.nota_id:
+        n = db.get(NotaEmitida, s.nota_id)
+        if n is None or n.escritorio_id != ctx.escritorio_id or n.empresa_id != e.id:
+            raise HTTPException(404, "Nota a substituir não encontrada para esta empresa.")
+        return {**base, "nota_id": n.id}
+    chave = _dig(s.chave_acesso)
+    if len(chave) != 50:
+        raise HTTPException(422, "A chave de acesso da nota a substituir tem 50 dígitos.")
+    n = db.scalar(select(NotaEmitida).where(NotaEmitida.empresa_id == e.id, NotaEmitida.escritorio_id == ctx.escritorio_id,
+                                            NotaEmitida.chave == chave))
+    if n is not None:
+        return {**base, "nota_id": n.id}
+    adn = db.scalar(select(Nota).where(Nota.empresa_id == e.id, Nota.chave == chave, Nota.papel == "prestada"))
+    if adn is None:
+        raise HTTPException(404, "Nota a substituir não encontrada entre as notas desta empresa (nem nas que chegaram "
+                                 "pelo Portal Nacional).")
+    return {**base, "nota_adn_id": adn.id}
 
 
 def _empresa_out(db: Session, e: Empresa, ctx: Contexto) -> dict:
@@ -474,6 +547,7 @@ def emitir(d: NfseIn, request: Request, ctx: Contexto = Depends(contexto), db: S
         raise HTTPException(422, f"Dados inválidos: {ex}") from None
     ent.ambiente_forcado = RESTRITA if ctx.ambiente == "homologacao" else None
     ent.chave_api_id, ent.referencia = ctx.chave_id, d.referencia
+    ent.substituicao = _substituicao(db, e, ctx, d.substituicao)
     try:
         if existente is not None:  # mesmo número (mesma DPS): a Sefin recusa duplicidade, nunca sai nota em dobro
             n = motor.reenviar(db, ctx.escritorio_id, existente.id, ent)

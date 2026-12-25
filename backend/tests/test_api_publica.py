@@ -339,3 +339,60 @@ def test_toda_rota_publica_esta_na_documentacao():
     texto = re.sub(r"\{[a-z_]+\}", "{id}", DOC.read_text(encoding="utf-8"))
     faltando = [f"{m} {c}" for m, c in rotas_documentadas() if f"{m} {c}" not in texto]
     assert not faltando, f"Documente na área do desenvolvedor: {faltando}"
+
+
+def test_nota_substituta_pela_api(cliente, sefin):
+    """POST /nfse com substituicao: pelo id ou pela chave; a original fica cancelada e as duas ligadas."""
+    from lxml import etree
+    from tests.test_emissor_motor import NS
+    e, s = _pronta(cliente)
+    _padrao(cliente, e, s)
+    h = _h(_chave(cliente))
+    corpo = {"valor": 100, "tomador": {"documento": CLIENTE, "nome": "Tomador Teste Ltda"}}
+    original = cliente.post("/api/v1/nfse", json={**corpo, "referencia": "P-1"}, headers=h).json()
+    assert original["situacao"] == "autorizada" and original["substitui"] is None
+    # Sem a nota, com as duas formas ou com motivo fora da tabela: 422, nada transmitido
+    enviadas = len(sefin.recebidas)
+    sub = {"motivo": 99, "justificativa": "Valor do servico informado errado."}
+    for ruim in ({**sub}, {**sub, "nota_id": original["id"], "chave_acesso": original["chave_acesso"]},
+                 {**sub, "nota_id": original["id"], "motivo": "07"}):
+        r = cliente.post("/api/v1/nfse", json={**corpo, "substituicao": ruim}, headers=h)
+        assert r.status_code == 422, r.text
+    r = cliente.post("/api/v1/nfse", json={**corpo, "substituicao": {**sub, "nota_id": 99999}}, headers=h)
+    assert r.status_code == 404
+    assert len(sefin.recebidas) == enviadas
+    # Pelo id (motivo como número vira "99")
+    r = cliente.post("/api/v1/nfse", headers=h,
+                     json={**corpo, "valor": 150, "referencia": "P-1-B", "substituicao": {**sub, "nota_id": original["id"]}})
+    assert r.status_code == 201, r.text
+    nova = r.json()
+    assert nova["substitui"] == {"chave_acesso": original["chave_acesso"], "motivo": "99",
+                                 "justificativa": "Valor do servico informado errado.", "nota_id": original["id"]}
+    inf = etree.fromstring(sefin.recebidas[-1])[0]
+    assert inf.find("n:subst/n:chSubstda", NS).text == original["chave_acesso"]
+    o = cliente.get(f"/api/v1/nfse/{original['id']}", headers=h).json()
+    assert o["situacao"] == "cancelada" and o["substituida_por"]["nota_id"] == nova["id"]
+    assert o["cancelamento"]["justificativa"].startswith("Substituída pela NFS-e")
+    # A original já foi substituída
+    r = cliente.post("/api/v1/nfse", json={**corpo, "substituicao": {**sub, "nota_id": original["id"]}}, headers=h)
+    assert r.status_code == 409
+    # Pela chave de acesso, substituindo a substituta
+    r = cliente.post("/api/v1/nfse", headers=h,
+                     json={**corpo, "valor": 160, "substituicao": {**sub, "chave_acesso": nova["chave_acesso"]}})
+    assert r.status_code == 201, r.text
+    assert r.json()["substitui"]["nota_id"] == nova["id"]
+    assert cliente.get(f"/api/v1/nfse/{nova['id']}", headers=h).json()["situacao"] == "cancelada"
+
+
+def test_motivo_do_cancelamento_como_numero(cliente, sefin):
+    e, s = _pronta(cliente)
+    _padrao(cliente, e, s)
+    h = _h(_chave(cliente))
+    n = cliente.post("/api/v1/nfse", json={"valor": 10, "tomador": {"documento": CLIENTE, "nome": "Tomador"}},
+                     headers=h).json()
+    r = cliente.post(f"/api/v1/nfse/{n['id']}/cancelamento", headers=h,
+                     json={"motivo": 5, "justificativa": "Valor informado errado na nota"})
+    assert r.status_code == 422 and "motivo" in r.json()["detail"]
+    r = cliente.post(f"/api/v1/nfse/{n['id']}/cancelamento", headers=h,
+                     json={"motivo": 1, "justificativa": "Valor informado errado na nota"})
+    assert r.status_code == 200 and r.json()["situacao"] == "cancelada", r.text

@@ -135,3 +135,9 @@ def test_substituir_nota_do_adn(cliente, sefin, monkeypatch):
     assert r.json()["situacao"] == "autorizada" and r.json()["subst_chave"] == chave
     inf = etree.fromstring(sefin.recebidas[-1])[0]
     assert inf.find("n:tpAmb", NS).text == "1" and inf.find("n:subst/n:chSubstda", NS).text == chave
+
+
+def test_prefeitura_de_sp_nao_tem_substituicao():
+    from app.emissor import motor
+    with pytest.raises(motor.ErroEmissao, match="São Paulo"):
+        motor._substituida(None, 1, None, PRODUCAO, _subst(nota_id=1), motor.PREFEITURA_SP)
