@@ -102,7 +102,7 @@ function PopupAvisos({ temDf }: { temDf: boolean }) {
   }); // eslint-disable-line react-hooks/exhaustive-deps
   if (!pendentes.length) return null;
   return (
-    <div role="status" className="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-md rounded-xl border border-borda bg-superficie p-3 text-[13px] leading-relaxed shadow-2 anima-painel sm:bottom-4" data-state="open">
+    <div role="status" className="fixed inset-x-3 bottom-[calc(8.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-xl border border-borda bg-superficie p-3 text-[13px] leading-relaxed shadow-2 anima-painel md:bottom-4" data-state="open">
       <div className="flex items-start gap-2.5">
         <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rejeitada" aria-hidden />
         <div className="min-w-0 flex-1 space-y-1">

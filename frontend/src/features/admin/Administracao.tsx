@@ -209,7 +209,8 @@ function CartaoEscritorio({ e, euId, aoSenha, aoNovoUsuario, aoPlano, aoPagament
           </p>
           {e.observacoes && <p className="mt-1 text-xs text-texto-2">{e.observacoes}</p>}
         </div>
-        <div className="flex flex-wrap gap-1">
+        {/* No celular, as ações ficam numa grade de duas colunas alinhadas, em vez de soltas em três linhas tortas */}
+        <div className="grid w-full grid-cols-2 gap-1 sm:flex sm:w-auto sm:flex-wrap [&>button]:justify-start sm:[&>button]:justify-center">
           <Button tamanho="pequeno" onClick={aoPagamento}><CircleDollarSign /> Pagamento</Button>
           <Button tamanho="pequeno" variante="fantasma" onClick={aoPlano}><Pencil /> Plano</Button>
           <Button tamanho="pequeno" variante="fantasma" onClick={aoHistorico}><History /> Histórico</Button>
@@ -257,8 +258,8 @@ function LinhaUsuario({ u, eu, aoSenha }: { u: UsuarioAdm; eu: boolean; aoSenha:
     onError: (err) => toast.error((err as Error).message),
   });
   return (
-    <li className={cn("flex flex-wrap items-center gap-3 px-4 py-2.5", !u.ativo && "opacity-60")}>
-      <div className="min-w-0 flex-1">
+    <li className={cn("flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5", !u.ativo && "opacity-60")}>
+      <div className="min-w-0 flex-1 basis-64">
         <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
           {u.nome || u.email}
           {u.admin_sistema && <Selo tom="destaque" icone={ShieldCheck}>Admin</Selo>}
@@ -268,7 +269,7 @@ function LinhaUsuario({ u, eu, aoSenha }: { u: UsuarioAdm; eu: boolean; aoSenha:
             ? <Selo tom="ok" icone={FileCheck2}>Termos v{u.termos.versao} aceitos em {formatarDataHora(u.termos.aceite.aceito_em)}</Selo>
             : <Selo tom="alerta" icone={FileClock}>Termos v{u.termos.versao} pendentes</Selo>)}
         </p>
-        <p className="text-xs text-texto-2">{u.email} · último acesso: {u.ultimo_acesso_em ? formatarDataHora(u.ultimo_acesso_em) : "nunca"}</p>
+        <p className="text-xs text-texto-2 [overflow-wrap:anywhere]">{u.email} · último acesso: {u.ultimo_acesso_em ? formatarDataHora(u.ultimo_acesso_em) : "nunca"}</p>
       </div>
       {!eu && (
         <div className="flex gap-1">
@@ -432,7 +433,7 @@ function NovoEscritorio({ aberto, aoFechar, aoCriar }: { aberto: boolean; aoFech
           <CampoProduto produto={produto} setProduto={(x) => { setProduto(x); setP({ ...p, plano: "" }); }} />
           {produto === "completo" && <CampoTipo tipo={tipo} setTipo={(t) => { setTipo(t); setP({ ...p, plano: "" }); }} />}
           <Campo rotulo={tipo === "empresa" ? "Nome da empresa" : "Nome do escritório"} obrigatorio>{(a) => <Input {...a} value={nome} onChange={(e) => setNome(e.target.value)} autoFocus required />}</Campo>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <Campo rotulo="E-mail do primeiro usuário" obrigatorio>{(a) => <Input {...a} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />}</Campo>
             <Campo rotulo="Nome da pessoa">{(a) => <Input {...a} value={pessoa} onChange={(e) => setPessoa(e.target.value)} />}</Campo>
           </div>

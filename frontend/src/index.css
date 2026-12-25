@@ -303,14 +303,21 @@ select:not([multiple]) {
 }
 
 /* Barra inferior do celular: espaço para ela e para a área segura do aparelho */
+/* No celular, a barra de baixo (4,5rem) e o botão flutuante do assistente (que fica logo acima dela)
+   não podem cobrir o último botão da página: o conteúdo rola até passar dos dois */
 .respiro-barra-inferior {
-  padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  padding-bottom: calc(9.5rem + env(safe-area-inset-bottom));
 }
 @media (min-width: 768px) {
   .respiro-barra-inferior {
     padding-bottom: 2rem;
   }
 }
+
+/* Faixas que rolam de lado (abas e filtros): esmaece só o lado que ainda tem conteúdo (useFaixaRolavel) */
+.faixa-rolavel[data-esmaecer="fim"] { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.faixa-rolavel[data-esmaecer="inicio"] { mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
+.faixa-rolavel[data-esmaecer="ambos"] { mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 
 /* Painéis (janelas) entrando: só opacidade e um deslocamento curto */
 @keyframes entra-painel {

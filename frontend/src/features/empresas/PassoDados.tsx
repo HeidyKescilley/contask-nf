@@ -108,8 +108,8 @@ export function PassoDados({ inicial, aoContinuar, cnpjBloqueado, rotuloContinua
       {consulta.isError && <Aviso tom="info">Não foi possível consultar a BrasilAPI. Preencha os dados manualmente.</Aviso>}
       {r?.aviso && <Aviso>{r.aviso} Confira antes de continuar.</Aviso>}
 
-      <div className="grid grid-cols-2 gap-4">
-        <Campo rotulo="Razão social" obrigatorio erro={errors.razao_social?.message} className="col-span-2">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Campo rotulo="Razão social" obrigatorio erro={errors.razao_social?.message} className="sm:col-span-2">
           {(p) => <Input {...p} {...register("razao_social")} />}
         </Campo>
         <Campo rotulo="Nome fantasia">{(p) => <Input {...p} {...register("nome_fantasia")} />}</Campo>

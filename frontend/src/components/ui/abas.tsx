@@ -1,6 +1,27 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import type React from "react";
 import { NavLink, type To } from "react-router-dom";
 import { cn } from "@/lib/utils";
+
+/** Faixa que rola de lado: o esmaecido aparece só no lado em que há mais conteúdo (nunca quando tudo cabe,
+ *  o que apagava a borda direita dos filtros no celular). Estilo em `.faixa-rolavel` (index.css). */
+function useFaixaRolavel(ref: React.RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const medir = () => {
+      const sobra = el.scrollWidth - el.clientWidth;
+      const antes = el.scrollLeft > 2, depois = sobra > 2 && el.scrollLeft < sobra - 2;
+      el.dataset.esmaecer = antes && depois ? "ambos" : antes ? "inicio" : depois ? "fim" : "";
+    };
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    Array.from(el.children).forEach((c) => ro.observe(c));
+    el.addEventListener("scroll", medir, { passive: true });
+    return () => { ro.disconnect(); el.removeEventListener("scroll", medir); };
+  });
+}
 
 /** No celular a faixa de abas rola de lado: a aba ativa (vinda de um link, como ?aba=uso) entra na tela sozinha. */
 function useAbaAtivaVisivel(indice: number) {
@@ -27,9 +48,10 @@ export function AbasNav({ rotulo, itens, className }: {
   className?: string;
 }) {
   const faixa = useAbaAtivaVisivel(itens.findIndex((a) => a.ativa));
+  useFaixaRolavel(faixa);
   return (
     <nav aria-label={rotulo} className={cn("relative mb-6 border-b border-borda", className)}>
-      <div ref={faixa} className="sem-barra -mb-px flex gap-1 overflow-x-auto overflow-y-hidden max-sm:-mx-4 max-sm:px-4 max-sm:pr-8 max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]">
+      <div ref={faixa} className="faixa-rolavel sem-barra -mb-px flex gap-1 overflow-x-auto overflow-y-hidden max-sm:-mx-4 max-sm:px-4">
         {itens.map((a) => (
           <NavLink key={a.chave} to={a.para} end aria-current={a.ativa ? "page" : false}
             className={cn(
@@ -56,8 +78,9 @@ export function AbasBotoes<T extends string>({ rotulo, itens, valor, aoTrocar, c
   className?: string;
 }) {
   const faixa = useAbaAtivaVisivel(itens.findIndex((a) => a.id === valor));
+  useFaixaRolavel(faixa);
   return (
-    <div ref={faixa} role="tablist" aria-label={rotulo} className={cn("sem-barra -mb-px flex gap-1 overflow-x-auto overflow-y-hidden border-b border-borda", className)}>
+    <div ref={faixa} role="tablist" aria-label={rotulo} className={cn("faixa-rolavel sem-barra -mb-px flex gap-1 overflow-x-auto overflow-y-hidden border-b border-borda", className)}>
       {itens.map((a) => {
         const ativa = a.id === valor;
         return (
@@ -84,9 +107,11 @@ export function Segmentado<T extends string>({ rotulo, itens, valor, aoTrocar, c
   className?: string;
   pequeno?: boolean;
 }) {
+  const faixa = useRef<HTMLDivElement>(null);
+  useFaixaRolavel(faixa);
   return (
-    <div role="group" aria-label={rotulo}
-      className={cn("sem-barra inline-flex max-w-full gap-0.5 overflow-x-auto rounded-xl border border-borda bg-superficie p-1 max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-20px),transparent)] max-sm:pr-4", className)}>
+    <div ref={faixa} role="group" aria-label={rotulo}
+      className={cn("faixa-rolavel sem-barra inline-flex max-w-full gap-0.5 overflow-x-auto rounded-xl border border-borda bg-superficie p-1", className)}>
       {itens.map((s) => {
         const ativo = valor === s.id;
         return (

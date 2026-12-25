@@ -415,7 +415,7 @@ function ListaClientes({ contas, busca, disponivel, aoAlterar, aoGerar, aoCancel
                     </span>
                   </div>
                 )}
-                <div className="text-xs text-texto-2">
+                <div className="text-xs text-texto-2 [overflow-wrap:anywhere]">
                   Cobrança: {a?.nome_cobranca || c.nome}{(a?.cpf_cnpj || c.cpf_cnpj) && ` · ${formatarDoc(a?.cpf_cnpj || c.cpf_cnpj)}`} · {a?.email_cobranca || c.email || "sem e-mail"}
                 </div>
               </div>

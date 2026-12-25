@@ -175,7 +175,7 @@ function Formulario({ c }: { c: Config }) {
           <Campo rotulo="Reserva, se o principal falhar">{(p) => <Select {...p} value={f.provedor_reserva ?? ""} onChange={(e) => setF({ ...f, provedor_reserva: e.target.value || null, modelo_reserva: null })}>
             <option value="">Sem reserva</option>{comChave.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</Select>}</Campo>
           {f.provedor_reserva && <Modelo provedor={f.provedor_reserva} valor={f.modelo_reserva} aoTrocar={(m) => set("modelo_reserva", m)} rotulo="Modelo da reserva" />}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <Campo rotulo="Respostas por hora (cada conversa)">{(p) => <Input {...p} type="number" min={5} max={200} value={f.respostas_hora} onChange={(e) => set("respostas_hora", Number(e.target.value))} />}</Campo>
             <Campo rotulo="Tokens por mês (milhões)">{(p) => <Input {...p} type="number" min={1} max={2000} value={Math.round(f.tokens_mes / 1_000_000)} onChange={(e) => set("tokens_mes", Math.max(1, Number(e.target.value)) * 1_000_000)} />}</Campo>
           </div>

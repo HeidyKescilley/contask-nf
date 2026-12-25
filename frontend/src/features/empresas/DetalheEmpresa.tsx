@@ -96,8 +96,8 @@ function FormDados({ e, aoSalvar }: { e: Empresa; aoSalvar: () => void }) {
 
   return (
     <Painel titulo="Dados" descricao={e.situacao_cadastral ? `Situação cadastral: ${e.situacao_cadastral}` : undefined}>
-      <form onSubmit={(ev) => { ev.preventDefault(); salvar.mutate(); }} className="grid grid-cols-2 gap-4">
-        <Campo rotulo="Razão social" obrigatorio className="col-span-2" erro={!d.razao_social.trim() ? "Informe a razão social." : undefined}>
+      <form onSubmit={(ev) => { ev.preventDefault(); salvar.mutate(); }} className="grid gap-4 sm:grid-cols-2">
+        <Campo rotulo="Razão social" obrigatorio className="sm:col-span-2" erro={!d.razao_social.trim() ? "Informe a razão social." : undefined}>
           {(p) => <Input {...p} value={d.razao_social} onChange={set("razao_social")} />}
         </Campo>
         <Campo rotulo="Nome fantasia">{(p) => <Input {...p} value={d.nome_fantasia} onChange={set("nome_fantasia")} />}</Campo>
