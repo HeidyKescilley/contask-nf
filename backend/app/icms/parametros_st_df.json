@@ -1,0 +1,28 @@
+{
+  "uf": "DF",
+  "aliquotaInterestadual": {
+    "importado": 0.04,
+    "sulSudeste": 0.07,
+    "demais": 0.12,
+    "ufsSulSudeste": ["MG", "PR", "RJ", "RS", "SC", "SP"],
+    "origensImportadas": ["1", "2", "3", "8"],
+    "fonte": "Resoluções do Senado 22/1989 e 13/2012"
+  },
+  "agregacao": { "inter4": 0.7448, "inter7": 0.6902, "inter12": 0.5994, "interna": 0.2904, "aliquotaInterna": 0.29 },
+  "tolerancia": { "percentual": 0.005, "reais": 0.05 },
+  "itensForaDaBuscaAutomatica": ["12"],
+  "mercadoriasEmDuvida": { "cest": ["1705100", "1705600", "1705601", "1705602"], "ncm": ["19059020"], "motivo": "Item 40, grupo VII, subitens 6.0, 9.0, 9.1 e 9.2: constam no texto compilado do portal da Receita do DF em 24/12/2026 e não constam na tabela tirada da Econet." },
+  "aliquotasInternas": {
+    "fonte": "Lei 1.254/1996, art. 18; Econet, alíquotas internas do DF. A lista de 12% de informática está incompleta.",
+    "geral": 0.2,
+    "excecoes": [
+      { "ncm": ["93"], "exceto": [], "aliquota": 0.25, "fcep": 0.02, "nome": "armas" },
+      { "ncm": ["2203", "2204", "2205", "2206", "2208"], "exceto": [], "aliquota": 0.29, "fcep": 0.02, "nome": "bebidas alcoólicas" },
+      { "ncm": ["24", "9613", "9614"], "exceto": [], "aliquota": 0.29, "fcep": 0.02, "nome": "fumo, derivados e isqueiros" },
+      { "ncm": ["3604"], "exceto": [], "aliquota": 0.25, "fcep": 0, "nome": "fogos" },
+      { "ncm": ["9401", "9402", "9403"], "exceto": ["940110", "940120"], "aliquota": 0.12, "fcep": 0, "nome": "móveis" },
+      { "ncm": ["61", "62", "4203"], "exceto": [], "aliquota": 0.12, "fcep": 0, "nome": "vestuário" },
+      { "ncm": ["847050"], "exceto": [], "aliquota": 0.12, "fcep": 0, "nome": "máquinas registradoras" }
+    ]
+  }
+}

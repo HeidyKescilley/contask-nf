@@ -1,4 +1,4 @@
-import { ArrowRight, Calculator, PackageSearch, ShieldCheck, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowRight, Calculator, PackageSearch, ShieldCheck, Tag, Wallet, type LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Cabecalho } from "@/components/estados";
 import { Aviso } from "@/components/ui/campos";
@@ -19,6 +19,9 @@ const FERRAMENTAS: { rota: string; icone: LucideIcon; titulo: string; texto: str
   { rota: "/reforma/creditos", icone: Wallet, titulo: "Monitor de créditos",
     texto: "CBS e IBS destacados nas notas de entrada de cada fornecedor e quanto está em fornecedores de risco. Quando a Receita liberar a apuração assistida, mostra o crédito já liberado.",
     quando: "Acompanhamento mensal (prévia)" },
+  { rota: "/reforma/precificacao", icone: Tag, titulo: "Precificação",
+    texto: "Quanto cobrar em 2027 para manter o lucro em reais de hoje, com a CBS e o IBS por fora e o crédito das compras. Os preços vêm das NF-e de venda e o custo das NF-e de entrada.",
+    quando: "Tabela de preços para 2027" },
 ];
 
 export function Reforma() {

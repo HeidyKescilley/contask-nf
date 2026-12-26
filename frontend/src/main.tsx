@@ -25,6 +25,7 @@ const ImportarEmpresas = tela(() => import("@/features/empresas/ImportarEmpresas
 const PaginaNotas = tela(() => import("@/features/notas/PaginaNotas"), "PaginaNotas");
 const Fechamento = tela(() => import("@/features/fechamento/Fechamento"), "Fechamento");
 const PaginaEntradas = tela(() => import("@/features/entradas/PaginaEntradas"), "PaginaEntradas");
+const IcmsEntradas = tela(() => import("@/features/entradas/IcmsEntradas"), "IcmsEntradas");
 const Dashboard = tela(() => import("@/features/dashboard/Dashboard"), "Dashboard");
 const Exportacoes = tela(() => import("@/features/exportacoes/Exportacoes"), "Exportacoes");
 const EmpresaEmissor = tela(() => import("@/features/emissor/EmpresaEmissor"), "EmpresaEmissor");
@@ -56,6 +57,7 @@ const ReformaSimulador = tela(() => import("@/features/reforma/Simulador"), "Sim
 const ReformaSimulacao = tela(() => import("@/features/reforma/Simulador"), "SimulacaoDetalhe");
 const ReformaFornecedores = tela(() => import("@/features/reforma/Fornecedores"), "Fornecedores");
 const ReformaCreditos = tela(() => import("@/features/reforma/Creditos"), "Creditos");
+const ReformaPrecificacao = tela(() => import("@/features/reforma/Precificacao"), "Precificacao");
 const Configuracoes = tela(() => import("@/features/configuracoes/Configuracoes"), "Configuracoes");
 const Perfil = tela(() => import("@/features/assistente/Perfil"), "Perfil");
 const CertificadoApi = tela(() => import("@/features/desenvolvedor/Desenvolvedor"), "CertificadoApi");
@@ -112,6 +114,7 @@ const rotas = createBrowserRouter([
       { path: "tomados", element: <PaginaNotas key="tomada" papel="tomada" /> },
       { path: "prestados", element: <PaginaNotas key="prestada" papel="prestada" /> },
       { path: "entradas", element: <PaginaEntradas /> },
+      { path: "entradas/icms", element: <IcmsEntradas /> },
       { path: "fechamento", element: <Fechamento /> },
       { path: "exportacoes", element: <Exportacoes /> },
       { path: "emissor", element: <NotasEmitidas /> },
@@ -140,6 +143,7 @@ const rotas = createBrowserRouter([
       { path: "reforma/simulador/:id", element: <ReformaSimulacao /> },
       { path: "reforma/fornecedores", element: <ReformaFornecedores /> },
       { path: "reforma/creditos", element: <ReformaCreditos /> },
+      { path: "reforma/precificacao", element: <ReformaPrecificacao /> },
       { path: "desenvolvedor", element: <InicioDesenvolvedor /> },
       { path: "desenvolvedor/chaves", element: <ChavesApi /> },
       { path: "desenvolvedor/certificado", element: <CertificadoApi /> },

@@ -36,6 +36,7 @@ FUNCOES = [
     ("dashboard", "Dashboard", ["/dashboard"], []),
     ("notas", "Notas tomadas e prestadas", ["/tomados", "/prestados"], ["danfse", "xml"]),
     ("entradas", "NF-e de entrada", ["/entradas"], ["entrada_captura", "entrada_detalhe", "entrada_xml"]),
+    ("icms_entrada", "NF-e de entrada: DIFAL, ST e antecipação", ["/entradas/icms"], ["icms_manifesto", "icms_ajuste", "icms_guia"]),
     ("busca", "Busca de notas", [], ["busca"]),
     ("issnet", "Notas do ISSNet (DF)", [], ["issnet_inscricao"]),
     ("importacao_xml", "Importação de XML", [], ["xml_importado"]),
@@ -69,6 +70,7 @@ FUNCOES = [
     ("reforma_fornecedores", "Reforma: check-up de fornecedor", ["/reforma/fornecedores"], ["reforma_checkup", "reforma_cnd"]),
     ("reforma_lote", "Reforma: check-up em lote", [], ["reforma_lote", "reforma_importacao"]),
     ("reforma_creditos", "Reforma: monitor de créditos", ["/reforma/creditos"], []),
+    ("reforma_precificacao", "Reforma: precificação", ["/reforma/precificacao"], ["precificacao_calculo", "precificacao_vendas"]),
     # Da equipe, sem uso do cliente: a checagem roda sozinha no servidor (jobs/leiaute_nfse.py)
     ("leiaute_nfse", "Administração: checagem diária do leiaute da NFS-e", [], []),
     # Da equipe: Administração > Resultados (custo e retorno, metas) e o saldo da IA lido a cada 6 horas
@@ -95,6 +97,7 @@ LANCADAS_EM = {
     "leiaute_nfse": date(2026, 12, 24), "emissor_sp": date(2026, 12, 24), "resultados": date(2026, 12, 24),
     "primeiros_passos": date(2026, 12, 25),
     "pesquisa_teste": date(2026, 12, 25),
+    "icms_entrada": date(2026, 12, 26), "reforma_precificacao": date(2026, 12, 26),
 }
 DIAS_NOVA = 60  # até quando a função aparece como nova na adoção
 DIAS_REGISTRO_API = 30  # api_requisicao guarda 30 dias; antes disso valem as notas emitidas pela API

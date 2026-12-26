@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { EstadoSemEmpresa } from "@/pages/paginas";
 import { CapturaEmLote } from "./CapturaEmLote";
 import { ImportarXml } from "@/features/notas/ImportarXml";
+import { AbasEntradas } from "./AbasEntradas";
 
 const SITUACOES = [
   { id: "", rotulo: "Todas" }, { id: "autorizada", rotulo: "Autorizadas" },
@@ -73,6 +74,7 @@ export function PaginaEntradas() {
   return (
     <>
       <Cabecalho titulo={TITULO} descricao={DESCRICAO} acoes={<>{!contaEmpresa && <CapturaEmLote />}<ImportarXml /></>} />
+      <AbasEntradas />
       <PainelCaptura empresaId={empresa.id} captura={captura.data} carregando={captura.isLoading}
         erro={captura.isError ? (captura.error as Error).message : null} tentarDeNovo={() => captura.refetch()} />
 

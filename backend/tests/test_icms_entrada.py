@@ -1,0 +1,279 @@
+"""ICMS na entrada (DF): fórmulas portadas do contask-precificacao, ST destacada, manifesto em lote, réplica por NCM,
+só contribuinte do ICMS e isolamento entre escritórios. Dados fictícios."""
+from datetime import datetime, timezone
+from decimal import Decimal as D
+
+from app.core.config import config
+from app.core.db import nova_sessao
+from app.fiscal.nfe_itens import Item, Nota, ler
+from app.icms import calculo as c
+from app.icms import regras
+from app.models import Empresa, NfeEntrada
+from tests.certs import dv_cnpj
+
+EMPRESA = dv_cnpj("112223330001")
+FORNECEDOR = dv_cnpj("998887770001")
+NS = "http://www.portalfiscal.inf.br/nfe"
+Z = D(0)
+
+
+def nota(**k) -> Nota:
+    b = dict(chave="c", numero="1", modelo="55", data=None, tipo="1", finalidade="1", emitente_doc=FORNECEDOR,
+             emitente_nome="F", emitente_uf="SP", emitente_crt="3", destinatario_doc=EMPRESA, destinatario_nome="E",
+             destinatario_uf="DF", destinatario_ie="0712345600112", ind_ie_dest="1")
+    b.update(k)
+    return Nota(**b)
+
+
+def item(**k) -> Item:
+    b = dict(n_item=1, codigo="", ean="", descricao="PECA", ncm="85114000", cest="0107600", cfop="6102", unidade="UN",
+             quantidade=D(1), v_prod=D(1000), v_frete=Z, v_seg=Z, v_outro=Z, v_desc=Z, orig="0", cst="00", v_icms=D(70),
+             p_icms=D(7), v_bc_st=Z, v_icms_st=Z, v_fcp_st=Z, v_st_retido=Z, v_ipi=Z, cst_pis="", cclasstrib="", servico=False)
+    b.update(k)
+    return Item(**b)
+
+
+P = c.Perfil("DF", [], False, False)
+
+
+def analisar(dest="revenda", perfil=P, n=None, aj=None, **k):
+    return c.analisar_item(n or nota(), item(**k), perfil, dest, aj)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Tabela e fórmulas (os mesmos números dos testes do contask-precificacao)
+# ---------------------------------------------------------------------------------------------------------------
+
+def test_tabela_carrega_as_511_regras_com_cest_e_origem():
+    t = regras.tabela()
+    assert len(t) == 511
+    assert all(r.cest and all(len(x) == 7 for x in r.cest) and not (r.origem and r.origem.ilegivel) for r in t)
+    assert regras.ler_origem("exceto SP") == regras.Origem(exceto=("SP",))
+    assert regras.ler_origem("ver subitem 40.16").ilegivel
+
+
+def test_aliquotas_e_mva_ajustada():
+    assert [c.aliquota_interestadual(u, o) for u, o in [("SP", "0"), ("ES", "0"), ("SP", "2"), ("GO", "0")]] == \
+        [D("0.07"), D("0.12"), D("0.04"), D("0.12")]
+    assert [c.aliquota_interna(n)[0] for n in ["94012000", "94013000", "22030000", "62034200"]] == \
+        [D("0.2"), D("0.12"), D("0.29"), D("0.12")]
+    assert c.mva_ajustada(D("0.7178"), D("0.07"), D("0.2")) == D("0.9969")
+    assert c.mva_ajustada(D("0.3"), D("0.12"), D("0.12")) == D("0.3")
+
+
+def test_st_que_falta_e_fornecedor_do_simples():
+    r = analisar()
+    assert (r.st.resposta, r.st.valor) == ("sim", D("329.38"))
+    s = analisar(n=nota(emitente_crt="1"), v_icms=Z)
+    assert s.st.valor == D("273.56") and s.st.calculo["mva"] == D("0.7178") and s.st.calculo["icms_proprio"] == D("70.00")
+
+
+def test_difal_base_dupla_exemplo_da_cotri_31_2024():
+    r = analisar("uso_consumo", ncm="84719012", cest="")
+    assert (r.difal.resposta, r.difal.valor, r.difal.calculo["base"]) == ("sim", D("162.50"), D("1162.50"))
+    assert r.st.resposta == "nao"
+
+
+def test_excecao_de_sp_da_observacao_28_19():
+    assert "vinda de SP" in analisar(ncm="70071100", cest="0101500").st.motivo
+    assert analisar(n=nota(emitente_uf="MG"), ncm="70071100", cest="0101500").st.resposta == "sim"
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# ST destacada: não recolhe, mas confere o valor pago
+# ---------------------------------------------------------------------------------------------------------------
+
+def test_st_destacada_que_confere_nao_recolhe_e_mostra_o_valor():
+    r = analisar(v_icms_st=D("329.38"), cst="10")
+    assert r.st_na_nota["tipo"] == "destacada" and r.st_na_nota["valor"] == D("329.38")
+    assert r.st.resposta == "nao" and "não precisa recolher" in r.st.motivo
+
+
+def test_st_destacada_a_menos_pede_o_complemento_e_a_mais_vai_para_conferencia():
+    menos = analisar(v_icms_st=D(300), cst="10")
+    assert (menos.st.resposta, menos.st.valor) == ("sim", D("29.38")) and "complemento" in menos.st.motivo
+    assert analisar(v_icms_st=D(400), cst="10").st.resposta == "conferir"
+
+
+def test_st_recolhida_antes_cst_60():
+    r = analisar(cst="60", v_icms=Z, v_st_retido=D(50))
+    assert r.st_na_nota["tipo"] == "retida_antes" and r.st.resposta == "nao"
+
+
+def test_uso_e_consumo_desconta_a_st_destacada_do_difal():
+    r = analisar("uso_consumo", ncm="84719012", cest="", v_icms_st=D(100))
+    assert (r.difal.resposta, r.difal.valor) == ("sim", D("62.50"))
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Destinação do manifesto e tributação escolhida no item
+# ---------------------------------------------------------------------------------------------------------------
+
+def test_sem_manifesto_nao_calcula():
+    r = c.analisar_item(nota(), item(), P, None, None)
+    assert r.st.resposta == "conferir" and "manifesto" in r.st.motivo
+
+
+def test_industrializacao_nao_tem_st_nem_difal():
+    r = analisar("industrializacao")
+    assert r.st.resposta == "nao" and r.difal.resposta == "nao"
+
+
+def test_ativo_e_insumo_de_servico_vao_para_o_difal():
+    for d in ("ativo", "insumo_servico"):
+        assert analisar(d, ncm="84719012", cest="").difal.resposta == "sim"
+
+
+def test_antecipacao_so_para_empresa_marcada_e_revenda_sem_st():
+    sem = analisar(ncm="84719012", cest="")
+    assert sem.antecipacao.resposta == "nao"
+    com = analisar(perfil=c.Perfil("DF", [], False, True), ncm="84719012", cest="")
+    assert (com.antecipacao.resposta, com.antecipacao.valor) == ("sim", D("130.00"))
+    # mercadoria da ST não tem antecipação parcial
+    assert analisar(perfil=c.Perfil("DF", [], False, True)).antecipacao.resposta == "nao"
+
+
+def test_tratamento_escolhido_no_item_passa_por_cima_da_destinacao():
+    r = analisar("revenda", aj=c.Ajuste(tratamento="difal"), ncm="84719012", cest="")
+    assert r.difal.resposta == "sim" and r.st.motivo == "Tributação escolhida no item"
+    n = analisar(aj=c.Ajuste(tratamento="nenhum"))
+    assert n.st.resposta == n.difal.resposta == n.antecipacao.resposta == "nao"
+    # destinação do item vale mais que a da nota
+    u = analisar("revenda", aj=c.Ajuste(destinacao="uso_consumo"), ncm="84719012", cest="")
+    assert u.destinacao == "uso_consumo" and u.destinacao_origem == "item" and u.difal.resposta == "sim"
+
+
+def test_mva_e_aliquota_informadas_no_item():
+    r = analisar(aj=c.Ajuste(mva=D("0.5")))
+    assert r.st.calculo["mva"] == D("0.5")
+
+
+def test_devolucao_e_destinatario_sem_ie():
+    assert analisar(n=nota(finalidade="4")).st.resposta == "nao"
+    assert analisar("uso_consumo", n=nota(ind_ie_dest="9"), ncm="84719012", cest="").difal.resposta == "nao"
+
+
+def test_sugestao_pelo_cnae():
+    assert c.finalidade_sugerida(c.Perfil("DF", ["4530703"], False, False), "28")[0] == "revenda"
+    assert c.finalidade_sugerida(c.Perfil("DF", ["8630503"], False, False), None)[0] == "uso_consumo"
+    assert c.finalidade_sugerida(c.Perfil("DF", ["1091102"], False, False), None)[0] == "industrializacao"
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# API: só contribuinte, manifesto em lote, réplica por NCM e isolamento
+# ---------------------------------------------------------------------------------------------------------------
+
+def _xml(ch: str, itens: list[tuple[str, str, str, str]], dest_ie: str = "0712345600112") -> bytes:
+    dets = "".join(
+        f'<det nItem="{n}"><prod><cProd>P{n}</cProd><cEAN>SEM GTIN</cEAN><xProd>{desc}</xProd><NCM>{ncm}</NCM>'
+        f"<CFOP>6102</CFOP><uCom>UN</uCom><qCom>1</qCom><vProd>1000.00</vProd></prod><imposto>"
+        f"<ICMS><ICMS{'10' if st != '0' else '00'}><orig>0</orig><CST>{'10' if st != '0' else '00'}</CST><vICMS>70.00</vICMS>"
+        f"<vICMSST>{st}</vICMSST></ICMS{'10' if st != '0' else '00'}></ICMS></imposto></det>"
+        for n, (desc, ncm, st, _) in enumerate(itens, 1))
+    return (f'<nfeProc xmlns="{NS}"><NFe><infNFe Id="NFe{ch}" versao="4.00"><ide><mod>55</mod><nNF>77</nNF>'
+            f"<dhEmi>2026-12-10T10:00:00-03:00</dhEmi><tpNF>1</tpNF><finNFe>1</finNFe></ide>"
+            f"<emit><CNPJ>{FORNECEDOR}</CNPJ><xNome>Fornecedor SP</xNome><enderEmit><UF>SP</UF></enderEmit><CRT>3</CRT></emit>"
+            f"<dest><CNPJ>{EMPRESA}</CNPJ><xNome>Empresa DF</xNome><enderDest><UF>DF</UF></enderDest>"
+            f"<indIEDest>1</indIEDest><IE>{dest_ie}</IE></dest>{dets}</infNFe></NFe></nfeProc>").encode()
+
+
+def _preparar(cliente, uf="DF"):
+    esc = cliente.get("/api/auth/eu").json()["escritorio"]["id"]
+    pasta = config().dados_dir / "entradas"
+    pasta.mkdir(parents=True, exist_ok=True)
+    ids = []
+    with nova_sessao() as db:
+        e = Empresa(escritorio_id=esc, cnpj=EMPRESA, razao_social="Empresa DF", uf=uf,
+                    dados_brasilapi={"cnae_fiscal": 8630503})
+        db.add(e)
+        db.flush()
+        for k, itens in enumerate([[("PARAFUSO", "84719012", "0", ""), ("PARAFUSO B", "84719012", "0", ""),
+                                    ("PECA", "85114000", "329.38", "")], [("MESA", "84719012", "0", "")]]):
+            ch = f"53261299888777000155550010000000{k + 1}1000000{k + 1}"[:44].ljust(44, "0")
+            (pasta / f"{ch}.xml").write_bytes(_xml(ch, itens))
+            n = NfeEntrada(empresa_id=e.id, chave=ch, completa=True, numero=str(77 + k), situacao="autorizada", modelo="55",
+                           emitente_nome="Fornecedor SP", emitente_uf="SP",
+                           data_emissao=datetime(2026, 12, 10, 13, tzinfo=timezone.utc), xml_path=f"entradas/{ch}.xml")
+            db.add(n)
+            db.flush()
+            ids.append(n.id)
+        db.commit()
+        return e.id, ids
+
+
+def test_le_o_xml_com_st_destacada():
+    x = ler(_xml("1" * 44, [("PECA", "85114000", "329.38", "")]))
+    assert x.itens[0].v_st == D("329.38") and x.itens[0].ean == "" and x.ind_ie_dest == "1"
+
+
+def test_so_contribuinte_do_icms_calcula(cliente):
+    emp, _ = _preparar(cliente)
+    cfg = cliente.get(f"/api/empresas/{emp}/icms/config").json()
+    assert cfg["liberado"] is False and cfg["sugestao_contribuinte"]["sugestao"] is True
+    assert cliente.get(f"/api/empresas/{emp}/icms/notas?mes=2026-12").status_code == 409
+    r = cliente.put(f"/api/empresas/{emp}/icms/config", json={"contribuinte": False})
+    assert r.json()["liberado"] is False and "não é contribuinte" in r.json()["motivo"]
+    assert cliente.get(f"/api/empresas/{emp}/icms/notas?mes=2026-12").status_code == 409
+    assert cliente.put(f"/api/empresas/{emp}/icms/config", json={"contribuinte": True}).json()["liberado"] is True
+
+
+def test_fora_do_df_nao_calcula(cliente):
+    emp, _ = _preparar(cliente, uf="GO")
+    r = cliente.put(f"/api/empresas/{emp}/icms/config", json={"contribuinte": True})
+    assert r.json()["liberado"] is False and "Distrito Federal" in r.json()["motivo"]
+
+
+def test_manifesto_em_lote_chegada_e_replica_por_ncm(cliente):
+    emp, ids = _preparar(cliente)
+    cliente.put(f"/api/empresas/{emp}/icms/config", json={"contribuinte": True})
+    lista = cliente.get(f"/api/empresas/{emp}/icms/notas?mes=2026-12").json()
+    assert lista["resumo"]["sem_manifesto"] == 2
+
+    # chegada antes da emissão é recusada
+    r = cliente.put(f"/api/empresas/{emp}/icms/manifesto", json={"notas": ids, "destinacao": "uso_consumo", "data_chegada": "2026-12-01"})
+    assert r.status_code == 422
+    # chegada em janeiro: o fato gerador vai para janeiro
+    r = cliente.put(f"/api/empresas/{emp}/icms/manifesto", json={"notas": ids, "destinacao": "uso_consumo", "data_chegada": "2027-01-05"})
+    assert r.status_code == 200 and r.json()["notas"] == 2
+    assert cliente.get(f"/api/empresas/{emp}/icms/notas?mes=2026-12").json()["notas"] == []
+    jan = cliente.get(f"/api/empresas/{emp}/icms/notas?mes=2027-01").json()
+    assert len(jan["notas"]) == 2 and jan["resumo"]["sem_manifesto"] == 0
+    assert jan["resumo"]["difal"] > 0 and any(g["tipo"] == "difal" for g in jan["guias"])
+
+    d = cliente.get(f"/api/icms/notas/{ids[0]}").json()
+    itens = d["itens_detalhe"]
+    assert [i["st_na_nota"]["tipo"] for i in itens] == ["nenhuma", "nenhuma", "destacada"]
+    assert all(i["destinacao"] == "uso_consumo" for i in itens)
+
+    # tributação "nada a recolher" replicada aos itens com o mesmo NCM; depois um deles muda sozinho
+    r = cliente.put(f"/api/icms/notas/{ids[0]}/itens/1", json={"tratamento": "nenhum", "mesmo_ncm": True})
+    assert r.json()["itens"] == [1, 2]
+    r = cliente.put(f"/api/icms/notas/{ids[0]}/itens/2", json={"tratamento": "difal"})
+    assert r.json()["itens"] == [2]
+    itens = cliente.get(f"/api/icms/notas/{ids[0]}").json()["itens_detalhe"]
+    assert itens[0]["difal"]["resposta"] == "nao" and itens[1]["difal"]["resposta"] == "sim"
+    assert itens[2]["ajuste"] is None  # NCM diferente: não foi replicado
+    assert cliente.delete(f"/api/icms/notas/{ids[0]}/itens/2").status_code == 200
+    assert cliente.get(f"/api/icms/notas/{ids[0]}").json()["itens_detalhe"][1]["ajuste"] is None
+
+    # guia emitida tira os itens das próximas guias preparadas
+    g = next(g for g in cliente.get(f"/api/empresas/{emp}/icms/notas?mes=2027-01").json()["guias"] if g["tipo"] == "difal")
+    r = cliente.post(f"/api/empresas/{emp}/icms/guias", json={"tipo": "difal", "mes": g["mes"], "valor": g["valor"], "itens": g["itens"]})
+    assert r.status_code == 201
+    assert not any(x["tipo"] == "difal" for x in cliente.get(f"/api/empresas/{emp}/icms/notas?mes=2027-01").json()["guias"])
+
+    # tirar o manifesto volta a nota para o mês da emissão
+    cliente.put(f"/api/empresas/{emp}/icms/manifesto", json={"notas": [ids[1]], "destinacao": None})
+    assert [n["id"] for n in cliente.get(f"/api/empresas/{emp}/icms/notas?mes=2026-12").json()["notas"]] == [ids[1]]
+
+
+def test_outro_escritorio_nao_ve_as_notas(cliente, app_teste):
+    emp, ids = _preparar(cliente)
+    cliente.put(f"/api/empresas/{emp}/icms/config", json={"contribuinte": True})
+    from fastapi.testclient import TestClient
+    with TestClient(app_teste, base_url="http://127.0.0.1:8765") as outro:
+        assert outro.post("/api/auth/cadastrar", json={"nome": "Outro", "email": "outro@contask.local",
+                                                        "senha": "Senha-Forte-123"}).status_code == 201
+        assert outro.get(f"/api/empresas/{emp}/icms/config").status_code == 404
+        assert outro.get(f"/api/icms/notas/{ids[0]}").status_code == 404
+        assert outro.put(f"/api/icms/notas/{ids[0]}/itens/1", json={"tratamento": "nenhum"}).status_code == 404

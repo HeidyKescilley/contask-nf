@@ -22,7 +22,7 @@ DIAS = 90
 # Funções que aparecem como atalho (o front tem o nome, o ícone e a rota de cada uma)
 CATALOGO = ["notas", "entradas", "exportacao", "fechamento", "emissor", "lote", "recorrentes", "consulta", "assistente",
             "whatsapp_conectar", "mcp", "api", "empresas", "reforma", "reforma_simulador", "reforma_fornecedores",
-            "reforma_produtos"]
+            "reforma_produtos", "icms_entrada", "reforma_precificacao"]
 COM_IA = {"assistente", "whatsapp_conectar", "mcp"}
 # Quem usa a chave costuma gostar destas
 COMBINA = {
@@ -35,10 +35,12 @@ COMBINA = {
     "assistente": ["whatsapp_conectar", "mcp"],
     "whatsapp_conectar": ["assistente", "recorrentes"],
     "consulta": ["reforma_produtos", "reforma_simulador"],
-    "entradas": ["reforma_simulador", "reforma_fornecedores"],
+    "entradas": ["icms_entrada", "reforma_simulador", "reforma_fornecedores"],
+    "icms_entrada": ["entradas", "fechamento"],
+    "reforma_precificacao": ["reforma_simulador", "reforma_produtos"],
     "empresas": ["fechamento", "exportacao"],
     "reforma": ["reforma_fornecedores", "reforma_simulador"],
-    "reforma_simulador": ["reforma_fornecedores", "consulta"],
+    "reforma_simulador": ["reforma_fornecedores", "reforma_precificacao", "consulta"],
     "reforma_fornecedores": ["reforma_simulador"],
     "reforma_produtos": ["consulta", "reforma_simulador"],
     "api": ["mcp"],

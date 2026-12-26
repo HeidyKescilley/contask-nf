@@ -1,0 +1,36 @@
+# Precificação para a reforma
+
+Tela: Reforma tributária > Precificação (`/reforma/precificacao`, `features/reforma/Precificacao.tsx`).
+Rotas: `app/api/precificacao.py`. Motor: `app/reforma/precificacao.py`, parâmetros em `precificacao.json`.
+Não entra na conta só da reforma (precisa das NF-e de entrada do sistema).
+
+Origem: o módulo `src/motor` do repositório da colega (contask-precificacao), portado para o backend.
+
+## Como funciona
+
+- Pergunta: quanto cobrar em 2027, com CBS e IBS por fora, para manter o mesmo lucro em reais de hoje.
+- Produto vendido: das NF-e de venda que a pessoa envia (XML ou ZIP). Só ficam os números do item (`preco_item`),
+  nunca o arquivo. Só entram notas de saída, finalidade normal, emitidas pela própria empresa.
+- Custo: das NF-e de entrada já capturadas (até 300 notas dos últimos 13 meses), ligado pelo código de barras, pela
+  escolha salva (`preco_vinculo`, com o fator de unidade) ou escolhido entre até 5 parecidas.
+- Dois cenários: o fornecedor mantém o preço; o fornecedor baixa o PIS/COFINS que sai da compra (padrão 3,65%).
+  Fornecedor do Simples fica dentro do DAS até as notas de 2027 mostrarem o contrário.
+- Produto novo: pela margem (sobre o preço ou sobre o custo) e despesas.
+- Cálculo salvo guarda a entrada, os ajustes da empresa do dia e a versão dos parâmetros.
+
+## Regras e ajustes em relação ao original
+
+- Alíquotas de 2027 vêm de `consulta/tributaria.FIXADAS` (CBS 10,4%, IBS 0,1%), as mesmas do resto do sistema.
+- Início da cobrança: 01/03/2027 (decisão do ministro Dias Toffoli, ADIs 8.053 e 8.071, de 21/12/2026, referendo do
+  plenário pendente). Até 28/02/2027 valem as regras de 2026.
+- Reduções por cClassTrib pela base oficial da Receita (`consulta/rtc.json`), não pela cópia do Econet do original.
+  Classificação com regra especial (isenção, suspensão, monofásico...) é recusada com "fale com o seu contador".
+- Lucro Real sem custo é recusado (o original calculava com custo zero sem avisar). `exigir_custo=False` só nos testes
+  que conferem a planilha antiga.
+- Simples Nacional não calcula.
+- Isolamento: tudo por empresa do escritório da sessão (`obter_empresa`).
+
+## Limites
+
+- Estimativa com as regras conhecidas (LC 214/2025); o aviso aparece na tela.
+- ICMS e ISS seguem como hoje em 2027; a transição de 2029 em diante não entra.

@@ -1,0 +1,9 @@
+{
+  "portal": "https://ww1.receita.fazenda.df.gov.br/dar-avulso/gerar-dar-avulso",
+  "limiteObservacao": 70,
+  "st": { "codigo": "1568", "receita": "ICMS - Substituição Tributária nas Aquisições" },
+  "fcp": { "codigo": "1558", "receita": "FCP - ICMS Substituição Tributária" },
+  "difal": { "codigo": "1317", "receita": "ICMS - Próprio" },
+  "fcp_difal": { "codigo": "1563", "receita": "FCP - Diferencial de alíquota, uso, consumo ou imobilizado" },
+  "fonte": "Códigos: IN SUREC 6/2022, lida no portal da Receita do DF em 24/12/2026 (1549, do diferencial de alíquota, desativado em favor do 1317). Prazo da ST: RICMS-DF, art. 320, I, a, com o art. 74, II, c, 3 (na entrada no DF) e § 23 com a Portaria 816/2026 (credenciado, por quinzena). Número da nota no DAR: art. 74, § 22, I."
+}

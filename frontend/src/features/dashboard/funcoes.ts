@@ -1,6 +1,6 @@
 import {
   ArrowUpFromLine, Calculator, CalendarCheck2, Code2, FileArchive, Building2, Landmark, MessageCircle, MessagesSquare,
-  PackageOpen, PackageSearch, Plug, ReceiptText, Repeat, ShieldCheck, Sheet, type LucideIcon,
+  PackageOpen, PackageSearch, Plug, ReceiptText, Repeat, ShieldCheck, Sheet, Tag, Truck, type LucideIcon,
 } from "lucide-react";
 
 export interface Funcao { rota: string; rotulo: string; descricao: string; icone: LucideIcon }
@@ -24,4 +24,6 @@ export const FUNCOES: Record<string, Funcao> = {
   reforma_simulador: { rota: "/reforma/simulador", rotulo: "Simulador 2027", descricao: "CBS e IBS das suas notas, com os créditos", icone: Calculator },
   reforma_fornecedores: { rota: "/reforma/fornecedores", rotulo: "Check-up de fornecedor", descricao: "Certidão e nota de risco de quem vende para você", icone: ShieldCheck },
   reforma_produtos: { rota: "/reforma/produtos", rotulo: "Consulta de produtos", descricao: "cClassTrib, CST e reduções", icone: PackageSearch },
+  icms_entrada: { rota: "/entradas/icms", rotulo: "DIFAL, ST e antecipação", descricao: "ICMS das compras, item a item, com a guia pronta", icone: Truck },
+  reforma_precificacao: { rota: "/reforma/precificacao", rotulo: "Precificação 2027", descricao: "O preço que mantém o seu lucro com CBS e IBS", icone: Tag },
 };

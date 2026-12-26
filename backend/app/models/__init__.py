@@ -1638,3 +1638,124 @@ class IaImportacao(Base):
     fim: Mapped[date] = mapped_column(Date)  # último dia coberto
     custo_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+# ---------------------------------------------------------------------------
+# Precificação para a reforma (app/reforma/precificacao.py, docs/reforma/PRECIFICACAO.md)
+# ---------------------------------------------------------------------------
+
+class PrecoConfig(Base):
+    """O que o escritório define para a empresa: regime, atividade e os padrões da precificação."""
+    __tablename__ = "preco_config"
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"), primary_key=True)
+    regime: Mapped[str | None] = mapped_column(String(10))  # presumido|real|simples
+    atividade: Mapped[str | None] = mapped_column(String(12))  # comercio|industria|servico
+    aproveita_icms: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("1"))
+    aliquota_padrao: Mapped[Decimal | None] = mapped_column(Numeric(7, 4))  # ICMS ou ISS da venda, em %
+    cclasstrib_padrao: Mapped[str | None] = mapped_column(String(6))
+    reducao_fornecedor: Mapped[Decimal | None] = mapped_column(Numeric(7, 4))  # %
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class PrecoItem(Base):
+    """Item de NF-e de venda enviada para a precificação. Só os números do cálculo; o arquivo não é guardado."""
+    __tablename__ = "preco_item"
+    __table_args__ = (UniqueConstraint("empresa_id", "chave", "n_item", name="uq_preco_item"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"), index=True)
+    chave: Mapped[str] = mapped_column(String(44))
+    numero: Mapped[str | None] = mapped_column(String(9))
+    n_item: Mapped[int] = mapped_column(Integer)
+    data: Mapped[date] = mapped_column(Date)
+    parceiro: Mapped[str | None] = mapped_column(String(200))
+    codigo: Mapped[str | None] = mapped_column(String(60))
+    ean: Mapped[str | None] = mapped_column(String(14))
+    descricao: Mapped[str] = mapped_column(String(200))
+    ncm: Mapped[str | None] = mapped_column(String(8))
+    unidade: Mapped[str | None] = mapped_column(String(6))
+    preco: Mapped[Decimal] = mapped_column(Numeric(18, 6))  # vProd / qCom
+    aliquota: Mapped[Decimal] = mapped_column(Numeric(9, 6))  # vICMS / vProd, em fração
+    sem_pis_cofins: Mapped[bool] = mapped_column(Boolean, default=False)
+    cclasstrib: Mapped[str | None] = mapped_column(String(6))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class PrecoVinculo(Base):
+    """De-para da empresa: qual compra é a deste produto vendido e quantas unidades vêm na embalagem."""
+    __tablename__ = "preco_vinculo"
+    __table_args__ = (UniqueConstraint("empresa_id", "produto_venda", name="uq_preco_vinculo"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"), index=True)
+    produto_venda: Mapped[str] = mapped_column(String(300))
+    produto_compra: Mapped[str] = mapped_column(String(300))
+    fator: Mapped[Decimal] = mapped_column(Numeric(12, 4), default=1)  # unidades de venda numa unidade de compra
+
+
+class PrecoCalculo(Base):
+    """Cálculo salvo como foi feito: entrada, notas de origem, versão dos parâmetros e resultado. Não muda depois."""
+    __tablename__ = "preco_calculo"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"), index=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"), index=True)
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+    produto: Mapped[str] = mapped_column(String(200))
+    entrada: Mapped[dict] = mapped_column(JSON)
+    resultado: Mapped[dict] = mapped_column(JSON)
+    versao: Mapped[str] = mapped_column(String(20))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+# ---------------------------------------------------------------------------
+# ICMS na entrada: ST, DIFAL e antecipação (app/icms, docs/entradas/ICMS_ENTRADA.md)
+# ---------------------------------------------------------------------------
+
+class IcmsConfig(Base):
+    __tablename__ = "icms_config"
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"), primary_key=True)
+    # Só contribuinte do ICMS calcula ST, DIFAL e antecipação na entrada. Vazio = ainda não confirmado.
+    contribuinte: Mapped[bool | None] = mapped_column(Boolean)
+    simples: Mapped[bool | None] = mapped_column(Boolean)  # vazio = pelo cadastro
+    antecipacao: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    credenciada: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))  # ST por quinzena
+    destinacao_padrao: Mapped[str | None] = mapped_column(String(20))
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class IcmsManifesto(Base):
+    """Manifesto interno da nota (não é a manifestação na SEFAZ): destinação e data de chegada (fato gerador)."""
+    __tablename__ = "icms_manifesto"
+    nfe_entrada_id: Mapped[int] = mapped_column(ForeignKey("nfe_entrada.id", ondelete="CASCADE"), primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"), index=True)
+    destinacao: Mapped[str] = mapped_column(String(20))
+    data_chegada: Mapped[date] = mapped_column(Date, index=True)
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class IcmsAjuste(Base):
+    """Tributação escolhida para um item da nota (aplicada no item ou replicada aos itens do mesmo NCM)."""
+    __tablename__ = "icms_ajuste"
+    __table_args__ = (UniqueConstraint("nfe_entrada_id", "n_item", name="uq_icms_ajuste"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nfe_entrada_id: Mapped[int] = mapped_column(ForeignKey("nfe_entrada.id", ondelete="CASCADE"), index=True)
+    n_item: Mapped[int] = mapped_column(Integer)
+    destinacao: Mapped[str | None] = mapped_column(String(20))
+    tratamento: Mapped[str] = mapped_column(String(12), default="auto")
+    regra_id: Mapped[str | None] = mapped_column(String(40))
+    aliquota_interna: Mapped[Decimal | None] = mapped_column(Numeric(7, 4))  # %
+    mva: Mapped[Decimal | None] = mapped_column(Numeric(9, 4))  # %
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class IcmsGuia(Base):
+    """Guia (DAR) que a pessoa emitiu no portal da Receita do DF. O sistema só registra: o portal pede captcha."""
+    __tablename__ = "icms_guia"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"), index=True)
+    tipo: Mapped[str] = mapped_column(String(12))  # st|fcp|difal|fcp_difal|antecipacao
+    mes: Mapped[str] = mapped_column(String(7))  # aaaa-mm da chegada
+    valor: Mapped[Decimal] = mapped_column(Numeric(15, 2))
+    itens: Mapped[list] = mapped_column(JSON)  # "nfe_entrada_id-n_item"
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)

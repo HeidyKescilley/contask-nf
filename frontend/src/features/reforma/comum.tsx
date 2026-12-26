@@ -18,6 +18,7 @@ export function NavReforma() {
     { chave: "produtos", para: "/reforma/produtos", rotulo: "Consulta de produtos" },
     { chave: "fornecedores", para: "/reforma/fornecedores", rotulo: "Check-up de fornecedor" },
     { chave: "creditos", para: "/reforma/creditos", rotulo: "Monitor de créditos" },
+    { chave: "precificacao", para: "/reforma/precificacao", rotulo: "Precificação" },
   ];
   return (
     <AbasNav rotulo="Ferramentas da reforma tributária"

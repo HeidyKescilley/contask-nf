@@ -1,0 +1,20 @@
+{
+  "versao": "2026-12-26",
+  "inicio_cobranca_cbs_ibs": "2027-03-01",
+  "fonte_inicio": "Decisão do ministro Dias Toffoli (ADIs 8.053 e 8.071) de 21/12/2026, que homologou o acordo e adiou de 01/01/2027 para 01/03/2027 o início da cobrança da CBS, das novas alíquotas do IBS e do Imposto Seletivo; referendo do plenário pendente. Até 28/02/2027 valem as regras de 2026.",
+  "pis_cofins": {"presumido": 0.0365, "real": 0.0925, "fonte": "Leis 9.718/1998 (cumulativo, 3,65%) e 10.637/2002 e 10.833/2003 (não cumulativo, 9,25%)"},
+  "irpj_csll_presumido": {
+    "presuncao_comercio": 0.08, "csll_comercio": 0.12,
+    "presuncao_servicos": 0.32, "csll_servicos": 0.32,
+    "irpj": 0.15, "csll": 0.09,
+    "fonte": "Lei 9.249/1995, arts. 15 e 20. Sem o acréscimo de 10% na receita acima de R$ 5 milhões por ano (LC 224/2025) e sem o adicional de 10% do IRPJ."
+  },
+  "reducao_fornecedor": {"presumido": 0.0365, "real": 0.0925},
+  "csts_calculaveis": ["000", "200", "011"],
+  "decisoes": [
+    "PIS/Cofins de hoje incide sobre o preço sem o ICMS; o ISS continua na base (CONTELB, 24/12/2026).",
+    "Produto monofásico e CST de PIS/Cofins 04 a 09 não descontam PIS/Cofins.",
+    "Indústria não toma crédito de IPI na compra: o IPI é custo.",
+    "Fornecedor do Simples dentro do DAS não cobra CBS e IBS por fora; o crédito é o percentual informado na nota (zero enquanto a nota não trouxer)."
+  ]
+}
