@@ -37,7 +37,7 @@ interface Estado {
   ambiente_testes: boolean;
   /** a emissão automática de certidão (CND) está ligada */
   certidoes_ativas: boolean;
-  conta: { tipo: "contador" | "empresa"; produto?: "completo" | "reforma"; situacao: "teste" | "ativo" | "suspenso"; teste_ate: string | null; plano: string | null; pago_ate: string | null; cnpjs: number };
+  conta: { tipo: "contador" | "empresa"; produto?: "completo" | "reforma"; situacao: "teste" | "ativo" | "suspenso"; teste_ate: string | null; plano: string | null; uso_livre?: boolean; pago_ate: string | null; cnpjs: number };
   bloqueio: string | null;
   assinatura: AssinaturaAtual | null;
   planos: PlanoVenda[];
@@ -70,6 +70,7 @@ function useAssinatura(aguardando: boolean) {
 function SituacaoConta({ e }: { e: Estado }) {
   const c = e.conta;
   if (c.situacao === "suspenso") return <Selo tom="erro" icone={Ban}>Suspensa</Selo>;
+  if (c.uso_livre) return <Selo tom="ok" icone={BadgeCheck}>Uso livre</Selo>;
   if (c.situacao === "teste")
     return e.bloqueio ? <Selo tom="erro" icone={FlaskConical}>Teste encerrado</Selo>
       : <Selo tom="destaque" icone={FlaskConical}>Teste grátis até {dataIso(c.teste_ate)}</Selo>;
@@ -203,7 +204,9 @@ export function PainelAssinatura() {
         )}
       </section>
 
-      {!e.disponivel ? (
+      {e.conta.uso_livre && e.conta.situacao !== "suspenso" ? (
+        <Aviso tom="info">Sua conta é de uso livre: o Contask NF é gratuito e sem limites para ela, sem mensalidade e sem cobrança.</Aviso>
+      ) : !e.disponivel ? (
         <Aviso tom="info">
           O pagamento pelo sistema ainda não está disponível. Para assinar, <a href={WHATSAPP} target="_blank" rel="noopener noreferrer">fale com a gente pelo WhatsApp</a>.
         </Aviso>

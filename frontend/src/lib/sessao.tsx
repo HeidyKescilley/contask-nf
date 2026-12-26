@@ -21,7 +21,7 @@ export type TipoConta = "contador" | "empresa";
 export interface Sessao {
   usuario: Usuario | null;
   /** tipo: contador (escritório com várias empresas) | empresa (a própria empresa, um CNPJ só) */
-  escritorio: { id: number; nome: string; tipo: TipoConta; produto?: "completo" | "reforma"; plano?: PlanoConta | null; demonstracao?: boolean } | null;
+  escritorio: { id: number; nome: string; tipo: TipoConta; produto?: "completo" | "reforma"; plano?: PlanoConta | null; demonstracao?: boolean; uso_livre?: boolean } | null;
   tem_contabilidade: boolean;
   empresas: number;
   /** versão vigente dos Termos de Uso ainda não aceita por este usuário: o sistema fica travado até aceitar */

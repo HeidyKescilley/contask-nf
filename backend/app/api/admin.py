@@ -111,6 +111,7 @@ class Plano(BaseModel):
     dia_vencimento: int | None = Field(None, ge=1, le=31)
     proximo_vencimento: date | None = None
     observacoes: str | None = Field(None, max_length=2000)
+    uso_livre: bool | None = None  # gratuito e sem limites (criadores e sócios); vazio = não muda
 
 
 class NovoEscritorio(Plano):
@@ -173,7 +174,7 @@ def _escritorio_out(db: Session, e: Escritorio, n_emp: int, usuarios: list) -> d
     venc = e.proximo_vencimento
     atraso = (hoje - venc).days if venc is not None and venc < hoje and e.situacao == "ativo" else 0
     return {
-        "id": e.id, "nome": e.nome, "tipo": e.tipo, "produto": e.produto,
+        "id": e.id, "nome": e.nome, "tipo": e.tipo, "produto": e.produto, "uso_livre": bool(e.uso_livre),
         "cnds": {"limite": catalogo_planos.limite_cnds(e), "usadas": cnd.usadas(db, e)}, "empresas": n_emp, "usuarios": usuarios,
         "situacao": e.situacao, "teste_ate": e.teste_ate, "bloqueio": regras.motivo_bloqueio(e),
         "passos": _passos(db, e),
@@ -212,6 +213,19 @@ def _aplicar_plano(db: Session, e: Escritorio, d: Plano, adm: Usuario) -> None:
             Usuario.escritorio_id == e.id, Usuario.admin_sistema)) or 0
         if admins:
             raise HTTPException(409, "Este escritório tem um administrador do sistema: ele não pode ser suspenso.")
+    if d.uso_livre is not None and d.uso_livre != bool(e.uso_livre):
+        if d.uso_livre:
+            a = db.get(Assinatura, e.id) if e.id else None
+            if a is not None and a.situacao != "cancelada":
+                raise HTTPException(409, "Cancele a assinatura do Asaas antes de passar a conta para uso livre.")
+        e.uso_livre = d.uso_livre
+        if e.id:
+            _evento(db, e.id, adm, "plano", "Uso livre ligado: gratuito e sem limites" if d.uso_livre else "Uso livre desligado")
+    if e.uso_livre:
+        # Sem plano, teste, mensalidade nem vencimento: nada disso vale no uso livre
+        d.plano, d.teste_ate, d.mensalidade, d.dia_vencimento, d.proximo_vencimento, d.limite_xmls_mes = None, None, None, None, None, None
+        if d.situacao == "teste":
+            d.situacao = "ativo"
     antes = e.situacao
     mudancas = []
     codigo = (d.plano or "").strip() or None
@@ -229,7 +243,7 @@ def _aplicar_plano(db: Session, e: Escritorio, d: Plano, adm: Usuario) -> None:
         if n > p.max_cnpjs:
             raise HTTPException(409, f"A conta tem {n} CNPJs ativos e o plano {p.nome} vai até {p.max_cnpjs}. "
                                      "Desative empresas ou escolha um plano maior.")
-        if d.mensalidade is None and e.mensalidade is None:
+        if d.mensalidade is None and e.mensalidade is None and not e.uso_livre:
             d.mensalidade = p.preco
     if codigo != e.plano:
         nomes = {k: v.nome for k, v in catalogo_planos.PLANOS.items()}

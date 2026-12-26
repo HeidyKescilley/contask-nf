@@ -144,6 +144,8 @@ def contratar(db: Session, esc: Escritorio, autor: Usuario | None, codigo: str, 
     """Cria ou muda a assinatura. `autor` é quem pediu (a própria conta ou o suporte, no histórico).
     `email_cliente` vai no cadastro do Asaas (padrão: o primeiro usuário da conta). O suporte pode mudar
     `nome_cobranca` (nome no boleto) e `email_cobranca` (para onde vão boletos e avisos); "" volta ao padrão."""
+    if esc.uso_livre:
+        raise HTTPException(409, "Esta conta é de uso livre: não tem mensalidade nem assinatura.")
     p = planos.PLANOS.get(codigo or "")
     if p is None or not planos.serve(p, esc):
         raise HTTPException(422, "Escolha um dos planos da conta.")

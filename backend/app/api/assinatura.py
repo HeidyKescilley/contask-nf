@@ -47,7 +47,7 @@ def _estado(db: Session, esc: Escritorio) -> dict:
         "disponivel": disponivel,
         "ambiente_testes": disponivel and config().asaas_ambiente != "producao",
         "conta": {"tipo": esc.tipo, "produto": esc.produto, "situacao": esc.situacao, "teste_ate": esc.teste_ate,
-                  "plano": esc.plano, "pago_ate": esc.proximo_vencimento if esc.situacao == "ativo" else None,
+                  "plano": esc.plano, "uso_livre": bool(esc.uso_livre), "pago_ate": esc.proximo_vencimento if esc.situacao == "ativo" else None,
                   "cnpjs": planos.cnpjs_em_uso(db, esc.id)},
         "bloqueio": motivo_bloqueio(esc),
         "assinatura": cobranca.resumo(a),

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileCheck2, FileClock, Landmark,
+import { FileCheck2, FileClock, Infinity as InfinityIcon, Landmark,
   AlertTriangle, BadgeCheck, Ban, Building2, CircleDollarSign, FlaskConical, History, KeyRound, Loader2, Pencil, Play, Plus,
   ShieldCheck, UserPlus, UserRoundCheck, UserRoundX,
 } from "lucide-react";
@@ -42,6 +42,8 @@ const TIPOS: { valor: Tipo; rotulo: string; dica: string }[] = [
 type Produto = "completo" | "reforma";
 interface EscritorioAdm {
   produto: Produto;
+  /** gratuito e sem limites (criadores e sócios do Contask) */
+  uso_livre: boolean;
   /** certidões (CND) usadas no mês, ou no teste inteiro */
   cnds: { limite: number; usadas: number };
   /** primeiros passos do teste (null fora do teste) */
@@ -77,6 +79,7 @@ const dataBR = (iso: string | null) => (iso ? iso.slice(0, 10).split("-").revers
 
 function SeloSituacao({ e }: { e: EscritorioAdm }) {
   if (e.situacao === "suspenso") return <Selo tom="erro" icone={Ban}>Suspenso</Selo>;
+  if (e.uso_livre) return <Selo tom="ok" icone={InfinityIcon}>Uso livre</Selo>;
   if (e.situacao === "teste") {
     return e.bloqueio ? <Selo tom="erro" icone={FlaskConical}>Teste encerrado</Selo>
       : <Selo tom="destaque" icone={FlaskConical}>Em teste{e.teste_ate ? ` até ${dataBR(e.teste_ate)}` : ""}</Selo>;
@@ -166,6 +169,7 @@ function corpoPlano(e: EscritorioAdm, situacao: Situacao = e.situacao) {
   return {
     nome: e.nome, situacao, teste_ate: e.teste_ate, limite_xmls_mes: e.limite_xmls_mes,
     mensalidade: e.mensalidade, dia_vencimento: e.dia_vencimento, proximo_vencimento: e.proximo_vencimento, observacoes: e.observacoes,
+    uso_livre: e.uso_livre,
   };
 }
 
@@ -197,7 +201,7 @@ function CartaoEscritorio({ e, euId, aoSenha, aoNovoUsuario, aoPlano, aoPagament
           </div>
           <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-texto-2">
             <SeloPlano e={e} />
-            <span>Certidões: <span className="font-num">{e.cnds.usadas} / {e.cnds.limite}</span></span>
+            <span>Certidões: <span className="font-num">{e.cnds.usadas}{e.uso_livre ? " (sem limite)" : ` / ${e.cnds.limite}`}</span></span>
             {e.passos && <span>Primeiros passos: <span className="font-num">{e.passos.feitos} / {e.passos.total}</span>{e.passos.falta ? ` (falta: ${e.passos.falta.toLowerCase()})` : " (todos feitos)"}</span>}
             {!e.plano && e.produto !== "reforma" && <span>{e.tipo === "empresa" ? (e.empresas ? "CNPJ cadastrado" : "CNPJ ainda não cadastrado") : `${e.empresas} empresa(s)`}</span>}
             {e.produto !== "reforma" && <span>XMLs no mês: <span className="font-num">{e.xmls_no_mes}{e.limite_efetivo > 0 ? ` / ${e.limite_efetivo}` : ""}</span>{pct !== null && ` (${pct}%)`}</span>}
@@ -300,15 +304,17 @@ function usePlanos() {
 interface FormPlano {
   plano: string;
   situacao: Situacao; teste_ate: string; limite: string; mensalidade: string; dia: string; vencimento: string; obs: string;
+  /** uso livre: gratuito e sem limites */
+  livre: boolean;
 }
 
-const planoVazio = (): FormPlano => ({ plano: "", situacao: "ativo", teste_ate: "", limite: "", mensalidade: "", dia: "", vencimento: "", obs: "" });
+const planoVazio = (): FormPlano => ({ plano: "", situacao: "ativo", teste_ate: "", limite: "", mensalidade: "", dia: "", vencimento: "", obs: "", livre: false });
 
 function planoDe(e: EscritorioAdm): FormPlano {
   return {
     plano: e.plano ?? "", situacao: e.situacao, teste_ate: e.teste_ate ?? "", limite: e.limite_xmls_mes?.toString() ?? "",
     mensalidade: e.mensalidade !== null ? e.mensalidade.toFixed(2).replace(".", ",") : "", dia: e.dia_vencimento?.toString() ?? "",
-    vencimento: e.proximo_vencimento ?? "", obs: e.observacoes ?? "",
+    vencimento: e.proximo_vencimento ?? "", obs: e.observacoes ?? "", livre: e.uso_livre,
   };
 }
 
@@ -319,6 +325,7 @@ function corpoDoForm(p: FormPlano) {
     plano: p.plano || null, situacao: p.situacao, teste_ate: p.situacao === "teste" && p.teste_ate ? p.teste_ate : null,
     limite_xmls_mes: p.limite.trim() ? Number(p.limite) : null, mensalidade: numero(p.mensalidade),
     dia_vencimento: p.dia.trim() ? Number(p.dia) : null, proximo_vencimento: p.vencimento || null, observacoes: p.obs.trim() || null,
+    uso_livre: p.livre,
   };
 }
 
@@ -333,8 +340,37 @@ function CamposPlano({ p, setP, comSuspenso, tipo, produto }: { p: FormPlano; se
   const planos = usePlanos();
   const opcoes = (planos.data ?? []).filter((x) => x.produto === produto && (produto === "reforma" || x.tipo === tipo));
   const escolhido = opcoes.find((x) => x.codigo === p.plano);
+  const livre = (
+    <label className="col-span-2 flex items-start gap-2.5 rounded-xl border border-borda bg-superficie-2 p-3 text-sm">
+      <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-destaque" checked={p.livre}
+        onChange={(ev) => setP({ ...p, livre: ev.target.checked, situacao: ev.target.checked && p.situacao === "teste" ? "ativo" : p.situacao })} />
+      <span>
+        <span className="font-medium">Uso livre</span>
+        <span className="block text-texto-2">Gratuito e sem limites, para os criadores e sócios do Contask: sem teste, mensalidade nem cobrança; CNPJs, XMLs e certidões sem limite; assistente de IA e MCP liberados.</span>
+      </span>
+    </label>
+  );
+  if (p.livre) {
+    return (
+      <div className="grid grid-cols-2 gap-3">
+        {livre}
+        <Campo rotulo="Situação" className="col-span-2 sm:col-span-1">
+          {(a) => (
+            <Select {...a} value={p.situacao} onChange={(ev) => setP({ ...p, situacao: ev.target.value as Situacao })}>
+              <option value="ativo">Ativo</option>
+              {comSuspenso && <option value="suspenso">Suspenso</option>}
+            </Select>
+          )}
+        </Campo>
+        <Campo rotulo="Observações" className="col-span-2">
+          {(a) => <Input {...a} value={p.obs} maxLength={2000} onChange={(ev) => setP({ ...p, obs: ev.target.value })} />}
+        </Campo>
+      </div>
+    );
+  }
   return (
     <div className="grid grid-cols-2 gap-3">
+      {livre}
       <Campo rotulo="Plano" className="col-span-2"
         ajuda={planos.isError ? "Não foi possível carregar os planos." : escolhido?.produto === "reforma"
           ? `${escolhido.cnds} certidões de fornecedor por mês. No teste grátis são 5 no total.` : produto === "reforma"
@@ -619,6 +655,7 @@ export function SenhaInicial({ dados, aoFechar, caminho = "" }: { dados: ComSenh
 function SeloPlano({ e }: { e: EscritorioAdm }) {
   const planos = usePlanos();
   const p = planos.data?.find((x) => x.codigo === e.plano);
+  if (e.uso_livre) return <span>Gratuito e sem limites · IA e MCP</span>;
   if (!e.plano) return <span>Sem plano escolhido</span>;
   if (!p) return <span>Plano {e.plano}</span>;
   if (p.produto === "reforma") return <span>Plano <b className="font-medium text-texto">{p.nome}</b></span>;

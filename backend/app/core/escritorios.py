@@ -39,6 +39,8 @@ def motivo_bloqueio(esc: Escritorio | None) -> str | None:
         return None
     if esc.situacao == "suspenso":
         return "O acesso do seu escritório está suspenso. Fale com o suporte do Contask NF."
+    if esc.uso_livre:  # gratuito e sem limites: nem fim de teste nem mensalidade fecham o acesso
+        return None
     if esc.situacao == "teste" and esc.teste_ate is not None and esc.teste_ate < hoje():
         # Já escolheu o plano: usa até o primeiro vencimento (dia 15) mais a tolerância, sem esperar o pagamento
         a = _assinatura_asaas(esc)
@@ -112,13 +114,13 @@ def em_teste(db: Session, escritorio_id: int) -> bool:
     if config().teste_completo:
         return False
     esc = db.get(Escritorio, escritorio_id)
-    return esc is not None and esc.situacao == "teste"
+    return esc is not None and esc.situacao == "teste" and not esc.uso_livre
 
 
 def periodo_de_teste(db: Session, escritorio_id: int) -> dict | None:
     """Fim do teste grátis do escritório e os dias que faltam (contando hoje)."""
     esc = db.get(Escritorio, escritorio_id)
-    if esc is None or esc.situacao != "teste" or esc.teste_ate is None:
+    if esc is None or esc.situacao != "teste" or esc.teste_ate is None or esc.uso_livre:
         return None
     from app.pagamento import oferta
     return {"ate": esc.teste_ate.isoformat(), "dias_restantes": max((esc.teste_ate - hoje()).days + 1, 0),
@@ -134,6 +136,8 @@ def iniciar_teste(esc: Escritorio, dias: int) -> None:
 def limite_xmls(db: Session, escritorio_id: int) -> int:
     """XMLs novos por mês (0 = sem limite): o do escritório ou o padrão do sistema."""
     esc = db.get(Escritorio, escritorio_id)
+    if esc is not None and esc.uso_livre:
+        return 0
     if esc is not None and esc.limite_xmls_mes is not None:
         return esc.limite_xmls_mes
     return config().limite_xmls_mes

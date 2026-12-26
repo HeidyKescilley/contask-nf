@@ -59,7 +59,7 @@ def descrever_contato(db: Session, c: AtContato) -> str:
     esc = contatos.conta(db, c)
     if esc is not None:
         p = planos.PLANOS.get(esc.plano or "")
-        linhas.append(f"- Número ligado à conta \"{esc.nome}\" ({'demonstração, ' if esc.demonstracao else ''}"
+        linhas.append(f"- Número ligado à conta \"{esc.nome}\" ({'demonstração, ' if esc.demonstracao else ''}{'uso livre: gratuita e sem limites, nunca ofereça plano nem cobre, ' if esc.uso_livre else ''}"
                       f"situação {esc.situacao}{', teste até ' + format(esc.teste_ate, '%d/%m/%Y') if esc.teste_ate else ''}"
                       f"{', plano ' + p.nome if p else ''}). {('Bloqueio: ' + regras.motivo_bloqueio(esc)) if regras.motivo_bloqueio(esc) else ''}")
     else:

@@ -52,6 +52,8 @@ def escritorio_liberado(db: Session, c: IaConfig, escritorio_id: int) -> str | N
     sem_ia = motivo_sem_ia(esc)
     if sem_ia:
         return sem_ia
+    if esc is not None and esc.uso_livre:  # uso livre: assistente e MCP sempre liberados
+        return None
     if not (c.liberar_todos or escritorio_id in (c.escritorios or [])):
         return "O assistente ainda não foi liberado para a sua conta."
     if em_teste(db, escritorio_id) and not c.liberar_teste:

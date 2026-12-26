@@ -88,7 +88,7 @@ def situacao(db: Session, c: AtContato, esc: Escritorio | None) -> str | None:
     hoje = _hoje()
     if esc is None:
         return "lead" if c.etapa not in ("perdido", "cliente") else None
-    if esc.demonstracao or esc.situacao == "suspenso":
+    if esc.demonstracao or esc.uso_livre or esc.situacao == "suspenso":
         return None
     if esc.situacao == "ativo":
         return "cliente"

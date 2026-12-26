@@ -127,7 +127,7 @@ def contas(db: Session) -> dict[int, Conta]:
                                       Cobranca.pago_em.is_not(None))
                                .group_by(Cobranca.escritorio_id)).all())
     saida = {}
-    for e in db.scalars(select(Escritorio).where(Escritorio.demonstracao.is_(False))):
+    for e in db.scalars(select(Escritorio).where(Escritorio.demonstracao.is_(False), Escritorio.uso_livre.is_(False))):
         saida[e.id] = Conta(e.id, e.nome, e.situacao, _local(e.criado_em), primeira.get(e.id))
     return saida
 

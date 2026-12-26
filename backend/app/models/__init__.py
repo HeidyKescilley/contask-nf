@@ -54,6 +54,9 @@ class Escritorio(Base):
     # Conta de demonstração (dados fictícios): sem buscas no ADN, na SEFAZ e no ISSNet, emissão pela Sefin
     # simulada, sem e-mail a tomadores, sem certidão paga e sem cobrança (core/demonstracao.py)
     demonstracao: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    # Uso livre (criadores e sócios do Contask): gratuito e sem limites. Sem teste, sem mensalidade e sem cobrança;
+    # CNPJs, XMLs e certidões sem limite e o assistente de IA e o MCP liberados. A suspensão continua valendo.
+    uso_livre: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
     observacoes: Mapped[str | None] = mapped_column(Text)
     criado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=agora)
 

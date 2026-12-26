@@ -43,6 +43,7 @@ PLANOS: dict[str, Plano] = {p.codigo: p for p in [
 
 CNDS_TESTE = 5  # no teste grátis inteiro
 CNDS_SEM_PLANO = 10  # contas antigas, sem plano escolhido
+CNDS_USO_LIVRE = 100_000  # uso livre: na prática sem limite (cada certidão ainda tem custo na FiscalAPI)
 
 MSG_IA = "O assistente de IA e a conexão MCP fazem parte dos planos Empresa Pro, Contador Plus e Contador Pro."
 
@@ -60,6 +61,8 @@ def limite_cnds(esc: Escritorio | None) -> int:
     """Certidões (CND) por mês; no teste grátis, para o teste inteiro."""
     if esc is None:
         return 0
+    if esc.uso_livre:
+        return CNDS_USO_LIVRE
     if esc.situacao == "teste":
         return CNDS_TESTE
     p = do_escritorio(esc)
@@ -82,7 +85,10 @@ def _limite_vale(esc: Escritorio | None) -> Plano | None:
 
 def exigir_vaga_cnpj(db: Session, escritorio_id: int, novas: int = 1) -> None:
     """403 quando o cadastro (ou a reativação) passaria do número de CNPJs do plano."""
-    p = _limite_vale(db.get(Escritorio, escritorio_id))
+    esc = db.get(Escritorio, escritorio_id)
+    if esc is not None and esc.uso_livre:
+        return
+    p = _limite_vale(esc)
     if p is None:
         return
     atuais = cnpjs_em_uso(db, escritorio_id)
@@ -93,13 +99,17 @@ def exigir_vaga_cnpj(db: Session, escritorio_id: int, novas: int = 1) -> None:
 
 
 def varios_cnpjs(esc: Escritorio | None) -> bool:
-    """Conta de empresa com plano de mais de um CNPJ (Empresa Plus e Empresa Pro)."""
+    """Conta de empresa com plano de mais de um CNPJ (Empresa Plus e Empresa Pro), ou em uso livre."""
+    if esc is not None and esc.uso_livre:
+        return True
     p = do_escritorio(esc)
     return p is not None and p.max_cnpjs > 1
 
 
 def motivo_sem_ia(esc: Escritorio | None) -> str | None:
     """O plano não inclui o assistente de IA nem o MCP (no teste grátis decide a liberação do teste)."""
+    if esc is not None and esc.uso_livre:
+        return None
     p = _limite_vale(esc)
     return MSG_IA if p is not None and not p.ia else None
 
