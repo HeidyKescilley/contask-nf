@@ -39,7 +39,7 @@ SEGMENTOS = {"contabilidade": "Contabilidade", "bpo": "BPO", "financeiro": "Fina
 # Contabilidade, BPO e financeiro cuidam de vários CNPJs: conta de contador. Os demais: conta da empresa.
 TIPO_DA_CONTA = {"contabilidade": "contador", "bpo": "contador", "financeiro": "contador", "nenhum": "empresa"}
 ETAPAS = {"novo": "Novo", "em_contato": "Em contato", "cliente": "Cliente", "perdido": "Perdido"}
-CAMPANHAS = {"black_friday": "Black Friday", "reforma": "Reforma tributária"}
+CAMPANHAS = {"black_friday": "Black Friday", "reforma": "Reforma tributária", "precificacao": "Calculadora de preços"}
 NOTAS_MES = {"ate_100": "Até 100 notas/mês", "100_500": "100 a 500 notas/mês", "500_1000": "500 a 1.000 notas/mês",
              "acima_1000": "Mais de 1.000 notas/mês"}
 # Black Friday: 12 meses por R$ 29,90, até 1.000 notas/mês. Acima disso vira plano personalizado (contato manual).
@@ -361,12 +361,22 @@ def _lead_out(lead: Lead, esc: Escritorio | None, u: Usuario | None) -> dict:
         "campanha_rotulo": CAMPANHAS.get(lead.campanha) if lead.campanha else None, "contato": lead.contato,
         "notas_mes": lead.notas_mes, "notas_mes_rotulo": NOTAS_MES.get(lead.notas_mes) if lead.notas_mes else None,
         "aceita_whatsapp": lead.aceita_whatsapp, "qualificacao": texto_qualificacao(lead.qualificacao),
-        "clique": lead.clique,
+        "clique": lead.clique, "calculo": _resumo_calculo(lead.calculo),
         "escritorio": None if esc is None else {"nome": esc.nome, "tipo": esc.tipo, "situacao": esc.situacao,
                                                 "teste_ate": esc.teste_ate, "bloqueio": regras.motivo_bloqueio(esc)},
         "primeiro_acesso_feito": None if u is None else not u.trocar_senha,
         "ultimo_acesso_em": None if u is None else _utc(u.ultimo_acesso_em),
     }
+
+
+def _resumo_calculo(c: dict | None) -> dict | None:
+    """Calculadora de preços do site: o que a pessoa calculou e se o resultado chegou pelo WhatsApp."""
+    if not c:
+        return None
+    r, e = c.get("resultado") or {}, c.get("entrada") or {}
+    return {"produto": (e.get("produto") or {}).get("descricao"), "regime": r.get("regime"),
+            "preco_hoje": r.get("preco_hoje"), "preco_2027": (r.get("mantem") or {}).get("nota"),
+            "whatsapp": c.get("whatsapp")}
 
 
 def _todos(db: Session) -> list[dict]:

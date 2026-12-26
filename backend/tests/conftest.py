@@ -42,10 +42,12 @@ def _limite_de_cadastro_zerado():
     from app.api.auth import limitador_cadastro
     from app.api.acessos import limitador_visitas
     from app.api.leads import limitador_leads
-    for lim in (limitador_cadastro, limitador_leads, limitador_visitas):
+    from app.api.calculadora import limite_contato, limite_ip
+    limites = (limitador_cadastro, limitador_leads, limitador_visitas, limite_ip, limite_contato)
+    for lim in limites:
         lim._erros.clear()
     yield
-    for lim in (limitador_cadastro, limitador_leads, limitador_visitas):
+    for lim in limites:
         lim._erros.clear()
 
 

@@ -159,7 +159,7 @@ class Lead(Base):
     telefone: Mapped[str] = mapped_column(String(20))
     origem: Mapped[str | None] = mapped_column(String(300))  # página e campanha (utm)
     ip: Mapped[str | None] = mapped_column(String(64))
-    # conta_criada | email_existente | oferta | plano_personalizado | lista_espera (reforma, antes de abrir)
+    # conta_criada | email_existente | oferta | plano_personalizado | lista_espera (reforma, antes de abrir) | calculadora
     resultado: Mapped[str] = mapped_column(String(20))
     escritorio_id: Mapped[int | None] = mapped_column(ForeignKey("escritorio.id", ondelete="SET NULL"))
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
@@ -181,6 +181,9 @@ class Lead(Base):
     # Segunda etapa do formulário (depois da conta criada): {"perfil": ..., "respostas": {...}} (api/leads.QUALIFICACAO)
     qualificacao: Mapped[dict | None] = mapped_column(JSON)
     qualificacao_chave: Mapped[str | None] = mapped_column(String(64))  # SHA-256 da chave devolvida ao formulário
+    # Calculadora de preços do site (campanha "precificacao"): {"entrada", "resultado", "whatsapp"}; o resultado só vai
+    # por e-mail e WhatsApp, nunca para a tela
+    calculo: Mapped[dict | None] = mapped_column(JSON)
 
 
 class Visita(Base):

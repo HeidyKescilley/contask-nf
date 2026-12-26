@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="pt-BR" data-conta="contador">
+<head>
+<meta charset="utf-8">
+<script>document.documentElement.classList.add("js")</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora de preços da reforma tributária: quanto cobrar em 2027 | Contask NF</title>
+<meta name="description" content="Calcule grátis o preço de venda de 2027 que mantém o seu lucro em reais com a CBS e o IBS por fora. Informe o produto, o regime e os valores de hoje e receba o resultado no e-mail e no WhatsApp.">
+<meta property="og:title" content="Quanto cobrar em 2027? Calculadora de preços da reforma tributária">
+<meta property="og:description" content="Informe o produto, o regime e os valores de hoje e receba no e-mail e no WhatsApp o preço que mantém o seu lucro com a CBS e o IBS.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<link rel="canonical" href="https://contasknf.com.br/calculadora-reforma/">
+<meta property="og:url" content="https://contasknf.com.br/calculadora-reforma/">
+<meta property="og:site_name" content="Contask NF">
+<meta property="og:image" content="https://contasknf.com.br/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/brand/contasknf-icone-app-180.png">
+<meta name="theme-color" content="#1E1B4B">
+<link rel="preload" href="/fontes/DMSans-variavel-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/estilo.css?v=7">
+<style>
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .hero .container { align-items: start; }
+  .comeco { list-style: none; counter-reset: p; padding: 0; margin: 28px 0 0; display: grid; gap: 18px; }
+  .comeco li { counter-increment: p; display: grid; grid-template-columns: 36px 1fr; gap: 14px; }
+  .comeco li::before { content: counter(p); width: 36px; height: 36px; border-radius: 10px; background: var(--destaque-suave); color: var(--destaque); font-weight: 700; display: grid; place-items: center; }
+  .comeco b { display: block; } .comeco span { color: var(--texto-2); font-size: 15px; line-height: 22px; }
+  .cartao-form { background: var(--superficie); border: 1px solid var(--borda); border-radius: 24px; padding: 32px; box-shadow: var(--sombra); scroll-margin-top: 100px; }
+  .cartao-form h2 { font-size: 24px; line-height: 32px; margin: 0 0 4px; }
+  .cartao-form .sub { color: var(--texto-2); margin: 0 0 22px; font-size: 15px; }
+  .passos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 0 6px; }
+  .passos span { height: 6px; border-radius: 3px; background: var(--borda); }
+  .passos span.feito { background: var(--destaque); }
+  .contador { font-size: 13px; color: var(--texto-2); margin: 0 0 14px; }
+  .campo { display: grid; gap: 6px; margin-bottom: 18px; }
+  .campo > label, .campo > legend { font-size: 14px; line-height: 20px; font-weight: 500; padding: 0; }
+  .campo > legend { margin-bottom: 6px; }
+  .campo small { color: var(--texto-2); font-size: 13px; line-height: 18px; }
+  fieldset.campo { border: 0; margin: 0 0 18px; padding: 0; min-width: 0; }
+  .campo input[type=text], .campo input[type=email], .campo input[type=tel] { height: 48px; width: 100%; border-radius: 10px; border: 1px solid var(--borda-forte);
+    background: var(--superficie); color: var(--texto); padding: 0 14px; font: inherit; font-size: 16px; outline: none; transition: border-color .15s, box-shadow .15s; }
+  .campo input::placeholder { color: var(--texto-2); opacity: 1; }
+  .campo input:focus { border-color: var(--destaque); box-shadow: 0 0 0 3px color-mix(in srgb, var(--foco) 35%, transparent); }
+  .campo input[aria-invalid=true] { border-color: var(--erro); }
+  .com-unidade { position: relative; }
+  .com-unidade input { padding-left: 40px !important; }
+  .com-unidade.pct input { padding-left: 14px !important; padding-right: 36px !important; }
+  .com-unidade::before { content: attr(data-un); position: absolute; top: 0; bottom: 0; display: flex; align-items: center; color: var(--texto-2); font-size: 15px; pointer-events: none; left: 14px; }
+  .com-unidade.pct::before { left: auto; right: 14px; }
+  .opcoes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .opcoes.tres { grid-template-columns: repeat(3, 1fr); }
+  .opcoes label { position: relative; display: flex; align-items: center; justify-content: center; text-align: center; min-height: 48px; padding: 6px 10px;
+    border-radius: 10px; border: 1px solid var(--borda-forte); background: var(--superficie); font-size: 14px; font-weight: 500; line-height: 1.25; cursor: pointer; transition: border-color .15s, background .15s; }
+  .opcoes label:hover { border-color: var(--destaque); }
+  .opcoes input { position: absolute; opacity: 0; pointer-events: none; }
+  .opcoes label:has(input:checked) { border-color: var(--destaque); background: var(--destaque-suave); color: var(--destaque); box-shadow: inset 0 0 0 1px var(--destaque); }
+  .opcoes label:has(input:focus-visible) { outline: 2px solid var(--foco); outline-offset: 2px; }
+  .marcar { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 20px; margin: 0 0 14px; cursor: pointer; }
+  .marcar input { width: 18px; height: 18px; margin: 1px 0 0; flex: none; accent-color: var(--primaria); }
+  .marcar small { display: block; color: var(--texto-2); font-size: 13px; }
+  .duas-col { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  .armadilha { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .acoes-passo { display: flex; gap: 10px; margin-top: 6px; }
+  .acoes-passo .botao { min-height: 52px; font-size: 16px; justify-content: center; }
+  .acoes-passo .avancar { flex: 1; }
+  .acoes-passo .botao[disabled] { opacity: .65; cursor: progress; }
+  .letra-miuda { font-size: 13px; color: var(--texto-2); margin: 12px 0 0; }
+  .msg-erro { display: none; margin: 0 0 16px; padding: 12px 16px; border-radius: 10px; font-size: 14px; color: var(--erro); background: var(--erro-suave); }
+  .msg-erro.visivel { display: block; }
+  .nota-info { margin: 0 0 16px; padding: 12px 16px; border-radius: 10px; font-size: 14px; line-height: 20px; background: var(--destaque-suave); color: var(--texto); }
+  .busca { display: flex; gap: 8px; }
+  .busca input { flex: 1; min-width: 0; }
+  .busca .botao { height: 48px; flex: none; }
+  #achados { display: grid; gap: 8px; margin: 10px 0 0; max-height: 300px; overflow-y: auto; }
+  #achados:empty { display: none; }
+  .achado { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: start; border: 1px solid var(--borda); border-radius: 12px; padding: 10px 12px; cursor: pointer; font-size: 14px; line-height: 20px; }
+  .achado:hover { border-color: var(--destaque); }
+  .achado:has(input:checked) { border-color: var(--destaque); background: var(--destaque-suave); }
+  .achado input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--primaria); }
+  .achado b { display: block; font-variant-numeric: tabular-nums; }
+  .achado small { display: block; color: var(--texto-2); font-size: 12px; line-height: 17px; }
+  .msg { font-size: 14px; color: var(--texto-2); margin: 8px 0 0; }
+  .msg.erro { color: var(--erro); }
+  details.mais { border: 0; margin: 0 0 16px; }
+  details.mais summary { font-size: 15px; padding: 6px 0; color: var(--destaque); font-weight: 500; justify-content: flex-start; }
+  details.mais summary::after { font-size: 20px; line-height: 20px; }
+  details.mais[open] summary { margin-bottom: 10px; }
+  .sucesso .icone-ok { width: 56px; height: 56px; border-radius: 16px; background: var(--ok-suave); color: var(--ok); display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
+  .sucesso .icone-ok svg { width: 28px; height: 28px; }
+  .sucesso p { color: var(--texto-2); margin: 0 0 12px; }
+  .sucesso b { color: var(--texto); }
+  .sucesso .botao { margin-top: 6px; }
+  .girando { width: 18px; height: 18px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: gira .7s linear infinite; }
+  @keyframes gira { to { transform: rotate(360deg); } }
+  .passo[hidden] { display: none; }
+  .passo h2:focus, .sucesso:focus { outline: none; }
+  .fontes { font-size: 14px; line-height: 22px; color: var(--texto-2); max-width: 78ch; }
+  .fontes a { color: var(--destaque); font-weight: 500; }
+  @media (max-width: 560px) { .cartao-form { padding: 22px 18px; } .duas-col, .opcoes.tres { grid-template-columns: 1fr; } .busca { flex-direction: column; } .busca .botao { width: 100%; justify-content: center; } }
+</style>
+</head>
+<body>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-volta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 18l-6-6 6-6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+</svg>
+
+<header class="topo">
+  <div class="container">
+    <a class="marca" href="https://contasknf.com.br/" aria-label="Contask NF, início"><img src="/brand/contasknf-logo-horizontal.svg" alt="Contask NF" width="160" height="34"></a>
+    <nav class="links" aria-label="Seções">
+      <a href="/reforma-tributaria/">Reforma tributária</a>
+      <a href="#como">Como calcula</a>
+    </nav>
+    <div class="acoes-topo">
+      <a class="botao secundario" href="https://app.contasknf.com.br/entrar" data-entrar>Entrar</a>
+      <a class="botao oferta" href="/reforma-tributaria/#teste">14 dias grátis</a>
+    </div>
+  </div>
+</header>
+
+<main id="conteudo">
+  <section class="hero">
+    <div class="container">
+      <div>
+        <span class="selo">CBS e IBS por fora a partir de 01/03/2027</span>
+        <h1>Quanto cobrar em 2027 sem <em>perder lucro?</em></h1>
+        <p class="lead">Com a CBS e o IBS, o PIS e a Cofins saem do preço e o imposto novo vem destacado na nota. Informe o produto, o regime e os valores de hoje: a calculadora mostra o preço que mantém o seu lucro em reais.</p>
+        <ol class="comeco">
+          <li><div><b>Diga o regime e a atividade</b><span>Lucro Presumido ou Lucro Real, venda de mercadoria ou serviço.</span></div></li>
+          <li><div><b>Escolha o produto e informe os valores</b><span>Pelo NCM, com as reduções da tabela oficial da Receita, e o preço e o custo de hoje.</span></div></li>
+          <li><div><b>Receba o resultado no e-mail e no WhatsApp</b><span>Os dois cenários (fornecedor mantém ou baixa o preço) para guardar e mostrar ao contador.</span></div></li>
+        </ol>
+      </div>
+
+      <div class="cartao-form" id="calcular">
+        <form id="form-calc" novalidate>
+          <div class="passos" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+          <p class="contador" id="contador" aria-live="polite">Passo 1 de 4</p>
+          <p class="msg-erro" id="erro" role="alert"></p>
+
+          <!-- 1. Empresa -->
+          <div class="passo" data-passo="1">
+            <h2>Sobre a empresa</h2>
+            <p class="sub">O regime muda os impostos que saem do preço e os créditos da compra.</p>
+            <fieldset class="campo">
+              <legend>Você está calculando para</legend>
+              <div class="opcoes">
+                <label><input type="radio" name="perfil" value="empresa" required> A minha empresa</label>
+                <label><input type="radio" name="perfil" value="contabilidade"> Um cliente da contabilidade</label>
+              </div>
+            </fieldset>
+            <fieldset class="campo">
+              <legend>Regime de tributação</legend>
+              <div class="opcoes tres">
+                <label><input type="radio" name="regime" value="simples" required> Simples Nacional</label>
+                <label><input type="radio" name="regime" value="presumido"> Lucro Presumido</label>
+                <label><input type="radio" name="regime" value="real"> Lucro Real</label>
+              </div>
+            </fieldset>
+            <p class="nota-info" id="aviso-simples" hidden>No Simples Nacional a CBS e o IBS continuam dentro do DAS em 2027, e o preço não muda por causa deles. A calculadora vale para o Lucro Presumido e o Lucro Real.</p>
+            <fieldset class="campo">
+              <legend>O que a empresa vende</legend>
+              <div class="opcoes">
+                <label><input type="radio" name="tipo" value="mercadoria" required> Mercadoria</label>
+                <label><input type="radio" name="tipo" value="servico"> Serviço</label>
+              </div>
+            </fieldset>
+          </div>
+
+          <!-- 2. Produto -->
+          <div class="passo" data-passo="2" hidden>
+            <h2>O produto</h2>
+            <p class="sub" id="sub-produto">Busque pelo NCM ou pelo nome e escolha a classificação. Ela traz as reduções da tabela oficial.</p>
+            <div class="campo" id="campo-busca">
+              <label for="q">NCM ou nome do produto</label>
+              <div class="busca">
+                <input type="text" id="q" autocomplete="off" maxlength="80" placeholder="Ex.: 2202.10.00 ou refrigerante">
+                <button class="botao secundario" type="button" id="buscar"><svg width="18" height="18" aria-hidden="true"><use href="#i-search"/></svg> Buscar</button>
+              </div>
+              <div id="achados" role="radiogroup" aria-label="Classificação do produto"></div>
+              <p class="msg" id="msg-busca" aria-live="polite"></p>
+            </div>
+            <label class="marcar" id="sem-classe"><input type="checkbox" id="f-sem-classe"> <span>Não sei a classificação <small>Usamos a tributação cheia, sem redução.</small></span></label>
+            <div class="campo">
+              <label for="f-produto">Nome do produto ou serviço</label>
+              <input type="text" id="f-produto" maxlength="200" placeholder="Ex.: Refrigerante cola 2 L">
+            </div>
+          </div>
+
+          <!-- 3. Valores -->
+          <div class="passo" data-passo="3" hidden>
+            <h2>Os valores de hoje</h2>
+            <p class="sub">Por unidade, como estão na nota de hoje.</p>
+            <div class="duas-col">
+              <div class="campo">
+                <label for="f-preco">Preço de venda</label>
+                <div class="com-unidade" data-un="R$"><input type="text" id="f-preco" inputmode="decimal" placeholder="0,00"></div>
+              </div>
+              <div class="campo">
+                <label for="f-aliquota" id="rot-aliquota">ICMS da venda</label>
+                <div class="com-unidade pct" data-un="%"><input type="text" id="f-aliquota" inputmode="decimal" placeholder="Ex.: 20"></div>
+              </div>
+            </div>
+            <label class="marcar"><input type="checkbox" id="f-sem-pis"> <span>Sem PIS e Cofins na venda <small>Produto monofásico, alíquota zero ou isento.</small></span></label>
+            <div class="campo">
+              <label for="f-custo" id="rot-custo">Quanto você paga ao fornecedor</label>
+              <div class="com-unidade" data-un="R$"><input type="text" id="f-custo" inputmode="decimal" placeholder="0,00"></div>
+              <small id="dica-custo">Sem o custo, o cálculo considera que o fornecedor mantém o preço.</small>
+            </div>
+            <details class="mais" id="mais-custos">
+              <summary>Impostos e frete da compra</summary>
+              <div class="duas-col">
+                <div class="campo">
+                  <label for="f-icms-compra">ICMS destacado na compra</label>
+                  <div class="com-unidade pct" data-un="%"><input type="text" id="f-icms-compra" inputmode="decimal" placeholder="Ex.: 12"></div>
+                </div>
+                <div class="campo">
+                  <label for="f-ipi">IPI da compra</label>
+                  <div class="com-unidade" data-un="R$"><input type="text" id="f-ipi" inputmode="decimal" placeholder="0,00"></div>
+                </div>
+                <div class="campo">
+                  <label for="f-st">ICMS-ST da compra</label>
+                  <div class="com-unidade" data-un="R$"><input type="text" id="f-st" inputmode="decimal" placeholder="0,00"></div>
+                </div>
+                <div class="campo">
+                  <label for="f-frete">Frete e seguro</label>
+                  <div class="com-unidade" data-un="R$"><input type="text" id="f-frete" inputmode="decimal" placeholder="0,00"></div>
+                </div>
+              </div>
+              <label class="marcar"><input type="checkbox" id="f-forn-simples"> <span>O fornecedor é do Simples Nacional</span></label>
+              <label class="marcar" id="aproveita"><input type="checkbox" id="f-aproveita" checked> <span>A empresa aproveita o crédito de ICMS da compra</span></label>
+            </details>
+          </div>
+
+          <!-- 4. Contato -->
+          <div class="passo" data-passo="4" hidden>
+            <h2>Para onde enviar o resultado</h2>
+            <p class="sub">O resultado não aparece na tela: ele vai para o seu e-mail e o seu WhatsApp, para você guardar e encaminhar ao contador.</p>
+            <div class="campo">
+              <label for="f-nome">Seu nome</label>
+              <input type="text" id="f-nome" autocomplete="name" maxlength="200" placeholder="Ex.: Ana Souza">
+            </div>
+            <div class="campo">
+              <label for="f-empresa">Empresa ou escritório <small>(opcional)</small></label>
+              <input type="text" id="f-empresa" autocomplete="organization" maxlength="200" placeholder="Ex.: Mercado Silva">
+            </div>
+            <div class="duas-col">
+              <div class="campo">
+                <label for="f-email">E-mail</label>
+                <input type="email" id="f-email" autocomplete="email" maxlength="200" placeholder="voce@empresa.com.br">
+              </div>
+              <div class="campo">
+                <label for="f-telefone">WhatsApp</label>
+                <input type="tel" id="f-telefone" autocomplete="tel-national" inputmode="tel" maxlength="16" placeholder="(61) 99999-9999">
+              </div>
+            </div>
+            <label class="marcar"><input type="checkbox" id="f-aceite"> <span>Aceito receber o resultado e mensagens do Contask NF por e-mail e WhatsApp. Para parar, é só responder SAIR.</span></label>
+            <div class="armadilha" aria-hidden="true">
+              <label for="f-site">Deixe em branco</label>
+              <input type="text" id="f-site" tabindex="-1" autocomplete="off">
+            </div>
+          </div>
+
+          <div class="acoes-passo">
+            <button class="botao secundario" type="button" id="voltar" hidden><svg aria-hidden="true"><use href="#i-volta"/></svg> Voltar</button>
+            <button class="botao primario avancar" type="submit" id="avancar">Continuar <svg aria-hidden="true"><use href="#i-seta"/></svg></button>
+          </div>
+          <p class="letra-miuda">Estimativa com as regras publicadas até hoje. Usamos seus dados só para enviar o resultado e falar com você sobre a reforma.</p>
+        </form>
+
+        <div class="sucesso" id="sucesso" hidden tabindex="-1">
+          <div class="icone-ok"><svg aria-hidden="true"><use href="#i-check"/></svg></div>
+          <h2>Cálculo enviado!</h2>
+          <p id="sucesso-texto"></p>
+          <p>Não chegou em alguns minutos? Confira a caixa de spam ou <a data-whats="Olá! Fiz um cálculo na calculadora de preços e não recebi o resultado." href="https://wa.me/5561996543664">chame no WhatsApp</a>.</p>
+          <p>Quer calcular todos os produtos com as suas notas de venda e de compra?</p>
+          <a class="botao primario" href="/reforma-tributaria/#teste">Testar 14 dias grátis <svg aria-hidden="true"><use href="#i-seta"/></svg></a>
+          <button class="botao secundario" type="button" id="de-novo">Calcular outro produto</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloco alt" id="como" aria-labelledby="t-como">
+    <div class="container">
+      <div class="titulo-secao">
+        <h2 id="t-como">Como a calculadora chega ao preço</h2>
+        <p>A conta é a mesma da precificação do Contask Reforma, que usa as suas notas de venda e de compra.</p>
+      </div>
+      <div class="fontes">
+        <p>O preço de hoje tem o ICMS (ou o ISS), o PIS, a Cofins, o IRPJ e a CSLL dentro. Em 2027 o PIS e a Cofins deixam de existir e a CBS de 10,4% (a alíquota da Resolução do Senado 61/2026 menos 0,1 ponto, art. 347 da LC 214/2025) e o IBS de 0,1% passam a vir por fora, destacados na nota. A calculadora tira o PIS e a Cofins do preço, considera o crédito da CBS e do IBS da compra e devolve o preço que deixa o mesmo lucro em reais, com as reduções da classificação do produto (cClassTrib) da tabela oficial da Receita.</p>
+        <p>O resultado traz dois cenários: o fornecedor mantém o preço ou baixa o preço, repassando o PIS e a Cofins que deixam de existir. A cobrança da CBS e do IBS começa em 01/03/2027, pela decisão do STF nas ADIs 8.053 e 8.071; até 28/02/2027 valem as regras de 2026.</p>
+        <p>Não entram regimes específicos (combustíveis, serviços financeiros, imóveis), o adicional do IRPJ nem o Imposto Seletivo. Confira com o seu contador antes de mudar a tabela de preços.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="container">
+    <div><img class="logo-rodape" src="/brand/contasknf-logo-horizontal-dark.svg" alt="Contask NF" width="160" height="34">© <span id="ano">2026</span> Contask NF<br><small class="empresa-rodape">Contask NF é uma marca da VERTICE FOUR LTDA · CNPJ 57.606.932/0001-08 · Brasília/DF</small></div>
+    <nav aria-label="Rodapé">
+      <a href="https://contasknf.com.br/reforma-tributaria/">Reforma tributária</a>
+      <a href="https://contasknf.com.br/">Contask NF completo</a>
+      <a href="https://app.contasknf.com.br/termos">Termos de Uso</a>
+      <a href="https://app.contasknf.com.br/entrar" data-entrar>Entrar no sistema</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+  document.getElementById("ano").textContent = new Date().getFullYear();
+  if (location.hostname.startsWith("reforma.")) document.querySelectorAll("[data-entrar]").forEach((a) => { a.href = "/entrar"; });
+  document.querySelectorAll("[data-whats]").forEach((a) => {
+    a.href = "https://wa.me/5561996543664?text=" + encodeURIComponent(a.dataset.whats);
+    a.target = "_blank";
+    a.rel = "noopener";
+  });
+
+  (() => {
+    const $ = (id) => document.getElementById(id);
+    const form = $("form-calc"), erro = $("erro"), avancar = $("avancar"), voltar = $("voltar");
+    const passos = [...form.querySelectorAll(".passo")];
+    const marcas = [...form.querySelectorAll(".passos span")];
+    let passo = 1, classe = null, enviado = false;
+    const radio = (n) => (form.querySelector(`input[name=${n}]:checked`) || {}).value;
+    // "1.234,56" ou "1234.56" → 1234.56; vazio → null
+    const numero = (v) => {
+      v = (v || "").trim().replace(/\s|R\$|%/g, "");
+      if (!v) return null;
+      if (v.includes(",")) v = v.replace(/\./g, "").replace(",", ".");
+      const n = Number(v);
+      return Number.isFinite(n) ? n : NaN;
+    };
+    const el = (tag, cls, texto) => { const e = document.createElement(tag); if (cls) e.className = cls; if (texto !== undefined) e.textContent = texto; return e; };
+
+    function mostrarErro(msg, campo) {
+      erro.textContent = msg;
+      erro.classList.add("visivel");
+      form.querySelectorAll("[aria-invalid]").forEach((c) => c.removeAttribute("aria-invalid"));
+      if (campo) { campo.setAttribute("aria-invalid", "true"); campo.focus(); }
+      else erro.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+    function limparErro() { erro.classList.remove("visivel"); form.querySelectorAll("[aria-invalid]").forEach((c) => c.removeAttribute("aria-invalid")); }
+
+    function ir(n, inicial) {
+      passo = n;
+      passos.forEach((p) => { p.hidden = Number(p.dataset.passo) !== n; });
+      marcas.forEach((m, i) => m.classList.toggle("feito", i < n));
+      $("contador").textContent = `Passo ${n} de 4`;
+      voltar.hidden = n === 1;
+      avancar.innerHTML = n === 4 ? 'Receber o resultado <svg aria-hidden="true"><use href="#i-seta"/></svg>' : 'Continuar <svg aria-hidden="true"><use href="#i-seta"/></svg>';
+      limparErro();
+      if (n === 2) ajustarProduto();
+      if (n === 3) ajustarValores();
+      if (inicial) return;
+      const h = passos[n - 1].querySelector("h2");
+      if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+      $("calcular").scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+
+    // Passo 1: Simples não calcula
+    form.querySelectorAll("input[name=regime]").forEach((r) => r.addEventListener("change", () => { $("aviso-simples").hidden = radio("regime") !== "simples"; }));
+
+    // Passo 2: busca pelo NCM só para mercadoria
+    function ajustarProduto() {
+      const servico = radio("tipo") === "servico";
+      $("campo-busca").hidden = servico;
+      $("sem-classe").hidden = servico;
+      $("sub-produto").textContent = servico ? "Para serviço, a calculadora usa a tributação cheia. Reduções de serviço (saúde, educação, profissões regulamentadas) ficam no sistema."
+        : "Busque pelo NCM ou pelo nome e escolha a classificação. Ela traz as reduções da tabela oficial.";
+    }
+    const achados = $("achados"), msgBusca = $("msg-busca");
+    async function buscar() {
+      const q = $("q").value.trim();
+      if (q.length < 2) { msgBusca.className = "msg erro"; msgBusca.textContent = "Digite o NCM ou o nome do produto."; return; }
+      msgBusca.className = "msg"; msgBusca.textContent = "Buscando…"; achados.replaceChildren();
+      try {
+        const r = await fetch("/api/publico/produtos?q=" + encodeURIComponent(q), { headers: { Accept: "application/json" } });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { msgBusca.className = "msg erro"; msgBusca.textContent = typeof d.detail === "string" ? d.detail : "Não foi possível buscar agora. Tente de novo."; return; }
+        const linhas = [];
+        d.itens.forEach((i) => {
+          const generico = /^outr[oa]s$/i.test((i.descricao || "").trim());
+          const nome = generico && i.contexto ? i.contexto + " (outros)" : i.descricao;
+          i.classificacoes.filter((k) => !k.alternativa).forEach((k) => {
+            const l = el("label", "achado");
+            const inp = el("input"); inp.type = "radio"; inp.name = "classe";
+            inp.addEventListener("change", () => {
+              classe = { ncm: i.ncm, cclasstrib: k.codigo };
+              $("f-sem-classe").checked = false;
+              if (!$("f-produto").value.trim()) $("f-produto").value = nome.slice(0, 200);
+            });
+            const t = el("span");
+            t.append(el("b", "", `NCM ${i.ncm_formatado} · ${k.codigo}`), el("span", "", nome),
+              el("small", "", k.descricao + (k.reducao ? ` · redução de ${k.reducao.toLocaleString("pt-BR")}%` : "")));
+            if (k.condicoes && k.condicoes.resumo) t.append(el("small", "", k.condicoes.resumo));
+            l.append(inp, t);
+            linhas.push(l);
+          });
+        });
+        achados.replaceChildren(...linhas);
+        classe = null;
+        msgBusca.textContent = linhas.length ? "Escolha a classificação do seu produto." : "Nenhum produto encontrado. Confira o NCM ou tente um nome mais simples.";
+      } catch {
+        msgBusca.className = "msg erro"; msgBusca.textContent = "Não foi possível buscar agora. Verifique a conexão e tente de novo.";
+      }
+    }
+    $("buscar").addEventListener("click", buscar);
+    $("q").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); buscar(); } });
+    $("f-sem-classe").addEventListener("change", (e) => { if (e.target.checked) { classe = null; achados.querySelectorAll("input").forEach((i) => { i.checked = false; }); } });
+
+    // Passo 3: rótulos conforme a atividade e o regime
+    function ajustarValores() {
+      const servico = radio("tipo") === "servico", real = radio("regime") === "real";
+      $("rot-aliquota").textContent = servico ? "ISS da venda" : "ICMS da venda";
+      $("aproveita").hidden = servico;
+      $("rot-custo").textContent = servico ? "Quanto você paga pelo serviço ou insumo principal" : "Quanto você paga ao fornecedor";
+      $("dica-custo").textContent = real ? "No Lucro Real o custo é obrigatório: ele define os créditos." : "Sem o custo, o cálculo considera que o fornecedor mantém o preço.";
+    }
+
+    // Máscara do WhatsApp: (61) 99999-9999
+    const tel = $("f-telefone");
+    tel.addEventListener("input", () => {
+      let d = tel.value.replace(/\D/g, "");
+      if (d.length > 11 && d.startsWith("55")) d = d.slice(2);
+      d = d.slice(0, 11);
+      tel.value = d.length > 6 ? `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}` : d.length > 2 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : d;
+    });
+
+    function validar(n) {
+      if (n === 1) {
+        if (!radio("perfil")) return mostrarErro("Escolha se o cálculo é para a sua empresa ou para um cliente."), false;
+        if (!radio("regime")) return mostrarErro("Escolha o regime de tributação."), false;
+        if (radio("regime") === "simples") return mostrarErro("No Simples Nacional o preço não muda por causa da CBS e do IBS em 2027. A calculadora vale para o Lucro Presumido e o Lucro Real."), false;
+        if (!radio("tipo")) return mostrarErro("Escolha se a empresa vende mercadoria ou serviço."), false;
+      }
+      if (n === 2) {
+        if (radio("tipo") === "mercadoria" && !classe && !$("f-sem-classe").checked) return mostrarErro("Busque o produto e escolha a classificação, ou marque que não sabe.", $("q")), false;
+        if ($("f-produto").value.trim().length < 2) return mostrarErro("Informe o nome do produto ou serviço.", $("f-produto")), false;
+      }
+      if (n === 3) {
+        const preco = numero($("f-preco").value), aliq = numero($("f-aliquota").value), custo = numero($("f-custo").value);
+        if (!(preco > 0)) return mostrarErro("Informe o preço de venda de hoje.", $("f-preco")), false;
+        if (aliq === null || isNaN(aliq) || aliq < 0 || aliq > 60) return mostrarErro(`Informe o ${radio("tipo") === "servico" ? "ISS" : "ICMS"} da venda, em %, entre 0 e 60.`, $("f-aliquota")), false;
+        if (isNaN(custo) || (custo !== null && custo < 0)) return mostrarErro("Confira o valor pago ao fornecedor.", $("f-custo")), false;
+        if (radio("regime") === "real" && !(custo > 0)) return mostrarErro("No Lucro Real o custo é obrigatório: informe quanto você paga ao fornecedor.", $("f-custo")), false;
+        for (const id of ["f-icms-compra", "f-ipi", "f-st", "f-frete"]) {
+          const v = numero($(id).value);
+          if (isNaN(v) || (v !== null && v < 0) || (id === "f-icms-compra" && v > 60)) { $("mais-custos").open = true; return mostrarErro("Confira os impostos e o frete da compra.", $(id)), false; }
+        }
+      }
+      if (n === 4) {
+        if ($("f-nome").value.trim().length < 2) return mostrarErro("Informe o seu nome.", $("f-nome")), false;
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test($("f-email").value.trim())) return mostrarErro("Informe um e-mail válido: o resultado vai para ele.", $("f-email")), false;
+        const d = tel.value.replace(/\D/g, "");
+        if (d.length < 10 || d.length > 11) return mostrarErro("Informe o WhatsApp com DDD, por exemplo (61) 99999-9999.", tel), false;
+        if (!$("f-aceite").checked) return mostrarErro("Para receber o resultado, marque que aceita o envio por e-mail e WhatsApp.", $("f-aceite")), false;
+      }
+      return true;
+    }
+
+    voltar.addEventListener("click", () => ir(passo - 1));
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      if (!validar(passo)) return;
+      if (passo < 4) return ir(passo + 1);
+      if (enviado) return;
+      const v = (id) => numero($(id).value) || 0;
+      const custo = numero($("f-custo").value);
+      const corpo = {
+        perfil: radio("perfil"), regime: radio("regime"), aproveita_icms: radio("tipo") === "mercadoria" && $("f-aproveita").checked,
+        produto: {
+          descricao: $("f-produto").value.trim(), ncm: classe ? classe.ncm : null, cclasstrib: classe ? classe.cclasstrib : null,
+          tipo: radio("tipo"), preco: numero($("f-preco").value), aliquota: numero($("f-aliquota").value), sem_pis_cofins: $("f-sem-pis").checked,
+          custo: custo > 0 ? custo : null, icms_compra: v("f-icms-compra"), ipi: v("f-ipi"), st: v("f-st"), frete: v("f-frete"),
+          fornecedor_simples: $("f-forn-simples").checked,
+        },
+        nome: $("f-nome").value.trim(), empresa: $("f-empresa").value.trim() || null, email: $("f-email").value.trim(),
+        telefone: tel.value.replace(/\D/g, ""), aceite: $("f-aceite").checked,
+        origem: ((window.contaskOrigem ? window.contaskOrigem() : location.pathname + location.search)).slice(0, 300),
+        clique: window.contaskIdClique ? window.contaskIdClique() : null, site: $("f-site").value || null,
+      };
+      const texto = avancar.innerHTML;
+      avancar.disabled = true; voltar.disabled = true;
+      avancar.innerHTML = '<span class="girando" aria-hidden="true"></span> Calculando e enviando…';
+      try {
+        const r = await fetch("/api/publico/precificacao", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          const msg = r.status >= 500 ? "Não foi possível calcular agora. Tente de novo em instantes ou chame no WhatsApp."
+            : typeof d.detail === "string" ? d.detail : "Confira os dados e tente de novo.";
+          // Recusa do cálculo (custo maior que o preço, classificação especial): volta para o passo dos valores
+          if (r.status === 422 && /preço|custo|valores|margem|classifica|regra/i.test(msg)) { ir(/classifica|regra/i.test(msg) ? 2 : 3); }
+          return mostrarErro(msg);
+        }
+        enviado = true;
+        const fone = tel.value;
+        $("sucesso-texto").innerHTML = "Enviamos o resultado para <b></b> e para o WhatsApp <b></b>.";
+        const bs = $("sucesso-texto").querySelectorAll("b");
+        bs[0].textContent = d.email; bs[1].textContent = fone;
+        window.contaskEvento && window.contaskEvento("generate_lead", { formulario: "calculadora_reforma", regime: corpo.regime });
+        form.hidden = true;
+        const ok = $("sucesso"); ok.hidden = false; ok.focus();
+      } catch (e) {
+        mostrarErro(e instanceof TypeError ? "Sem conexão com o servidor. Verifique a internet e tente de novo." : "Não foi possível calcular agora. Tente de novo.");
+      } finally {
+        avancar.disabled = false; voltar.disabled = false; avancar.innerHTML = texto;
+      }
+    });
+    // Outro produto: mantém empresa e contato, limpa o produto e os valores
+    $("de-novo").addEventListener("click", () => {
+      enviado = false; classe = null;
+      ["q", "f-produto", "f-preco", "f-custo", "f-icms-compra", "f-ipi", "f-st", "f-frete"].forEach((id) => { $(id).value = ""; });
+      achados.replaceChildren(); msgBusca.textContent = ""; $("f-sem-classe").checked = false; $("f-sem-pis").checked = false;
+      $("sucesso").hidden = true; form.hidden = false; ir(2);
+    });
+    ir(1, true);
+  })();
+</script>
+<script src="/medicao.js?v=6" defer></script>
+</body>
+</html>

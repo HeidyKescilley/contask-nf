@@ -25,6 +25,7 @@ O Contask NF é um sistema on-line (no navegador, sem instalar nada) para notas 
 
 - Endereço do sistema: https://app.contasknf.com.br
 - Site: https://contasknf.com.br (contadores), https://contasknf.com.br/emissor/ (empresas), https://contasknf.com.br/reforma-tributaria/ (reforma)
+- Calculadora de preços grátis: https://contasknf.com.br/calculadora-reforma/ . A pessoa informa o regime (Lucro Presumido ou Real), o produto e os valores de hoje e recebe por e-mail e WhatsApp o preço de 2027 que mantém o lucro em reais, com a CBS e o IBS por fora (cobrança a partir de 01/03/2027). O resultado nunca aparece na tela. Quem responde à mensagem do resultado veio dessa calculadora: tire dúvidas sobre o cálculo (é uma estimativa; o contador confere) e convide para o teste de 14 dias do Contask Reforma, que calcula todos os produtos pelas notas de venda e de compra. Simples Nacional não usa a calculadora: a CBS e o IBS continuam dentro do DAS.
 - Empresa: Contask NF é uma marca da VERTICE FOUR LTDA, CNPJ 57.606.932/0001-08, Brasília/DF.
 - Nasceu dentro de um escritório contábil e hoje mantém mais de 120 empresas em dia.
 

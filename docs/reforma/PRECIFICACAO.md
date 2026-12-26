@@ -34,3 +34,12 @@ Origem: o módulo `src/motor` do repositório da colega (contask-precificacao), 
 
 - Estimativa com as regras conhecidas (LC 214/2025); o aviso aparece na tela.
 - ICMS e ISS seguem como hoje em 2027; a transição de 2029 em diante não entra.
+
+## Calculadora grátis do site (desde 26/12/2026)
+
+- Página `site/calculadora-reforma/` (contasknf.com.br/calculadora-reforma/) e rota pública `POST /api/publico/precificacao` (`app/api/calculadora.py`), com a mesma conta (`reforma/precificacao.calcular`).
+- Quatro passos: empresa (perfil, regime, mercadoria ou serviço), produto (busca pelo NCM em `/api/publico/produtos` e a classificação; serviço usa a tributação cheia), valores de hoje (preço, ICMS ou ISS, custo e impostos da compra) e, só no fim, nome, e-mail, WhatsApp e o aceite.
+- O resultado **nunca vai para a tela**: sai por e-mail e pelo WhatsApp do Contask, para o contato ser verdadeiro. As recusas do cálculo (Simples, custo maior que o preço, regra especial, Lucro Real sem custo) aparecem na tela e não viram lead.
+- O pedido vira lead (campanha `precificacao`, resultado `calculadora`, cálculo em `lead.calculo`) e contato do atendimento (origem `calculadora`, com a mensagem enviada), para a Luiza saber do que se trata. Painel: Administração > Leads, filtro "Calculadora de preços".
+- Limites: 5 cálculos por IP por hora e 5 por e-mail ou WhatsApp por dia; campo escondido contra robô.
+- Redução do fornecedor no cenário "baixa": o padrão do Presumido (3,65%), como no sistema.

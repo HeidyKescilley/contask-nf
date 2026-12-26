@@ -166,7 +166,7 @@ provedores.fabrica_dialogo = lambda prov, chave, modelo, esf, sistema, defs, his
 
 # --- dados ------------------------------------------------------------------------------------------------
 app = criar_app(); migrar()
-SENHA, SENHA_PFX = secrets.token_urlsafe(12), secrets.token_urlsafe(12)
+SENHA, SENHA_PFX = secrets.token_urlsafe(12) + "Aa1", secrets.token_urlsafe(12)  # o final garante a regra da senha (maiúscula, minúscula e número)
 ADN = ADNSimulado(atraso=0.5, lote=50)
 D2 = lambda v: round(v, 2)  # noqa: E731
 

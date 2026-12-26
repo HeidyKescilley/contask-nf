@@ -21,13 +21,14 @@ ROTAS_PUBLICAS = {
     "/api/status-nfse", "/api/termos/vigente",
     "/api/publico/teste", "/api/publico/teste/qualificacao", "/api/publico/black-friday", "/api/publico/visita", "/api/publico/evento",
     "/api/publico/reforma",  # a página de venda da reforma pergunta se o teste já abriu
+    "/api/publico/precificacao",  # calculadora de preços do site: o resultado vai por e-mail e WhatsApp (limite por IP)
     "/api/publico/produtos",  # consulta de produtos da página /reforma-tributaria do site (limite por IP)
     "/api/publico/asaas",  # webhook do Asaas: autenticado pelo token do cabeçalho asaas-access-token
     "/api/publico/whatsapp",  # mensagens do WhatsApp (Evolution): autenticado pelo token da URL
     "/api/publico/atendimento/agenda.ics",  # agenda do atendimento (Google Agenda, Outlook): token da URL
 }
 ROTAS_SITE = {"/api/publico/teste", "/api/publico/teste/qualificacao", "/api/publico/black-friday", "/api/publico/visita", "/api/publico/evento",
-              "/api/publico/produtos", "/api/publico/reforma"}
+              "/api/publico/produtos", "/api/publico/reforma", "/api/publico/precificacao"}
 ROTAS_TROCA_SENHA = ROTAS_PUBLICAS | {"/api/auth/senha"}
 # Administração: área separada, com login e cookie próprios (core/autenticacao.COOKIE_ADMIN)
 PREFIXO_ADMIN = "/api/admin/"

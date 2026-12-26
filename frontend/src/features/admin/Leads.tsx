@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertTriangle, CheckCircle2, Clock, Download, Inbox, Loader2, Mail, MailCheck, MailX, MessageCircle, NotebookPen, RotateCw, Tag, FileText,
+  AlertTriangle, Calculator, CheckCircle2, Clock, Download, Inbox, Loader2, Mail, MailCheck, MailX, MessageCircle, NotebookPen, RotateCw, Tag, FileText,
   Search, ShieldCheck, UserRoundCheck, UserRoundX,
 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -34,7 +34,8 @@ interface Lead {
   origem: string | null;
   qualificacao: string | null;
   clique: string | null;
-  resultado: "conta_criada" | "email_existente" | "oferta" | "plano_personalizado" | "lista_espera";
+  calculo: { produto: string | null; regime: string | null; preco_hoje: number | null; preco_2027: number | null; whatsapp: "pendente" | "enviado" | "erro" | "sem_whatsapp" | null } | null;
+  resultado: "conta_criada" | "email_existente" | "oferta" | "plano_personalizado" | "lista_espera" | "calculadora";
   etapa: Etapa;
   observacoes: string | null;
   email_status: "pendente" | "enviado" | "erro" | "sem_envio";
@@ -67,6 +68,7 @@ function SituacaoConta({ l }: { l: Lead }) {
   if (l.resultado === "plano_personalizado") return <Selo tom="alerta" icone={MessageCircle}>Plano personalizado: chamar</Selo>;
   if (l.resultado === "oferta") return <Selo tom="destaque" icone={Clock}>Aguardando pagamento</Selo>;
   if (l.resultado === "lista_espera") return <Selo tom="alerta" icone={Clock}>Lista de espera: avisar quando abrir</Selo>;
+  if (l.resultado === "calculadora") return <Selo tom="destaque" icone={Calculator}>Calculou o preço de 2027</Selo>;
   if (l.resultado === "email_existente") return <Selo tom="neutro" icone={UserRoundCheck}>Conta já existia</Selo>;
   const e = l.escritorio;
   if (!e) return <Selo tom="neutro" icone={UserRoundX}>Conta removida</Selo>;
@@ -78,6 +80,7 @@ function SituacaoConta({ l }: { l: Lead }) {
 }
 
 function SeloEmail({ l }: { l: Lead }) {
+  if (l.resultado === "calculadora") return <SelosResultado l={l} />;
   if (l.resultado !== "conta_criada") return null;
   const m = {
     enviado: <Selo tom="ok" icone={MailCheck}>Acesso enviado</Selo>,
@@ -87,6 +90,19 @@ function SeloEmail({ l }: { l: Lead }) {
   }[l.email_status];
   const dica = l.email_status === "enviado" ? `Enviado em ${formatarDataHora(l.email_enviado_em)}` : l.email_erro;
   return dica ? <Dica texto={dica} lado="top"><span tabIndex={0} className="rounded-md">{m}</span></Dica> : m;
+}
+
+const moedaBR = (v: number | null) => (v == null ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
+
+/** Calculadora do site: o resultado só vai por e-mail e WhatsApp; aqui aparece se chegou. */
+function SelosResultado({ l }: { l: Lead }) {
+  const w = l.calculo?.whatsapp;
+  const email = { enviado: <Selo tom="ok" icone={MailCheck}>Resultado no e-mail</Selo>, pendente: <Selo tom="neutro" icone={Mail}>Enviando</Selo>,
+    sem_envio: <Selo tom="alerta" icone={MailX}>E-mail não enviado</Selo>, erro: <Selo tom="erro" icone={MailX}>Erro no e-mail</Selo> }[l.email_status];
+  const zap = w === "enviado" ? <Selo tom="ok" icone={MessageCircle}>Resultado no WhatsApp</Selo>
+    : w === "sem_whatsapp" ? <Selo tom="alerta" icone={MessageCircle}>WhatsApp do Contask desconectado</Selo>
+    : w === "erro" ? <Selo tom="erro" icone={MessageCircle}>Erro no WhatsApp</Selo> : null;
+  return <>{l.email_erro ? <Dica texto={l.email_erro} lado="top"><span tabIndex={0} className="rounded-md">{email}</span></Dica> : email}{zap}</>;
 }
 
 export function Leads() {
@@ -116,7 +132,7 @@ export function Leads() {
 
   return (
     <>
-      <Cabecalho titulo="Leads" descricao="Pedidos feitos nos formulários do site: teste grátis (a conta de 14 dias é criada na hora e o acesso vai por e-mail) e ofertas de campanha, como a Black Friday."
+      <Cabecalho titulo="Leads" descricao="Pedidos feitos nos formulários do site: teste grátis (a conta de 14 dias é criada na hora e o acesso vai por e-mail), ofertas de campanha e a calculadora de preços da reforma (o resultado vai por e-mail e WhatsApp)."
         acoes={leads.length > 0 && <Button asChild><a href="/api/admin/leads/exportar" download><Download /> Exportar planilha</a></Button>} />
       {lista.data && !lista.data.email_configurado && (
         <div className="mb-4"><Aviso tom="alerta">O e-mail do sistema não está configurado no servidor: as contas são criadas, mas o acesso não é enviado. Configure e use Reenviar acesso em cada lead.</Aviso></div>
@@ -124,7 +140,7 @@ export function Leads() {
       {lista.isLoading && <Esqueleto className="h-64 w-full" />}
       {lista.isError && <EstadoErro mensagem={(lista.error as Error).message} tentarDeNovo={() => lista.refetch()} />}
       {lista.data && leads.length === 0 && (
-        <EstadoVazio icone={Inbox} titulo="Nenhum lead ainda">Os pedidos feitos em contasknf.com.br/teste-gratis e /black-friday aparecem aqui.</EstadoVazio>
+        <EstadoVazio icone={Inbox} titulo="Nenhum lead ainda">Os pedidos feitos no teste grátis, nas ofertas e na calculadora de preços aparecem aqui.</EstadoVazio>
       )}
       {leads.length > 0 && (
         <>
@@ -148,6 +164,7 @@ export function Leads() {
               <option value="teste">Teste grátis</option>
               <option value="reforma">Reforma tributária</option>
               <option value="black_friday">Black Friday</option>
+              <option value="precificacao">Calculadora de preços</option>
             </Select>
           </div>
           {filtrados.length === 0 ? (
@@ -184,6 +201,7 @@ function CartaoLead({ l, aoNotas, aoReenviar, podeEnviar }: { l: Lead; aoNotas: 
   const saudacao = l.contato ? `Olá, ${l.contato.split(" ")[0]}!` : "Olá!";
   const zap = `https://wa.me/55${l.telefone}?text=${encodeURIComponent(l.campanha === "black_friday"
     ? `${saudacao} Aqui é do Contask NF. Recebemos seu pedido da oferta de Black Friday para ${l.nome}.`
+    : l.campanha === "precificacao" ? `${saudacao} Aqui é do Contask NF. Vi que você calculou o preço de 2027 de ${l.calculo?.produto ?? "um produto"} na nossa calculadora.`
     : l.campanha === "reforma" ? `Olá! Aqui é do Contask NF. Vi que você pediu o teste das ferramentas da Reforma tributária para ${l.nome}.`
     : `Olá! Aqui é do Contask NF. Vi que você pediu o teste grátis para ${l.nome}.`)}`;
   return (
@@ -214,6 +232,7 @@ function CartaoLead({ l, aoNotas, aoReenviar, podeEnviar }: { l: Lead; aoNotas: 
           </div>
           {l.origem && <div className="truncate text-xs text-texto-2" title={l.origem}>Origem: {l.origem}</div>}
           {l.clique && <div className="text-xs text-texto-2">Veio de anúncio: {l.clique.startsWith("fbclid") ? "Meta (Instagram ou Facebook)" : "Google Ads"}</div>}
+          {l.calculo && <p className="rounded-lg bg-destaque-suave px-3 py-2 text-sm">{l.calculo.produto}: {moedaBR(l.calculo.preco_hoje)} hoje, {moedaBR(l.calculo.preco_2027)} na nota de 2027{l.calculo.regime && ` (${l.calculo.regime === "real" ? "Lucro Real" : "Lucro Presumido"})`}</p>}
           {l.qualificacao && <p className="rounded-lg bg-destaque-suave px-3 py-2 text-sm">{l.qualificacao}</p>}
           {l.observacoes && <p className="whitespace-pre-line rounded-lg bg-superficie-2 px-3 py-2 text-sm">{l.observacoes}</p>}
         </div>
