@@ -207,6 +207,81 @@ def calcular(v: Venda, c: Compra | None, o: Opcoes, m: Margem | None = None, exi
     }
 
 
+@dataclass
+class Simples:
+    das: Decimal  # alíquota efetiva do DAS de hoje, em fração (DAS do mês ÷ faturamento)
+    anexo: str  # I a V (LC 123/2006)
+    reducao_fornecedor: Decimal  # fração, como em Opcoes
+
+
+def parte_cbs_no_das(anexo: str) -> Decimal:
+    """Parte do DAS que era PIS e Cofins e vira CBS em 2027 (média das faixas 2 a 5 do anexo, como no simulador)."""
+    from app.reforma.simulador import PARTE_PIS_COFINS_DAS
+    return D(str(PARTE_PIS_COFINS_DAS[anexo])) / CEM
+
+
+def calcular_simples(v: Venda, c: Compra | None, s: Simples) -> dict:
+    """Empresa do Simples: compara o tradicional (CBS e IBS dentro do DAS) com o híbrido (por fora, LC 214, art. 41).
+
+    Tradicional: o DAS continua igual (a CBS ocupa o lugar do PIS e da Cofins), o preço não muda e o cliente só
+    aproveita como crédito a parte da CBS paga no DAS. Híbrido: o DAS perde a parte da CBS, a CBS e o IBS vêm
+    destacados na nota e a empresa toma crédito da CBS e do IBS das compras; o preço sem os tributos é o que deixa o
+    mesmo lucro em reais: ps = (P·(1 − a) − economia) ÷ (1 − a·(1 − parte)).
+    """
+    if s.anexo not in ("I", "II", "III", "IV", "V"):
+        raise Recusa("invalido", "Escolha o anexo do Simples Nacional.")
+    if v.preco <= 0 or not (ZERO < s.das < D("0.4")) or (c and (c.preco < 0 or c.icms < 0)):
+        raise Recusa("invalido", "Confira os valores digitados.")
+    red = reducao(v.cclasstrib)
+    if red is None:
+        raise Recusa("regra_especial", "Este produto tem uma regra de imposto especial. Fale com o seu contador.")
+    vig = vigente()
+    P, a = v.preco, s.das
+    parte = ZERO if v.sem_pis_cofins else parte_cbs_no_das(s.anexo)
+    q = D(1).scaleb(-casas(P))
+
+    def r(x: Decimal) -> Decimal:
+        return x.quantize(q, ROUND_HALF_UP)
+
+    # No Simples não há crédito de ICMS nem de PIS e Cofins: a compra inteira é custo
+    custo_hoje = (c.preco + c.frete + c.ipi + c.st) if c else ZERO
+    if custo_hoje > P:
+        raise Recusa("custo_maior", "O custo está maior que o preço de venda. Confira se os dois valores são da mesma unidade.")
+    red_c = (reducao(c.cclasstrib) if c else None) or (ZERO, ZERO)
+    aliq_compra = vig["cbs"] * (UM - red_c[0]) + vig["ibs"] * (UM - red_c[1])
+    a_2027 = a * (UM - parte)
+
+    def hibrido(fator: Decimal) -> dict:
+        preco27 = (c.preco if c else ZERO) * fator
+        base_compra = preco27 - (c.icms if c else ZERO) * fator
+        imposto = ZERO if (c is None or c.simples) else base_compra * aliq_compra
+        # no híbrido a empresa toma o crédito do que o fornecedor destacou (do Simples, o que ele informa)
+        credito = base_compra * c.credito_simples if (c and c.simples) else imposto
+        custo = (preco27 + c.frete + c.st + imposto - credito) if c else ZERO
+        economia = r(custo_hoje - custo)
+        ps = r((P * (UM - a) - economia) / (UM - a_2027))
+        cbs = r(ps * vig["cbs"] * (UM - red[0]))
+        ibs = r(ps * vig["ibs"] * (UM - red[1]))
+        nota = ps + cbs + ibs
+        return {"preco_compra": r(preco27), "imposto_compra": r(imposto), "credito_compra": r(credito),
+                "custo_2027": r(custo), "economia": economia, "ps": ps, "das": r(ps * a_2027), "cbs": cbs, "ibs": ibs,
+                "nota": nota, "credito_cliente": cbs + ibs, "variacao_final": nota / P - UM}
+
+    mantem = hibrido(UM)
+    baixa = hibrido(UM - s.reducao_fornecedor) if (c and c.preco > 0 and not c.simples and s.reducao_fornecedor > 0) else None
+    if mantem["ps"] <= 0 or (baixa and baixa["ps"] <= 0):
+        raise Recusa("invalido", "Com esses valores o preço ficaria zerado. Confira os números ou fale com o seu contador.")
+    if baixa and baixa["nota"] == mantem["nota"]:
+        baixa = None
+    return {
+        "parametros": {"versao": parametros()["versao"], "inicio": vig["inicio"], "cbs": vig["cbs"], "ibs": vig["ibs"]},
+        "regime": "simples", "preco_hoje": P, "das": a, "anexo": s.anexo, "parte_cbs_das": parte, "das_hibrido": a_2027,
+        "reducao_cbs": red[0], "reducao_ibs": red[1], "custo_hoje": r(custo_hoje),
+        "tradicional": {"nota": P, "das": r(P * a), "credito_cliente": r(P * a * parte)},
+        "hibrido": {"mantem": mantem, "baixa": baixa},
+    }
+
+
 def serializar(v):
     """Decimal → float em toda a estrutura (para JSON e para guardar o cálculo como foi feito)."""
     if isinstance(v, Decimal):

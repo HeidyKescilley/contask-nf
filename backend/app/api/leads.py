@@ -375,7 +375,8 @@ def _resumo_calculo(c: dict | None) -> dict | None:
         return None
     r, e = c.get("resultado") or {}, c.get("entrada") or {}
     return {"produto": (e.get("produto") or {}).get("descricao"), "regime": r.get("regime"),
-            "preco_hoje": r.get("preco_hoje"), "preco_2027": (r.get("mantem") or {}).get("nota"),
+            "preco_hoje": r.get("preco_hoje"),
+            "preco_2027": (r.get("mantem") or (r.get("hibrido") or {}).get("mantem") or {}).get("nota"),
             "whatsapp": c.get("whatsapp")}
 
 

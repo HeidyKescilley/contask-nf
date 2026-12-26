@@ -80,8 +80,33 @@ def test_sem_email_configurado_o_whatsapp_nao_promete_o_email(envios, cliente, m
         assert db.query(Lead).one().email_status == "sem_envio"
 
 
+def test_simples_compara_o_tradicional_com_o_hibrido(envios, cliente):
+    """Tradicional: nada muda (mesmo preço e DAS). Híbrido: DAS sem a parte da CBS, CBS e IBS por fora, preço novo."""
+    produto = {k: v for k, v in PEDIDO["produto"].items() if k != "aliquota"}
+    r = _pedir(cliente, regime="simples", das_aliquota=8, anexo="I", produto=produto)
+    assert r.status_code == 201, r.text
+    assert r.json() == {"situacao": "enviado", "email": "ana@exemplo.com.br", "whatsapp": True}
+    (email,) = envios["email"]
+    assert "Simples" in email["assunto"]
+    t = email["texto"]
+    assert "TRADICIONAL" in t and "nada muda" in t and "R$ 180,00, o mesmo de hoje" in t
+    assert "HÍBRIDO" in t and "R$ 196,26" in t and "R$ 191,92" in t  # fornecedor mantém e baixa o preço
+    assert "8,00% para 6,76%" in t and "art. 41" in t and "Crédito para o seu cliente: R$ 18,65" in t
+    assert "R$ 196,26" in email["html"] and "Modelo tradicional" in email["html"]
+    (zap,) = envios["zap"]
+    assert "Tradicional (CBS e IBS dentro do DAS): nada muda" in zap["texto"] and "R$ 196,26" in zap["texto"]
+    with nova_sessao() as db:
+        lead = db.query(Lead).one()
+        assert lead.calculo["entrada"]["anexo"] == "I" and lead.calculo["resultado"]["hibrido"]["mantem"]["nota"] == 196.26
+    # o resumo do painel de leads usa o híbrido
+    from app.api.leads import _resumo_calculo
+    with nova_sessao() as db:
+        assert _resumo_calculo(db.query(Lead).one().calculo)["preco_2027"] == 196.26
+
+
 @pytest.mark.parametrize("extra, mensagem", [
-    ({"regime": "simples"}, "Simples"),
+    ({"regime": "simples"}, "alíquota efetiva do DAS"),
+    ({"regime": "simples", "das_aliquota": 8}, "anexo"),
     ({"aceite": False}, "aceita"),
     ({"email": "sem-arroba"}, "e-mail"),
     ({"telefone": "123"}, "WhatsApp"),

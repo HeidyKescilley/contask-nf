@@ -43,6 +43,10 @@
   fieldset.campo { border: 0; margin: 0 0 18px; padding: 0; min-width: 0; }
   .campo input[type=text], .campo input[type=email], .campo input[type=tel] { height: 48px; width: 100%; border-radius: 10px; border: 1px solid var(--borda-forte);
     background: var(--superficie); color: var(--texto); padding: 0 14px; font: inherit; font-size: 16px; outline: none; transition: border-color .15s, box-shadow .15s; }
+  #bloco-simples .campo { align-content: start; }
+  .campo select { height: 48px; width: 100%; border-radius: 10px; border: 1px solid var(--borda-forte); padding: 0 12px; font: inherit; font-size: 16px; color: var(--texto); background: var(--superficie, #fff); }
+  .campo select:focus { outline: none; border-color: var(--destaque); box-shadow: 0 0 0 3px color-mix(in srgb, var(--foco) 35%, transparent); }
+  .campo select[aria-invalid=true] { border-color: var(--erro); }
   .campo input::placeholder { color: var(--texto-2); opacity: 1; }
   .campo input:focus { border-color: var(--destaque); box-shadow: 0 0 0 3px color-mix(in srgb, var(--foco) 35%, transparent); }
   .campo input[aria-invalid=true] { border-color: var(--erro); }
@@ -135,7 +139,7 @@
         <h1>Quanto cobrar em 2027 sem <em>perder lucro?</em></h1>
         <p class="lead">Com a CBS e o IBS, o PIS e a Cofins saem do preço e o imposto novo vem destacado na nota. Informe o produto, o regime e os valores de hoje: a calculadora mostra o preço que mantém o seu lucro em reais.</p>
         <ol class="comeco">
-          <li><div><b>Diga o regime e a atividade</b><span>Lucro Presumido ou Lucro Real, venda de mercadoria ou serviço.</span></div></li>
+          <li><div><b>Diga o regime e a atividade</b><span>Simples Nacional, Lucro Presumido ou Lucro Real, venda de mercadoria ou serviço.</span></div></li>
           <li><div><b>Escolha o produto e informe os valores</b><span>Pelo NCM, com as reduções da tabela oficial da Receita, e o preço e o custo de hoje.</span></div></li>
           <li><div><b>Receba o resultado no e-mail e no WhatsApp</b><span>Os dois cenários (fornecedor mantém ou baixa o preço) para guardar e mostrar ao contador.</span></div></li>
         </ol>
@@ -166,7 +170,27 @@
                 <label><input type="radio" name="regime" value="real"> Lucro Real</label>
               </div>
             </fieldset>
-            <p class="nota-info" id="aviso-simples" hidden>No Simples Nacional a CBS e o IBS continuam dentro do DAS em 2027, e o preço não muda por causa deles. A calculadora vale para o Lucro Presumido e o Lucro Real.</p>
+            <div id="bloco-simples" hidden>
+              <p class="nota-info">No Simples há dois modelos a partir de 2027: o <b>tradicional</b>, com a CBS e o IBS dentro do DAS, em que nada muda, e o <b>híbrido</b>, com a CBS e o IBS por fora do DAS, em que o preço muda. Você recebe os dois, lado a lado.</p>
+              <div class="duas-col">
+                <div class="campo">
+                  <label for="f-das">Alíquota efetiva do DAS</label>
+                  <div class="com-unidade pct" data-un="%"><input type="text" id="f-das" inputmode="decimal" placeholder="Ex.: 6,5"></div>
+                  <small>Valor do DAS do mês ÷ faturamento do mês.</small>
+                </div>
+                <div class="campo">
+                  <label for="f-anexo">Anexo do Simples</label>
+                  <select id="f-anexo">
+                    <option value="">Escolha</option>
+                    <option value="I">Anexo I: comércio</option>
+                    <option value="II">Anexo II: indústria</option>
+                    <option value="III">Anexo III: serviços</option>
+                    <option value="IV">Anexo IV: serviços</option>
+                    <option value="V">Anexo V: serviços</option>
+                  </select>
+                </div>
+              </div>
+            </div>
             <fieldset class="campo">
               <legend>O que a empresa vende</legend>
               <div class="opcoes">
@@ -205,7 +229,7 @@
                 <label for="f-preco">Preço de venda</label>
                 <div class="com-unidade" data-un="R$"><input type="text" id="f-preco" inputmode="decimal" placeholder="0,00"></div>
               </div>
-              <div class="campo">
+              <div class="campo" id="campo-aliquota">
                 <label for="f-aliquota" id="rot-aliquota">ICMS da venda</label>
                 <div class="com-unidade pct" data-un="%"><input type="text" id="f-aliquota" inputmode="decimal" placeholder="Ex.: 20"></div>
               </div>
@@ -299,6 +323,7 @@
       <div class="fontes">
         <p>O preço de hoje tem o ICMS (ou o ISS), o PIS, a Cofins, o IRPJ e a CSLL dentro. Em 2027 o PIS e a Cofins deixam de existir e a CBS de 10,4% (a alíquota da Resolução do Senado 61/2026 menos 0,1 ponto, art. 347 da LC 214/2025) e o IBS de 0,1% passam a vir por fora, destacados na nota. A calculadora tira o PIS e a Cofins do preço, considera o crédito da CBS e do IBS da compra e devolve o preço que deixa o mesmo lucro em reais, com as reduções da classificação do produto (cClassTrib) da tabela oficial da Receita.</p>
         <p>O resultado traz dois cenários: o fornecedor mantém o preço ou baixa o preço, repassando o PIS e a Cofins que deixam de existir. A cobrança da CBS e do IBS começa em 01/03/2027, pela decisão do STF nas ADIs 8.053 e 8.071; até 28/02/2027 valem as regras de 2026.</p>
+        <p>No Simples Nacional a empresa escolhe entre dois modelos (LC 214/2025, art. 41). No <b>tradicional</b> a CBS e o IBS ficam dentro do DAS, no lugar do PIS e da Cofins: a guia e o preço continuam os mesmos, e o cliente que é empresa só aproveita como crédito a parte paga no DAS. No <b>híbrido</b> o DAS fica sem a parte do PIS e da Cofins, a CBS e o IBS vêm destacados na nota e são pagos à parte, a empresa passa a ter crédito das compras e o cliente aproveita o crédito cheio. A calculadora mostra os dois e o preço do híbrido que mantém o lucro em reais. A parte do PIS e da Cofins no DAS é a média das faixas do anexo.</p>
         <p>Não entram regimes específicos (combustíveis, serviços financeiros, imóveis), o adicional do IRPJ nem o Imposto Seletivo. Confira com o seu contador antes de mudar a tabela de preços.</p>
       </div>
     </div>
@@ -368,8 +393,8 @@
       $("calcular").scrollIntoView({ block: "nearest", behavior: "smooth" });
     }
 
-    // Passo 1: Simples não calcula
-    form.querySelectorAll("input[name=regime]").forEach((r) => r.addEventListener("change", () => { $("aviso-simples").hidden = radio("regime") !== "simples"; }));
+    // Passo 1: no Simples pede o DAS e o anexo (o resultado compara o tradicional com o híbrido)
+    form.querySelectorAll("input[name=regime]").forEach((r) => r.addEventListener("change", () => { $("bloco-simples").hidden = radio("regime") !== "simples"; }));
 
     // Passo 2: busca pelo NCM só para mercadoria
     function ajustarProduto() {
@@ -421,9 +446,10 @@
 
     // Passo 3: rótulos conforme a atividade e o regime
     function ajustarValores() {
-      const servico = radio("tipo") === "servico", real = radio("regime") === "real";
+      const servico = radio("tipo") === "servico", real = radio("regime") === "real", simples = radio("regime") === "simples";
       $("rot-aliquota").textContent = servico ? "ISS da venda" : "ICMS da venda";
-      $("aproveita").hidden = servico;
+      $("campo-aliquota").hidden = simples;
+      $("aproveita").hidden = servico || simples;
       $("rot-custo").textContent = servico ? "Quanto você paga pelo serviço ou insumo principal" : "Quanto você paga ao fornecedor";
       $("dica-custo").textContent = real ? "No Lucro Real o custo é obrigatório: ele define os créditos." : "Sem o custo, o cálculo considera que o fornecedor mantém o preço.";
     }
@@ -441,7 +467,11 @@
       if (n === 1) {
         if (!radio("perfil")) return mostrarErro("Escolha se o cálculo é para a sua empresa ou para um cliente."), false;
         if (!radio("regime")) return mostrarErro("Escolha o regime de tributação."), false;
-        if (radio("regime") === "simples") return mostrarErro("No Simples Nacional o preço não muda por causa da CBS e do IBS em 2027. A calculadora vale para o Lucro Presumido e o Lucro Real."), false;
+        if (radio("regime") === "simples") {
+          const das = numero($("f-das").value);
+          if (!(das > 0 && das < 40)) return mostrarErro("Informe a alíquota efetiva do DAS, em %: o valor do DAS do mês dividido pelo faturamento.", $("f-das")), false;
+          if (!$("f-anexo").value) return mostrarErro("Escolha o anexo do Simples Nacional.", $("f-anexo")), false;
+        }
         if (!radio("tipo")) return mostrarErro("Escolha se a empresa vende mercadoria ou serviço."), false;
       }
       if (n === 2) {
@@ -451,7 +481,7 @@
       if (n === 3) {
         const preco = numero($("f-preco").value), aliq = numero($("f-aliquota").value), custo = numero($("f-custo").value);
         if (!(preco > 0)) return mostrarErro("Informe o preço de venda de hoje.", $("f-preco")), false;
-        if (aliq === null || isNaN(aliq) || aliq < 0 || aliq > 60) return mostrarErro(`Informe o ${radio("tipo") === "servico" ? "ISS" : "ICMS"} da venda, em %, entre 0 e 60.`, $("f-aliquota")), false;
+        if (radio("regime") !== "simples" && (aliq === null || isNaN(aliq) || aliq < 0 || aliq > 60)) return mostrarErro(`Informe o ${radio("tipo") === "servico" ? "ISS" : "ICMS"} da venda, em %, entre 0 e 60.`, $("f-aliquota")), false;
         if (isNaN(custo) || (custo !== null && custo < 0)) return mostrarErro("Confira o valor pago ao fornecedor.", $("f-custo")), false;
         if (radio("regime") === "real" && !(custo > 0)) return mostrarErro("No Lucro Real o custo é obrigatório: informe quanto você paga ao fornecedor.", $("f-custo")), false;
         for (const id of ["f-icms-compra", "f-ipi", "f-st", "f-frete"]) {
@@ -479,9 +509,10 @@
       const custo = numero($("f-custo").value);
       const corpo = {
         perfil: radio("perfil"), regime: radio("regime"), aproveita_icms: radio("tipo") === "mercadoria" && $("f-aproveita").checked,
+        ...(radio("regime") === "simples" ? { das_aliquota: numero($("f-das").value), anexo: $("f-anexo").value } : {}),
         produto: {
           descricao: $("f-produto").value.trim(), ncm: classe ? classe.ncm : null, cclasstrib: classe ? classe.cclasstrib : null,
-          tipo: radio("tipo"), preco: numero($("f-preco").value), aliquota: numero($("f-aliquota").value), sem_pis_cofins: $("f-sem-pis").checked,
+          tipo: radio("tipo"), preco: numero($("f-preco").value), aliquota: radio("regime") === "simples" ? null : numero($("f-aliquota").value), sem_pis_cofins: $("f-sem-pis").checked,
           custo: custo > 0 ? custo : null, icms_compra: v("f-icms-compra"), ipi: v("f-ipi"), st: v("f-st"), frete: v("f-frete"),
           fornecedor_simples: $("f-forn-simples").checked,
         },
