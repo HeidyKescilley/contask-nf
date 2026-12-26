@@ -112,7 +112,7 @@ export function NovaEmpresa() {
 
       {passo === 0 && (
         <Painel titulo="Dados da empresa">
-          <PassoDados inicial={dados} aoContinuar={(d) => { setDados(d); setPasso(1); }} />
+          <PassoDados inicial={dados} comNumero aoContinuar={(d) => { setDados(d); setPasso(1); }} />
         </Painel>
       )}
 
@@ -134,6 +134,7 @@ export function NovaEmpresa() {
             </LinhaResumo>
             <LinhaResumo rotulo="CNPJ"><span className="font-num">{formatarDoc(dados.cnpj)}</span></LinhaResumo>
             {dados.apelido && <LinhaResumo rotulo="Apelido">{dados.apelido}</LinhaResumo>}
+            {dados.numero && <LinhaResumo rotulo="Número"><span className="font-num">{dados.numero}</span></LinhaResumo>}
             <LinhaResumo rotulo="Local">{[dados.municipio, dados.uf].filter(Boolean).join(" / ") || "—"}</LinhaResumo>
             <LinhaResumo rotulo="Situação cadastral">{dados.situacao_cadastral || "Não informada"}</LinhaResumo>
             <LinhaResumo rotulo="Certificado">

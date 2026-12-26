@@ -15,6 +15,7 @@ const esquema = z.object({
   razao_social: z.string().trim().min(1, "Informe a razão social."),
   nome_fantasia: z.string().optional(),
   apelido: z.string().max(100).optional(),
+  numero: z.string().trim().max(20, "Até 20 caracteres.").regex(/^([0-9A-Za-z][0-9A-Za-z._-]*)?$/, "Só letras e números (pode ter ponto, hífen ou sublinhado).").optional(),
   uf: z.string().optional(),
   municipio: z.string().optional(),
   situacao_cadastral: z.string().optional(),
@@ -23,10 +24,11 @@ const esquema = z.object({
 export type DadosEmpresa = z.infer<typeof esquema>;
 
 export const DADOS_VAZIOS: DadosEmpresa = {
-  cnpj: "", razao_social: "", nome_fantasia: "", apelido: "", uf: "", municipio: "", situacao_cadastral: "", dados_brasilapi: "",
+  cnpj: "", razao_social: "", nome_fantasia: "", apelido: "", numero: "", uf: "", municipio: "", situacao_cadastral: "", dados_brasilapi: "",
 };
 
-export function PassoDados({ inicial, aoContinuar, cnpjBloqueado, rotuloContinuar = "Continuar" }: {
+export function PassoDados({ inicial, aoContinuar, cnpjBloqueado, rotuloContinuar = "Continuar", comNumero = false }: {
+  comNumero?: boolean;
   inicial: DadosEmpresa;
   aoContinuar: (d: DadosEmpresa) => void;
   cnpjBloqueado?: boolean;
@@ -116,6 +118,11 @@ export function PassoDados({ inicial, aoContinuar, cnpjBloqueado, rotuloContinua
         <Campo rotulo="Apelido" ajuda="Como a empresa aparece no seletor.">
           {(p) => <Input {...p} {...register("apelido")} placeholder="Opcional" />}
         </Campo>
+        {comNumero && (
+          <Campo rotulo="Número" erro={errors.numero?.message} ajuda="O código do cliente no escritório. Nomeia a pasta das exportações (1001-Nome) e vale no lugar do CNPJ na API e no MCP.">
+            {(p) => <Input {...p} {...register("numero")} placeholder="Ex.: 1001" inputMode="numeric" />}
+          </Campo>
+        )}
         <div className="grid grid-cols-[90px_1fr] gap-4 sm:grid-cols-[110px_1fr]">
           <Campo rotulo="UF">
             {(p) => (

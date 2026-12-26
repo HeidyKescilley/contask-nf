@@ -84,14 +84,17 @@ function Detalhe({ e }: { e: Empresa }) {
 function FormDados({ e, aoSalvar }: { e: Empresa; aoSalvar: () => void }) {
   const [d, setD] = useState({
     razao_social: e.razao_social, nome_fantasia: e.nome_fantasia ?? "", apelido: e.apelido ?? "",
-    uf: e.uf ?? "", municipio: e.municipio ?? "",
+    uf: e.uf ?? "", municipio: e.municipio ?? "", numero: e.numero ?? "",
   });
+  const contaEmpresa = useContaEmpresa();
+  const comNumero = !e.is_contabilidade && !contaEmpresa;
   const salvar = useMutation({
     mutationFn: () => api<Empresa>(`/api/empresas/${e.id}`, { method: "PATCH", body: JSON.stringify(d) }),
     onSuccess: () => { aoSalvar(); toast.success("Dados salvos."); },
   });
   const mudou = d.razao_social !== e.razao_social || d.nome_fantasia !== (e.nome_fantasia ?? "") ||
-    d.apelido !== (e.apelido ?? "") || d.uf !== (e.uf ?? "") || d.municipio !== (e.municipio ?? "");
+    d.apelido !== (e.apelido ?? "") || d.uf !== (e.uf ?? "") || d.municipio !== (e.municipio ?? "") ||
+    d.numero !== (e.numero ?? "");
   const set = (k: keyof typeof d) => (ev: { target: { value: string } }) => setD({ ...d, [k]: ev.target.value });
 
   return (
@@ -102,6 +105,11 @@ function FormDados({ e, aoSalvar }: { e: Empresa; aoSalvar: () => void }) {
         </Campo>
         <Campo rotulo="Nome fantasia">{(p) => <Input {...p} value={d.nome_fantasia} onChange={set("nome_fantasia")} />}</Campo>
         <Campo rotulo="Apelido">{(p) => <Input {...p} value={d.apelido} onChange={set("apelido")} />}</Campo>
+        {comNumero && (
+          <Campo rotulo="Número" ajuda="Código do cliente no escritório: nomeia a pasta das exportações (1001-Nome) e vale no lugar do CNPJ na API e no MCP.">
+            {(p) => <Input {...p} value={d.numero} onChange={set("numero")} placeholder="Ex.: 1001" inputMode="numeric" maxLength={20} />}
+          </Campo>
+        )}
         <div className="grid grid-cols-[110px_1fr] gap-4">
           <Campo rotulo="UF">
             {(p) => <Select {...p} value={d.uf} onChange={set("uf")}><option value="">—</option>{UFS.map((u) => <option key={u}>{u}</option>)}</Select>}

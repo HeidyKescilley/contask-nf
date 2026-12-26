@@ -7,8 +7,8 @@
  * uma rota pública não estiver documentada (campo `rota`, no formato "MÉTODO /api/v1/caminho").
  */
 
-export const VERSAO = "1.7";
-export const ATUALIZADA_EM = "25/12/2026";
+export const VERSAO = "1.8";
+export const ATUALIZADA_EM = "26/12/2026";
 export const URL_BASE = "https://app.contasknf.com.br/api/v1";
 
 export type Obrigatorio = "sim" | "não" | "condicional";
@@ -59,6 +59,7 @@ export const INTRODUCAO: SecaoDoc[] = [
     paragrafos: [
       "A API do Contask NF permite que o seu sistema emita NFS-e (padrão nacional), consulte a situação das notas, baixe o PDF (DANFSe) e o XML, cancele e envie a nota por e-mail, sem abrir o Contask.",
       "A ideia é que o seu sistema mande o mínimo: os dados do tomador e o valor. O resto (empresa, serviço, códigos de tributação, descrição, texto fixo das informações complementares) vem do que foi configurado na plataforma, na área do desenvolvedor. Se precisar, cada chamada pode mudar qualquer um desses padrões.",
+      "Para o escritório, a mesma chave lê tudo o que a plataforma capturou: as empresas (na contabilidade, todos os clientes), as NFS-e prestadas e tomadas, as NF-e de entrada, o resumo e o fechamento do mês, as buscas e a exportação em lote por período. Assim um sistema, uma planilha ou um agente de IA faz o trabalho do mês sem abrir a tela. A empresa pode ser indicada pelo CNPJ ou pelo número dela no escritório (o código do cliente, ex.: 1001).",
       "A nota é assinada com o certificado digital A1 da própria empresa (e-CNPJ), enviado na plataforma, ou, se a empresa deu procuração à contabilidade, com o certificado da contabilidade, o mesmo usado pelo emissor da plataforma. Ela é transmitida à Sefin Nacional (ou ao ISSNet, no caso das empresas do DF fora do Simples). O Contask cuida da numeração da DPS, dos leiautes e das regras de validação.",
     ],
     tabela: {
@@ -711,6 +712,260 @@ Authorization: Bearer cnf_prod_...`,
     ],
   },
   {
+    id: "empresas",
+    rota: "GET /api/v1/empresas",
+    titulo: "Listar as empresas da conta",
+    resumo: "Empresas da conta (na contabilidade, todos os clientes), com o número de cada uma no escritório, o CNPJ e a situação da busca de notas. Chave presa a uma empresa só vê essa empresa.",
+    campos: [
+      {
+        titulo: "Parâmetros (query string)",
+        itens: [
+          { nome: "busca", tipo: "texto", descricao: "Parte do nome, o número ou o CNPJ." },
+          { nome: "inativas", tipo: "booleano", descricao: "true inclui as inativas. Padrão: false." },
+        ],
+      },
+    ],
+    exemplos: [
+      {
+        titulo: "Resposta (200)",
+        linguagem: "json",
+        codigo: `{
+  "dados": [
+    { "id": 12, "numero": "1001", "cnpj": "11444777000161", "razao_social": "Contelb Serviços Ltda", "nome": "Contelb",
+      "uf": "DF", "ativa": true, "contabilidade": false, "emite_nfse": true, "captura_nfe": true,
+      "busca": { "situacao": "ok", "ultima_busca_em": "2026-12-26T09:10:00Z", "ultimo_erro": null } }
+  ],
+  "total": 1
+}`,
+      },
+    ],
+  },
+  {
+    id: "empresa-numero",
+    rota: "PUT /api/v1/empresas/{empresa}/numero",
+    titulo: "Gravar o número da empresa",
+    resumo: "Grava (ou apaga, com numero null) o número da empresa no escritório: até 20 letras, números, ponto, hífen ou sublinhado, sem repetir na conta. É o número das pastas da exportação (1001-Contelb) e pode ser usado no lugar do CNPJ em todas as rotas.",
+    exemplos: [
+      {
+        titulo: "Requisição",
+        linguagem: "bash",
+        codigo: `curl -X PUT ${URL_BASE}/empresas/11444777000161/numero \
+  -H "Authorization: Bearer cnf_prod_SUA_CHAVE" -H "Content-Type: application/json" \
+  -d '{"numero": "1001"}'`,
+      },
+    ],
+    respostas: [
+      { status: "200", quando: "Empresa com o número novo." },
+      { status: "409", quando: "O número já é de outra empresa da conta." },
+      { status: "422", quando: "Formato inválido." },
+    ],
+  },
+  {
+    id: "notas-capturadas",
+    rota: "GET /api/v1/notas",
+    titulo: "Notas capturadas (prestadas e tomadas)",
+    resumo: "NFS-e que a plataforma capturou no Portal Nacional (e no ISSNet do DF) de uma empresa ou de todas, por período. Diferente de GET /nfse, que lista só as notas emitidas pelo Contask.",
+    campos: [
+      {
+        titulo: "Parâmetros (query string)",
+        itens: [
+          { nome: "empresa", tipo: "texto", descricao: "CNPJ ou número da empresa. Vazio: todas as empresas da conta." },
+          { nome: "tipo", tipo: "texto", descricao: "prestadas, tomadas ou todas. Padrão: todas." },
+          { nome: "inicio / fim", tipo: "data", descricao: "Período (aaaa-mm-dd)." },
+          { nome: "campo_data", tipo: "texto", descricao: "competencia (padrão) ou emissao." },
+          { nome: "status", tipo: "texto", descricao: "autorizada, cancelada, rejeitada ou todas." },
+          { nome: "busca", tipo: "texto", descricao: "Número, nome ou CPF/CNPJ do emitente ou do tomador." },
+          { nome: "pagina / por_pagina", tipo: "inteiro", descricao: "Página (desde 1) e itens por página (até 200, padrão 50)." },
+        ],
+      },
+    ],
+    exemplos: [
+      {
+        titulo: "Tomadas de outubro da empresa 1001",
+        linguagem: "bash",
+        codigo: `curl "${URL_BASE}/notas?empresa=1001&tipo=tomadas&inicio=2026-10-01&fim=2026-10-31" \
+  -H "Authorization: Bearer cnf_prod_SUA_CHAVE"`,
+      },
+      {
+        titulo: "Resposta (200)",
+        linguagem: "json",
+        codigo: `{
+  "dados": [
+    { "id": 5521, "chave": "53001082211444777000161000000000000126100000000001", "papel": "tomada", "numero": "126",
+      "emitente_nome": "Fornecedor Ltda", "valor_servico": "1200.00", "status": "autorizada",
+      "competencia": "2026-10-01", "empresa": { "cnpj": "11444777000161", "numero": "1001", "nome": "Contelb" } }
+  ],
+  "total": 1, "pagina": 1, "por_pagina": 50, "paginas": 1, "valor_autorizado": "1200.00"
+}`,
+      },
+    ],
+  },
+  {
+    id: "nota-capturada",
+    rota: "GET /api/v1/notas/{id}",
+    titulo: "Consultar uma nota capturada",
+    resumo: "Detalhe da nota capturada, com valores, retenções e os eventos (cancelamento, manifestação).",
+  },
+  {
+    id: "nota-capturada-xml",
+    rota: "GET /api/v1/notas/{id}/xml",
+    titulo: "XML da nota capturada",
+    resumo: "XML oficial da NFS-e capturada.",
+    respostas: [{ status: "200", quando: "XML." }, { status: "402", quando: "Teste grátis." }, { status: "404", quando: "Nota ou arquivo não encontrado." }],
+  },
+  {
+    id: "nota-capturada-pdf",
+    rota: "GET /api/v1/notas/{id}/pdf",
+    titulo: "PDF (DANFSe) da nota capturada",
+    resumo: "DANFSe gerado a partir do XML (NT 008/2026). Nota cancelada sai com a marca d'água.",
+  },
+  {
+    id: "nfe-entradas",
+    rota: "GET /api/v1/nfe-entradas",
+    titulo: "NF-e de entrada",
+    resumo: "NF-e de compra capturadas na SEFAZ (Distribuição DF-e) das empresas com a captura ligada, por data de emissão.",
+    campos: [
+      {
+        titulo: "Parâmetros (query string)",
+        itens: [
+          { nome: "empresa", tipo: "texto", descricao: "CNPJ ou número. Vazio: todas." },
+          { nome: "inicio / fim", tipo: "data", descricao: "Período pela data de emissão." },
+          { nome: "situacao", tipo: "texto", descricao: "autorizada, cancelada ou denegada." },
+          { nome: "busca", tipo: "texto", descricao: "Número, chave, nome ou CNPJ do emitente." },
+          { nome: "pagina / por_pagina", tipo: "inteiro", descricao: "Como em GET /notas." },
+        ],
+      },
+    ],
+  },
+  {
+    id: "nfe-entrada",
+    rota: "GET /api/v1/nfe-entradas/{id}",
+    titulo: "Consultar uma NF-e de entrada",
+    resumo: "Detalhe da NF-e com itens e impostos.",
+  },
+  {
+    id: "nfe-entrada-xml",
+    rota: "GET /api/v1/nfe-entradas/{id}/xml",
+    titulo: "XML da NF-e de entrada",
+    resumo: "XML completo (procNFe). Se a SEFAZ só liberou o resumo, vem o resumo (arquivo _resumo.xml).",
+    respostas: [{ status: "200", quando: "XML." }, { status: "402", quando: "Teste grátis." }],
+  },
+  {
+    id: "resumo",
+    rota: "GET /api/v1/resumo",
+    titulo: "Resumo do mês por empresa",
+    resumo: "Totais do mês (pela competência) de cada empresa: NFS-e prestadas e tomadas (quantidade, valor autorizado, ISS, ISS retido e retenções federais) e NF-e de entrada.",
+    campos: [
+      {
+        titulo: "Parâmetros (query string)",
+        itens: [
+          { nome: "mes", tipo: "texto", descricao: "aaaa-mm. Padrão: o mês atual." },
+          { nome: "empresa", tipo: "texto", descricao: "CNPJ ou número. Vazio: todas." },
+        ],
+      },
+    ],
+    exemplos: [
+      {
+        titulo: "Resposta (200)",
+        linguagem: "json",
+        codigo: `{
+  "mes": "2026-11",
+  "empresas": [
+    { "cnpj": "11444777000161", "numero": "1001", "nome": "Contelb",
+      "nfse_prestadas": { "notas": 32, "autorizadas": 31, "valor_autorizado": "48210.00", "iss": "964.20", "iss_retido": "0.00", "retencoes_federais": "0.00" },
+      "nfse_tomadas": { "notas": 9, "autorizadas": 9, "valor_autorizado": "7300.00", "iss": "146.00", "iss_retido": "146.00", "retencoes_federais": "339.45" },
+      "nfe_entrada": { "notas": 14, "valor_autorizado": "18990.40" } }
+  ]
+}`,
+      },
+    ],
+  },
+  {
+    id: "buscas",
+    rota: "GET /api/v1/buscas",
+    titulo: "Situação das buscas",
+    resumo: "Buscas de notas em andamento e as concluídas nas últimas 24 horas, com a mensagem de erro de cada uma.",
+  },
+  {
+    id: "nova-busca",
+    rota: "POST /api/v1/buscas",
+    titulo: "Buscar as notas de uma empresa agora",
+    resumo: "Põe na fila a busca da empresa no Portal Nacional (só leitura; vale também para o ISSNet do DF). tipo incremental traz o que chegou desde a última busca; refazer relê tudo.",
+    exemplos: [
+      {
+        titulo: "Corpo da requisição",
+        linguagem: "json",
+        codigo: `{ "empresa": "1001", "tipo": "incremental" }`,
+      },
+    ],
+    respostas: [{ status: "202", quando: "Busca na fila." }, { status: "409", quando: "Já há uma busca dessa empresa em andamento, ou a empresa está inativa." }],
+  },
+  {
+    id: "fechamento",
+    rota: "GET /api/v1/fechamento",
+    titulo: "Fechamento do mês",
+    resumo: "O painel do fechamento: cada empresa com o que entrou no mês, o que mudou depois de concluído e o que falta conferir. Exige uma chave da conta (sem empresa).",
+    campos: [{ titulo: "Parâmetros (query string)", itens: [{ nome: "mes", tipo: "texto", descricao: "aaaa-mm. Padrão: o último mês que terminou." }] }],
+  },
+  {
+    id: "exportar",
+    rota: "POST /api/v1/exportacoes",
+    titulo: "Exportar as notas por período (em lote)",
+    resumo: "Gera um ZIP com os XMLs (e, se pedido, os PDFs e os eventos) e o relatório, de uma, várias ou todas as empresas. O ZIP é gerado em segundo plano: acompanhe pelo GET e baixe pelo /arquivo.",
+    detalhes: [
+      "Pastas do ZIP: prestados ou tomados, dentro deles o tipo de nota (NFS-e, NF-e) e uma pasta por empresa no padrão número-nome. Exemplo: prestados/NFS-e/1001-Contelb/<chave>.xml e tomados/NF-e/1001-Contelb/<chave>.xml. Sem número, a pasta é só o nome.",
+      "PDFs ficam em PDF/ dentro da pasta da empresa; eventos em eventos/NFS-e/<empresa>/. Várias empresas: os relatórios ficam em relatorios/ e o resumo_empresas na raiz.",
+    ],
+    campos: [
+      {
+        titulo: "Corpo da requisição",
+        itens: [
+          { nome: "inicio / fim", tipo: "data", obrigatorio: "sim", descricao: "Período (aaaa-mm-dd)." },
+          { nome: "empresas", tipo: "lista de texto", descricao: "CNPJs ou números. Vazio: todas as empresas ativas da conta." },
+          { nome: "tipo", tipo: "texto", descricao: "ambos (padrão), prestados ou tomados." },
+          { nome: "campo_data", tipo: "texto", descricao: "competencia (padrão) ou emissao. NF-e vai sempre pela emissão." },
+          { nome: "status", tipo: "texto", descricao: "autorizada (padrão), cancelada, rejeitada ou todas." },
+          { nome: "relatorio", tipo: "texto", descricao: "xlsx (padrão) ou pdf." },
+          { nome: "incluir_xml / incluir_pdf / incluir_eventos", tipo: "booleano", descricao: "XMLs (padrão: sim), DANFSe e XMLs dos eventos (padrão: não). PDF só no plano pago." },
+          { nome: "incluir_nfe", tipo: "booleano", descricao: "NF-e de entrada em tomados/NF-e. Padrão: sim." },
+        ],
+      },
+    ],
+    exemplos: [
+      {
+        titulo: "Novembro de todos os clientes",
+        linguagem: "bash",
+        codigo: `curl -X POST ${URL_BASE}/exportacoes \
+  -H "Authorization: Bearer cnf_prod_SUA_CHAVE" -H "Content-Type: application/json" \
+  -d '{"inicio": "2026-11-01", "fim": "2026-11-30"}'`,
+      },
+      {
+        titulo: "Resposta (202)",
+        linguagem: "json",
+        codigo: `{ "id": 318, "status": "fila", "escopo": "todas", "descricao": [["Empresas", "Todas as empresas ativas (uma pasta por empresa)"]],
+  "total_notas": null, "erro": null, "arquivo": "Contask_NF_Todas_as_empresas_2026-11-01_a_2026-11-30.zip", "disponivel": false }`,
+      },
+    ],
+    respostas: [
+      { status: "202", quando: "Exportação criada." },
+      { status: "402", quando: "No teste grátis o período é limitado e o PDF não entra." },
+      { status: "422", quando: "Nenhuma nota com esses filtros, ou filtro inválido." },
+    ],
+  },
+  {
+    id: "exportacao",
+    rota: "GET /api/v1/exportacoes/{id}",
+    titulo: "Acompanhar a exportação",
+    resumo: "status fila, gerando, concluido ou erro. Quando disponivel é true, baixe o ZIP.",
+  },
+  {
+    id: "exportacao-arquivo",
+    rota: "GET /api/v1/exportacoes/{id}/arquivo",
+    titulo: "Baixar o ZIP da exportação",
+    resumo: "O arquivo ZIP (application/zip).",
+    respostas: [{ status: "200", quando: "ZIP." }, { status: "409", quando: "Ainda gerando, ou terminou com erro." }, { status: "410", quando: "O arquivo foi apagado: gere de novo." }],
+  },
+  {
     id: "openapi",
     rota: "GET /api/v1/openapi.json",
     titulo: "Especificação OpenAPI",
@@ -843,6 +1098,15 @@ export const BOAS_PRATICAS: string[] = [
 ];
 
 export const HISTORICO: { versao: string; data: string; mudancas: string[] }[] = [
+  {
+    versao: "1.8",
+    data: "26/12/2026",
+    mudancas: [
+      "Funções do escritório na API: GET /empresas (com o número de cada empresa), PUT /empresas/{empresa}/numero, notas capturadas (GET /notas, /notas/{id}, XML e PDF), NF-e de entrada (GET /nfe-entradas, detalhe e XML), GET /resumo, GET e POST /buscas, GET /fechamento e a exportação em lote (POST /exportacoes, GET /exportacoes/{id} e /arquivo).",
+      "Na contabilidade, uma chave sem empresa alcança todos os clientes; a empresa pode ser indicada pelo CNPJ ou pelo número dela no escritório.",
+      "Exportação com pastas prestados|tomados / NFS-e|NF-e / número-nome (ex.: prestados/NFS-e/1001-Contelb).",
+    ],
+  },
   {
     versao: "1.7",
     data: "25/12/2026",

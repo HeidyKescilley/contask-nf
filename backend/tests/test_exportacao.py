@@ -71,13 +71,14 @@ def test_zip_bate_com_previa_e_relatorio(cliente, emp):
     eid, chaves = emp
     previa, x, z, zf = _exportar(cliente, eid, tipo="ambos", status="todas", incluir_eventos=True, **OUTUBRO)
     nomes = zf.namelist()
-    xml_notas = [n for n in nomes if n.endswith(".xml") and "/xml/" in n]
-    xml_eventos = [n for n in nomes if n.startswith("eventos/")]
+    xml_notas = [n for n in nomes if n.endswith(".xml") and "/NFS-e/" in n and not n.startswith("eventos/")]
+    xml_eventos = [n for n in nomes if n.startswith("eventos/NFS-e/Ação/")]
     assert previa["total"] == 42 and previa["prestadas"] == 30 and previa["tomadas"] == 12
     assert len(xml_notas) == previa["total"] and len(xml_eventos) == previa["eventos"] == 5
     assert previa["arquivos_xml"] == len(xml_notas) + len(xml_eventos)
-    assert len([n for n in xml_notas if n.startswith("prestados/xml/")]) == 30
-    assert len([n for n in xml_notas if n.startswith("tomados/xml/")]) == 12
+    # raiz > prestados|tomados > tipo de nota > pasta da empresa (sem número: só o nome)
+    assert len([n for n in xml_notas if n.startswith("prestados/NFS-e/Ação/")]) == 30
+    assert len([n for n in xml_notas if n.startswith("tomados/NFS-e/Ação/")]) == 12
     assert chaves["fora"] + ".xml" not in " ".join(nomes)
     wb = load_workbook(io.BytesIO(zf.read("relatorio.xlsx")))
     linhas = list(wb["Notas"].iter_rows(min_row=2, values_only=True))
@@ -98,7 +99,7 @@ def test_autorizadas_nao_leva_cancelada_nem_rejeitada(cliente, emp):
     eid, chaves = emp
     previa, _, _, zf = _exportar(cliente, eid, tipo="ambos", status="autorizada", **OUTUBRO)
     status = _status_por_chave(eid)
-    no_zip = [n.split("/")[-1][:-4] for n in zf.namelist() if "/xml/" in n]
+    no_zip = [n.split("/")[-1][:-4] for n in zf.namelist() if n.endswith(".xml")]
     assert len(no_zip) == previa["total"] == 38
     assert all(status[c] == "autorizada" for c in no_zip)
     for nome in ("p3", "p7", "t2", "p9"):
@@ -131,7 +132,7 @@ def test_xml_ausente_aparece_no_relatorio(cliente, emp, tmp_path):
     alvo = next((tmp_path / "dados").rglob(f"{chaves['p0']}.xml"))
     alvo.unlink()
     previa, x, _, zf = _exportar(cliente, eid, tipo="prestados", status="todas", **OUTUBRO)
-    assert len([n for n in zf.namelist() if "/xml/" in n]) == previa["total"] - 1
+    assert len([n for n in zf.namelist() if n.endswith(".xml")]) == previa["total"] - 1
     assert "1 XML(s) não encontrado(s)" in x["erro"]
     resumo = [r for r in load_workbook(io.BytesIO(zf.read("relatorio.xlsx")))["Resumo"].iter_rows(values_only=True)]
     assert any(r[1] == chaves["p0"] for r in resumo if r and len(r) > 1)
@@ -179,45 +180,48 @@ def test_todas_as_empresas_num_unico_zip(cliente, emp):
         executar_job(jid, nova_sessao, Contexto(fabrica=adn.fabrica, pausa=0, dormir=lambda s: None, publicar=lambda e: None))
     cliente.patch(f"/api/empresas/{ids[INATIVA]}", json={"ativa": False})
 
+    assert cliente.patch(f"/api/empresas/{eid}", json={"numero": "1001"}).json()["numero"] == "1001"
+    assert cliente.patch(f"/api/empresas/{ids[B]}", json={"numero": "1001"}).status_code == 409  # número repetido
     previa, x, z, zf = _exportar(cliente, eid, escopo="todas", tipo="ambos", status="autorizada", **OUTUBRO)
     assert previa["total"] == 38 + 7 and previa["empresas_com_notas"] == 2
     assert {e["cnpj"] for e in previa["empresas"]} == {CONTAB, EMP, B, C}  # só ativas; a inativa fica fora
     nomes = zf.namelist()
-    pasta_emp, pasta_b = f"{EMP} Empresa Ação & Cia/", f"{B} EMPRESA B SERVIÇOS LTDA/"
-    assert any(n.startswith(pasta_emp + "prestados/xml/") for n in nomes)
-    assert len([n for n in nomes if n.startswith(pasta_emp) and "/xml/" in n]) == 38
-    assert len([n for n in nomes if n.startswith(pasta_b + "prestados/xml/")]) == 7
-    assert pasta_emp + "relatorio.xlsx" in nomes and pasta_b + "relatorio.xlsx" in nomes
-    assert not any(n.startswith(C) or n.startswith(INATIVA) or n.startswith(CONTAB) for n in nomes)  # sem notas: sem pasta
+    pasta_emp, pasta_b = "1001-Ação", "EMPRESA B SERVIÇOS LTDA"  # {número-nome}; sem número, só o nome
+    assert any(n.startswith(f"prestados/NFS-e/{pasta_emp}/") for n in nomes)
+    assert len([n for n in nomes if f"/NFS-e/{pasta_emp}/" in n and n.endswith(".xml")]) == 38
+    assert len([n for n in nomes if n.startswith(f"prestados/NFS-e/{pasta_b}/")]) == 7
+    assert f"relatorios/{pasta_emp}.xlsx" in nomes and f"relatorios/{pasta_b}.xlsx" in nomes
+    assert {n.split("/")[0] for n in nomes} == {"prestados", "tomados", "relatorios", "resumo_empresas.xlsx"}
+    assert not any("SEM NOTAS" in n or "INATIVA" in n or "Contab" in n for n in nomes)  # sem notas: sem pasta
     assert len([n for n in nomes if n.endswith(".xml")]) == previa["arquivos_xml"] == x["total_notas"] == 45
     assert "resumo_empresas.xlsx" in nomes
     ws = load_workbook(io.BytesIO(zf.read("resumo_empresas.xlsx")))["Empresas"]
     linhas = [r for r in ws.iter_rows(values_only=True) if r and r[1] in (CONTAB, EMP, B, C)]
     assert len(linhas) == 4 and sum(r[3] for r in linhas) == 45
-    assert [r for r in ws.iter_rows(values_only=True) if r and r[0] == "Total"][0][10] == 45
+    assert [r for r in ws.iter_rows(values_only=True) if r and r[0] == "Total"][0][11] == 45
     assert 'filename="Contask_NF_Todas_as_empresas_2026-10-01_a_2026-10-31.zip"' in z.headers["content-disposition"]
     # Aparece no histórico de qualquer empresa
     assert x["id"] in [h["id"] for h in cliente.get(f"/api/empresas/{ids[B]}/exportacoes").json()]
     # Resumo em PDF quando o relatório escolhido é PDF
     _, _, _, zf2 = _exportar(cliente, eid, escopo="todas", relatorio="pdf", **OUTUBRO)
-    assert "resumo_empresas.pdf" in zf2.namelist() and f"{pasta_b}relatorio.pdf" in zf2.namelist()
+    assert "resumo_empresas.pdf" in zf2.namelist() and f"relatorios/{pasta_b}.pdf" in zf2.namelist()
 
 
 def test_pdfs_das_notas_no_zip(cliente, emp):
     eid, chaves = emp
     previa, x, _, zf = _exportar(cliente, eid, tipo="ambos", status="autorizada", incluir_xml=False, incluir_pdf=True, **OUTUBRO)
     nomes = zf.namelist()
-    pdfs = [n for n in nomes if n.endswith(".pdf") and "/pdf/" in n]
+    pdfs = [n for n in nomes if n.endswith(".pdf") and "/PDF/" in n]
     assert previa["arquivos_pdf"] == len(pdfs) == previa["total"] == 38 and x["erro"] is None
-    assert not any("/xml/" in n for n in nomes)
-    assert len([n for n in pdfs if n.startswith("prestados/pdf/")]) == 27
-    assert f"prestados/pdf/{chaves['p0']}.pdf" in pdfs
+    assert not any(n.endswith(".xml") for n in nomes)
+    assert len([n for n in pdfs if n.startswith("prestados/NFS-e/Ação/PDF/")]) == 27
+    assert f"prestados/NFS-e/Ação/PDF/{chaves['p0']}.pdf" in pdfs
     assert zf.read(pdfs[0]).startswith(b"%PDF")
     resumo = {r[0]: r[1] for r in load_workbook(io.BytesIO(zf.read("relatorio.xlsx")))["Resumo"].iter_rows(values_only=True) if r and r[0]}
     assert resumo["PDFs (DANFSe) no ZIP"] == 38 and "PDFs das notas (DANFSe)" in resumo["Conteúdo"]
     # sem marcar, nenhum PDF
     previa, _, _, zf = _exportar(cliente, eid, tipo="prestados", status="autorizada", **OUTUBRO)
-    assert previa["arquivos_pdf"] == 0 and not any("/pdf/" in n for n in zf.namelist())
+    assert previa["arquivos_pdf"] == 0 and not any("/PDF/" in n for n in zf.namelist())
 
 
 def test_pdf_que_nao_gera_vai_para_o_relatorio(cliente, emp, tmp_path):
@@ -225,7 +229,7 @@ def test_pdf_que_nao_gera_vai_para_o_relatorio(cliente, emp, tmp_path):
     next((tmp_path / "dados").rglob(f"{chaves['p0']}.xml")).unlink()
     _, x, _, zf = _exportar(cliente, eid, tipo="prestados", status="autorizada", incluir_xml=False, incluir_pdf=True,
                             relatorio="pdf", **OUTUBRO)
-    assert f"prestados/pdf/{chaves['p0']}.pdf" not in zf.namelist()
+    assert f"prestados/NFS-e/Ação/PDF/{chaves['p0']}.pdf" not in zf.namelist()
     assert "1 PDF(s) não gerado(s)" in x["erro"]
     texto = " ".join(p.extract_text() for p in PdfReader(io.BytesIO(zf.read("relatorio.pdf"))).pages)
     assert "PDFs que não puderam ser gerados (1)" in texto and "PDFs no ZIP" in texto

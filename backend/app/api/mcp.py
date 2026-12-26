@@ -30,8 +30,11 @@ router = APIRouter(tags=["MCP"], include_in_schema=False)
 VERSOES = ("2025-11-25", "2025-06-18", "2025-03-26")
 LIMITE_POR_MINUTO = 60
 VALIDADE_LINK = 24 * 3600
-INSTRUCOES = ("Ferramentas para emitir, consultar e cancelar NFS-e das empresas da conta no Contask NF e para "
-              "cadastrar e configurar empresas para emitir. Sempre chame preparar_nota, preparar_cancelamento ou "
+INSTRUCOES = ("Ferramentas para emitir, consultar e cancelar NFS-e das empresas da conta no Contask NF, para "
+              "cadastrar e configurar empresas para emitir e para o trabalho do escritório com todas as empresas (na "
+              "contabilidade, os clientes): empresas_da_conta (com o número de cada empresa, que vale no lugar do CNPJ), "
+              "notas capturadas prestadas e tomadas, NF-e de entrada, resumo e fechamento do mês, buscas e exportação "
+              "em lote por período (exportar_notas e depois ver_exportacao, que traz o link do ZIP). Sempre chame preparar_nota, preparar_cancelamento ou "
               "preparar_configuracao antes, mostre o resumo ao usuário e só chame emitir_nota, cancelar_nota ou "
               "salvar_configuracao depois que ele confirmar. Nunca peça certificado nem senha: o A1 é enviado pela "
               "tela Empresas. Empresa com mais de um serviço: liste com listar_servicos e pergunte qual usar; a "
@@ -74,6 +77,68 @@ def _pdf(n: NotaEmitida) -> bytes | None:
     marca = ("SUBSTITUÍDA" if n.substituida_por_id else "CANCELADA") if n.situacao == "cancelada" else None
     conteudo, _ = danfse_receita.gerar((config().dados_dir / n.xml_nfse_path).read_bytes(), marca_dagua=marca)
     return conteudo
+
+
+TIPOS_ARQUIVO = ("exportacao", "nfse", "danfse", "nfe")
+
+
+def link_arquivo(base: str, tipo: str, ident: int) -> str:
+    """Link assinado (24 horas) para um arquivo que a ferramenta já liberou: ZIP da exportação, XML ou PDF da nota
+    capturada, XML da NF-e de entrada."""
+    exp = int(time.time()) + VALIDADE_LINK
+    msg = f"{tipo}.{ident}.{exp}"
+    sig = hmac.new(_chave_link(), b"arquivo:" + msg.encode(), hashlib.sha256).hexdigest()[:32]
+    return f"{base}/mcp/arquivo/{msg}.{sig}"
+
+
+@router.get("/mcp/arquivo/{assinado}")
+def arquivo_assinado(assinado: str):
+    from fastapi.responses import FileResponse
+    from app.core.config import config
+    from app.models import Empresa, Exportacao, NfeEntrada, Nota
+    try:
+        tipo, ident, exp, sig = assinado.split(".")
+        certo = hmac.new(_chave_link(), f"arquivo:{tipo}.{ident}.{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+        if tipo not in TIPOS_ARQUIVO or not hmac.compare_digest(certo, sig) or int(exp) < time.time():
+            raise ValueError
+        ident = int(ident)
+    except ValueError:
+        return JSONResponse({"detail": "Link inválido ou vencido."}, status_code=404)
+    dados = config().dados_dir
+    sem = JSONResponse({"detail": "Arquivo não disponível."}, status_code=404)
+    with nova_sessao() as db:
+        if tipo == "exportacao":
+            from app.jobs.exportador import Filtros, nome_arquivo
+            x = db.get(Exportacao, ident)
+            if x is None or x.status != "concluido" or not x.zip_path or not (dados / x.zip_path).is_file():
+                return sem
+            nome = nome_arquivo(db.get(Empresa, x.empresa_id), Filtros.model_validate(x.filtros))
+            return FileResponse(dados / x.zip_path, media_type="application/zip", filename=nome,
+                                headers={"Cache-Control": "no-store"})
+        if tipo == "nfe":
+            n = db.get(NfeEntrada, ident)
+            rel = (n.xml_path or n.resumo_path) if n else None
+            if not rel or not (dados / rel).is_file():
+                return sem
+            return FileResponse(dados / rel, media_type="application/xml", filename=f"{n.chave}.xml",
+                                headers={"Cache-Control": "no-store"})
+        n = db.get(Nota, ident)
+        if n is None:
+            return sem
+        if tipo == "nfse":
+            if not n.xml_path or not (dados / n.xml_path).is_file():
+                return sem
+            return FileResponse(dados / n.xml_path, media_type="application/xml", filename=f"{n.chave}.xml",
+                                headers={"Cache-Control": "no-store"})
+        from fastapi import HTTPException
+        from app.api.notas import pdf_da_nota
+        try:
+            conteudo = pdf_da_nota(db, n)
+        except HTTPException:
+            return sem
+        nome = f"DANFSe_{n.numero or n.id}.pdf"
+    return Response(conteudo, media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="{nome}"', "Cache-Control": "no-store"})
 
 
 @router.get("/mcp/pdf/{assinado}")
@@ -165,7 +230,8 @@ def _tratar(corpo, bruto: str, base: str):
             nome, args = params.get("name"), params.get("arguments") or {}
             if not isinstance(nome, str) or not isinstance(args, dict):
                 return _resposta(id_, erro=(-32602, "Parâmetros inválidos."))
-            ctx = ferramentas.Contexto(db=db, escritorio_id=t.escritorio_id, usuario_id=u.id, canal="mcp", token=t)
+            ctx = ferramentas.Contexto(db=db, escritorio_id=t.escritorio_id, usuario_id=u.id, canal="mcp", token=t,
+                                         base=base)
             res = ferramentas.executar(ctx, nome, args)
             conteudo: list[dict] = [{"type": "text", "text": json.dumps(res, ensure_ascii=False, default=str)}]
             for a in ctx.anexos:

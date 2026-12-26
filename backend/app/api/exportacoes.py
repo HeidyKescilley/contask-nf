@@ -21,12 +21,21 @@ def _empresa(db: Session, empresa_id: int, escritorio_id: int) -> Empresa:
     return obter_empresa(db, empresa_id, escritorio_id)
 
 
-def _filtros(dados: dict) -> Filtros:
+def _filtros(dados: dict, db: Session | None = None, esc: int | None = None) -> Filtros:
     try:
-        return Filtros.model_validate(dados)
+        f = Filtros.model_validate(dados)
     except ValidationError as ex:
         msg = ex.errors()[0].get("msg", "Filtros inválidos.").replace("Value error, ", "")
         raise HTTPException(422, msg) from None
+    if f.escopo == "selecionadas" and db is not None:
+        ids = set(f.empresas or [])
+        if len(ids) > 2000:
+            raise HTTPException(422, "No máximo 2.000 empresas por exportação.")
+        validas = set(db.scalars(select(Empresa.id).where(Empresa.escritorio_id == esc, Empresa.id.in_(ids))))
+        if validas != ids:
+            raise HTTPException(404, "Empresa não encontrada.")
+        f.empresas = sorted(ids)
+    return f
 
 
 def _out(db: Session, x: Exportacao) -> dict:
@@ -40,7 +49,7 @@ def _out(db: Session, x: Exportacao) -> dict:
 @router.post("/empresas/{empresa_id}/exportacoes/previa")
 def previa_exportacao(empresa_id: int, dados: dict, db: Session = Depends(sessao), esc: int = Depends(escritorio_atual)):
     _empresa(db, empresa_id, esc)
-    return previa(db, empresa_id, _filtros(dados))
+    return previa(db, empresa_id, _filtros(dados, db, esc))
 
 
 def _regra_teste(db: Session, esc: int, f: Filtros) -> None:
@@ -61,9 +70,10 @@ def _regra_teste(db: Session, esc: int, f: Filtros) -> None:
 @router.post("/empresas/{empresa_id}/exportacoes", status_code=201)
 def criar_exportacao(empresa_id: int, dados: dict, db: Session = Depends(sessao), esc: int = Depends(escritorio_atual)):
     _empresa(db, empresa_id, esc)
-    f = _filtros(dados)
+    f = _filtros(dados, db, esc)
     _regra_teste(db, esc, f)
-    if not previa(db, empresa_id, f)["total"]:
+    p = previa(db, empresa_id, f)
+    if not p["total"] and not p.get("nfe"):
         raise HTTPException(422, "Nenhuma nota com esses filtros: não há o que exportar.")
     x = Exportacao(empresa_id=empresa_id, filtros=f.model_dump(mode="json"), status="fila")
     db.add(x)
@@ -85,7 +95,7 @@ def historico(empresa_id: int, db: Session = Depends(sessao), esc: int = Depends
     itens = db.scalars(select(Exportacao).join(Empresa, Empresa.id == Exportacao.empresa_id)
                        .where(Empresa.escritorio_id == esc,
                               or_(Exportacao.empresa_id == empresa_id,
-                                  func.json_extract(Exportacao.filtros, "$.escopo") == "todas"))
+                                  func.json_extract(Exportacao.filtros, "$.escopo").in_(["todas", "selecionadas"])))
                        .order_by(Exportacao.criado_em.desc(), Exportacao.id.desc()).limit(50)).all()
     return [_out(db, x) for x in itens]
 

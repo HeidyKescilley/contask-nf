@@ -30,6 +30,7 @@ class EmpresaOut(BaseModel):
     razao_social: str
     nome_fantasia: str | None
     apelido: str | None
+    numero: str | None = None
     uf: str | None
     municipio: str | None
     situacao_cadastral: str | None
@@ -58,6 +59,7 @@ class EmpresaCriada(BaseModel):
 
 
 class EmpresaPatch(BaseModel):
+    numero: str | None = None
     razao_social: str | None = None
     nome_fantasia: str | None = None
     apelido: str | None = None

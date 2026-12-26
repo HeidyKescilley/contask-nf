@@ -79,7 +79,7 @@ export function ListaEmpresas() {
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
         <div className="relative w-full sm:w-80">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-texto-2" aria-hidden />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nome, apelido ou CNPJ" className="pl-9" aria-label="Filtrar empresas" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nome, apelido, número ou CNPJ" className="pl-9" aria-label="Filtrar empresas" />
         </div>
         <Segmentado rotulo="Filtro rápido" valor={filtro} aoTrocar={definirFiltro} itens={FILTROS} className="self-start" />
       </div>
@@ -102,7 +102,7 @@ export function ListaEmpresas() {
                 <div className="flex items-start gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="font-medium leading-snug">{nomeExibicao(e)}</div>
-                    <div className="font-num text-xs text-texto-2">{formatarDoc(e.cnpj)}{!e.ativa && " · inativa"}</div>
+                    <div className="font-num text-xs text-texto-2">{e.numero && `Nº ${e.numero} · `}{formatarDoc(e.cnpj)}{!e.ativa && " · inativa"}</div>
                   </div>
                   {e.is_contabilidade && <span className="shrink-0 rounded-md bg-destaque-suave px-1.5 py-0.5 text-[11px] font-medium text-destaque">Contabilidade</span>}
                 </div>
@@ -149,7 +149,7 @@ export function ListaEmpresas() {
                     </Link>
                     {e.is_contabilidade && <span className="ml-2 rounded bg-destaque-suave px-1.5 py-0.5 text-[11px] font-medium text-destaque">Contabilidade</span>}
                     {!e.ativa && <span className="ml-2 text-xs text-texto-2">(inativa)</span>}
-                    <div className="font-num text-xs text-texto-2">{formatarDoc(e.cnpj)}</div>
+                    <div className="font-num text-xs text-texto-2">{e.numero && `Nº ${e.numero} · `}{formatarDoc(e.cnpj)}</div>
                   </td>
                   <td className="px-3 py-2.5"><SeloAcesso acesso={e.acesso} /></td>
                   <td className="px-3 py-2.5"><SeloCertificado cert={e.certificado} /></td>

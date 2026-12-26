@@ -25,10 +25,11 @@ interface Filtros {
   incluir_xml: boolean;
   incluir_eventos: boolean;
   incluir_pdf: boolean;
-  escopo: "empresa" | "todas";
+  incluir_nfe: boolean;
+  escopo: "empresa" | "todas" | "selecionadas";
 }
 interface Previa {
-  total: number; prestadas: number; tomadas: number; eventos: number; arquivos_xml: number; arquivos_pdf: number;
+  total: number; nfe?: number; prestadas: number; tomadas: number; eventos: number; arquivos_xml: number; arquivos_pdf: number;
   por_status: Record<"autorizada" | "cancelada" | "rejeitada", { quantidade: number; valor: number }>;
   empresas?: { id: number; cnpj: string; nome: string; pasta: string; total: number; arquivos_xml: number; valor_autorizado: number }[];
   empresas_com_notas?: number;
@@ -40,7 +41,7 @@ interface ItemHistorico {
 
 const PADRAO = (): Filtros => {
   const [ini, fim] = periodo("mes_passado");
-  return { tipo: "ambos", inicio: ini, fim, campo_data: "competencia", status: "autorizada", relatorio: "xlsx", incluir_xml: true, incluir_eventos: false, incluir_pdf: false, escopo: "empresa" };
+  return { tipo: "ambos", inicio: ini, fim, campo_data: "competencia", status: "autorizada", relatorio: "xlsx", incluir_xml: true, incluir_eventos: false, incluir_pdf: false, incluir_nfe: true, escopo: "empresa" };
 };
 
 /** Dias do período, contando o primeiro e o último (null sem as duas datas). */
@@ -131,7 +132,9 @@ export function Exportacoes() {
       )}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]">
         <form onSubmit={(e) => { e.preventDefault(); gerar.mutate(); }} className="rounded-2xl border border-borda bg-superficie shadow-1 p-5">
-          <Grupo rotulo="Empresas" ajuda={f.escopo === "todas" ? "Um único ZIP com uma pasta por empresa (CNPJ seguido do nome), cada uma com os XMLs e o relatório dela, e um resumo geral na raiz." : undefined}>
+          <Grupo rotulo="Empresas" ajuda={f.escopo === "todas"
+            ? "Um único ZIP: prestados e tomados, dentro deles o tipo de nota (NFS-e, NF-e) e uma pasta por empresa no padrão número-nome (ex.: 1001-Contelb). Os relatórios ficam em relatorios/ e o resumo geral na raiz."
+            : "Pastas: prestados e tomados, depois o tipo de nota (NFS-e, NF-e) e a pasta da empresa (número-nome, ex.: 1001-Contelb)."}>
             <Opcoes nome="Empresas" valor={f.escopo} aoMudar={(v) => set("escopo", v)}
               opcoes={[{ id: "empresa", rotulo: `Só ${nomeExibicao(empresa)}` }, { id: "todas", rotulo: `Todas as empresas (${ativas} ${ativas === 1 ? "ativa" : "ativas"})` }]} />
           </Grupo>
@@ -174,6 +177,7 @@ export function Exportacoes() {
           <Grupo rotulo="Conteúdo do ZIP">
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.incluir_xml} onChange={(e) => set("incluir_xml", e.target.checked)} className="size-4 accent-[var(--destaque)]" /> XMLs das notas</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.incluir_pdf} disabled={teste.emTeste} onChange={(e) => set("incluir_pdf", e.target.checked)} className="size-4 accent-[var(--destaque)] disabled:opacity-50" /> PDFs das notas (DANFSe){teste.emTeste && <span className="text-xs text-texto-2"> · só no plano contratado</span>}</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.incluir_nfe} disabled={f.tipo === "prestados" || !f.incluir_xml} onChange={(e) => set("incluir_nfe", e.target.checked)} className="size-4 accent-[var(--destaque)] disabled:opacity-50" /> NF-e de entrada capturadas (em tomados/NF-e)</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.incluir_eventos} onChange={(e) => set("incluir_eventos", e.target.checked)} className="size-4 accent-[var(--destaque)]" /> XMLs dos eventos (cancelamentos, manifestações…)</label>
           </Grupo>
 
@@ -187,6 +191,7 @@ export function Exportacoes() {
                 <div className="text-sm">
                   <span className="font-num text-lg font-bold tabular-nums">{p.total.toLocaleString("pt-BR")}</span> nota{p.total === 1 ? "" : "s"}
                   {f.tipo === "ambos" && <span className="text-texto-2">: {p.prestadas} prestada{p.prestadas === 1 ? "" : "s"} e {p.tomadas} tomada{p.tomadas === 1 ? "" : "s"}</span>}
+                  {!!p.nfe && <span className="text-texto-2"> + {p.nfe.toLocaleString("pt-BR")} NF-e de entrada</span>}
                 </div>
                 <div className="mt-1 text-xs text-texto-2">
                   {p.arquivos_xml.toLocaleString("pt-BR")} arquivo(s) XML{f.incluir_eventos && ` (${p.eventos} de eventos)`}{f.incluir_pdf && ` + ${p.arquivos_pdf.toLocaleString("pt-BR")} PDF(s)`} + relatório {f.relatorio.toUpperCase()}
@@ -237,7 +242,7 @@ export function Exportacoes() {
                       {formatarDataHora(x.criado_em)}{x.total_notas !== null && <> · {x.total_notas.toLocaleString("pt-BR")} nota(s)</>}
                     </div>
                     <div className="mt-1 text-xs text-texto-2">
-                      {x.escopo === "todas" && <span className="mr-1 rounded bg-destaque-suave px-1.5 py-0.5 font-medium text-destaque">Todas as empresas</span>}
+                      {x.escopo !== "empresa" && <span className="mr-1 rounded bg-destaque-suave px-1.5 py-0.5 font-medium text-destaque">{x.escopo === "todas" ? "Todas as empresas" : "Empresas escolhidas"}</span>}
                       {x.descricao.filter(([k]) => k !== "Data usada" && k !== "Empresas").map(([, v]) => v).join(" · ")}
                     </div>
                   </div>

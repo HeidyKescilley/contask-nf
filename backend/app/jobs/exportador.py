@@ -1,12 +1,14 @@
 """Exportação: ZIP com XMLs (notas e, opcionalmente, eventos) + relatório XLSX ou PDF.
 
-Estrutura do ZIP:
-    prestados/xml/<chave>.xml
-    tomados/xml/<chave>.xml
-    prestados/pdf/<chave>.pdf               (opcional: DANFSe gerado do XML)
-    tomados/pdf/<chave>.pdf
-    eventos/<chave>_<codigo>_<nsu>.xml      (opcional)
-    relatorio.xlsx | relatorio.pdf
+Estrutura do ZIP (a mesma para uma empresa ou várias; a pasta da empresa é "<número>-<nome>", ex.: 1001-Contelb):
+    prestados/NFS-e/<empresa>/<chave>.xml
+    prestados/NFS-e/<empresa>/PDF/<chave>.pdf    (opcional: DANFSe gerado do XML)
+    tomados/NFS-e/<empresa>/<chave>.xml
+    tomados/NFS-e/<empresa>/PDF/<chave>.pdf
+    tomados/NF-e/<empresa>/<chave>.xml          (NF-e de entrada capturadas na SEFAZ)
+    eventos/NFS-e/<empresa>/<chave>_<codigo>_<nsu>.xml   (opcional)
+    relatorio.xlsx | relatorio.pdf              (uma empresa)
+    relatorios/<empresa>.xlsx + resumo_empresas.xlsx   (várias empresas)
 
 A prévia e o ZIP usam a MESMA seleção (selecionar_notas), então a quantidade bate por construção;
 um XML ausente no disco (ou um PDF que não pôde ser gerado) é listado no relatório em vez de sumir em silêncio.
@@ -22,7 +24,7 @@ import unicodedata
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 from typing import Callable, Literal
@@ -34,7 +36,7 @@ from sqlalchemy.orm import Session
 from app.api.notas import filtros_notas
 from app.core.config import config
 from app.fiscal.status import DESCRICOES
-from app.models import DocumentoDfe, Empresa, EventoNota, Exportacao, Nota
+from app.models import DocumentoDfe, Empresa, EventoNota, Exportacao, NfeEntrada, Nota
 from app.relatorios.estilo import BRASILIA
 from .barramento import barramento
 
@@ -55,23 +57,39 @@ class Filtros(BaseModel):
     incluir_xml: bool = True
     incluir_eventos: bool = False
     incluir_pdf: bool = False  # DANFSe de cada nota (o mesmo do botão PDF da nota)
-    escopo: Literal["empresa", "todas"] = "empresa"  # "todas": um ZIP com uma pasta por empresa ativa
+    incluir_nfe: bool = True  # NF-e de entrada capturadas (vão em tomados/NF-e)
+    # "todas": todas as empresas ativas; "selecionadas": as de `empresas` (ids); "empresa": só a da rota
+    escopo: Literal["empresa", "todas", "selecionadas"] = "empresa"
+    empresas: list[int] | None = None
 
     @model_validator(mode="after")
     def _periodo(self):
         if self.inicio and self.fim and self.inicio > self.fim:
             raise ValueError("A data inicial é maior que a final.")
+        if self.escopo == "selecionadas" and not self.empresas:
+            raise ValueError("Escolha ao menos uma empresa.")
         return self
+
+    @property
+    def varias(self) -> bool:
+        return self.escopo != "empresa"
+
+    @property
+    def com_nfe(self) -> bool:
+        return self.incluir_nfe and self.incluir_xml and self.tipo != "prestados" and self.status != "rejeitada"
 
     def descricao(self) -> list[tuple[str, str]]:
         f = lambda d: d.strftime("%d/%m/%Y") if d else "—"  # noqa: E731
-        return ([("Empresas", "Todas as empresas ativas (uma pasta por empresa)")] if self.escopo == "todas" else []) + [
+        empresas = {"todas": [("Empresas", "Todas as empresas ativas (uma pasta por empresa)")],
+                    "selecionadas": [("Empresas", f"{len(self.empresas or [])} empresa(s) escolhida(s) (uma pasta por empresa)")]}
+        return empresas.get(self.escopo, []) + [
             ("Tipo", {"prestados": "Prestados (saídas)", "tomados": "Tomados (entradas)", "ambos": "Prestados e tomados"}[self.tipo]),
             ("Período", f"{f(self.inicio)} a {f(self.fim)}" if (self.inicio or self.fim) else "Todo o período"),
             ("Data usada", "Competência" if self.campo_data == "competencia" else "Emissão"),
             ("Status", {"todas": "Todas (inclui canceladas e rejeitadas)", "autorizada": "Autorizadas",
                         "cancelada": "Canceladas", "rejeitada": "Rejeitadas"}[self.status]),
             ("Conteúdo", ", ".join(x for x in ("XMLs das notas" if self.incluir_xml else "",
+                                              "XMLs das NF-e de entrada" if self.com_nfe else "",
                                               "PDFs das notas (DANFSe)" if self.incluir_pdf else "",
                                               "XMLs dos eventos" if self.incluir_eventos else "") if x) or "Só o relatório"),
         ]
@@ -84,6 +102,20 @@ def selecionar_notas(db: Session, empresa_id: int, f: Filtros) -> list[Nota]:
                               f.fim.isoformat() if f.fim else None, f.campo_data, None if f.status == "todas" else f.status)
         notas += db.scalars(select(Nota).where(and_(*conds)).order_by(Nota.data_emissao, Nota.id)).all()
     return notas
+
+
+def selecionar_nfe(db: Session, empresa_id: int, f: Filtros) -> list[NfeEntrada]:
+    """NF-e de entrada da empresa no período (pela data de emissão; NF-e não tem competência)."""
+    if not f.com_nfe:
+        return []
+    conds = [NfeEntrada.empresa_id == empresa_id]
+    if f.inicio:
+        conds.append(NfeEntrada.data_emissao >= datetime.combine(f.inicio, datetime.min.time()))
+    if f.fim:
+        conds.append(NfeEntrada.data_emissao < datetime.combine(f.fim + timedelta(days=1), datetime.min.time()))
+    if f.status in ("autorizada", "cancelada"):
+        conds.append(NfeEntrada.situacao == f.status)
+    return list(db.scalars(select(NfeEntrada).where(*conds).order_by(NfeEntrada.data_emissao, NfeEntrada.id)))
 
 
 def selecionar_eventos(db: Session, empresa_id: int, chaves: set[str]) -> list[EventoNota]:
@@ -104,6 +136,9 @@ def empresas_do_escopo(db: Session, empresa_id: int, f: Filtros) -> list[Empresa
     if f.escopo == "todas":
         return list(db.scalars(select(Empresa).where(Empresa.ativa, Empresa.escritorio_id == e.escritorio_id)
                                .order_by(Empresa.razao_social)))
+    if f.escopo == "selecionadas":  # só as do mesmo escritório (a rota também confere)
+        return list(db.scalars(select(Empresa).where(Empresa.id.in_(f.empresas or []), Empresa.escritorio_id == e.escritorio_id)
+                               .order_by(Empresa.razao_social)))
     return [e]
 
 
@@ -119,34 +154,36 @@ def _previa_empresa(db: Session, empresa_id: int, f: Filtros) -> dict:
         por_status[n.status]["quantidade"] += 1
         por_status[n.status]["valor"] += n.valor_servico or Decimal(0)
     eventos = len(selecionar_eventos(db, empresa_id, {n.chave for n in notas})) if f.incluir_eventos else 0
+    nfe = len(selecionar_nfe(db, empresa_id, f))
     return {
         "total": len(notas),
+        "nfe": nfe,
         "prestadas": sum(1 for n in notas if n.papel == "prestada"),
         "tomadas": sum(1 for n in notas if n.papel == "tomada"),
         "por_status": por_status,
         "eventos": eventos,
-        "arquivos_xml": (len(notas) if f.incluir_xml else 0) + eventos,
+        "arquivos_xml": (len(notas) if f.incluir_xml else 0) + eventos + nfe,
         "arquivos_pdf": sum(1 for n in notas if tem_danfse(n)) if f.incluir_pdf else 0,
     }
 
 
 def previa(db: Session, empresa_id: int, f: Filtros) -> dict:
     """Prévia da empresa ou, no escopo "todas", a soma de todas + o detalhe por empresa."""
-    if f.escopo != "todas":
+    if not f.varias:
         return _previa_empresa(db, empresa_id, f)
-    total = {"total": 0, "prestadas": 0, "tomadas": 0, "eventos": 0, "arquivos_xml": 0, "arquivos_pdf": 0,
+    total = {"total": 0, "nfe": 0, "prestadas": 0, "tomadas": 0, "eventos": 0, "arquivos_xml": 0, "arquivos_pdf": 0,
              "por_status": {s: {"quantidade": 0, "valor": Decimal("0.00")} for s in ROTULO_STATUS}, "empresas": []}
     for e in empresas_do_escopo(db, empresa_id, f):
         p = _previa_empresa(db, e.id, f)
-        for k in ("total", "prestadas", "tomadas", "eventos", "arquivos_xml", "arquivos_pdf"):
+        for k in ("total", "nfe", "prestadas", "tomadas", "eventos", "arquivos_xml", "arquivos_pdf"):
             total[k] += p[k]
         for st, v in p["por_status"].items():
             total["por_status"][st]["quantidade"] += v["quantidade"]
             total["por_status"][st]["valor"] += v["valor"]
-        total["empresas"].append({"id": e.id, "cnpj": e.cnpj, "nome": e.apelido or e.razao_social, "pasta": pasta_empresa(e),
-                                  "total": p["total"], "arquivos_xml": p["arquivos_xml"], "arquivos_pdf": p["arquivos_pdf"],
+        total["empresas"].append({"id": e.id, "cnpj": e.cnpj, "numero": e.numero, "nome": e.apelido or e.razao_social,
+                                  "pasta": pasta_empresa(e), "total": p["total"], "nfe": p["nfe"], "arquivos_xml": p["arquivos_xml"], "arquivos_pdf": p["arquivos_pdf"],
                                   "valor_autorizado": p["por_status"]["autorizada"]["valor"]})
-    total["empresas_com_notas"] = sum(1 for x in total["empresas"] if x["total"])
+    total["empresas_com_notas"] = sum(1 for x in total["empresas"] if x["total"] or x["nfe"])
     return total
 
 
@@ -154,10 +191,20 @@ _PROIBIDOS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 
 def pasta_empresa(e: Empresa) -> str:
-    """Pasta da empresa no ZIP: CNPJ seguido do nome (válido no Windows)."""
-    nome = _PROIBIDOS.sub(" ", e.razao_social or "")
-    nome = re.sub(r"\s+", " ", nome).strip().rstrip(".")[:80].rstrip(" .")
-    return f"{e.cnpj} {nome}".strip()
+    """Pasta da empresa no ZIP: "<número>-<nome>" (ex.: 1001-Contelb); sem número, só o nome. Válida no Windows."""
+    nome = _PROIBIDOS.sub(" ", e.apelido or e.nome_fantasia or e.razao_social or "")
+    nome = re.sub(r"\s+", " ", nome).strip().rstrip(".")[:80].rstrip(" .") or e.cnpj
+    numero = _PROIBIDOS.sub("", e.numero or "").strip()
+    return f"{numero}-{nome}" if numero else nome
+
+
+def pastas_unicas(empresas: list[Empresa]) -> dict[int, str]:
+    """Duas empresas com a mesma pasta (mesmo nome, sem número) ganham o CNPJ no fim."""
+    base = {e.id: pasta_empresa(e) for e in empresas}
+    vistas: dict[str, int] = {}
+    for p in base.values():
+        vistas[p.lower()] = vistas.get(p.lower(), 0) + 1
+    return {e.id: (f"{base[e.id]} {e.cnpj}" if vistas[base[e.id].lower()] > 1 else base[e.id]) for e in empresas}
 
 
 def _slug(texto: str) -> str:
@@ -168,7 +215,8 @@ def _slug(texto: str) -> str:
 def nome_arquivo(e: Empresa | None, f: Filtros) -> str:
     ini = f.inicio.isoformat() if f.inicio else "inicio"
     fim = f.fim.isoformat() if f.fim else "hoje"
-    quem = "Todas_as_empresas" if f.escopo == "todas" or e is None else _slug(e.apelido or e.nome_fantasia or e.razao_social)
+    quem = ("Todas_as_empresas" if f.escopo == "todas" or e is None else
+            "Empresas_escolhidas" if f.escopo == "selecionadas" else _slug(e.apelido or e.nome_fantasia or e.razao_social))
     return f"Contask_NF_{quem}_{ini}_a_{fim}.zip"
 
 
@@ -196,6 +244,7 @@ class Resumo:
     ausentes: list[str] = field(default_factory=list)
     pdf_no_zip: int = 0
     pdf_ausentes: list[str] = field(default_factory=list)
+    nfe: list[NfeEntrada] = field(default_factory=list)
 
     def por_status(self) -> list[tuple[str, int, Decimal]]:
         out = []
@@ -262,6 +311,23 @@ def relatorio_xlsx(r: Resumo) -> bytes:
     wn.freeze_panes = "A2"
     wn.auto_filter.ref = f"A1:{get_column_letter(len(COLUNAS))}{max(wn.max_row, 1)}"
 
+    if r.nfe:
+        wf = wb.create_sheet("NF-e de entrada")
+        wf.append(["Chave de acesso", "Número", "Série", "Emissão", "Emitente (CNPJ)", "Emitente", "UF", "Valor total",
+                   "ICMS", "IPI", "Situação", "XML completo"])
+        for c in wf[1]:
+            c.font, c.fill = negrito, cinza
+        for n in r.nfe:
+            wf.append([n.chave, n.numero, n.serie, n.data_emissao.replace(tzinfo=None) if n.data_emissao else None,
+                       n.emitente_doc, n.emitente_nome, n.emitente_uf, n.valor_total, n.valor_icms, n.valor_ipi,
+                       n.situacao, "Sim" if n.completa else "Não (só o resumo)"])
+            wf.cell(wf.max_row, 4).number_format = "dd/mm/yyyy hh:mm"
+            for col in (8, 9, 10):
+                wf.cell(wf.max_row, col).number_format = '"R$" #,##0.00'
+        for col, w in zip("ABCDEFGHIJKL", (54, 10, 7, 17, 18, 40, 5, 15, 13, 13, 12, 18)):
+            wf.column_dimensions[col].width = w
+        wf.freeze_panes = "A2"
+
     if r.filtros.incluir_eventos and r.eventos:
         we = wb.create_sheet("Eventos")
         we.append(["Chave de acesso", "Código", "Evento", "Data", "NSU"])
@@ -286,11 +352,13 @@ def relatorio_pdf(r: Resumo) -> bytes:
 
 # --- Geração -------------------------------------------------------------------------------------
 
-def _escrever_empresa(z: zipfile.ZipFile, db: Session, empresa: Empresa, f: Filtros, prefixo: str,
-                      gerado_em: datetime) -> Resumo:
-    """Escreve no ZIP os XMLs e o relatório de uma empresa sob `prefixo` ("" ou "<pasta>/")."""
+def _escrever_empresa(z: zipfile.ZipFile, db: Session, empresa: Empresa, f: Filtros, pasta: str,
+                      gerado_em: datetime, relatorio: str) -> Resumo:
+    """Escreve no ZIP os arquivos de uma empresa (pasta "<número>-<nome>" dentro de prestados|tomados/<tipo>/) e o
+    relatório dela em `relatorio` (sem a extensão)."""
     dados = config().dados_dir
     notas = selecionar_notas(db, empresa.id, f)
+    nfes = selecionar_nfe(db, empresa.id, f)
     eventos = selecionar_eventos(db, empresa.id, {n.chave for n in notas}) if f.incluir_eventos else []
     ausentes: list[str] = []
     no_zip = 0
@@ -300,7 +368,14 @@ def _escrever_empresa(z: zipfile.ZipFile, db: Session, empresa: Empresa, f: Filt
             if p is None or not p.is_file():
                 ausentes.append(n.chave)
                 continue
-            z.write(p, f"{prefixo}{PASTA.get(n.papel, 'outras')}/xml/{n.chave}.xml")
+            z.write(p, f"{PASTA.get(n.papel, 'outras')}/NFS-e/{pasta}/{n.chave}.xml")
+            no_zip += 1
+        for n in nfes:
+            p = dados / n.xml_path if n.xml_path else None
+            if p is None or not p.is_file():
+                ausentes.append(f"{n.chave} (NF-e{'' if n.completa else ': só o resumo, sem o XML completo'})")
+                continue
+            z.write(p, f"tomados/NF-e/{pasta}/{n.chave}.xml")
             no_zip += 1
     pdf_no_zip, pdf_ausentes = 0, []
     if f.incluir_pdf:
@@ -320,7 +395,7 @@ def _escrever_empresa(z: zipfile.ZipFile, db: Session, empresa: Empresa, f: Filt
                 log.warning("DANFSe da nota %s não gerado na exportação: %s", n.id, type(ex).__name__)
                 pdf_ausentes.append(f"{n.chave} (não foi possível gerar o PDF)")
                 continue
-            z.writestr(f"{prefixo}{PASTA.get(n.papel, 'outras')}/pdf/{n.chave}.pdf", conteudo)
+            z.writestr(f"{PASTA.get(n.papel, 'outras')}/NFS-e/{pasta}/PDF/{n.chave}.pdf", conteudo)
             pdf_no_zip += 1
     for e in eventos:
         doc = db.get(DocumentoDfe, e.documento_id) if e.documento_id else None
@@ -328,21 +403,22 @@ def _escrever_empresa(z: zipfile.ZipFile, db: Session, empresa: Empresa, f: Filt
         if p is None or not p.is_file():
             ausentes.append(f"{e.chave} (evento NSU {e.nsu})")
             continue
-        z.write(p, f"{prefixo}eventos/{e.chave}_{e.codigo or 'evento'}_{e.nsu}.xml")
+        z.write(p, f"eventos/NFS-e/{pasta}/{e.chave}_{e.codigo or 'evento'}_{e.nsu}.xml")
         no_zip += 1
     r = Resumo(empresa=empresa, filtros=f, gerado_em=gerado_em, notas=notas, eventos=eventos,
-               xml_no_zip=no_zip, ausentes=ausentes, pdf_no_zip=pdf_no_zip, pdf_ausentes=pdf_ausentes)
+               xml_no_zip=no_zip, ausentes=ausentes, pdf_no_zip=pdf_no_zip, pdf_ausentes=pdf_ausentes, nfe=nfes)
     if f.relatorio == "xlsx":
-        z.writestr(f"{prefixo}relatorio.xlsx", relatorio_xlsx(r))
+        z.writestr(f"{relatorio}.xlsx", relatorio_xlsx(r))
     else:
-        z.writestr(f"{prefixo}relatorio.pdf", relatorio_pdf(r))
+        z.writestr(f"{relatorio}.pdf", relatorio_pdf(r))
     return r
 
 
 def _linha_resumo(r: Resumo) -> list:
     st = {rot: (q, v) for rot, q, v in r.por_status()}
     return [len(r.notas), sum(n.papel == "prestada" for n in r.notas), sum(n.papel == "tomada" for n in r.notas),
-            st["Autorizada"][0], st["Autorizada"][1], st["Cancelada"][0], st["Rejeitada"][0], r.xml_no_zip, len(r.ausentes)]
+            st["Autorizada"][0], st["Autorizada"][1], st["Cancelada"][0], st["Rejeitada"][0], len(r.nfe), r.xml_no_zip,
+            len(r.ausentes)]
 
 
 def resumo_empresas_xlsx(resumos: list[Resumo], f: Filtros, gerado_em: datetime) -> bytes:
@@ -359,21 +435,22 @@ def resumo_empresas_xlsx(resumos: list[Resumo], f: Filtros, gerado_em: datetime)
     for k, v in f.descricao():
         ws.append([k, v])
     ws.append([])
-    ws.append(["Pasta no ZIP", "CNPJ", "Razão social", "Notas", "Prestadas", "Tomadas", "Autorizadas", "Valor autorizado",
-               "Canceladas", "Rejeitadas", "XMLs no ZIP", "XMLs ausentes"])
+    ws.append(["Pasta no ZIP", "CNPJ", "Razão social", "NFS-e", "Prestadas", "Tomadas", "Autorizadas", "Valor autorizado",
+               "Canceladas", "Rejeitadas", "NF-e de entrada", "XMLs no ZIP", "XMLs ausentes"])
     for c in ws[ws.max_row]:
         c.font = Font(bold=True)
-    tot = [0] * 9
+    tot = [0] * 10
+    pastas = pastas_unicas([r.empresa for r in resumos])
     for r in resumos:
         linha = _linha_resumo(r)
-        ws.append([pasta_empresa(r.empresa) if r.notas else "(sem notas no filtro)", r.empresa.cnpj, r.empresa.razao_social] + linha)
+        ws.append([pastas[r.empresa.id] if (r.notas or r.nfe) else "(sem notas no filtro)", r.empresa.cnpj, r.empresa.razao_social] + linha)
         ws.cell(ws.max_row, 8).number_format = '"R$" #,##0.00'
         tot = [a + b for a, b in zip(tot, linha)]
     ws.append(["Total", "", f"{len(resumos)} empresa(s)"] + tot)
     for c in ws[ws.max_row]:
         c.font = Font(bold=True)
     ws.cell(ws.max_row, 8).number_format = '"R$" #,##0.00'
-    for col, w in zip("ABCDEFGHIJKL", (62, 16, 46, 9, 10, 9, 11, 17, 11, 11, 12, 13)):
+    for col, w in zip("ABCDEFGHIJKLM", (40, 16, 46, 9, 10, 9, 11, 17, 11, 11, 14, 12, 13)):
         ws.column_dimensions[col].width = w
     buf = io.BytesIO()
     wb.save(buf)
@@ -394,23 +471,26 @@ def gerar(db: Session, exp: Exportacao) -> None:
     gerado_em = datetime.now(timezone.utc)
     resumos: list[Resumo] = []
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
-        if f.escopo == "todas":
-            for e in empresas_do_escopo(db, exp.empresa_id, f):
-                if not selecionar_notas(db, e.id, f):
+        if f.varias:
+            empresas = empresas_do_escopo(db, exp.empresa_id, f)
+            pastas = pastas_unicas(empresas)
+            for e in empresas:
+                if not selecionar_notas(db, e.id, f) and not selecionar_nfe(db, e.id, f):
                     # empresa sem notas no filtro: sem pasta, mas listada no resumo
                     resumos.append(Resumo(empresa=e, filtros=f, gerado_em=gerado_em, notas=[], eventos=[], xml_no_zip=0))
                     continue
-                resumos.append(_escrever_empresa(z, db, e, f, f"{pasta_empresa(e)}/", gerado_em))
+                resumos.append(_escrever_empresa(z, db, e, f, pastas[e.id], gerado_em, f"relatorios/{pastas[e.id]}"))
             if f.relatorio == "xlsx":
                 z.writestr("resumo_empresas.xlsx", resumo_empresas_xlsx(resumos, f, gerado_em))
             else:
                 z.writestr("resumo_empresas.pdf", resumo_empresas_pdf(resumos, f, gerado_em))
         else:
-            resumos.append(_escrever_empresa(z, db, db.get(Empresa, exp.empresa_id), f, "", gerado_em))
+            e = db.get(Empresa, exp.empresa_id)
+            resumos.append(_escrever_empresa(z, db, e, f, pasta_empresa(e), gerado_em, "relatorio"))
     os.replace(tmp, destino)
     ausentes = sum(len(r.ausentes) for r in resumos)
     sem_pdf = sum(len(r.pdf_ausentes) for r in resumos)
-    exp.total_notas = sum(len(r.notas) for r in resumos)
+    exp.total_notas = sum(len(r.notas) + len(r.nfe) for r in resumos)
     exp.zip_path = destino.relative_to(dados).as_posix()
     exp.status = "concluido"
     avisos = ([f"{ausentes} XML(s) não encontrado(s) no computador"] if ausentes else []) + \

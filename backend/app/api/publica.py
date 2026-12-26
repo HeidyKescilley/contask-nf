@@ -676,6 +676,160 @@ def enviar_email(nota_id: int, d: EmailApiIn, request: Request, ctx: Contexto = 
     return {"situacao": r.situacao, "para": r.para, "em": _utc(r.criado_em)}
 
 
+# ---------------------------------------------------------------------------
+# Escritório: empresas, notas capturadas, NF-e de entrada, resumo, buscas, fechamento e exportação
+# (as mesmas regras das telas, em app/integracao.py; na contabilidade, todos os clientes da conta)
+# ---------------------------------------------------------------------------
+
+def _es(ctx: Contexto):
+    from app import integracao
+    return integracao.Escopo(ctx.escritorio_id, ctx.empresa_id)
+
+
+class NumeroIn(BaseModel):
+    numero: str | None = Field(None, max_length=20)
+
+
+class ExportacaoIn(BaseModel):
+    empresas: list[str] | None = Field(None, max_length=2000, description="CNPJs ou números. Vazio: todas as ativas.")
+    tipo: str = "ambos"
+    inicio: date
+    fim: date
+    campo_data: str = "competencia"
+    status: str = "autorizada"
+    relatorio: str = "xlsx"
+    incluir_xml: bool = True
+    incluir_pdf: bool = False
+    incluir_eventos: bool = False
+    incluir_nfe: bool = True
+
+
+def _arquivo(conteudo: bytes, nome: str, tipo: str) -> Response:
+    return Response(conteudo, media_type=tipo, headers={"Content-Disposition": f'attachment; filename="{nome}"'})
+
+
+@router.get("/empresas")
+def empresas_da_conta(busca: str | None = None, inativas: bool = False, ctx: Contexto = Depends(contexto),
+                      db: Session = Depends(sessao)):
+    """Empresas da conta (na contabilidade, os clientes) com o número de cada uma no escritório."""
+    from app import integracao as ig
+    lista = ig.empresas(db, _es(ctx), inativas=inativas, busca=busca)
+    return {"dados": [ig.empresa_out(db, e) for e in lista], "total": len(lista)}
+
+
+@router.put("/empresas/{empresa}/numero")
+def numero_da_empresa(empresa: str, d: NumeroIn, ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
+    from app import integracao as ig
+    return ig.empresa_out(db, ig.definir_numero(db, _es(ctx), empresa, d.numero))
+
+
+@router.get("/notas")
+def notas_capturadas(empresa: str | None = None, tipo: str = "todas", inicio: date | None = None,
+                     fim: date | None = None, campo_data: str = "competencia", status: str | None = None,
+                     busca: str | None = None, pagina: int = Query(1, ge=1), por_pagina: int = Query(50, ge=1, le=200),
+                     ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
+    """NFS-e capturadas (prestadas e tomadas) de uma empresa (CNPJ ou número) ou de todas."""
+    from app import integracao as ig
+    return ig.notas(db, _es(ctx), empresa, tipo, inicio and inicio.isoformat(), fim and fim.isoformat(), campo_data,
+                    status, busca, pagina, por_pagina)
+
+
+@router.get("/notas/{nota_id}")
+def nota_capturada(nota_id: int, ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
+    from app import integracao as ig
+    return ig.nota_detalhe(db, _es(ctx), nota_id)
+
+
+@router.get("/notas/{nota_id}/xml")
+def nota_capturada_xml(nota_id: int, ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
+    from app import integracao as ig
+    return _arquivo(*ig.nota_xml(db, _es(ctx), nota_id), "application/xml")
+
+
+@router.get("/notas/{nota_id}/pdf")
+def nota_capturada_pdf(nota_id: int, ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
+    from app import integracao as ig
+    return _arquivo(*ig.nota_pdf(db, _es(ctx), nota_id), "application/pdf")
+
+
+@router.get("/nfe-entradas")
+def nfe_entradas(empresa: str | None = None, inicio: date | None = None, fim: date | None = None,
+                 situacao: str | None = None, busca: str | None = None, pagina: int = Query(1, ge=1),
+                 por_pagina: int = Query(50, ge=1, le=200), ctx: Contexto = Depends(contexto),
+                 db: Session = Depends(sessao)):
+    """NF-e de entrada capturadas na SEFAZ, por data de emissão."""
+    from app import integracao as ig
+    return ig.nfe_entradas(db, _es(ctx), empresa, inicio and inicio.isoformat(), fim and fim.isoformat(), situacao,
+                           busca, pagina, por_pagina)
+
+
+@router.get("/nfe-entradas/{nfe_id}")
+def nfe_entrada(nfe_id: int, ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
+    from app import integracao as ig
+    return ig.nfe_detalhe(db, _es(ctx), nfe_id)
+
+
+@router.get("/nfe-entradas/{nfe_id}/xml")
+def nfe_entrada_xml(nfe_id: int, ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
+    from app import integracao as ig
+    return _arquivo(*ig.nfe_xml(db, _es(ctx), nfe_id), "application/xml")
+
+
+@router.get("/resumo")
+def resumo_do_mes(mes: str | None = None, empresa: str | None = None, ctx: Contexto = Depends(contexto),
+                  db: Session = Depends(sessao)):
+    """Totais do mês (AAAA-MM) por empresa: NFS-e prestadas e tomadas, retenções e NF-e de entrada."""
+    from app import integracao as ig
+    return ig.resumo_mes(db, _es(ctx), mes, empresa)
+
+
+class BuscaIn(BaseModel):
+    empresa: str
+    tipo: str = "incremental"
+
+
+@router.get("/buscas")
+def buscas(ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
+    from app import integracao as ig
+    return ig.buscas(db, _es(ctx))
+
+
+@router.post("/buscas", status_code=202)
+def nova_busca(d: BuscaIn, ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
+    """Põe na fila a busca de notas de uma empresa no Portal Nacional (só leitura)."""
+    from app import integracao as ig
+    return ig.pedir_busca(db, _es(ctx), d.empresa, d.tipo)
+
+
+@router.get("/fechamento")
+def fechamento(mes: str | None = None, ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
+    from app import integracao as ig
+    return ig.fechamento(db, _es(ctx), mes)
+
+
+@router.post("/exportacoes", status_code=202)
+def exportar(d: ExportacaoIn, ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
+    """ZIP de uma, várias ou todas as empresas: prestados|tomados / NFS-e|NF-e / <número-nome>/<chave>.xml."""
+    from app import integracao as ig
+    dados = d.model_dump(exclude={"empresas"})
+    dados["inicio"], dados["fim"] = d.inicio.isoformat(), d.fim.isoformat()
+    return ig.exportar(db, _es(ctx), d.empresas, **dados)
+
+
+@router.get("/exportacoes/{exportacao_id}")
+def exportacao(exportacao_id: int, ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
+    from app import integracao as ig
+    return ig.exportacao(db, _es(ctx), exportacao_id)
+
+
+@router.get("/exportacoes/{exportacao_id}/arquivo")
+def exportacao_arquivo(exportacao_id: int, ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
+    from fastapi.responses import FileResponse
+    from app import integracao as ig
+    caminho, nome = ig.exportacao_arquivo(db, _es(ctx), exportacao_id)
+    return FileResponse(caminho, media_type="application/zip", filename=nome)
+
+
 @router.get("/openapi.json", include_in_schema=False)
 def openapi(request: Request):
     """Especificação OpenAPI só da API pública (para importar no Postman, Insomnia etc.). Não exige chave."""

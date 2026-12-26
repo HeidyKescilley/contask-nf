@@ -1,6 +1,7 @@
 """Empresas, contabilidade, certificados e consulta de CNPJ."""
 from __future__ import annotations
 
+import re
 import json
 import shutil
 
@@ -78,7 +79,7 @@ def _serializar(db: Session, e: Empresa) -> EmpresaOut:
     pendente = db.scalar(select(func.count()).select_from(BuscaJob)
                          .where(BuscaJob.empresa_id == e.id, BuscaJob.status.in_(["fila", "rodando", "pausado"]))) or 0
     return EmpresaOut(
-        id=e.id, cnpj=e.cnpj, razao_social=e.razao_social, nome_fantasia=e.nome_fantasia, apelido=e.apelido,
+        id=e.id, cnpj=e.cnpj, razao_social=e.razao_social, nome_fantasia=e.nome_fantasia, apelido=e.apelido, numero=e.numero,
         uf=e.uf, municipio=e.municipio, situacao_cadastral=e.situacao_cadastral,
         is_contabilidade=e.is_contabilidade, ativa=e.ativa, emite_nfse=e.emite_nfse, modo_certificado=e.modo_certificado,
         acesso=_acesso(e, cert), certificado=_cert_out(cert),
@@ -89,6 +90,22 @@ def _serializar(db: Session, e: Empresa) -> EmpresaOut:
                           tipo_consulta=sync.tipo_consulta, ultimo_nsu=sync.ultimo_nsu or 0, job_pendente=pendente > 0),
         total_notas=total, pendencias=outras + com_erro + sem_nota, criado_em=e.criado_em,
     )
+
+
+NUMERO = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._-]{0,19}$")
+
+
+def numero_empresa(db: Session, esc: int, valor: str | None, empresa_id: int | None = None) -> str | None:
+    """Número do cliente no escritório: até 20 letras, números, ponto, hífen ou sublinhado, sem repetir."""
+    v = (valor or "").strip()
+    if not v:
+        return None
+    if not NUMERO.match(v):
+        raise HTTPException(422, "O número aceita até 20 letras e números (pode ter ponto, hífen ou sublinhado), sem espaços.")
+    outra = db.scalar(select(Empresa).where(Empresa.escritorio_id == esc, Empresa.numero == v, Empresa.id != (empresa_id or 0)))
+    if outra:
+        raise HTTPException(409, f"O número {v} já é de {outra.apelido or outra.razao_social}.")
+    return v
 
 
 def _obter(db: Session, empresa_id: int, escritorio_id: int) -> Empresa:
@@ -330,7 +347,8 @@ def listar_empresas(q: str | None = None, filtro: str | None = Query(None, patte
     if q and q.strip():
         termo = f"%{q.strip()}%"
         doc = limpar_cnpj(q)
-        conds = [Empresa.razao_social.ilike(termo), Empresa.nome_fantasia.ilike(termo), Empresa.apelido.ilike(termo)]
+        conds = [Empresa.razao_social.ilike(termo), Empresa.nome_fantasia.ilike(termo), Empresa.apelido.ilike(termo),
+                 Empresa.numero == q.strip()]
         if doc:
             conds.append(Empresa.cnpj.like(f"%{doc}%"))
         stmt = stmt.where(or_(*conds))
@@ -353,8 +371,8 @@ async def criar_empresa(
     apelido: str | None = Form(None), uf: str | None = Form(None), municipio: str | None = Form(None),
     situacao_cadastral: str | None = Form(None), dados_brasilapi: str | None = Form(None),
     modo_certificado: str = Form("contabilidade"), arquivo: UploadFile | None = File(None),
-    senha: str | None = Form(None), emite_nfse: bool = Form(False), db: Session = Depends(sessao),
-    esc: int = Depends(escritorio_atual),
+    senha: str | None = Form(None), emite_nfse: bool = Form(False), numero: str | None = Form(None),
+    db: Session = Depends(sessao), esc: int = Depends(escritorio_atual),
 ):
     c = _cnpj_ou_erro(cnpj)
     if not razao_social.strip():
@@ -371,7 +389,8 @@ async def criar_empresa(
     e = Empresa(cnpj=c, razao_social=razao_social.strip(), nome_fantasia=_texto(nome_fantasia),
                 apelido=_texto(apelido), uf=_texto(uf), municipio=_texto(municipio),
                 situacao_cadastral=_texto(situacao_cadastral), dados_brasilapi=_dados_brasilapi(dados_brasilapi),
-                is_contabilidade=False, ativa=True, emite_nfse=emite_nfse, escritorio_id=esc)
+                is_contabilidade=False, ativa=True, emite_nfse=emite_nfse, escritorio_id=esc,
+                numero=numero_empresa(db, esc, numero))
     if modo_certificado == "contabilidade":
         contab = _contabilidade(db, esc)
         if contab is None or contab.certificado_id is None:
@@ -412,6 +431,8 @@ def obter_empresa(empresa_id: int, db: Session = Depends(sessao), esc: int = Dep
 def editar_empresa(empresa_id: int, dados: EmpresaPatch, db: Session = Depends(sessao), esc: int = Depends(escritorio_atual)):
     e = _obter(db, empresa_id, esc)
     campos = dados.model_dump(exclude_unset=True)
+    if "numero" in campos:
+        campos["numero"] = numero_empresa(db, esc, campos["numero"], e.id)
     if "razao_social" in campos and not (campos["razao_social"] or "").strip():
         raise HTTPException(422, "Informe a razão social.")
     if campos.get("ativa") is False and e.is_contabilidade:
@@ -419,7 +440,7 @@ def editar_empresa(empresa_id: int, dados: EmpresaPatch, db: Session = Depends(s
     if campos.get("ativa") is True and not e.ativa:
         exigir_vaga_cnpj(db, esc)
     for k, v in campos.items():
-        if isinstance(v, str):
+        if isinstance(v, str) and k != "numero":
             v = v.strip() if k == "razao_social" else _texto(v)
         setattr(e, k, v)
     if campos.get("emite_nfse"):

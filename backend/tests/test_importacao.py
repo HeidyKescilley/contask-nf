@@ -42,7 +42,7 @@ def test_exige_contabilidade(cliente):
 def test_modelo(cliente):
     r = cliente.get("/api/importacao/empresas/modelo")
     assert r.status_code == 200 and "modelo_importacao_empresas.xlsx" in r.headers["content-disposition"]
-    assert [c.value for c in load_workbook(io.BytesIO(r.content)).active[1]] == ["CNPJ", "Razão social", "Apelido"]
+    assert [c.value for c in load_workbook(io.BytesIO(r.content)).active[1]] == ["CNPJ", "Razão social", "Apelido", "Número"]
 
 
 def test_previa_e_importacao_xlsx(cliente, contab, monkeypatch):
@@ -82,6 +82,24 @@ def test_previa_e_importacao_xlsx(cliente, contab, monkeypatch):
     # Importar de novo não duplica
     r = cliente.post("/api/importacao/empresas", json={"linhas": validas})
     assert r.json()["resumo"] == {"criada": 0, "existente": 3, "erro": 0}
+
+
+def test_numero_da_empresa_na_planilha(cliente, contab):
+    """Coluna Número: a empresa nova entra com ele; a já cadastrada ganha o número; repetido vira erro da linha."""
+    planilha = _xlsx([["CNPJ", "Razão social", "Código"], [A, "EMPRESA A LTDA", 1001.0], [B, "EMPRESA B LTDA", "1001"],
+                      [CONTAB, "Contab", "900"]])
+    p = _previa(cliente, "e.xlsx", planilha).json()
+    linhas = {l["cnpj"]: l for l in p["linhas"]}
+    assert linhas[A]["numero"] == "1001" and linhas[CONTAB]["situacao"] == "existente"
+    corpo = [{"cnpj": l["cnpj"], "razao_social": l["razao_social"], "numero": l["numero"]} for l in p["linhas"]]
+    r = cliente.post("/api/importacao/empresas", json={"linhas": corpo}).json()
+    assert r["resumo"]["criada"] == 1 and r["resumo"]["erro"] == 1, r
+    with nova_sessao() as db:
+        assert db.query(Empresa).filter(Empresa.cnpj == A).one().numero == "1001"
+        assert db.query(Empresa).filter(Empresa.cnpj == CONTAB).one().numero == "900"
+        assert db.query(Empresa).filter(Empresa.cnpj == B).first() is None
+    lista = cliente.get("/api/empresas", params={"q": "1001"}).json()
+    assert [e["cnpj"] for e in lista] == [A]
 
 
 def test_csv_ponto_e_virgula_sem_cabecalho(cliente, contab):

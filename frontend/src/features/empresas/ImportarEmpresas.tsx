@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { Painel, Passos } from "./Passos";
 
 interface LinhaPrevia {
-  linha: number; cnpj: string; cnpj_formatado: string; razao_social: string | null; apelido: string | null;
+  linha: number; cnpj: string; cnpj_formatado: string; razao_social: string | null; apelido: string | null; numero: string | null;
   situacao: "criar" | "existente" | "repetida" | "erro"; mensagem: string | null; empresa_id: number | null;
 }
 interface Previa { linhas: LinhaPrevia[]; resumo: Record<"criar" | "existente" | "repetida" | "erro", number> }
@@ -44,10 +44,13 @@ export function ImportarEmpresas() {
     onSuccess: (p) => { setPrevia(p); setFiltro(""); },
     onError: () => setPrevia(null),
   });
+  const numerar = previa ? previa.linhas.filter((l) => l.situacao === "existente" && l.numero).length : 0;
   const importar = useMutation({
     mutationFn: () => api<Resultado>("/api/importacao/empresas", {
       method: "POST",
-      body: JSON.stringify({ linhas: previa!.linhas.filter((l) => l.situacao === "criar").map(({ cnpj, razao_social, apelido }) => ({ cnpj, razao_social, apelido })) }),
+      // As já cadastradas com número na planilha vão junto: a importação grava o número nelas
+      body: JSON.stringify({ linhas: previa!.linhas.filter((l) => l.situacao === "criar" || (l.situacao === "existente" && l.numero))
+        .map(({ cnpj, razao_social, apelido, numero }) => ({ cnpj, razao_social, apelido, numero })) }),
     }),
     onSuccess: (r) => {
       setResultado(r);
@@ -89,7 +92,7 @@ export function ImportarEmpresas() {
             <Button asChild><a href="/api/importacao/empresas/modelo"><Download /> Baixar modelo</a></Button>
           </div>
           <p className="mt-3 text-xs text-texto-2">
-            Colunas: <strong>CNPJ</strong> (obrigatória), <strong>Razão social</strong> e <strong>Apelido</strong>, em qualquer ordem. Sem razão social,
+            Colunas: <strong>CNPJ</strong> (obrigatória), <strong>Razão social</strong>, <strong>Apelido</strong> e <strong>Número</strong> (o código do cliente no escritório), em qualquer ordem. Empresa já cadastrada com número na planilha recebe o número. Sem razão social,
             buscamos na BrasilAPI. CNPJ com os zeros à esquerda apagados pelo Excel é corrigido.
           </p>
           <div className="mt-3">
@@ -117,9 +120,9 @@ export function ImportarEmpresas() {
           {importar.isError && <Aviso tom="erro">{(importar.error as Error).message}</Aviso>}
           <div className="flex items-center justify-between">
             <Button variante="fantasma" onClick={() => escolher(null)}>Trocar planilha</Button>
-            <Button variante="primario" disabled={!previa.resumo.criar || importar.isPending} onClick={() => importar.mutate()}>
+            <Button variante="primario" disabled={(!previa.resumo.criar && !numerar) || importar.isPending} onClick={() => importar.mutate()}>
               {importar.isPending && <Loader2 className="animate-spin" />}
-              {previa.resumo.criar ? `Importar ${previa.resumo.criar} empresa(s) por procuração` : "Nenhuma empresa nova para importar"}
+              {previa.resumo.criar ? `Importar ${previa.resumo.criar} empresa(s) por procuração` : numerar ? `Gravar o número de ${numerar} empresa(s)` : "Nenhuma empresa nova para importar"}
             </Button>
           </div>
           {importar.isPending && <p className="text-right text-xs text-texto-2">Linhas sem razão social consultam a BrasilAPI: pode levar alguns segundos.</p>}
@@ -145,7 +148,7 @@ export function ImportarEmpresas() {
 }
 
 function TabelaLinhas({ linhas, mostrarLinha }: {
-  linhas: { chave: number; linha?: number; cnpj_formatado: string; razao_social: string | null; apelido?: string | null; mensagem: string | null; empresa_id: number | null; rotulo: { tom: "ok" | "neutro" | "alerta" | "erro"; texto: string } }[];
+  linhas: { chave: number; linha?: number; cnpj_formatado: string; razao_social: string | null; apelido?: string | null; numero?: string | null; mensagem: string | null; empresa_id: number | null; rotulo: { tom: "ok" | "neutro" | "alerta" | "erro"; texto: string } }[];
   mostrarLinha?: boolean;
 }) {
   return (
@@ -157,17 +160,19 @@ function TabelaLinhas({ linhas, mostrarLinha }: {
             <th className="px-3 py-2 font-medium">CNPJ</th>
             <th className="px-3 py-2 font-medium">Razão social</th>
             {mostrarLinha && <th className="px-3 py-2 font-medium">Apelido</th>}
+            {mostrarLinha && <th className="px-3 py-2 font-medium">Número</th>}
             <th className="px-3 py-2 font-medium">Situação</th>
           </tr>
         </thead>
         <tbody>
-          {linhas.length === 0 && <tr><td colSpan={5} className="px-3 py-6 text-center text-texto-2">Nenhuma linha neste filtro.</td></tr>}
+          {linhas.length === 0 && <tr><td colSpan={6} className="px-3 py-6 text-center text-texto-2">Nenhuma linha neste filtro.</td></tr>}
           {linhas.map((l) => (
             <tr key={l.chave} className="border-b border-borda last:border-0">
               {mostrarLinha && <td className="px-3 py-2 font-num text-xs text-texto-2">{l.linha}</td>}
               <td className="whitespace-nowrap px-3 py-2 font-num text-[13px]">{l.cnpj_formatado || "—"}</td>
               <td className="px-3 py-2">{l.razao_social ?? <span className="text-texto-2">—</span>}</td>
               {mostrarLinha && <td className="px-3 py-2 text-texto-2">{l.apelido ?? "—"}</td>}
+              {mostrarLinha && <td className="px-3 py-2 font-num text-texto-2">{l.numero ?? "—"}</td>}
               <td className="px-3 py-2">
                 <Selo tom={l.rotulo.tom} icone={CheckCircle2}>{l.rotulo.texto}</Selo>
                 {l.mensagem && <div className="mt-0.5 text-xs text-texto-2">{l.mensagem}</div>}

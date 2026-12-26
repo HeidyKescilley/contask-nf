@@ -43,6 +43,7 @@ class Contexto:
     canal: str                       # chat | mcp
     conversa_id: int | None = None   # chat
     token: TokenMcp | None = None    # mcp
+    base: str = ""                   # mcp: endereço do sistema, para os links assinados
     anexos: list[dict] = field(default_factory=list)       # notas autorizadas (PDF) desta resposta
     resumos: list[IaMensagem] = field(default_factory=list)  # resumos escritos pelo servidor no chat
 
@@ -340,8 +341,9 @@ def definicoes(canal: str, token: TokenMcp | None = None) -> list[dict]:
     """No MCP, emitir e cancelar só aparecem com o escopo "emitir" e salvar a configuração com o "configurar"."""
     if canal != "mcp":
         return DEFINICOES
+    from app.assistente import escritorio
     fora = (set() if token and token.emitir else ESCRITA) | (set() if token and token.configurar else CONFIGURACAO)
-    return [d for d in DEFINICOES if d["name"] not in fora]
+    return [d for d in DEFINICOES if d["name"] not in fora] + escritorio.definicoes(token)
 
 
 # ---------------------------------------------------------------------------
@@ -358,6 +360,9 @@ def executar(ctx: Contexto, nome: str, args: dict) -> dict:
     funcs.update({n: getattr(configurar, n) for n in ("empresas_para_configurar", "consultar_cnpj",
                                                       "buscar_codigo_servico", "preparar_configuracao",
                                                       "salvar_configuracao")})
+    if ctx.canal == "mcp":
+        from app.assistente import escritorio
+        funcs.update(escritorio.FUNCOES)
     f = funcs.get(nome)
     nota_id = None
     if f is None or nome not in {d["name"] for d in definicoes(ctx.canal, ctx.token)}:

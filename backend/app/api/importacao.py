@@ -25,6 +25,7 @@ from app.core.db import sessao
 from app.fiscal.documentos import cnpj_valido, formatar_cnpj, limpar_cnpj
 from app.jobs import acordar_fila
 from app.jobs.fila import enfileirar
+from app.api.empresas import numero_empresa
 from app.models import Empresa
 
 router = APIRouter(prefix="/api/importacao", tags=["importacao"])
@@ -39,7 +40,8 @@ def _norm(t: str) -> str:
 
 
 COLUNAS = {"cnpj": "cnpj", "razaosocial": "razao_social", "razao": "razao_social", "nome": "razao_social",
-           "empresa": "razao_social", "nomeempresarial": "razao_social", "apelido": "apelido", "nomecurto": "apelido"}
+           "empresa": "razao_social", "nomeempresarial": "razao_social", "apelido": "apelido", "nomecurto": "apelido",
+           "numero": "numero", "codigo": "numero", "cod": "numero", "numerodaempresa": "numero", "codigodaempresa": "numero"}
 
 
 def _cnpj_celula(v) -> str:
@@ -50,6 +52,15 @@ def _cnpj_celula(v) -> str:
         return str(int(v)).zfill(14)
     s = limpar_cnpj(str(v))
     return s.zfill(14) if s.isdigit() and 11 < len(s) < 14 else s
+
+
+def _numero_celula(v) -> str | None:
+    """Número da empresa: o Excel guarda 1001 como 1001.0."""
+    if v is None or isinstance(v, bool):
+        return None
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    return str(v).strip()[:20] or None
 
 
 def _ler_linhas(nome: str, conteudo: bytes) -> list[list]:
@@ -80,7 +91,7 @@ def interpretar(nome: str, conteudo: bytes, db: Session, escritorio_id: int) -> 
     if "cnpj" in mapa.values():
         dados = linhas[1:]
     else:  # sem cabeçalho: A, B, C
-        mapa, dados = {0: "cnpj", 1: "razao_social", 2: "apelido"}, linhas
+        mapa, dados = {0: "cnpj", 1: "razao_social", 2: "apelido", 3: "numero"}, linhas
     if len(dados) > MAX_LINHAS:
         raise HTTPException(422, f"A planilha tem {len(dados)} linhas; o limite é {MAX_LINHAS}.")
     existentes = {c: i for c, i in db.execute(select(Empresa.cnpj, Empresa.id).where(Empresa.escritorio_id == escritorio_id))}
@@ -91,8 +102,9 @@ def interpretar(nome: str, conteudo: bytes, db: Session, escritorio_id: int) -> 
         cnpj = _cnpj_celula(reg.get("cnpj"))
         razao = str(reg.get("razao_social") or "").strip()
         apelido = str(reg.get("apelido") or "").strip()[:100] or None
+        numero = _numero_celula(reg.get("numero"))
         item = {"linha": n, "cnpj": cnpj, "cnpj_formatado": formatar_cnpj(cnpj), "razao_social": razao or None,
-                "apelido": apelido, "situacao": "criar", "mensagem": None, "empresa_id": None}
+                "apelido": apelido, "numero": numero, "situacao": "criar", "mensagem": None, "empresa_id": None}
         if not cnpj:
             item["situacao"], item["mensagem"] = "erro", "CNPJ em branco."
         elif not cnpj_valido(cnpj):
@@ -123,11 +135,11 @@ def modelo():
     wb = Workbook()
     ws = wb.active
     ws.title = "Empresas"
-    ws.append(["CNPJ", "Razão social", "Apelido"])
+    ws.append(["CNPJ", "Razão social", "Apelido", "Número"])
     for c in ws[1]:
         c.font = Font(bold=True)
-    ws.append(["00.000.000/0001-91", "EXEMPLO S.A. (apague esta linha)", "Exemplo"])
-    for col, w in zip("ABC", (22, 52, 24)):
+    ws.append(["00.000.000/0001-91", "EXEMPLO S.A. (apague esta linha)", "Exemplo", "1001"])
+    for col, w in zip("ABCD", (22, 52, 24, 12)):
         ws.column_dimensions[col].width = w
     ws["A2"].number_format = "@"
     inst = wb.create_sheet("Instruções")
@@ -162,6 +174,7 @@ class LinhaImportar(BaseModel):
     cnpj: str
     razao_social: str | None = None
     apelido: str | None = None
+    numero: str | None = None
 
 
 class PedidoImportar(BaseModel):
@@ -196,10 +209,23 @@ def importar(pedido: PedidoImportar, db: Session = Depends(sessao), esc: int = D
         ja = db.scalar(select(Empresa).where(Empresa.escritorio_id == esc, Empresa.cnpj == cnpj))
         if ja is not None:
             r["situacao"], r["mensagem"], r["empresa_id"] = "existente", "Já cadastrada.", ja.id
+            if l.numero and (l.numero or "").strip() != (ja.numero or ""):  # a planilha também serve para dar os números
+                try:
+                    ja.numero = numero_empresa(db, esc, l.numero, ja.id)
+                    db.flush()
+                    r["mensagem"] = f"Já cadastrada; número {ja.numero} gravado."
+                except HTTPException as ex:
+                    r["mensagem"] = f"Já cadastrada; número não gravado: {ex.detail}"
+            resultado.append(r)
+            continue
+        try:
+            numero = numero_empresa(db, esc, l.numero)
+        except HTTPException as ex:
+            r["situacao"], r["mensagem"] = "erro", str(ex.detail)
             resultado.append(r)
             continue
         e = Empresa(cnpj=cnpj, razao_social=(l.razao_social or "").strip(), apelido=(l.apelido or "").strip() or None,
-                    modo_certificado="contabilidade", is_contabilidade=False, ativa=True, escritorio_id=esc)
+                    numero=numero, modo_certificado="contabilidade", is_contabilidade=False, ativa=True, escritorio_id=esc)
         if not e.razao_social:
             try:
                 d = brasilapi.consultar(cnpj)
@@ -220,6 +246,7 @@ def importar(pedido: PedidoImportar, db: Session = Depends(sessao), esc: int = D
         db.commit()
         r["empresa_id"], r["razao_social"] = e.id, e.razao_social
         resultado.append(r)
+    db.commit()  # números gravados nas empresas que já existiam
     acordar_fila()
     resumo = {k: sum(1 for i in resultado if i["situacao"] == k) for k in ("criada", "existente", "erro")}
     return {"linhas": resultado, "resumo": resumo}

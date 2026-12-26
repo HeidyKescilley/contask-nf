@@ -89,6 +89,7 @@ export interface Empresa {
   razao_social: string;
   nome_fantasia: string | null;
   apelido: string | null;
+  numero?: string | null;
   uf: string | null;
   municipio: string | null;
   situacao_cadastral: string | null;

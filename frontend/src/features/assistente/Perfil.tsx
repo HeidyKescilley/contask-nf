@@ -70,8 +70,9 @@ export function AbaAssistente() {
       <section className="rounded-2xl border border-borda bg-superficie shadow-1 p-5">
         <h2 className="text-sm font-medium">Conexão MCP</h2>
         <p className="mt-0.5 text-sm text-texto-2">
-          Ligue o Contask NF ao seu próprio assistente (Claude, ChatGPT e outros que aceitam MCP). Ele passa a ver as empresas da sua
-          conta com certificado próprio ou procuração, como no chat.
+          Ligue o Contask NF ao seu próprio assistente ou agente de IA (Claude, ChatGPT e outros que aceitam MCP). Ele emite pelas
+          empresas com certificado próprio ou procuração, como no chat, e faz o trabalho do mês com todas as empresas da conta:
+          notas capturadas, NF-e de entrada, resumo e fechamento do mês, buscas e exportação em lote por período.
         </p>
         {!d.mcp.disponivel ? <div className="mt-3"><Aviso tom="info">{d.mcp.motivo}</Aviso></div> : (
           <>

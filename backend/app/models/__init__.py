@@ -272,6 +272,8 @@ class Empresa(Base):
         # Uma contabilidade por escritório
         Index("ux_empresa_contabilidade", "escritorio_id", unique=True,
               sqlite_where=text("is_contabilidade = 1")),
+        # Número da empresa no escritório (o código do cliente no sistema contábil): único quando preenchido
+        Index("ux_empresa_numero", "escritorio_id", "numero", unique=True, sqlite_where=text("numero IS NOT NULL")),
     )
     id: Mapped[int] = mapped_column(primary_key=True)
     escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"), index=True)
@@ -279,6 +281,9 @@ class Empresa(Base):
     razao_social: Mapped[str] = mapped_column(String(200))
     nome_fantasia: Mapped[str | None] = mapped_column(String(200))
     apelido: Mapped[str | None] = mapped_column(String(100))
+    # Número do cliente no escritório (ex.: 1001). Nas exportações a pasta é "1001-Nome"; a API e o MCP aceitam
+    # o número no lugar do CNPJ.
+    numero: Mapped[str | None] = mapped_column(String(20))
     uf: Mapped[str | None] = mapped_column(String(2))
     municipio: Mapped[str | None] = mapped_column(String(100))
     situacao_cadastral: Mapped[str | None] = mapped_column(String(50))
