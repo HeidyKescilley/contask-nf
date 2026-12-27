@@ -348,3 +348,60 @@ def test_substituicao_no_issnet_nao_conta_como_xml_faltando(cliente, emp, monkey
               if r and r[0]}
     assert "XMLs não encontrados no computador" not in resumo
     assert resumo["Eventos sem XML próprio (não é falta)"] == 1
+
+
+def test_conferencia_do_issnet_na_exportacao(cliente, emp):
+    """Notas só do ISSNet ganham aba própria e a fonte; número pulado e recebidas sem resposta vão para o resumo."""
+    from datetime import date
+    from app.jobs import conferencia_issnet
+    from app.models import IssnetSync
+    eid, chaves = emp
+    with nova_sessao() as db:
+        notas = {n.chave: n for n in db.query(Nota).filter(Nota.empresa_id == eid)}
+        prest = sorted((chaves[f"p{i}"] for i in range(6)), key=str)
+        for i, ch in enumerate(prest):  # numeração emitida no ISSNet: 101, 102 e 106 a 109 (faltam 103 a 105)
+            n = notas[ch]
+            n.chave = "53001081" + ch[8:]
+            n.numero = str(101 + i if i < 2 else 104 + i)
+        for ch, n in notas.items():  # as outras prestadas ficam sem número (não entram na sequência)
+            if n.papel == "prestada" and ch not in prest:
+                n.numero = None
+        notas[chaves["t1"]].origem = "issnet"
+        notas[chaves["p20"]].origem = "issnet"
+        db.add(IssnetSync(empresa_id=eid, situacao="erro", numeros_faltando="104",
+                          recebidas_falha_desde=date(2026, 12, 1)))
+        db.commit()
+    with nova_sessao() as db:
+        from app.models import Empresa
+        e = db.get(Empresa, eid)
+        c = conferencia_issnet.conferir(db, e, db.query(Nota).filter(Nota.empresa_id == eid).all())
+        assert c.aplica and len(c.so_issnet) == 2
+        assert c.pulados_sem_nota == [104] and c.pulados_a_conferir == [103, 105]
+        assert c.tem_risco and any("E232" in a for a in c.avisos)
+    _, _, _, zf = _exportar(cliente, eid, tipo="ambos", status="todas", **OUTUBRO)
+    wb = load_workbook(io.BytesIO(zf.read("relatorio.xlsx")))
+    linhas = [r for r in wb["Resumo"].iter_rows(values_only=True) if r and (r[0] or r[1])]
+    resumo = {r[0]: r[1] for r in linhas if r[0]}
+    assert resumo["Notas só no ISSNet (fora do Portal Nacional)"] == 2
+    assert resumo["Pode haver nota faltando?"] == "Sim, veja abaixo"
+    textos = " ".join(str(r[1]) for r in linhas if not r[0])
+    assert "103, 105" in textos and "E232" in textos
+    assert wb["Só no ISSNet"].max_row == 4  # título, cabeçalho e as 2 notas
+    fonte = [r[-1] for r in wb["Notas"].iter_rows(min_row=2, values_only=True)]
+    assert fonte.count("Só no ISSNet (não está no Portal Nacional)") == 2
+    # PDF também traz a conferência
+    _, _, _, zp = _exportar(cliente, eid, tipo="ambos", status="todas", relatorio="pdf", **OUTUBRO)
+    assert zp.read("relatorio.pdf").startswith(b"%PDF")
+
+
+def test_empresa_sem_uf_que_emite_no_df_e_do_df(cliente, emp):
+    """Cadastro sem a UF: quem já emitiu nota no DF tem as emitidas conferidas no ISSNet."""
+    from app.jobs import issnet
+    from app.models import Empresa
+    eid, _ = emp
+    with nova_sessao() as db:
+        e = db.get(Empresa, eid)
+        e.uf, e.dados_brasilapi = None, {}
+        db.commit()
+        assert not issnet.eh_do_df(e)
+        assert issnet.eh_do_df(e, db)

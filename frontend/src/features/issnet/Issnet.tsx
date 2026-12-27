@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Campo, Input } from "@/components/ui/campos";
 import { LinhaResumo, Painel } from "@/features/empresas/Passos";
 import { api } from "@/lib/api";
-import { formatarDataHora, formatarDoc } from "@/lib/formato";
+import { formatarData, formatarDataHora, formatarDoc } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 
 /** Notas do DF que o Portal Nacional não mostra, buscadas direto no ISSNet (app/jobs/issnet.py). */
@@ -27,6 +27,7 @@ interface EmpresaIssnet {
   ultimo_erro: string | null;
   proxima_em: string | null;
   numeros_faltando: string | null;
+  recebidas_falha_desde: string | null;
 }
 
 interface PainelGeral {
@@ -40,6 +41,7 @@ interface PainelGeral {
   sem_autorizacao: EmpresaIssnet[];
   com_erro: EmpresaIssnet[];
   com_numeros_faltando: EmpresaIssnet[];
+  recebidas_sem_resposta: EmpresaIssnet[];
 }
 
 const formatarInscricao = (v: string) => v.replace(/^(\d{2})(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3/$4-$5");
@@ -87,6 +89,12 @@ export function PainelIssnet({ empresaId }: { empresaId: number }) {
               <LinhaResumo rotulo="Números sem resposta">
                 <span className="font-num">{e.numeros_faltando}</span>
                 <span className="block text-xs text-texto-2">Faltam na sequência das notas emitidas e o ISSNet não devolveu. O sistema pede de novo; confira no site do ISSNet.</span>
+              </LinhaResumo>
+            )}
+            {e.recebidas_falha_desde && (
+              <LinhaResumo rotulo="Notas recebidas">
+                <span>O ISSNet não responde a consulta desde {formatarData(e.recebidas_falha_desde)}</span>
+                <span className="block text-xs text-texto-2">Erro E232 do próprio ISSNet. As recebidas que não chegaram ao Portal Nacional não puderam ser conferidas: confira no site do ISSNet. O sistema tenta de novo sozinho.</span>
               </LinhaResumo>
             )}
             {e.ultimo_erro && <LinhaResumo rotulo="Aviso"><span className="text-cancelada">{e.ultimo_erro}</span></LinhaResumo>}
@@ -168,6 +176,9 @@ export function ResumoIssnet({ aoNavegar }: { aoNavegar: () => void }) {
         <Pendencia itens={d.com_numeros_faltando} aoNavegar={aoNavegar} tom="alerta"
           titulo={(n) => `${n} ${n === 1 ? "empresa" : "empresas"} com números pulados nas notas emitidas`}
           ajuda="O ISSNet não devolveu estes números. Confira no site do ISSNet se as notas existem; se existirem, use Enviar XML em Serviços Prestados." />
+        <Pendencia itens={d.recebidas_sem_resposta} aoNavegar={aoNavegar} tom="alerta"
+          titulo={(n) => `${n} ${n === 1 ? "empresa" : "empresas"} sem resposta do ISSNet nas notas recebidas`}
+          ajuda="O ISSNet responde erro (E232) a toda consulta das notas recebidas por estas empresas. As que não chegaram ao Portal Nacional podem estar faltando: confira no site do ISSNet e, se houver, use Enviar XML. O sistema tenta de novo sozinho." />
         <Pendencia itens={d.com_erro} aoNavegar={aoNavegar} tom="espera"
           titulo={(n) => `${n} ${n === 1 ? "empresa" : "empresas"} com falha do ISSNet`}
           ajuda="A falha é do ISSNet, e o sistema tenta de novo sozinho. Não é preciso fazer nada." />

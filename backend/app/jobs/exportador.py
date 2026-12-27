@@ -41,6 +41,8 @@ from app.fiscal.status import DESCRICOES
 from app.models import DocumentoDfe, Empresa, EventoNota, Exportacao, IcmsManifesto, NfeEntrada, Nota
 from app.relatorios.estilo import BRASILIA
 from .barramento import barramento
+from .conferencia_issnet import ConferenciaIssnet
+from .conferencia_issnet import conferir as conferir_issnet
 
 log = logging.getLogger("contask.exportacao")
 
@@ -281,14 +283,18 @@ def nome_arquivo(e: Empresa | None, f: Filtros) -> str:
 # --- Relatórios ---------------------------------------------------------------------------------
 
 COLUNAS = ["Papel", "Número", "Série", "Chave de acesso", "Emissão", "Competência", "Emitente (CNPJ/CPF)", "Emitente",
-           "Tomador (CNPJ/CPF)", "Tomador", "Valor do serviço", "Valor líquido", "ISSQN", "Status", "Detalhe do status"]
+           "Tomador (CNPJ/CPF)", "Tomador", "Valor do serviço", "Valor líquido", "ISSQN", "Status", "Detalhe do status",
+           "Fonte"]
+FONTE = {"issnet": "Só no ISSNet (não está no Portal Nacional)", "emitida": "Emitida pelo Contask",
+         "importada": "Importada (XML enviado)", "importada_abrasf": "Importada (XML municipal)"}
 
 
 def _linha(n: Nota) -> list:
     return ["Prestada" if n.papel == "prestada" else "Tomada", n.numero, n.serie, n.chave,
             n.data_emissao.replace(tzinfo=None) if n.data_emissao else None, n.competencia,
             n.emitente_doc, n.emitente_nome, n.tomador_doc, n.tomador_nome,
-            n.valor_servico, n.valor_liquido, n.valor_iss, ROTULO_STATUS.get(n.status, n.status), n.status_detalhe]
+            n.valor_servico, n.valor_liquido, n.valor_iss, ROTULO_STATUS.get(n.status, n.status), n.status_detalhe,
+            FONTE.get(n.origem or "", n.origem or "Portal Nacional")]
 
 
 @dataclass
@@ -308,6 +314,8 @@ class Resumo:
     aguardando: list[str] = field(default_factory=list)
     # Eventos que não têm XML próprio pela origem (ex.: substituição no ISSNet): não é falta, vai com o motivo
     sem_xml_proprio: list[str] = field(default_factory=list)
+    # Conferência do ISSNet do DF: notas só de lá e o que pode estar faltando (None: não se aplica)
+    issnet: ConferenciaIssnet | None = None
 
     def por_status(self) -> list[tuple[str, int, Decimal]]:
         out = []
@@ -362,6 +370,13 @@ def relatorio_xlsx(r: Resumo) -> bytes:
         ws.append(["PDFs que não puderam ser gerados", len(r.pdf_ausentes)])
         for ch in r.pdf_ausentes:
             ws.append(["", ch])
+    if r.issnet is not None:
+        ws.append([])
+        ws.append(["Conferência do ISSNet (DF)"]); ws.cell(ws.max_row, 1).font = negrito
+        ws.append(["Notas só no ISSNet (fora do Portal Nacional)", len(r.issnet.so_issnet)])
+        ws.append(["Pode haver nota faltando?", "Sim, veja abaixo" if r.issnet.tem_risco else "Não"])
+        for linha in r.issnet.linhas():
+            ws.append(["", linha])
     ws.column_dimensions["A"].width = 34; ws.column_dimensions["B"].width = 44; ws.column_dimensions["C"].width = 20
 
     wn = wb.create_sheet("Notas")
@@ -371,7 +386,7 @@ def relatorio_xlsx(r: Resumo) -> bytes:
         c.font, c.fill, c.alignment = negrito, cinza, Alignment(vertical="center")
     for n in r.notas:
         wn.append(_linha(n))
-    larguras = [10, 10, 8, 54, 17, 12, 20, 40, 20, 40, 15, 15, 12, 12, 34]
+    larguras = [10, 10, 8, 54, 17, 12, 20, 40, 20, 40, 15, 15, 12, 12, 34, 30]
     for i, w in enumerate(larguras, start=1):
         wn.column_dimensions[get_column_letter(i)].width = w
     for row in wn.iter_rows(min_row=2):
@@ -381,6 +396,23 @@ def relatorio_xlsx(r: Resumo) -> bytes:
             c.number_format = '"R$" #,##0.00'
     wn.freeze_panes = "A2"
     wn.auto_filter.ref = f"A1:{get_column_letter(len(COLUNAS))}{max(wn.max_row, 1)}"
+
+    if r.issnet is not None and r.issnet.so_issnet:
+        wi = wb.create_sheet("Só no ISSNet")
+        wi.append(["Notas que o ISSNet do DF entregou e que não estão no Portal Nacional nem na API nacional"])
+        wi["A1"].font = negrito
+        wi.append(COLUNAS[:-1])
+        for c in wi[2]:
+            c.font, c.fill = negrito, cinza
+        for n in r.issnet.so_issnet:
+            wi.append(_linha(n)[:-1])
+            wi.cell(wi.max_row, 5).number_format = "dd/mm/yyyy hh:mm"
+            wi.cell(wi.max_row, 6).number_format = "dd/mm/yyyy"
+            for col in (11, 12, 13):
+                wi.cell(wi.max_row, col).number_format = '"R$" #,##0.00'
+        for i, w in enumerate(larguras[:-1], start=1):
+            wi.column_dimensions[get_column_letter(i)].width = w
+        wi.freeze_panes = "A3"
 
     if r.nfe:
         wf = wb.create_sheet("NF-e de entrada")
@@ -488,9 +520,13 @@ def _escrever_empresa(z: zipfile.ZipFile, db: Session, empresa: Empresa, f: Filt
             continue
         z.write(p, f"eventos/NFS-e/{pasta}/{e.chave}_{e.codigo or 'evento'}{f'_{e.nsu}' if e.nsu else ''}.xml")
         no_zip += 1
+    conf = None
+    if f.com_nfse:
+        conf = conferir_issnet(db, empresa, notas, prestados=f.tipo != "tomados", tomados=f.tipo != "prestados")
+        conf = conf if conf.aplica else None
     r = Resumo(empresa=empresa, filtros=f, gerado_em=gerado_em, notas=notas, eventos=eventos,
                xml_no_zip=no_zip, ausentes=ausentes, aguardando=aguardando, pdf_no_zip=pdf_no_zip, pdf_ausentes=pdf_ausentes, nfe=nfes,
-               destinacao=destinacao, sem_xml_proprio=sem_proprio)
+               destinacao=destinacao, sem_xml_proprio=sem_proprio, issnet=conf)
     if f.relatorio == "xlsx":
         z.writestr(f"{relatorio}.xlsx", relatorio_xlsx(r))
     else:
@@ -502,7 +538,13 @@ def _linha_resumo(r: Resumo) -> list:
     st = {rot: (q, v) for rot, q, v in r.por_status()}
     return [len(r.notas), sum(n.papel == "prestada" for n in r.notas), sum(n.papel == "tomada" for n in r.notas),
             st["Autorizada"][0], st["Autorizada"][1], st["Cancelada"][0], st["Rejeitada"][0], len(r.nfe), r.xml_no_zip,
-            len(r.ausentes)]
+            len(r.ausentes), len(r.issnet.so_issnet) if r.issnet else 0]
+
+
+def _situacao_issnet(r: Resumo) -> str:
+    if r.issnet is None:
+        return "Não se aplica"
+    return "Pode faltar nota (veja o relatório da empresa)" if r.issnet.tem_risco else "Sem faltas"
 
 
 def resumo_empresas_xlsx(resumos: list[Resumo], f: Filtros, gerado_em: datetime) -> bytes:
@@ -520,21 +562,23 @@ def resumo_empresas_xlsx(resumos: list[Resumo], f: Filtros, gerado_em: datetime)
         ws.append([k, v])
     ws.append([])
     ws.append(["Pasta no ZIP", "CNPJ", "Razão social", "NFS-e", "Prestadas", "Tomadas", "Autorizadas", "Valor autorizado",
-               "Canceladas", "Rejeitadas", "NF-e de entrada", "XMLs no ZIP", "XMLs ausentes"])
+               "Canceladas", "Rejeitadas", "NF-e de entrada", "XMLs no ZIP", "XMLs ausentes", "Só no ISSNet",
+               "Conferência do ISSNet"])
     for c in ws[ws.max_row]:
         c.font = Font(bold=True)
-    tot = [0] * 10
+    tot = [0] * 11
     pastas = pastas_unicas([r.empresa for r in resumos])
     for r in resumos:
         linha = _linha_resumo(r)
-        ws.append([pastas[r.empresa.id] if (r.notas or r.nfe) else "(sem notas no filtro)", r.empresa.cnpj, r.empresa.razao_social] + linha)
+        ws.append([pastas[r.empresa.id] if (r.notas or r.nfe) else "(sem notas no filtro)", r.empresa.cnpj, r.empresa.razao_social]
+                  + linha + [_situacao_issnet(r)])
         ws.cell(ws.max_row, 8).number_format = '"R$" #,##0.00'
         tot = [a + b for a, b in zip(tot, linha)]
     ws.append(["Total", "", f"{len(resumos)} empresa(s)"] + tot)
     for c in ws[ws.max_row]:
         c.font = Font(bold=True)
     ws.cell(ws.max_row, 8).number_format = '"R$" #,##0.00'
-    for col, w in zip("ABCDEFGHIJKLM", (40, 16, 46, 9, 10, 9, 11, 17, 11, 11, 14, 12, 13)):
+    for col, w in zip("ABCDEFGHIJKLMNO", (40, 16, 46, 9, 10, 9, 11, 17, 11, 11, 14, 12, 13, 13, 44)):
         ws.column_dimensions[col].width = w
     buf = io.BytesIO()
     wb.save(buf)

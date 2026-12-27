@@ -141,8 +141,15 @@ def certificado_para(db: Session, e: Empresa) -> Certificado | None:
     return c if c is not None and situacao_validade(c.validade) != "vencido" else None
 
 
-def eh_do_df(e: Empresa) -> bool:
-    return e.uf == "DF" or str((e.dados_brasilapi or {}).get("codigo_municipio_ibge") or "") == "5300108"
+def eh_do_df(e: Empresa, db: Session | None = None) -> bool:
+    """Do DF pelo cadastro ou, com `db`, por já ter emitido nota no DF (o cadastro às vezes vem sem a UF: assim as
+    notas emitidas no ISSNet nunca eram conferidas)."""
+    if e.uf == "DF" or str((e.dados_brasilapi or {}).get("codigo_municipio_ibge") or "") == "5300108":
+        return True
+    if db is None:
+        return False
+    return db.scalar(select(Nota.id).where(Nota.empresa_id == e.id, Nota.papel == "prestada",
+                                           Nota.chave.like("5300108%")).limit(1)) is not None
 
 
 def eh_simples(e: Empresa) -> bool:
@@ -597,7 +604,12 @@ def buscar(db: Session, e: Empresa, fabrica: FabricaIssnet, *, pausa: float = 0.
             except FalhaInterna as ex:  # há empresa em que o ISSNet sempre falha nos tomados: os prestados seguem
                 falha = ex
             fim_tomados, b.falhas = b.falhas, 0
-            if eh_do_df(e):
+            # A consulta das recebidas que o ISSNet não responde fica anotada (vai para a exportação e o fechamento)
+            if falha is not None or fim_tomados:
+                s.recebidas_falha_desde = s.recebidas_falha_desde or hoje()
+            else:
+                s.recebidas_falha_desde = None
+            if eh_do_df(e, db):
                 # Depois dos tomados: a nota que a empresa recebeu pode ter trazido a inscrição dela
                 achou = False
                 for im in inscricoes_candidatas(db, e, s):

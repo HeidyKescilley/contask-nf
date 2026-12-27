@@ -638,6 +638,8 @@ class IssnetSync(Base):
     proxima_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # agenda própria; vazio: já
     tentativas: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # erros seguidos
     numeros_faltando: Mapped[str | None] = mapped_column(Text)  # pulados na sequência e sem resposta do ISSNet
+    # A consulta das notas recebidas não responde (E232 do ISSNet) desde esta data; vazio: respondeu na última busca
+    recebidas_falha_desde: Mapped[date | None] = mapped_column(Date)
     notas_novas: Mapped[int] = mapped_column(Integer, default=0)  # total trazido só por aqui
     ultimo_erro: Mapped[str | None] = mapped_column(Text)
 

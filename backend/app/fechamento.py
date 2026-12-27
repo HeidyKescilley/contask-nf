@@ -153,16 +153,21 @@ def _pendencias(e: Empresa, *, sync: SyncEstado | None, iss: IssnetSync | None, 
         elif (validade - agora).days < DIAS_CERTIFICADO:
             por("certificado_vence", "atencao", f"Certificado vence em {_br(validade)}.", cadastro)
 
-    if iss is not None and issnet.eh_do_df(e):
+    if iss is not None and (issnet.eh_do_df(e) or iss.inscricao):
         rota = f"{cadastro}#issnet"
         if iss.falta_inscricao and not issnet.eh_simples(e):
             por("issnet_inscricao", "impede", "Falta a inscrição no CF/DF: as notas emitidas no ISSNet não são buscadas.", rota)
         if iss.situacao == "sem_autorizacao":
             por("issnet_autorizacao", "impede", "Sem autorização para buscar no ISSNet do DF.", rota)
-        elif iss.situacao == "erro":
+        elif iss.situacao == "erro" and not iss.recebidas_falha_desde:
             por("issnet_erro", "atencao", "O ISSNet do DF falhou na última busca. O sistema tenta de novo sozinho.", rota)
         if iss.numeros_faltando:
             por("numeros_faltando", "atencao", f"Números pulados nas notas emitidas: {iss.numeros_faltando}.", rota)
+
+    if iss is not None and iss.recebidas_falha_desde:
+        por("issnet_recebidas", "atencao", "O ISSNet do DF não responde a consulta das notas recebidas desde "
+            f"{iss.recebidas_falha_desde:%d/%m/%Y} (erro E232 do ISSNet): confira as recebidas no portal.",
+            f"{cadastro}#issnet")
 
     emissor = f"/emissor?empresa={e.id}"
     recusadas = emitidas.get("rejeitada", 0)

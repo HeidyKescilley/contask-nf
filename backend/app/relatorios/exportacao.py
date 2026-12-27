@@ -98,6 +98,16 @@ def relatorio(r) -> bytes:
                          ("PDFs que não puderam ser gerados", r.pdf_ausentes)):
         if lista:
             corpo += [Spacer(1, 8), e.p(f"{titulo} ({len(lista)})", e.FORTE)] + [e.p(x) for x in lista]
+    if getattr(r, "issnet", None) is not None:
+        conf = r.issnet
+        corpo += [Spacer(1, 10), e.p("Conferência do ISSNet (DF)", e.TITULO), Spacer(1, 3),
+                  e.p("Pode haver nota faltando: veja os pontos abaixo." if conf.tem_risco
+                      else "Nenhuma falta encontrada.", e.FORTE)]
+        corpo += [e.p(x) for x in conf.linhas()]
+        if conf.so_issnet:
+            corpo += [Spacer(1, 4), e.p("Notas só no ISSNet (fora do Portal Nacional e da API nacional)", e.FORTE)]
+            corpo += [e.p(f"Nº {n.numero} · {n.data_emissao:%d/%m/%Y} · {n.chave}" if n.data_emissao else
+                          f"Nº {n.numero} · {n.chave}", e.MIUDO) for n in conf.so_issnet]
     return e.montar(corpo, titulo="Relatório de NFS-e", periodo=_periodo(f), gerado_em=r.gerado_em,
                     quem=f"{r.empresa.razao_social} · CNPJ {e.documento(r.empresa.cnpj)}")
 
@@ -120,6 +130,15 @@ def resumo_empresas(resumos: list, f, gerado_em: datetime) -> bytes:
     corpo = [_cartoes(notas), Spacer(1, 6), e.p("Empresas com notas", e.TITULO), Spacer(1, 5),
              e.tabela(cabecalho, linhas, [7, 1.7, 2.7, 1.6, 2.7, 2.2, 2.2, 1.9, 1.3], direita=set(range(1, 9)), total=total)]
     corpo += _filtros(f.descricao())
+    risco = [r for r in resumos if getattr(r, "issnet", None) is not None and r.issnet.tem_risco]
+    so = sum(len(r.issnet.so_issnet) for r in resumos if getattr(r, "issnet", None) is not None)
+    if risco or so:
+        corpo += [Spacer(1, 10), e.p("Conferência do ISSNet (DF)", e.TITULO), Spacer(1, 3),
+                  e.p(f"{e.inteiro(so)} nota(s) só vieram pelo ISSNet: não estão no Portal Nacional nem na API "
+                      "nacional (estão no ZIP como as demais).", e.APOIO)]
+        if risco:
+            corpo += [e.p(f"Empresas em que pode faltar nota ({len(risco)}), detalhes no relatório de cada uma:",
+                          e.FORTE), e.p(" · ".join(r.empresa.razao_social for r in risco), e.APOIO)]
     if sem:
         corpo += [Spacer(1, 10), e.p(f"Empresas sem notas neste filtro ({len(sem)})", e.TITULO), Spacer(1, 3),
                   e.p(" · ".join(r.empresa.razao_social for r in sem), e.APOIO)]
