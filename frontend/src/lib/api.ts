@@ -61,6 +61,11 @@ export async function apiForm<T>(caminho: string, dados: Record<string, string |
   return tratar<T>(await chamar(caminho, { method, body: fd, headers: { Accept: "application/json" } }));
 }
 
+/** Vários arquivos no mesmo campo (ex.: certificados em lote): o FormData vem pronto. */
+export async function apiFormData<T>(caminho: string, fd: FormData): Promise<T> {
+  return tratar<T>(await chamar(caminho, { method: "POST", body: fd, headers: { Accept: "application/json" } }));
+}
+
 export interface Saude {
   versao: string;
   banco: { ok: boolean; journal_mode: string };

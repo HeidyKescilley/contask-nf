@@ -22,6 +22,7 @@ const DetalheEmpresa = tela(() => import("@/features/empresas/DetalheEmpresa"), 
 const ListaEmpresas = tela(() => import("@/features/empresas/ListaEmpresas"), "ListaEmpresas");
 const NovaEmpresa = tela(() => import("@/features/empresas/NovaEmpresa"), "NovaEmpresa");
 const ImportarEmpresas = tela(() => import("@/features/empresas/ImportarEmpresas"), "ImportarEmpresas");
+const ImportarCertificados = tela(() => import("@/features/empresas/ImportarCertificados"), "ImportarCertificados");
 const PaginaNotas = tela(() => import("@/features/notas/PaginaNotas"), "PaginaNotas");
 const Fechamento = tela(() => import("@/features/fechamento/Fechamento"), "Fechamento");
 const PaginaEntradas = tela(() => import("@/features/entradas/PaginaEntradas"), "PaginaEntradas");
@@ -129,6 +130,7 @@ const rotas = createBrowserRouter([
       { path: "empresas", element: <SoContador><ListaEmpresas /></SoContador> },
       { path: "empresas/nova", element: <SoContador><NovaEmpresa /></SoContador> },
       { path: "empresas/importar", element: <SoContador><ImportarEmpresas /></SoContador> },
+      { path: "empresas/certificados", element: <SoContador><ImportarCertificados /></SoContador> },
       { path: "empresas/:id", element: <DetalheEmpresa /> },
       { path: "contabilidade", element: <AssistenteContabilidade /> },
       { path: "minha-empresa", element: <MinhaEmpresa /> },

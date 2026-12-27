@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Building2, FileSpreadsheet, KeyRound, Plus, Search } from "lucide-react";
+import { Building2, FileKey2, FileSpreadsheet, KeyRound, Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
@@ -47,9 +47,12 @@ export function ListaEmpresas() {
       <>
         <Cabecalho titulo="Empresas" descricao="Cadastro, certificados, procurações e situação das buscas." />
         <EstadoVazio icone={KeyRound} titulo="Comece pela contabilidade"
-          acao={<Button variante="primario" asChild><Link to="/contabilidade"><KeyRound /> Cadastrar a contabilidade</Link></Button>}>
+          acao={<div className="flex flex-wrap justify-center gap-2">
+            <Button variante="primario" asChild><Link to="/contabilidade"><KeyRound /> Cadastrar a contabilidade</Link></Button>
+            <Button asChild><Link to="/empresas/certificados"><FileKey2 /> Importar certificados das empresas</Link></Button>
+          </div>}>
           A contabilidade é a empresa que recebeu as procurações dos clientes. O certificado dela é usado para buscar as
-          notas de todas as empresas.
+          notas de todas as empresas. Se você tem os certificados A1 dos clientes, pode importar todos de uma vez.
         </EstadoVazio>
       </>
     );
@@ -62,7 +65,7 @@ export function ListaEmpresas() {
       <Cabecalho
         titulo="Empresas"
         descricao="Cadastro, certificados, procurações e situação das buscas."
-        acoes={<><Button asChild><Link to="/empresas/importar"><FileSpreadsheet /> Importar planilha</Link></Button><Button variante="primario" asChild><Link to="/empresas/nova"><Plus /> Nova empresa</Link></Button></>}
+        acoes={<><Button asChild><Link to="/empresas/certificados"><FileKey2 /> Importar certificados</Link></Button><Button asChild><Link to="/empresas/importar"><FileSpreadsheet /> Importar planilha</Link></Button><Button variante="primario" asChild><Link to="/empresas/nova"><Plus /> Nova empresa</Link></Button></>}
       />
 
       {contabCert && contabCert.situacao !== "ok" && (

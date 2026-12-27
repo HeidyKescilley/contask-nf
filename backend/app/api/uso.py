@@ -73,6 +73,7 @@ ACOES = [
     ("POST", re.compile(r"^/api/emissor/recorrentes$"), "recorrente"),
     ("POST", re.compile(r"^/api/empresas$"), "empresa_cadastrada"),
     ("POST", re.compile(r"^/api/importacao/empresas$"), "empresas_importadas"),
+    ("POST", re.compile(r"^/api/importacao/certificados$"), "certificados_importados"),
     ("POST", re.compile(r"^/api/contabilidade$"), "contabilidade_cadastrada"),
     ("GET", re.compile(r"^/api/(emissor/)?notas/\d+/(pdf|danfse)$"), "danfse"),
     ("GET", re.compile(r"^/api/(emissor/)?notas/\d+/xml$"), "xml"),

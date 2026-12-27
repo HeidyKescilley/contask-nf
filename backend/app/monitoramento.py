@@ -58,6 +58,7 @@ FUNCOES = [
     ("api", "API e área do desenvolvedor", ["/desenvolvedor"], ["api_chave", "api_configurada"]),
     ("empresas", "Empresas", ["/empresas", "/contabilidade", "/minha-empresa"],
      ["empresa_cadastrada", "empresas_importadas", "contabilidade_cadastrada"]),
+    ("certificados_lote", "Empresas: importação de certificados em lote", ["/empresas/certificados"], ["certificados_importados"]),
     ("conta", "Configurações e perfil", ["/configuracoes", "/perfil"], []),
     ("uso_plano", "Configurações > Uso do plano", [], ["uso_plano"]),
     ("atalhos", "Dashboard: funções mais usadas e sugeridas", [], ["atalho_inicio"]),
@@ -98,6 +99,7 @@ LANCADAS_EM = {
     "primeiros_passos": date(2026, 12, 25),
     "pesquisa_teste": date(2026, 12, 25),
     "icms_entrada": date(2026, 12, 26), "reforma_precificacao": date(2026, 12, 26),
+    "certificados_lote": date(2026, 12, 27),
 }
 DIAS_NOVA = 60  # até quando a função aparece como nova na adoção
 DIAS_REGISTRO_API = 30  # api_requisicao guarda 30 dias; antes disso valem as notas emitidas pela API
