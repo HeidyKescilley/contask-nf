@@ -702,6 +702,8 @@ class ExportacaoIn(BaseModel):
     incluir_pdf: bool = False
     incluir_eventos: bool = False
     incluir_nfe: bool = True
+    documento: str = "ambos"
+    por_destinacao: bool = False
 
 
 def _arquivo(conteudo: bytes, nome: str, tipo: str) -> Response:

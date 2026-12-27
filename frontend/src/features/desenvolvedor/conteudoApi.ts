@@ -7,7 +7,7 @@
  * uma rota pública não estiver documentada (campo `rota`, no formato "MÉTODO /api/v1/caminho").
  */
 
-export const VERSAO = "1.8";
+export const VERSAO = "1.9";
 export const ATUALIZADA_EM = "26/12/2026";
 export const URL_BASE = "https://app.contasknf.com.br/api/v1";
 
@@ -928,6 +928,8 @@ Authorization: Bearer cnf_prod_...`,
           { nome: "relatorio", tipo: "texto", descricao: "xlsx (padrão) ou pdf." },
           { nome: "incluir_xml / incluir_pdf / incluir_eventos", tipo: "booleano", descricao: "XMLs (padrão: sim), DANFSe e XMLs dos eventos (padrão: não). PDF só no plano pago." },
           { nome: "incluir_nfe", tipo: "booleano", descricao: "NF-e de entrada em tomados/NF-e. Padrão: sim." },
+          { nome: "documento", tipo: "texto", descricao: "ambos (padrão), nfse (só NFS-e) ou nfe (só NF-e de entrada, pela data de emissão)." },
+          { nome: "por_destinacao", tipo: "booleano", descricao: "Com documento nfe: uma pasta por destinação do manifesto, em tomados/NF-e/<empresa>/<destinação>/ (Revenda, Uso e consumo, Ativo imobilizado...; sem manifesto, Sem destinacao). Padrão: não." },
         ],
       },
     ],
@@ -1098,6 +1100,13 @@ export const BOAS_PRATICAS: string[] = [
 ];
 
 export const HISTORICO: { versao: string; data: string; mudancas: string[] }[] = [
+  {
+    versao: "1.9",
+    data: "27/12/2026",
+    mudancas: [
+      "POST /exportacoes: campos documento (nfse, nfe ou ambos) e por_destinacao, que separa as NF-e em uma pasta por destinação. GET /exportacoes/{id} traz documento, referencia e resumo com a contagem por destinação.",
+    ],
+  },
   {
     versao: "1.8",
     data: "26/12/2026",

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import {
-  BarChart3, Building2, ChevronLeft, Code2, CreditCard, FileStack, KeyRound, Landmark, MessageCircle, Plug, ReceiptText,
+  BarChart3, Building2, FileArchive, ChevronLeft, Code2, CreditCard, FileStack, KeyRound, Landmark, MessageCircle, Plug, ReceiptText,
   Sparkles, UserRound,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -9,6 +9,7 @@ import { Cabecalho, EstadoErro, Esqueleto } from "@/components/estados";
 import { AbasNav } from "@/components/ui/abas";
 import { Button } from "@/components/ui/button";
 import { AbaAssistente } from "@/features/assistente/Perfil";
+import { TabelaExportacoes, type ItemHistorico } from "@/features/exportacoes/Historico";
 import { ConectarWhatsapp } from "@/features/assistente/ConectarWhatsapp";
 import { abrirNovidades } from "@/features/novidades/Novidades";
 import { api } from "@/lib/api";
@@ -16,12 +17,13 @@ import { nomeMes } from "@/lib/formato";
 import { useSessao, useSoReforma, type Uso } from "@/lib/sessao";
 import { cn } from "@/lib/utils";
 
-type Aba = "conta" | "whatsapp" | "assistente" | "uso";
+type Aba = "conta" | "whatsapp" | "assistente" | "uso" | "exportacoes";
 const ABAS: { id: Aba; rotulo: string; icone: typeof UserRound }[] = [
   { id: "conta", rotulo: "Conta", icone: UserRound },
   { id: "whatsapp", rotulo: "WhatsApp", icone: MessageCircle },
   { id: "assistente", rotulo: "Assistente e MCP", icone: Plug },
   { id: "uso", rotulo: "Uso", icone: BarChart3 },
+  { id: "exportacoes", rotulo: "Exportações", icone: FileArchive },
 ];
 
 /** Abas de Configurações. Plano e pagamento e Desenvolvedor são telas próprias, ligadas daqui. */
@@ -42,13 +44,36 @@ export function Configuracoes() {
   const aba: Aba = ABAS.some((a) => a.id === pedida) ? (pedida as Aba) : "conta";
   return (
     <>
-      <Cabecalho titulo="Configurações" descricao="Sua conta, o WhatsApp, o assistente, o uso do plano e a integração." />
+      <Cabecalho titulo="Configurações" descricao="Sua conta, o WhatsApp, o assistente, o uso do plano, as exportações do escritório e a integração." />
       <AbasConfiguracoes aba={aba} />
       {aba === "conta" && <Conta />}
       {aba === "whatsapp" && <ConectarWhatsapp />}
       {aba === "assistente" && <AbaAssistente />}
       {aba === "uso" && <AbaUso />}
+      {aba === "exportacoes" && <AbaExportacoes />}
     </>
+  );
+}
+
+/** Exportações de todas as empresas ou de várias escolhidas: o histórico é do escritório, não de cada empresa. */
+function AbaExportacoes() {
+  const q = useQuery({
+    queryKey: ["exportacoes", "historico", "escritorio"],
+    queryFn: () => api<ItemHistorico[]>("/api/exportacoes"),
+    refetchInterval: (x) => (x.state.data?.some((i) => i.status === "fila" || i.status === "gerando") ? 1500 : false),
+  });
+  return (
+    <section aria-labelledby="titulo-exp-escritorio">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 id="titulo-exp-escritorio" className="text-sm font-bold">Exportações do escritório</h2>
+          <p className="text-sm text-texto-2">As de todas as empresas ou de várias de uma vez. As de uma empresa só ficam no histórico dela, em Exportações.</p>
+        </div>
+        <Button asChild><Link to="/exportacoes"><FileArchive /> Nova exportação</Link></Button>
+      </div>
+      <TabelaExportacoes itens={q.data} carregando={q.isLoading} erro={q.error as Error | null} tentarDeNovo={() => q.refetch()} doEscritorio
+        vazio="Nenhuma exportação de várias empresas ainda. Em Exportações, escolha NF-e ou NFS-e e marque Todas as empresas." />
+    </section>
   );
 }
 

@@ -14,8 +14,13 @@ Origem: o módulo `src/st` do repositório da colega (contask-precificacao), por
 - **Manifesto antes do cálculo.** É interno (não é a manifestação da SEFAZ): destinação da mercadoria e data de chegada.
   Pode ser feito em lote. A chegada é o fato gerador: decide o mês do resumo e da guia. Sem data, vale a emissão;
   chegada antes da emissão é recusada. Item sem manifesto aparece como "Falta o manifesto".
-- **Destinações:** revenda, uso e consumo, insumo na prestação de serviço, matéria-prima/industrialização, ativo
-  imobilizado, bonificação/brinde, remessa, transferência, devolução, outros.
+- **Destinações** (nomes da tela): Revenda, Uso e consumo, Usado no serviço, Matéria-prima (produção), Ativo
+  imobilizado, Remessa, Transferência, Devolução, Outros. Bonificação, brinde e amostra não são destinação (a mercadoria
+  ainda é revenda, uso e consumo etc.): os manifestos antigos com "bonificação" viraram "Outros" (migração a3c5e7f9b1d4).
+- **Sugestão automática:** primeiro o CFOP do fornecedor (transferência 5/6.15x, 408, 409, 552, 557; devolução
+  5/6.20x, 410-413, 503, 553, 555, 556, 660-662; remessa 5/6.90x-948, menos 910, 911 e 949, que não dizem a destinação);
+  depois o NCM do item comparado com os CNAEs da empresa (item da tabela de ST que combina com a atividade: revenda;
+  indústria: matéria-prima; o resto: uso e consumo). A destinação padrão da empresa, se marcada, vem antes de tudo no lote.
   - Revenda: ST pela tabela; antecipação parcial só se a empresa estiver marcada (RICMS-DF art. 320) e o item não tiver ST.
   - Uso e consumo, insumo de serviço, ativo: sem ST; DIFAL (base dupla), descontando a ST já paga na nota.
   - Industrialização: sem ST e sem DIFAL (Conv. ICMS 142/2018).

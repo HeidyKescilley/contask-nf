@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse
+import zipfile
+
+from fastapi.responses import FileResponse, Response
 from pydantic import ValidationError
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.escopo import escritorio_atual, obter_empresa, obter_exportacao
@@ -38,12 +40,22 @@ def _filtros(dados: dict, db: Session | None = None, esc: int | None = None) -> 
     return f
 
 
+REFERENCIA = {"prestados": "Saída", "tomados": "Entrada", "ambos": "Entrada e saída"}
+STATUS_FILTRO = {"autorizada": "Autorizada", "cancelada": "Cancelada", "rejeitada": "Rejeitada", "todas": "Todas"}
+
+
 def _out(db: Session, x: Exportacao) -> dict:
     e = db.get(Empresa, x.empresa_id)
     f = Filtros.model_validate(x.filtros)
-    return {"id": x.id, "empresa_id": x.empresa_id, "status": x.status, "filtros": x.filtros,
+    documento = {"nfe": "NF-e", "nfse": "NFS-e"}.get(f.documento, "NFS-e e NF-e")
+    pronta = x.status == "concluido" and bool(x.zip_path)
+    return {"id": x.id, "empresa_id": x.empresa_id, "empresa": (e.apelido or e.razao_social) if e else None,
+            "status": x.status, "filtros": x.filtros,
             "descricao": f.descricao(), "total_notas": x.total_notas, "erro": x.erro, "criado_em": x.criado_em,
-            "escopo": f.escopo, "arquivo": nome_arquivo(e, f), "disponivel": x.status == "concluido" and bool(x.zip_path)}
+            "escopo": f.escopo, "arquivo": nome_arquivo(e, f), "disponivel": pronta,
+            "documento": documento, "referencia": "Entrada" if f.documento == "nfe" else REFERENCIA[f.tipo],
+            "inicio": f.inicio, "fim": f.fim, "status_notas": STATUS_FILTRO[f.status],
+            "resumo": x.resumo, "relatorio": pronta and bool((x.resumo or {}).get("relatorio") or x.zip_path)}
 
 
 @router.post("/empresas/{empresa_id}/exportacoes/previa")
@@ -88,15 +100,24 @@ def criar_exportacao(empresa_id: int, dados: dict, db: Session = Depends(sessao)
     return _out(db, x)
 
 
+ESCOPO = func.coalesce(func.json_extract(Exportacao.filtros, "$.escopo"), "empresa")
+
+
 @router.get("/empresas/{empresa_id}/exportacoes")
 def historico(empresa_id: int, db: Session = Depends(sessao), esc: int = Depends(escritorio_atual)):
+    """Só as exportações desta empresa. As de várias empresas ficam no histórico do escritório."""
     _empresa(db, empresa_id, esc)
-    # Da empresa + as de "todas as empresas" feitas neste escritório
+    itens = db.scalars(select(Exportacao).where(Exportacao.empresa_id == empresa_id, ESCOPO == "empresa")
+                       .order_by(Exportacao.criado_em.desc(), Exportacao.id.desc()).limit(100)).all()
+    return [_out(db, x) for x in itens]
+
+
+@router.get("/exportacoes")
+def historico_escritorio(db: Session = Depends(sessao), esc: int = Depends(escritorio_atual)):
+    """Exportações de todas as empresas ou de várias escolhidas, pedidas de qualquer empresa do escritório."""
     itens = db.scalars(select(Exportacao).join(Empresa, Empresa.id == Exportacao.empresa_id)
-                       .where(Empresa.escritorio_id == esc,
-                              or_(Exportacao.empresa_id == empresa_id,
-                                  func.json_extract(Exportacao.filtros, "$.escopo").in_(["todas", "selecionadas"])))
-                       .order_by(Exportacao.criado_em.desc(), Exportacao.id.desc()).limit(50)).all()
+                       .where(Empresa.escritorio_id == esc, ESCOPO.in_(["todas", "selecionadas"]))
+                       .order_by(Exportacao.criado_em.desc(), Exportacao.id.desc()).limit(100)).all()
     return [_out(db, x) for x in itens]
 
 
@@ -110,3 +131,24 @@ def baixar(exp_id: int, db: Session = Depends(sessao), esc: int = Depends(escrit
         raise HTTPException(410, "O arquivo desta exportação não existe mais. Gere de novo.")
     e = db.get(Empresa, x.empresa_id)
     return FileResponse(p, media_type="application/zip", filename=nome_arquivo(e, Filtros.model_validate(x.filtros)))
+
+
+@router.get("/exportacoes/{exp_id}/relatorio")
+def baixar_relatorio(exp_id: int, db: Session = Depends(sessao), esc: int = Depends(escritorio_atual)):
+    """Só o relatório (XLSX ou PDF) que está dentro do ZIP da exportação."""
+    x = obter_exportacao(db, exp_id, esc)
+    if x.status != "concluido" or not x.zip_path:
+        raise HTTPException(409, "A exportação ainda não terminou.")
+    p = config().dados_dir / x.zip_path
+    if not p.is_file():
+        raise HTTPException(410, "O arquivo desta exportação não existe mais. Gere de novo.")
+    f = Filtros.model_validate(x.filtros)
+    nome = (x.resumo or {}).get("relatorio") or (("resumo_empresas" if f.varias else "relatorio") + "." + f.relatorio)
+    with zipfile.ZipFile(p) as z:
+        if nome not in z.namelist():
+            raise HTTPException(404, "Esta exportação não tem relatório.")
+        conteudo = z.read(nome)
+    tipo = "application/pdf" if nome.endswith(".pdf") else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    base = nome_arquivo(db.get(Empresa, x.empresa_id), f).removesuffix(".zip")
+    return Response(conteudo, media_type=tipo,
+                    headers={"Content-Disposition": f'attachment; filename="{base}_relatorio.{nome.rsplit(".", 1)[-1]}"'})

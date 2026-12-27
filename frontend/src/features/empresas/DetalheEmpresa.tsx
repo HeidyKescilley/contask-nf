@@ -12,6 +12,7 @@ import { Aviso, Campo, Input, Select } from "@/components/ui/campos";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { PainelIssnet } from "@/features/issnet/Issnet";
 import { InterruptorCaptura } from "@/features/entradas/InterruptorCaptura";
+import { PainelIcmsEmpresa } from "@/features/entradas/AjustesIcms";
 import { api, apiForm, type Empresa, type EmpresaCriada } from "@/lib/api";
 import { nomeExibicao, useAtualizarEmpresas, useContabilidade } from "@/lib/empresas";
 import { formatarData, formatarDataHora, formatarDoc, limparCnpj, UFS } from "@/lib/formato";
@@ -74,6 +75,7 @@ function Detalhe({ e }: { e: Empresa }) {
 
       <FormDados e={e} aoSalvar={atualizar} />
       <PainelCapturaNfe e={e} />
+      {(!e.is_contabilidade || contaEmpresa) && <PainelIcmsEmpresa empresaId={e.id} />}
       <PainelEmissor e={e} aoSalvar={atualizar} />
       {e.is_contabilidade ? <CertContabilidade e={e} aoSalvar={atualizar} /> : <TrocaCertificado e={e} aoSalvar={atualizar} />}
       {!e.is_contabilidade && <ZonaPerigo e={e} aoSalvar={atualizar} />}

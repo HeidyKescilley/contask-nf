@@ -200,8 +200,12 @@ def test_todas_as_empresas_num_unico_zip(cliente, emp):
     assert len(linhas) == 4 and sum(r[3] for r in linhas) == 45
     assert [r for r in ws.iter_rows(values_only=True) if r and r[0] == "Total"][0][11] == 45
     assert 'filename="Contask_NF_Todas_as_empresas_2026-10-01_a_2026-10-31.zip"' in z.headers["content-disposition"]
-    # Aparece no histórico de qualquer empresa
-    assert x["id"] in [h["id"] for h in cliente.get(f"/api/empresas/{ids[B]}/exportacoes").json()]
+    # Fica no histórico do escritório, não no de cada empresa (nem no da empresa que pediu)
+    assert x["id"] in [h["id"] for h in cliente.get("/api/exportacoes").json()]
+    assert x["id"] not in [h["id"] for h in cliente.get(f"/api/empresas/{ids[B]}/exportacoes").json()]
+    assert x["id"] not in [h["id"] for h in cliente.get(f"/api/empresas/{eid}/exportacoes").json()]
+    rel = cliente.get(f"/api/exportacoes/{x['id']}/relatorio")
+    assert rel.status_code == 200 and rel.content[:2] == b"PK" and "_relatorio.xlsx" in rel.headers["content-disposition"]
     # Resumo em PDF quando o relatório escolhido é PDF
     _, _, _, zf2 = _exportar(cliente, eid, escopo="todas", relatorio="pdf", **OUTUBRO)
     assert "resumo_empresas.pdf" in zf2.namelist() and f"relatorios/{pasta_b}.pdf" in zf2.namelist()
@@ -233,3 +237,43 @@ def test_pdf_que_nao_gera_vai_para_o_relatorio(cliente, emp, tmp_path):
     assert "1 PDF(s) não gerado(s)" in x["erro"]
     texto = " ".join(p.extract_text() for p in PdfReader(io.BytesIO(zf.read("relatorio.pdf"))).pages)
     assert "PDFs que não puderam ser gerados (1)" in texto and "PDFs no ZIP" in texto
+
+
+def test_nfe_separada_por_destinacao(cliente, emp):
+    """Exportação só de NF-e: uma pasta por destinação do manifesto; sem manifesto vai para "Sem destinacao"."""
+    import datetime as dt
+    from decimal import Decimal
+
+    from app.core.config import config
+    from app.models import IcmsManifesto, NfeEntrada
+    eid, _ = emp
+    pasta = config().dados_dir / "nfe-teste"
+    pasta.mkdir(parents=True, exist_ok=True)
+    destinos = ["revenda", "revenda", "uso_consumo", None]
+    with nova_sessao() as db:
+        for k, d in enumerate(destinos):
+            ch = f"53261011222333000181550010000{k:05d}1000000{k:02d}"[:44].ljust(44, "0")
+            (pasta / f"{ch}.xml").write_bytes(b"<nfeProc/>")
+            n = NfeEntrada(empresa_id=eid, chave=ch, completa=True, emitente_doc="11222333000181", emitente_nome="Fornecedor",
+                           numero=str(k + 1), serie="1", modelo="55", data_emissao=dt.datetime(2026, 10, 5 + k, 13, tzinfo=dt.timezone.utc),
+                           valor_total=Decimal("100.00"), situacao="autorizada", xml_path=f"nfe-teste/{ch}.xml")
+            db.add(n)
+            db.flush()
+            if d:
+                db.add(IcmsManifesto(nfe_entrada_id=n.id, empresa_id=eid, destinacao=d, data_chegada=dt.date(2026, 10, 10)))
+        db.commit()
+    previa, x, z, zf = _exportar(cliente, eid, documento="nfe", por_destinacao=True, status="autorizada", **OUTUBRO)
+    assert previa["total"] == 0 and previa["nfe"] == 4
+    assert previa["destinacoes"] == {"Revenda": 2, "Uso e consumo": 1, "Sem destinação": 1}
+    nomes = [n for n in zf.namelist() if n.endswith(".xml")]
+    assert len(nomes) == 4 and all(n.startswith("tomados/NF-e/Ação/") for n in nomes)  # nada de NFS-e
+    pastas = sorted({n.split("/")[3] for n in nomes})
+    assert pastas == ["Revenda", "Sem destinacao", "Uso e consumo"]
+    assert x["documento"] == "NF-e" and x["referencia"] == "Entrada"
+    assert x["resumo"]["destinacoes"] == {"Revenda": 2, "Uso e consumo": 1, "Sem destinação": 1}
+    assert "NF-e_" in z.headers["content-disposition"]
+    ws = load_workbook(io.BytesIO(zf.read("relatorio.xlsx")))["NF-e de entrada"]
+    assert sorted(r[12] for r in ws.iter_rows(min_row=2, values_only=True)) == ["Revenda", "Revenda", "Sem destinação", "Uso e consumo"]
+    # Exportação só de NFS-e não leva NF-e
+    _, _, _, zf2 = _exportar(cliente, eid, documento="nfse", tipo="ambos", **OUTUBRO)
+    assert not any("/NF-e/" in n for n in zf2.namelist())

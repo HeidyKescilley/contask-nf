@@ -33,15 +33,16 @@ def reais(v: Decimal) -> str:
 DESTINACOES = {
     "revenda": "Revenda",
     "uso_consumo": "Uso e consumo",
-    "insumo_servico": "Insumo na prestação de serviço",
-    "industrializacao": "Matéria-prima ou insumo na produção",
+    "insumo_servico": "Usado no serviço",
+    "industrializacao": "Matéria-prima (produção)",
     "ativo": "Ativo imobilizado",
-    "bonificacao": "Bonificação, brinde ou amostra",
-    "remessa": "Remessa (conserto, demonstração, comodato, consignação)",
-    "transferencia": "Transferência entre estabelecimentos",
+    "remessa": "Remessa",
+    "transferencia": "Transferência",
     "devolucao": "Devolução",
     "outros": "Outros",
 }
+# Bonificação, brinde e amostra não são destinação: a mercadoria ainda é revenda, uso e consumo etc.
+# (manifestos antigos com "bonificacao" foram passados para "outros" na migração a3c5e7f9b1d4)
 # Destinações que pedem o DIFAL (uso, consumo ou ativo do destinatário contribuinte)
 PARA_DIFAL = {"uso_consumo", "insumo_servico", "ativo"}
 # Tributação escolhida para o item: automática pela destinação, ou fixada pela pessoa
@@ -206,8 +207,22 @@ def calcular_antecipacao(nota: Nota, i: Item, perfil: Perfil, ajuste: Ajuste | N
             "credito": centavos(credito), "devida": valor, "fcp_devido": min(valor, centavos(base * fcep))}
 
 
-def finalidade_sugerida(perfil: Perfil, item_st: str | None) -> tuple[str, str]:
-    """Sugestão pelo CNAE (regra do st_df.py): revenda, uso_consumo ou '' (sem como sugerir)."""
+# CFOP de saída do fornecedor que já diz a destinação (sem ele, vale o NCM do item contra a atividade da empresa)
+CFOP_TRANSFERENCIA = re.compile(r"^[56](15\d|408|409|552|557)$")
+CFOP_DEVOLUCAO = re.compile(r"^[56](20\d|210|41[0-3]|503|553|555|556|66[0-2])$")
+CFOP_REMESSA = re.compile(r"^[56]9(0\d|1[2-9]|[23]\d|4[0-8])$")  # 5910/5911 (bonificação, amostra) e 5949 ficam de fora
+
+
+def finalidade_sugerida(perfil: Perfil, item_st: str | None, cfop: str = "") -> tuple[str, str]:
+    """Sugestão da destinação do item: pelo CFOP do fornecedor (transferência, devolução, remessa) e, nas compras,
+    pelo NCM do item comparado com a atividade (CNAE) da empresa: revenda, uso_consumo ou '' (sem como sugerir)."""
+    c = re.sub(r"\D", "", cfop or "")
+    if CFOP_TRANSFERENCIA.match(c):
+        return "transferencia", f"CFOP {c} do fornecedor é de transferência"
+    if CFOP_DEVOLUCAO.match(c):
+        return "devolucao", f"CFOP {c} do fornecedor é de devolução"
+    if CFOP_REMESSA.match(c):
+        return "remessa", f"CFOP {c} do fornecedor é de remessa"
     cnaes = perfil.cnaes
     if not cnaes:
         return "", "CNAEs da empresa não cadastrados"
@@ -291,7 +306,7 @@ def decidir_st(nota: Nota, i: Item, achado: Achado | None, regra: Regra | None, 
             return _nao("Mercadoria para uso, consumo ou ativo: vai para o DIFAL")
         if dest == "industrializacao":
             return _nao("Matéria-prima ou insumo da produção: a ST não se aplica a mercadoria empregada na industrialização (Conv. ICMS 142/2018)")
-        if dest in ("remessa", "transferencia", "outros", "bonificacao"):
+        if dest in ("remessa", "transferencia", "outros"):
             return _conferir(f"{DESTINACOES[dest]}: confira se cabe ST nesta operação")
     if prevista is None:
         return _conferir(f"Não foi possível interpretar a origem prevista na regra (\"{regra.origem_texto}\")")
@@ -325,7 +340,7 @@ def decidir_difal(nota: Nota, i: Item, dest: str, perfil: Perfil, ajuste: Ajuste
             return _nao("Mercadoria para revenda")
         if dest == "industrializacao":
             return _nao("Matéria-prima ou insumo da produção: não há DIFAL")
-        if dest in ("remessa", "transferencia", "outros", "bonificacao"):
+        if dest in ("remessa", "transferencia", "outros"):
             return _conferir(f"{DESTINACOES[dest]}: confira se cabe DIFAL nesta operação")
     if perfil.simples:
         return _conferir("Empresa do Simples Nacional tem regra própria de DIFAL (Lei 5.558/2015). Calcule à mão")
@@ -399,7 +414,7 @@ def analisar_item(nota: Nota, i: Item, perfil: Perfil, destinacao_nota: str | No
     if ajuste.regra_id and not achado:
         from app.icms.regras import por_id
         regra = por_id(ajuste.regra_id)
-    sugestao, motivo_sug = finalidade_sugerida(perfil, regra.item if regra else None)
+    sugestao, motivo_sug = finalidade_sugerida(perfil, regra.item if regra else None, i.cfop)
     dest = ajuste.destinacao or destinacao_nota or ""
     origem = "item" if ajuste.destinacao else "nota" if destinacao_nota else ""
     avisos = list(achado.avisos) if achado else []

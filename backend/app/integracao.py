@@ -326,7 +326,7 @@ def fechamento(db: Session, es: Escopo, mes: str | None = None) -> dict:
 # ---------------------------------------------------------------------------
 
 CAMPOS_EXPORTACAO = ("tipo", "inicio", "fim", "campo_data", "status", "relatorio", "incluir_xml", "incluir_eventos",
-                     "incluir_pdf", "incluir_nfe")
+                     "incluir_pdf", "incluir_nfe", "documento", "por_destinacao")
 
 
 def exportar(db: Session, es: Escopo, empresas_ref: list[str] | None = None, **filtros) -> dict:

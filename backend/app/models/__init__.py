@@ -693,6 +693,8 @@ class Exportacao(Base):
     total_notas: Mapped[int | None] = mapped_column(Integer)
     zip_path: Mapped[str | None] = mapped_column(String(500))
     erro: Mapped[str | None] = mapped_column(Text)
+    # Contagem gravada ao gerar: {"nfse": n, "nfe": n, "destinacoes": {"Revenda": n, ...}}
+    resumo: Mapped[dict | None] = mapped_column(JSON)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
 
 

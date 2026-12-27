@@ -19,6 +19,7 @@ import { dataXml, moeda } from "@/lib/notas";
 import { cn } from "@/lib/utils";
 import { EstadoSemEmpresa } from "@/pages/paginas";
 import { AbasEntradas } from "./AbasEntradas";
+import { FormAjustesIcms } from "./AjustesIcms";
 
 const TITULO = "DIFAL, ST e antecipação";
 const DESCRICAO = "ICMS a recolher na entrada das mercadorias, item a item, a partir do manifesto de cada nota.";
@@ -96,40 +97,10 @@ function PerguntaContribuinte({ empresaId, c }: { empresaId: number; c: ConfigIc
 }
 
 function AjustesIcms({ aberto, fechar, empresaId, c }: { aberto: boolean; fechar: () => void; empresaId: number; c: ConfigIcms }) {
-  const salvar = useSalvarConfigIcms(empresaId);
-  const [f, setF] = useState(c);
-  useEffect(() => { if (aberto) setF(c); }, [aberto, c]);
-  const sim = (v: boolean | null) => (v === null ? "" : v ? "sim" : "nao");
-  const valor = (v: string) => (v === "" ? null : v === "sim");
   return (
     <Dialog open={aberto} onOpenChange={(o) => !o && fechar()}>
-      <DialogContent titulo="Ajustes do ICMS" descricao="Valem para todas as notas de entrada desta empresa.">
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); salvar.mutate(f, { onSuccess: fechar }); }}>
-          <Campo rotulo="Contribuinte do ICMS" ajuda={c.sugestao_contribuinte.texto}>
-            {(p) => <Select {...p} value={sim(f.contribuinte)} onChange={(e) => setF({ ...f, contribuinte: valor(e.target.value) })}>
-              <option value="sim">Sim, tem inscrição estadual</option><option value="nao">Não</option></Select>}
-          </Campo>
-          <Campo rotulo="Simples Nacional" ajuda={c.simples_cadastro === null ? "O cadastro não diz." : `Pelo cadastro: ${c.simples_cadastro ? "optante" : "não optante"}.`}>
-            {(p) => <Select {...p} value={sim(f.simples)} onChange={(e) => setF({ ...f, simples: valor(e.target.value) })}>
-              <option value="">Usar o cadastro</option><option value="sim">Optante</option><option value="nao">Não optante</option></Select>}
-          </Campo>
-          <Campo rotulo="Destinação padrão das notas" ajuda="Sugerida no manifesto em lote. Vazio: a sugestão vem do CNAE de cada item.">
-            {(p) => <Select {...p} value={f.destinacao_padrao ?? ""} onChange={(e) => setF({ ...f, destinacao_padrao: e.target.value || null })}>
-              <option value="">Pelo CNAE</option>{c.destinacoes.map((d) => <option key={d.id} value={d.id}>{d.rotulo}</option>)}</Select>}
-          </Campo>
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-0.5 size-4 accent-destaque" checked={f.antecipacao} onChange={(e) => setF({ ...f, antecipacao: e.target.checked })} />
-            <span><strong>Recolhe antecipação parcial</strong><span className="block text-texto-2">Compras para revenda de outra UF, fora da ST (RICMS-DF, art. 320). Marque só se a empresa está nesse regime.</span></span>
-          </label>
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-0.5 size-4 accent-destaque" checked={f.credenciada} onChange={(e) => setF({ ...f, credenciada: e.target.checked })} />
-            <span><strong>Credenciada para pagar a ST depois</strong><span className="block text-texto-2">A guia da ST sai por quinzena da chegada, e não nota a nota.</span></span>
-          </label>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" onClick={fechar}>Cancelar</Button>
-            <Button type="submit" variante="primario" disabled={salvar.isPending}>{salvar.isPending && <Loader2 className="animate-spin" aria-hidden />}Salvar</Button>
-          </div>
-        </form>
+      <DialogContent titulo="Ajustes do ICMS" descricao="Valem para todas as notas de entrada desta empresa. Também ficam no cadastro da empresa.">
+        {aberto && <FormAjustesIcms empresaId={empresaId} c={c} aoSalvar={fechar} aoCancelar={fechar} />}
       </DialogContent>
     </Dialog>
   );

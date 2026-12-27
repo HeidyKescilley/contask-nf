@@ -159,6 +159,17 @@ def test_sugestao_pelo_cnae():
     assert c.finalidade_sugerida(c.Perfil("DF", ["1091102"], False, False), None)[0] == "industrializacao"
 
 
+def test_sugestao_pelo_cfop_do_fornecedor():
+    p = c.Perfil("DF", ["4530703"], False, False)
+    assert c.finalidade_sugerida(p, "28", "6152")[0] == "transferencia"
+    assert c.finalidade_sugerida(p, "28", "5202")[0] == "devolucao"
+    assert c.finalidade_sugerida(p, "28", "6915")[0] == "remessa"
+    # Bonificação (5910), amostra (5911) e outras saídas (5949) não dizem a destinação: vale o NCM contra o CNAE
+    for cfop in ("5910", "6911", "5949", "6102"):
+        assert c.finalidade_sugerida(p, "28", cfop)[0] == "revenda"
+    assert "bonificacao" not in c.DESTINACOES
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # API: só contribuinte, manifesto em lote, réplica por NCM e isolamento
 # ---------------------------------------------------------------------------------------------------------------
