@@ -306,6 +306,8 @@ class Resumo:
     destinacao: dict[int, str] = field(default_factory=dict)  # id da NF-e -> rótulo da destinação
     # NF-e só com o resumo: o XML completo ainda não existe (a SEFAZ entrega depois da Ciência da Operação)
     aguardando: list[str] = field(default_factory=list)
+    # Eventos que não têm XML próprio pela origem (ex.: substituição no ISSNet): não é falta, vai com o motivo
+    sem_xml_proprio: list[str] = field(default_factory=list)
 
     def por_status(self) -> list[tuple[str, int, Decimal]]:
         out = []
@@ -351,6 +353,10 @@ def relatorio_xlsx(r: Resumo) -> bytes:
     if r.aguardando:
         ws.append(["NF-e aguardando o XML completo da SEFAZ", len(r.aguardando)])
         for ch in r.aguardando:
+            ws.append(["", ch])
+    if r.sem_xml_proprio:
+        ws.append(["Eventos sem XML próprio (não é falta)", len(r.sem_xml_proprio)])
+        for ch in r.sem_xml_proprio:
             ws.append(["", ch])
     if r.pdf_ausentes:
         ws.append(["PDFs que não puderam ser gerados", len(r.pdf_ausentes)])
@@ -469,17 +475,22 @@ def _escrever_empresa(z: zipfile.ZipFile, db: Session, empresa: Empresa, f: Filt
                 continue
             z.writestr(f"{PASTA.get(n.papel, 'outras')}/NFS-e/{pasta}/PDF/{n.chave}.pdf", conteudo)
             pdf_no_zip += 1
-    from .xml_evento import arquivo_do_evento
+    from .xml_evento import arquivo_do_evento, sem_xml_proprio
+    sem_proprio: list[str] = []
     for e in eventos:
         p = arquivo_do_evento(db, e)  # ADN, ISSNet, cancelamento pelo Contask ou consulta à Sefin
         if p is None:
+            motivo = sem_xml_proprio(db, e)
+            if motivo:
+                sem_proprio.append(f"{e.chave} (evento {e.codigo}: {motivo})")
+                continue
             ausentes.append(f"{e.chave} (evento {e.codigo or ''}{f' NSU {e.nsu}' if e.nsu else ''})")
             continue
         z.write(p, f"eventos/NFS-e/{pasta}/{e.chave}_{e.codigo or 'evento'}{f'_{e.nsu}' if e.nsu else ''}.xml")
         no_zip += 1
     r = Resumo(empresa=empresa, filtros=f, gerado_em=gerado_em, notas=notas, eventos=eventos,
                xml_no_zip=no_zip, ausentes=ausentes, aguardando=aguardando, pdf_no_zip=pdf_no_zip, pdf_ausentes=pdf_ausentes, nfe=nfes,
-               destinacao=destinacao)
+               destinacao=destinacao, sem_xml_proprio=sem_proprio)
     if f.relatorio == "xlsx":
         z.writestr(f"{relatorio}.xlsx", relatorio_xlsx(r))
     else:

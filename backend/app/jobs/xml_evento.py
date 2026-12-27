@@ -59,6 +59,20 @@ def arquivo_do_evento(db: Session, ev: EventoNota, *, sefin: bool = True) -> Pat
     return achado
 
 
+def sem_xml_proprio(db: Session, ev: EventoNota) -> str | None:
+    """Evento que, pela origem, não tem XML próprio (não é falta): devolve o motivo para o relatório.
+    Substituição feita no ISSNet do DF: o ISSNet cancela a original sem gerar um XML de evento; a substituição
+    fica registrada na nota substituta (que sai na exportação como nota)."""
+    if ev.codigo != "105102":
+        return None
+    orig = db.scalar(select(NotaEmitida).where(NotaEmitida.chave == ev.chave))
+    if orig is None or orig.canal != "issnet_df":
+        return None
+    nova = db.scalar(select(NotaEmitida).where(NotaEmitida.subst_chave == ev.chave))
+    num = f" nº {nova.numero}" if nova is not None and nova.numero else ""
+    return f"substituição no ISSNet: o ISSNet não gera XML do evento; ela está na nota substituta{num}"
+
+
 def _no_servidor(db: Session, ev: EventoNota) -> Path | None:
     # Cancelamento feito pelo Contask: o XML devolvido pela Sefin/ISSNet fica na nota emitida
     for ne in db.scalars(select(NotaEmitida).where(NotaEmitida.chave == ev.chave,

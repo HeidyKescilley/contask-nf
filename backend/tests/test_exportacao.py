@@ -321,3 +321,30 @@ def test_eventos_que_nao_vieram_pelo_adn_vao_para_o_zip(cliente, emp, monkeypatc
         assert all(e.xml_path or e.documento_id for e in db.query(EventoNota).filter(EventoNota.empresa_id == eid))
     _exportar(cliente, eid, tipo="ambos", status="todas", incluir_eventos=True, **OUTUBRO)
     assert consultas == [chaves["p2"]]
+
+
+def test_substituicao_no_issnet_nao_conta_como_xml_faltando(cliente, emp, monkeypatch):
+    """O ISSNet cancela a nota substituída sem XML de evento: vai para o relatório com o motivo, não como falta."""
+    from datetime import date
+    from decimal import Decimal
+    from app.jobs import xml_evento
+    from app.models import EventoNota, NotaEmitida
+    eid, chaves = emp
+    monkeypatch.setattr(xml_evento, "_na_sefin", lambda db, ev: None)
+    with nova_sessao() as db:
+        base = dict(empresa_id=eid, ambiente=1, serie="1", competencia=date(2026, 10, 1), descricao="Serviço",
+                    ctribnac="010101", cnbs="000000000", cod_municipio_prestacao="5300108", valor_servico=Decimal("10"))
+        esc = db.get(__import__("app.models", fromlist=["Empresa"]).Empresa, eid).escritorio_id
+        db.add_all([
+            NotaEmitida(escritorio_id=esc, numero=1, id_dps="DPS1", situacao="cancelada", canal="issnet_df",
+                        chave=chaves["p2"], **base),
+            NotaEmitida(escritorio_id=esc, numero=2, id_dps="DPS2", situacao="autorizada", canal="issnet_df",
+                        subst_chave=chaves["p2"], **base),
+            EventoNota(empresa_id=eid, chave=chaves["p2"], codigo="105102"),
+        ])
+        db.commit()
+    _, _, _, zf = _exportar(cliente, eid, tipo="ambos", status="todas", incluir_eventos=True, **OUTUBRO)
+    resumo = {r[0]: r[1] for r in load_workbook(io.BytesIO(zf.read("relatorio.xlsx")))["Resumo"].iter_rows(values_only=True)
+              if r and r[0]}
+    assert "XMLs não encontrados no computador" not in resumo
+    assert resumo["Eventos sem XML próprio (não é falta)"] == 1
