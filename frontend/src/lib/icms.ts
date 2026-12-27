@@ -19,7 +19,14 @@ export interface NotaIcms {
   id: number; chave: string; numero: string | null; serie: string | null; emitente_nome: string | null;
   emitente_doc: string | null; emitente_uf: string | null; data_emissao: string | null; valor_total: number | null;
   completa: boolean; manifesto: { destinacao: string; data_chegada: string } | null; itens: number; totais: Totais;
+  situacao: Situacao; analisada: boolean; imposto: number;
 }
+
+export type Situacao = "sem_xml" | "aguardando_manifesto" | "aguardando_analise" | "aguardando_guia" | "analisada";
+export const SITUACOES_ICMS: Record<Situacao, string> = {
+  aguardando_manifesto: "Aguardando manifesto", aguardando_analise: "Aguardando análise",
+  aguardando_guia: "Aguardando guia", analisada: "Analisada", sem_xml: "Aguardando XML",
+};
 
 export interface Guia {
   id: string; tipo: string; titulo: string; codigo: string | null; receita: string | null; mes: string; prazo: string;
@@ -28,7 +35,8 @@ export interface Guia {
 
 export interface ListaIcms {
   mes: string; limite: number; notas: NotaIcms[];
-  resumo: Totais & { sem_manifesto: number; sem_xml: number };
+  resumo: { a_recolher: number; previsto: number; situacoes: Record<Situacao, number>; total: number; internas: number;
+    sem_manifesto: number; sem_xml: number };
   guias: Guia[]; emitidas: { id: number; tipo: string; mes: string; valor: number; itens: number; criado_em: string }[];
 }
 
@@ -39,9 +47,17 @@ export interface Regra {
 }
 export interface Ajuste { destinacao: string | null; tratamento: string; regra_id: string | null; aliquota_interna: number | null; mva: number | null }
 
+export interface OpcaoItem {
+  id: string; tipo: "st" | "difal" | "antecipacao" | "nenhum"; titulo: string; indicada: boolean;
+  valor: number; fcp: number; resposta: Resposta; motivo: string; calculo: Record<string, number | string> | null;
+  regra?: Regra; obs?: string; aliquota_interna?: number; mva_tipo?: "Ajustada" | "Original" | "Tabela"; mva_pct: number | null;
+}
+
 export interface ItemIcms {
   n_item: number; codigo: string; descricao: string; ncm: string; cest: string; cfop: string; cst: string; orig: string;
-  valor_operacao: number; v_ipi: number; v_icms: number;
+  valor_operacao: number; v_ipi: number; v_icms: number; v_frete: number; p_icms: number;
+  opcoes: OpcaoItem[]; sugerida: { opcao: string | null; valor: number; motivo: string }; escolha: string | null;
+  imposto: { tipo: string; valor: number; fcp: number };
   st_na_nota: { tipo: "nenhuma" | "destacada" | "retida_antes"; valor: number; fcp: number; texto?: string };
   destinacao: string | null; destinacao_origem: string | null; sugestao: string | null; motivo_sugestao: string | null;
   regra: Regra | null; achou_por: string | null; regras_possiveis: Regra[]; ajuste: Ajuste | null;
@@ -49,7 +65,22 @@ export interface ItemIcms {
 }
 
 export interface DetalheIcms extends NotaIcms {
-  finalidade_nota: string; ind_ie_dest: string; fornecedor_simples: boolean; itens_detalhe: ItemIcms[];
+  finalidade_nota: string; ind_ie_dest: string; fornecedor_simples: boolean; regime_fornecedor: string;
+  manifesto_por: { nome: string | null; em: string } | null;
+  analise: { nome: string | null; em: string; observacao: string | null; sem_incidencia: boolean; total: number } | null;
+  itens_detalhe: ItemIcms[];
+}
+
+export interface ItemManifesto {
+  n_item: number; descricao: string; ncm: string; cest: string; cfop: string; valor: number; v_icms: number; p_icms: number;
+  v_ipi: number; v_frete: number; sugestao: string | null; motivo_sugestao: string; destinacao: string | null;
+}
+
+export interface ManifestoNota {
+  id: number; chave: string; numero: string | null; serie: string | null; emitente_nome: string | null; emitente_doc: string | null;
+  emitente_uf: string | null; valor_total: number | null; data_emissao: string | null; interna: boolean;
+  manifesto: { destinacao: string; data_chegada: string; nome: string | null; em: string } | null;
+  data_chegada: string | null; analisada: boolean; itens: ItemManifesto[];
 }
 
 const chave = (empresaId: number | undefined) => ["icms", empresaId];
@@ -75,10 +106,66 @@ export function useSalvarConfigIcms(empresaId: number) {
   });
 }
 
-export function useNotasIcms(empresaId: number | undefined, mes: string, liberado: boolean) {
+export function useNotasIcms(empresaId: number | undefined, mes: string, liberado: boolean, situacao = "", q = "") {
+  const params = new URLSearchParams({ mes });
+  if (situacao) params.set("situacao", situacao);
+  if (q.trim()) params.set("q", q.trim());
   return useQuery({
-    queryKey: [...chave(empresaId), "notas", mes], enabled: !!empresaId && liberado, placeholderData: keepPreviousData,
-    queryFn: () => api<ListaIcms>(`/api/empresas/${empresaId}/icms/notas?mes=${mes}`),
+    queryKey: [...chave(empresaId), "notas", params.toString()], enabled: !!empresaId && liberado, placeholderData: keepPreviousData,
+    queryFn: () => api<ListaIcms>(`/api/empresas/${empresaId}/icms/notas?${params}`),
+  });
+}
+
+export function useManifestoNota(notaId: number | null) {
+  return useQuery({
+    queryKey: ["icms", "manifesto", notaId], enabled: !!notaId,
+    queryFn: () => api<ManifestoNota>(`/api/icms/notas/${notaId}/manifesto`),
+  });
+}
+
+export function useSalvarManifestoNota(notaId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (p: { data_chegada: string | null; itens: { n_item: number; destinacao: string }[] }) =>
+      api<{ destinacao: string; data_chegada: string }>(`/api/icms/notas/${notaId}/manifesto`, { method: "PUT", body: JSON.stringify(p) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["icms"] });
+      qc.invalidateQueries({ queryKey: ["entradas"] });
+      toast.success("Manifesto salvo.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useEscolherOpcao(notaId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ n_item, ...p }: { n_item: number; opcao: string; mesmo_ncm: boolean }) =>
+      api<{ itens: number[] }>(`/api/icms/notas/${notaId}/itens/${n_item}/opcao`, { method: "PUT", body: JSON.stringify(p) }),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ["icms"] });
+      if (r.itens.length > 1) toast.success(`Aplicado a ${r.itens.length} itens com o mesmo NCM.`);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useConcluirAnalise(notaId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (p: { observacao: string | null; sem_incidencia: boolean }) =>
+      api<{ total: number }>(`/api/icms/notas/${notaId}/analise`, { method: "POST", body: JSON.stringify(p) }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["icms"] }); toast.success("Nota analisada."); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useCancelarAnalise(notaId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api(`/api/icms/notas/${notaId}/analise`, { method: "DELETE" }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["icms"] }); toast.success("Análise cancelada: a nota pode ser mudada de novo."); },
+    onError: (e: Error) => toast.error(e.message),
   });
 }
 
@@ -96,6 +183,7 @@ export function useManifesto(empresaId: number) {
       api<{ notas: number }>(`/api/empresas/${empresaId}/icms/manifesto`, { method: "PUT", body: JSON.stringify(p) }),
     onSuccess: (r, p) => {
       qc.invalidateQueries({ queryKey: ["icms"] });
+      qc.invalidateQueries({ queryKey: ["entradas"] });
       toast.success(p.destinacao ? `Manifesto salvo em ${r.notas} ${r.notas === 1 ? "nota" : "notas"}.` : "Manifesto retirado.");
     },
     onError: (e: Error) => toast.error(e.message),

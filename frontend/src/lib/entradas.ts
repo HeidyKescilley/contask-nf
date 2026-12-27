@@ -22,6 +22,10 @@ export interface NotaEntrada {
   valor_ipi: number | null;
   situacao: SituacaoEntrada;
   completa: boolean;
+  /** null: capturada da SEFAZ; importada: XML enviado pela pessoa */
+  origem: "importada" | null;
+  /** Manifesto interno (destinação da mercadoria), não a manifestação da SEFAZ */
+  manifesto: { destinacao: string; rotulo: string; data_chegada: string } | null;
   manifestacao: string | null;
   manifestacao_descricao: string | null;
   ciencia_em: string | null;
@@ -34,7 +38,7 @@ export interface ListaEntradas {
   total: number;
   pagina: number;
   por_pagina: number;
-  totais: { valor_autorizado: number; sem_xml: number; canceladas: number };
+  totais: { valor_autorizado: number; sem_xml: number; canceladas: number; sem_destinacao: number; com_destinacao: number };
   itens: NotaEntrada[];
 }
 
@@ -52,6 +56,7 @@ export interface FiltrosEntradas {
   inicio?: string;
   fim?: string;
   situacao?: string;
+  destinacao?: string;
   page?: number;
 }
 

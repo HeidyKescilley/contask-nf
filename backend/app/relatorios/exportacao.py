@@ -94,7 +94,8 @@ def relatorio(r) -> bytes:
     if f.incluir_eventos:
         pares.append(("Eventos", e.inteiro(len(r.eventos))))
     corpo += _filtros(pares)
-    for titulo, lista in (("XMLs não encontrados", r.ausentes), ("PDFs que não puderam ser gerados", r.pdf_ausentes)):
+    for titulo, lista in (("XMLs não encontrados", r.ausentes), ("NF-e aguardando o XML completo da SEFAZ", r.aguardando),
+                         ("PDFs que não puderam ser gerados", r.pdf_ausentes)):
         if lista:
             corpo += [Spacer(1, 8), e.p(f"{titulo} ({len(lista)})", e.FORTE)] + [e.p(x) for x in lista]
     return e.montar(corpo, titulo="Relatório de NFS-e", periodo=_periodo(f), gerado_em=r.gerado_em,

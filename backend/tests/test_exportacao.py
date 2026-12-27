@@ -277,3 +277,47 @@ def test_nfe_separada_por_destinacao(cliente, emp):
     # Exportação só de NFS-e não leva NF-e
     _, _, _, zf2 = _exportar(cliente, eid, documento="nfse", tipo="ambos", **OUTUBRO)
     assert not any("/NF-e/" in n for n in zf2.namelist())
+
+
+def test_eventos_que_nao_vieram_pelo_adn_vao_para_o_zip(cliente, emp, monkeypatch):
+    """Exportação #34: cancelamentos do ISSNet e do emissor gravados sem ligação com o arquivo ficavam de fora."""
+    from app.core.config import config
+    from app.jobs import xml_evento
+    from app.models import EventoNota
+    eid, chaves = emp
+    pasta = config().dados_dir / "empresas" / EMP / "eventos" / "202610"
+    pasta.mkdir(parents=True, exist_ok=True)
+    antigo = pasta / f"{chaves['p0']}_101101_issnet.xml"  # gravado antes do campo xml_path
+    antigo.write_bytes(evento_xml(chaves["p0"], "101101", dh="2026-10-29T10:00:00-03:00"))
+    novo = pasta / f"{chaves['p1']}_101101_issnet.xml"
+    novo.write_bytes(evento_xml(chaves["p1"], "101101", dh="2026-10-29T10:00:00-03:00"))
+    consultas = []
+
+    def sefin(db, ev):  # substituição feita no Contask: o XML só existe na Sefin
+        consultas.append(ev.chave)
+        p = pasta / f"{ev.chave}_{ev.codigo}_sefin.xml"
+        p.write_bytes(evento_xml(ev.chave, ev.codigo, dh="2026-10-29T10:00:00-03:00"))
+        return p
+
+    monkeypatch.setattr(xml_evento, "_na_sefin", sefin)
+    with nova_sessao() as db:
+        db.add_all([
+            EventoNota(empresa_id=eid, chave=chaves["p0"], codigo="101101"),
+            EventoNota(empresa_id=eid, chave=chaves["p1"], codigo="101101",
+                       xml_path=novo.relative_to(config().dados_dir).as_posix()),
+            EventoNota(empresa_id=eid, chave=chaves["p2"], codigo="105102"),
+        ])
+        db.commit()
+    previa, x, _, zf = _exportar(cliente, eid, tipo="ambos", status="todas", incluir_eventos=True, **OUTUBRO)
+    eventos = [n for n in zf.namelist() if n.startswith("eventos/NFS-e/")]
+    assert len(eventos) == 8 and previa["eventos"] == 8
+    assert f"eventos/NFS-e/Ação/{chaves['p0']}_101101.xml" in eventos
+    assert f"eventos/NFS-e/Ação/{chaves['p2']}_105102.xml" in eventos
+    resumo = {r[0]: r[1] for r in load_workbook(io.BytesIO(zf.read("relatorio.xlsx")))["Resumo"].iter_rows(values_only=True)
+              if r and r[0]}
+    assert "XMLs não encontrados no computador" not in resumo
+    assert consultas == [chaves["p2"]]
+    with nova_sessao() as db:  # o caminho achado fica gravado: a próxima exportação não procura de novo
+        assert all(e.xml_path or e.documento_id for e in db.query(EventoNota).filter(EventoNota.empresa_id == eid))
+    _exportar(cliente, eid, tipo="ambos", status="todas", incluir_eventos=True, **OUTUBRO)
+    assert consultas == [chaves["p2"]]

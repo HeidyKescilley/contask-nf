@@ -304,6 +304,8 @@ class Resumo:
     pdf_ausentes: list[str] = field(default_factory=list)
     nfe: list[NfeEntrada] = field(default_factory=list)
     destinacao: dict[int, str] = field(default_factory=dict)  # id da NF-e -> rótulo da destinação
+    # NF-e só com o resumo: o XML completo ainda não existe (a SEFAZ entrega depois da Ciência da Operação)
+    aguardando: list[str] = field(default_factory=list)
 
     def por_status(self) -> list[tuple[str, int, Decimal]]:
         out = []
@@ -346,6 +348,10 @@ def relatorio_xlsx(r: Resumo) -> bytes:
         ws.append(["XMLs não encontrados no computador", len(r.ausentes)])
         for ch in r.ausentes:
             ws.append(["", ch])
+    if r.aguardando:
+        ws.append(["NF-e aguardando o XML completo da SEFAZ", len(r.aguardando)])
+        for ch in r.aguardando:
+            ws.append(["", ch])
     if r.pdf_ausentes:
         ws.append(["PDFs que não puderam ser gerados", len(r.pdf_ausentes)])
         for ch in r.pdf_ausentes:
@@ -373,17 +379,18 @@ def relatorio_xlsx(r: Resumo) -> bytes:
     if r.nfe:
         wf = wb.create_sheet("NF-e de entrada")
         wf.append(["Chave de acesso", "Número", "Série", "Emissão", "Emitente (CNPJ)", "Emitente", "UF", "Valor total",
-                   "ICMS", "IPI", "Situação", "XML completo", "Destinação"])
+                   "ICMS", "IPI", "Situação", "XML completo", "Destinação", "Origem"])
         for c in wf[1]:
             c.font, c.fill = negrito, cinza
         for n in r.nfe:
             wf.append([n.chave, n.numero, n.serie, n.data_emissao.replace(tzinfo=None) if n.data_emissao else None,
                        n.emitente_doc, n.emitente_nome, n.emitente_uf, n.valor_total, n.valor_icms, n.valor_ipi,
-                       n.situacao, "Sim" if n.completa else "Não (só o resumo)", r.destinacao.get(n.id, SEM_DESTINACAO)])
+                       n.situacao, "Sim" if n.completa else "Não (só o resumo)", r.destinacao.get(n.id, SEM_DESTINACAO),
+                       "Importada (XML enviado)" if n.origem == "importada" else "SEFAZ"])
             wf.cell(wf.max_row, 4).number_format = "dd/mm/yyyy hh:mm"
             for col in (8, 9, 10):
                 wf.cell(wf.max_row, col).number_format = '"R$" #,##0.00'
-        for col, w in zip("ABCDEFGHIJKLM", (54, 10, 7, 17, 18, 40, 5, 15, 13, 13, 12, 18, 24)):
+        for col, w in zip("ABCDEFGHIJKLMN", (54, 10, 7, 17, 18, 40, 5, 15, 13, 13, 12, 18, 24, 22)):
             wf.column_dimensions[col].width = w
         wf.freeze_panes = "A2"
 
@@ -421,6 +428,7 @@ def _escrever_empresa(z: zipfile.ZipFile, db: Session, empresa: Empresa, f: Filt
     eventos = selecionar_eventos(db, empresa.id, {n.chave for n in notas}) if f.incluir_eventos else []
     destinacao = destinacoes_nfe(db, nfes)
     ausentes: list[str] = []
+    aguardando: list[str] = []
     no_zip = 0
     if f.incluir_xml or f.documento == "nfe":
         for n in notas:
@@ -431,9 +439,12 @@ def _escrever_empresa(z: zipfile.ZipFile, db: Session, empresa: Empresa, f: Filt
             z.write(p, f"{PASTA.get(n.papel, 'outras')}/NFS-e/{pasta}/{n.chave}.xml")
             no_zip += 1
         for n in nfes:
+            if not n.completa:
+                aguardando.append(n.chave)
+                continue
             p = dados / n.xml_path if n.xml_path else None
             if p is None or not p.is_file():
-                ausentes.append(f"{n.chave} (NF-e{'' if n.completa else ': só o resumo, sem o XML completo'})")
+                ausentes.append(f"{n.chave} (NF-e)")
                 continue
             sub = f"{pasta_destinacao(destinacao[n.id])}/" if f.por_destinacao else ""
             z.write(p, f"tomados/NF-e/{pasta}/{sub}{n.chave}.xml")
@@ -458,16 +469,16 @@ def _escrever_empresa(z: zipfile.ZipFile, db: Session, empresa: Empresa, f: Filt
                 continue
             z.writestr(f"{PASTA.get(n.papel, 'outras')}/NFS-e/{pasta}/PDF/{n.chave}.pdf", conteudo)
             pdf_no_zip += 1
+    from .xml_evento import arquivo_do_evento
     for e in eventos:
-        doc = db.get(DocumentoDfe, e.documento_id) if e.documento_id else None
-        p = dados / doc.xml_path if doc and doc.xml_path else None
-        if p is None or not p.is_file():
-            ausentes.append(f"{e.chave} (evento NSU {e.nsu})")
+        p = arquivo_do_evento(db, e)  # ADN, ISSNet, cancelamento pelo Contask ou consulta à Sefin
+        if p is None:
+            ausentes.append(f"{e.chave} (evento {e.codigo or ''}{f' NSU {e.nsu}' if e.nsu else ''})")
             continue
-        z.write(p, f"eventos/NFS-e/{pasta}/{e.chave}_{e.codigo or 'evento'}_{e.nsu}.xml")
+        z.write(p, f"eventos/NFS-e/{pasta}/{e.chave}_{e.codigo or 'evento'}{f'_{e.nsu}' if e.nsu else ''}.xml")
         no_zip += 1
     r = Resumo(empresa=empresa, filtros=f, gerado_em=gerado_em, notas=notas, eventos=eventos,
-               xml_no_zip=no_zip, ausentes=ausentes, pdf_no_zip=pdf_no_zip, pdf_ausentes=pdf_ausentes, nfe=nfes,
+               xml_no_zip=no_zip, ausentes=ausentes, aguardando=aguardando, pdf_no_zip=pdf_no_zip, pdf_ausentes=pdf_ausentes, nfe=nfes,
                destinacao=destinacao)
     if f.relatorio == "xlsx":
         z.writestr(f"{relatorio}.xlsx", relatorio_xlsx(r))
@@ -552,6 +563,7 @@ def gerar(db: Session, exp: Exportacao) -> None:
     os.replace(tmp, destino)
     ausentes = sum(len(r.ausentes) for r in resumos)
     sem_pdf = sum(len(r.pdf_ausentes) for r in resumos)
+    aguardando = sum(len(r.aguardando) for r in resumos)
     exp.total_notas = sum(len(r.notas) + len(r.nfe) for r in resumos)
     todas: dict[int, str] = {}
     for r in resumos:
@@ -562,6 +574,7 @@ def gerar(db: Session, exp: Exportacao) -> None:
     exp.zip_path = destino.relative_to(dados).as_posix()
     exp.status = "concluido"
     avisos = ([f"{ausentes} XML(s) não encontrado(s) no computador"] if ausentes else []) + \
+             ([f"{aguardando} NF-e ainda só com o resumo (a SEFAZ ainda não entregou o XML completo)"] if aguardando else []) + \
              ([f"{sem_pdf} PDF(s) não gerado(s)"] if sem_pdf else [])
     exp.erro = "; ".join(avisos) + "; listados no relatório." if avisos else None
 

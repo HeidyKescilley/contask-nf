@@ -288,6 +288,8 @@ def decidir_st(nota: Nota, i: Item, achado: Achado | None, regra: Regra | None, 
                ajuste: Ajuste, forcado: bool) -> Decisao:
     if nota.finalidade == "4" or dest == "devolucao":
         return _nao("Nota de devolução")
+    if interna(nota, perfil) and not forcado:
+        return _nao("Compra dentro do DF: a ST na entrada é só da mercadoria de outro estado")
     if regra is None and _em_duvida(i):
         return _conferir("O portal da Receita do DF ainda traz esta mercadoria na ST, mas a tabela não. Confira o Decreto 49.767/2026")
     if regra is None:

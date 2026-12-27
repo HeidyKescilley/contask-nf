@@ -14,6 +14,21 @@ Origem: o módulo `src/st` do repositório da colega (contask-precificacao), por
 - **Manifesto antes do cálculo.** É interno (não é a manifestação da SEFAZ): destinação da mercadoria e data de chegada.
   Pode ser feito em lote. A chegada é o fato gerador: decide o mês do resumo e da guia. Sem data, vale a emissão;
   chegada antes da emissão é recusada. Item sem manifesto aparece como "Falta o manifesto".
+- **Só compra de outro estado.** ST, antecipação e DIFAL na entrada são só da mercadoria que vem de fora do DF: a nota
+  de fornecedor do DF fica fora da lista do cálculo (aparece só a contagem) e `decidir_st` responde "não" para ela.
+- **Fluxo em telas** (desde 27/12/2026, plano em `FLUXO_ICMS.md`): Notas, Manifesto e Cálculo do ICMS.
+  - Manifesto (`/entradas/manifesto`): UF de origem em destaque, abas Sem destinação e Com destinação, ações ao passar
+    o mouse (Manifestar, XML) e seleção para o lote. A janela da nota mostra, por item, a sugestão (com o motivo e o
+    botão Usar) e a coluna que a pessoa preenche; o cabeçalho da coluna marca todos. A destinação da nota é a mais comum
+    dos itens; o item diferente vira ajuste.
+  - Cálculo (`/entradas/icms`): situação da nota (aguardando manifesto, análise, guia; analisada; aguardando XML) e
+    a ação Analisar ao passar o mouse. Na análise, cada item recebe a tributação escolhida entre as opções do NCM
+    (`analise.opcoes_item`): as indicadas para a destinação primeiro (revenda: ST e antecipação, nunca DIFAL; uso e
+    consumo, serviço e ativo: DIFAL, nunca ST; o resto: sem incidência) e "Ver todas". Cada opção mostra a regra, a base
+    legal, a MVA (ajustada ou original) e o valor. Há "sem incidência" para a nota inteira e o ajuste à mão.
+  - Concluir a análise guarda os valores por item (`icms_analise`) e trava a nota: manifesto e ajustes só voltam a
+    mudar cancelando a análise, que é recusada enquanto houver guia emitida com os itens dela. As guias saem só das
+    notas analisadas, com os valores guardados; antes disso o valor é "previsto".
 - **Destinações** (nomes da tela): Revenda, Uso e consumo, Usado no serviço, Matéria-prima (produção), Ativo
   imobilizado, Remessa, Transferência, Devolução, Outros. Bonificação, brinde e amostra não são destinação (a mercadoria
   ainda é revenda, uso e consumo etc.): os manifestos antigos com "bonificação" viraram "Outros" (migração a3c5e7f9b1d4).

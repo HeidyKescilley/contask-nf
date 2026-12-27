@@ -1,47 +1,63 @@
 import {
-  AlertTriangle, BadgeCheck, Calculator, ChevronLeft, ChevronRight, CircleDashed, ClipboardCheck, ExternalLink, Landmark,
-  Loader2, PackageOpen, Pencil, RotateCcw, Settings2, Trash2, Truck,
+  AlertTriangle, BadgeCheck, Calculator, Check, ChevronLeft, ChevronRight, CircleDashed, ClipboardCheck, ExternalLink, FileCode2,
+  Info, Landmark, Lightbulb, Loader2, Lock, PackageOpen, Pencil, RotateCcw, Search, Settings2, Trash2, Truck, X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { Copiar } from "@/components/Copiar";
+import { confirmar } from "@/components/confirmar";
 import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
 import { Selo } from "@/components/selos";
+import { Segmentado } from "@/components/ui/abas";
 import { Button } from "@/components/ui/button";
-import { Aviso, Campo, Input, Select } from "@/components/ui/campos";
+import { Aviso, Campo, Input, Select, estiloTexto } from "@/components/ui/campos";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dica } from "@/components/ui/tooltip";
 import { useEmpresaSelecionada } from "@/lib/empresas";
-import { deslocarMes, formatarData, formatarDoc, mesAtual, nomeMes } from "@/lib/formato";
+import { deslocarMes, formatarDataHora, formatarDoc, mesAtual, nomeMes } from "@/lib/formato";
 import {
-  useAjustarItem, useApagarGuia, useConfigIcms, useDesfazerAjuste, useDetalheIcms, useManifesto, useNotasIcms,
-  useRegistrarGuia, useSalvarConfigIcms, type ConfigIcms, type Decisao, type Guia, type ItemIcms, type NotaIcms, type Opcao,
+  SITUACOES_ICMS, useAjustarItem, useApagarGuia, useCancelarAnalise, useConcluirAnalise, useConfigIcms, useDesfazerAjuste,
+  useDetalheIcms, useEscolherOpcao, useNotasIcms, useRegistrarGuia, useSalvarConfigIcms, useSalvarManifestoNota,
+  type ConfigIcms, type DetalheIcms, type Guia, type ItemIcms, type ListaIcms, type NotaIcms, type Opcao, type OpcaoItem, type Situacao,
 } from "@/lib/icms";
 import { dataXml, moeda } from "@/lib/notas";
 import { cn } from "@/lib/utils";
 import { EstadoSemEmpresa } from "@/pages/paginas";
 import { AbasEntradas } from "./AbasEntradas";
-import { FormAjustesIcms } from "./AjustesIcms";
+import { ManifestoNota } from "./ManifestoNota";
 
-const TITULO = "DIFAL, ST e antecipação";
-const DESCRICAO = "ICMS a recolher na entrada das mercadorias, item a item, a partir do manifesto de cada nota.";
+const TITULO = "NF-e de entrada";
+const DESCRICAO = "Cálculo do ICMS: ST, antecipação e DIFAL das compras de outros estados, nota a nota.";
 
 const TIPO_GUIA: Record<string, string> = { st: "ICMS-ST", fcp: "FCP ICMS-ST", difal: "ICMS DIFAL", fcp_difal: "FCP DIFAL", antecipacao: "ICMS antecipação" };
 const rotulo = (lista: Opcao[] | undefined, id: string | null | undefined) => lista?.find((o) => o.id === id)?.rotulo ?? "—";
+const pct = (v: number | null | undefined, casas = 2) => (v == null ? "—" : `${v.toLocaleString("pt-BR", { maximumFractionDigits: casas })}%`);
+
+type Aba = "" | Situacao;
+const ABAS: Aba[] = ["", "aguardando_manifesto", "aguardando_analise", "aguardando_guia", "analisada"];
+const TOM_SITUACAO: Record<Situacao, "ok" | "alerta" | "neutro" | "destaque"> = {
+  aguardando_manifesto: "alerta", aguardando_analise: "destaque", aguardando_guia: "alerta", analisada: "ok", sem_xml: "neutro",
+};
 
 export function IcmsEntradas() {
   const { empresa, carregando } = useEmpresaSelecionada();
   const config = useConfigIcms(empresa?.id);
   const [mes, setMes] = useState(mesAtual());
-  const lista = useNotasIcms(empresa?.id, mes, !!config.data?.liberado);
-  const [ajustes, setAjustes] = useState(false);
+  const [aba, setAba] = useState<Aba>("");
+  const [busca, setBusca] = useState("");
+  const [q, setQ] = useState("");
+  useEffect(() => { const t = setTimeout(() => setQ(busca), 300); return () => clearTimeout(t); }, [busca]);
+  const lista = useNotasIcms(empresa?.id, mes, !!config.data?.liberado, aba, q);
 
   if (carregando) return <><Cabecalho titulo={TITULO} descricao={DESCRICAO} /><Esqueleto className="h-96 w-full" /></>;
   if (!empresa) return <><Cabecalho titulo={TITULO} descricao={DESCRICAO} /><EstadoSemEmpresa icone={PackageOpen} /></>;
 
   const c = config.data;
+  const sit = lista.data?.resumo.situacoes;
   return (
     <>
       <Cabecalho titulo={TITULO} descricao={DESCRICAO}
-        acoes={c && c.contribuinte !== null && <Button onClick={() => setAjustes(true)}><Settings2 aria-hidden />Ajustes do ICMS</Button>} />
+        acoes={c && c.contribuinte !== null && <Button asChild><Link to={`/empresas/${empresa.id}`}><Settings2 aria-hidden />Ajustes no cadastro da empresa</Link></Button>} />
       <AbasEntradas />
       {config.isLoading && <Esqueleto className="h-48 w-full" />}
       {config.isError && <EstadoErro mensagem={(config.error as Error).message} tentarDeNovo={() => config.refetch()} />}
@@ -49,25 +65,31 @@ export function IcmsEntradas() {
       {c && c.contribuinte !== null && !c.liberado && (
         <Aviso tom="info">
           <p className="font-medium">{c.motivo}</p>
-          {c.contribuinte === false && <p className="mt-1">Se a empresa passou a ter inscrição estadual, mude em Ajustes do ICMS.</p>}
+          {c.contribuinte === false && <p className="mt-1">Se a empresa passou a ter inscrição estadual, mude nos ajustes do ICMS, no <Link to={`/empresas/${empresa.id}`} className="font-medium underline">cadastro da empresa</Link>.</p>}
         </Aviso>
       )}
       {c?.liberado && (
         <>
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center rounded-xl border border-borda bg-superficie p-1">
+          <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center">
+            <div className="inline-flex shrink-0 items-center self-start rounded-xl border border-borda bg-superficie p-1">
               <Button variante="fantasma" tamanho="icone" className="size-9" aria-label="Mês anterior" onClick={() => setMes(deslocarMes(mes, -1))}><ChevronLeft aria-hidden /></Button>
               <span className="min-w-36 px-2 text-center text-sm font-bold">{nomeMes(mes)}</span>
               <Button variante="fantasma" tamanho="icone" className="size-9" aria-label="Próximo mês" onClick={() => setMes(deslocarMes(mes, 1))}><ChevronRight aria-hidden /></Button>
             </div>
-            <p className="text-xs text-texto-2">O mês é o da chegada da mercadoria (fato gerador). Sem manifesto, a nota aparece no mês da emissão.</p>
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-texto-2" aria-hidden />
+              <Input aria-label="Buscar notas" placeholder="Chave, número, fornecedor, valor ou produto" className="pl-9" value={busca} onChange={(e) => setBusca(e.target.value)} />
+            </div>
           </div>
+          <Segmentado<Aba> rotulo="Situação das notas" className="mb-4" valor={aba} aoTrocar={setAba} itens={[...ABAS, ...(sit?.sem_xml || aba === "sem_xml" ? ["sem_xml" as const] : [])].map((id) => ({
+            id, rotulo: id ? SITUACOES_ICMS[id] : "Todas",
+            contagem: sit ? (id ? sit[id] : lista.data!.resumo.total) : undefined,
+          }))} />
           {lista.isLoading && <Esqueleto className="h-80 w-full" />}
           {lista.isError && <EstadoErro mensagem={(lista.error as Error).message} tentarDeNovo={() => lista.refetch()} />}
-          {lista.data && <Mes empresaId={empresa.id} c={c} d={lista.data} />}
+          {lista.data && <Mes empresaId={empresa.id} c={c} d={lista.data} filtrado={!!(aba || q)} carregando={lista.isFetching} />}
         </>
       )}
-      {c && <AjustesIcms aberto={ajustes} fechar={() => setAjustes(false)} empresaId={empresa.id} c={c} />}
     </>
   );
 }
@@ -96,213 +118,448 @@ function PerguntaContribuinte({ empresaId, c }: { empresaId: number; c: ConfigIc
   );
 }
 
-function AjustesIcms({ aberto, fechar, empresaId, c }: { aberto: boolean; fechar: () => void; empresaId: number; c: ConfigIcms }) {
-  return (
-    <Dialog open={aberto} onOpenChange={(o) => !o && fechar()}>
-      <DialogContent titulo="Ajustes do ICMS" descricao="Valem para todas as notas de entrada desta empresa. Também ficam no cadastro da empresa.">
-        {aberto && <FormAjustesIcms empresaId={empresaId} c={c} aoSalvar={fechar} aoCancelar={fechar} />}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function Mes({ empresaId, c, d }: { empresaId: number; c: ConfigIcms; d: NonNullable<ReturnType<typeof useNotasIcms>["data"]> }) {
-  const [marcadas, setMarcadas] = useState<number[]>([]);
-  const [manifestar, setManifestar] = useState(false);
-  const [aberta, setAberta] = useState<number | null>(null);
-  useEffect(() => setMarcadas([]), [d.mes]);
+function Mes({ empresaId, c, d, filtrado, carregando }: { empresaId: number; c: ConfigIcms; d: ListaIcms; filtrado: boolean; carregando: boolean }) {
+  const [analisar, setAnalisar] = useState<number | null>(null);
+  const [manifestar, setManifestar] = useState<number | null>(null);
   const r = d.resumo;
-  const todas = d.notas.length > 0 && marcadas.length === d.notas.length;
-  const sem = d.notas.filter((n) => !n.manifesto).map((n) => n.id);
-
   return (
     <>
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Total rotulo="ST a recolher" valor={moeda(r.st)} />
-        <Total rotulo="DIFAL" valor={moeda(r.difal)} />
-        <Total rotulo="Antecipação" valor={c.antecipacao ? moeda(r.antecipacao) : "Não se aplica"} />
-        <Total rotulo="Para conferir" valor={`${r.conferir} ${r.conferir === 1 ? "item" : "itens"}`} alerta={r.conferir > 0} />
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Total rotulo="A recolher (analisadas)" valor={moeda(r.a_recolher)} />
+        <Total rotulo="Previsto nas pendentes" valor={moeda(r.previsto)} ajuda="Estimativa do cálculo automático. Só conta depois da análise." />
+        <Total rotulo="Aguardando análise" valor={`${r.situacoes.aguardando_analise} ${r.situacoes.aguardando_analise === 1 ? "nota" : "notas"}`} alerta={r.situacoes.aguardando_analise > 0} />
+        <Total rotulo="Aguardando guia" valor={`${r.situacoes.aguardando_guia} ${r.situacoes.aguardando_guia === 1 ? "nota" : "notas"}`} />
       </div>
-      {r.sem_manifesto > 0 && (
-        <div className="mb-4">
-          <Aviso tom="alerta">
-            <span className="font-medium">{r.sem_manifesto} {r.sem_manifesto === 1 ? "nota está" : "notas estão"} sem manifesto.</span>{" "}
-            Sem a destinação e a data de chegada, o item não é calculado.{" "}
-            <button type="button" className="font-medium underline" onClick={() => { setMarcadas(sem); setManifestar(true); }}>Manifestar todas</button>
-          </Aviso>
-        </div>
+      {r.internas > 0 && (
+        <p className="mb-3 flex items-start gap-2 text-sm text-texto-2"><Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+          {r.internas} {r.internas === 1 ? "compra de dentro do DF fica fora" : "compras de dentro do DF ficam fora"}: a ST, a antecipação e o DIFAL na entrada são só da mercadoria de outro estado.</p>
       )}
       {d.notas.length >= d.limite && <div className="mb-4"><Aviso tom="info">Mostrando as primeiras {d.limite} notas do mês.</Aviso></div>}
 
       {d.notas.length === 0 ? (
-        <EstadoVazio icone={PackageOpen} titulo={`Nenhuma NF-e de entrada em ${nomeMes(d.mes)}`}>
-          As notas capturadas da SEFAZ ou importadas por XML aparecem aqui.
+        <EstadoVazio icone={PackageOpen} titulo={filtrado ? "Nenhuma nota com esses filtros" : `Nenhuma compra de outro estado em ${nomeMes(d.mes)}`}>
+          {filtrado ? "Tente outra situação ou outro termo de busca." : "As NF-e de entrada de outros estados aparecem aqui pelo mês da chegada (ou da emissão, antes do manifesto)."}
         </EstadoVazio>
       ) : (
-        <section className="mb-8 overflow-hidden rounded-2xl border border-borda bg-superficie">
-          <div className="flex flex-wrap items-center gap-3 border-b border-borda px-4 py-3">
-            <label className="flex min-h-9 items-center gap-2 text-sm font-medium">
-              <input type="checkbox" className="size-4 accent-destaque" checked={todas}
-                onChange={(e) => setMarcadas(e.target.checked ? d.notas.map((n) => n.id) : [])} />
-              {marcadas.length ? `${marcadas.length} marcadas` : "Marcar todas"}
-            </label>
-            {marcadas.length > 0 && (
-              <Button tamanho="pequeno" variante="primario" onClick={() => setManifestar(true)}><ClipboardCheck aria-hidden />Manifestar {marcadas.length}</Button>
-            )}
-          </div>
-          <ul className="divide-y divide-borda">
-            {d.notas.map((n) => (
-              <LinhaNota key={n.id} n={n} c={c} marcada={marcadas.includes(n.id)}
-                marcar={(v) => setMarcadas((m) => (v ? [...m, n.id] : m.filter((x) => x !== n.id)))} abrir={() => setAberta(n.id)} />
-            ))}
-          </ul>
-        </section>
+        <>
+          <Tabela notas={d.notas} carregando={carregando} analisar={setAnalisar} manifestar={setManifestar} />
+          <Cartoes notas={d.notas} analisar={setAnalisar} manifestar={setManifestar} />
+        </>
       )}
 
-      <Guias empresaId={empresaId} d={d} portal={c.portal_dar} />
-      <Manifestar aberto={manifestar} fechar={() => setManifestar(false)} empresaId={empresaId} c={c}
-        notas={d.notas.filter((n) => marcadas.includes(n.id))} aoSalvar={() => setMarcadas([])} />
-      <DetalheNota notaId={aberta} fechar={() => setAberta(null)} c={c} />
+      <div className="mt-8"><Guias empresaId={empresaId} d={d} portal={c.portal_dar} /></div>
+      <AnalisarNota notaId={analisar} fechar={() => setAnalisar(null)} c={c} manifestar={(id) => setManifestar(id)} />
+      <ManifestoNota notaId={manifestar} fechar={() => setManifestar(null)} destinacoes={c.destinacoes} />
     </>
   );
 }
 
-function Total({ rotulo, valor, alerta }: { rotulo: string; valor: string; alerta?: boolean }) {
+function Total({ rotulo, valor, alerta, ajuda }: { rotulo: string; valor: string; alerta?: boolean; ajuda?: string }) {
   return (
     <div className="rounded-2xl border border-borda bg-superficie p-4">
-      <p className="text-xs font-medium text-texto-2">{rotulo}</p>
+      <p className="flex items-center gap-1 text-xs font-medium text-texto-2">{rotulo}
+        {ajuda && <Dica texto={ajuda} toque><button type="button" aria-label={ajuda} className="text-texto-2"><Info className="size-3.5" aria-hidden /></button></Dica>}</p>
       <p className={cn("font-num mt-1 text-xl font-bold", alerta && "text-rejeitada")}>{valor}</p>
     </div>
   );
 }
 
-function LinhaNota({ n, c, marcada, marcar, abrir }: { n: NotaIcms; c: ConfigIcms; marcada: boolean; marcar: (v: boolean) => void; abrir: () => void }) {
-  const t = n.totais;
-  const recolher = t.st + t.difal + t.antecipacao;
+function SeloSituacao({ n }: { n: NotaIcms }) {
+  const icone = n.situacao === "analisada" ? BadgeCheck : n.situacao === "sem_xml" ? CircleDashed : n.situacao === "aguardando_guia" ? Landmark : AlertTriangle;
+  return <Selo tom={TOM_SITUACAO[n.situacao]} icone={icone}>{SITUACOES_ICMS[n.situacao]}</Selo>;
+}
+
+function Imposto({ n }: { n: NotaIcms }) {
+  if (n.situacao === "sem_xml" || n.situacao === "aguardando_manifesto") return <span className="text-texto-2">—</span>;
   return (
-    <li className="flex items-start gap-3 px-4 py-3">
-      <input type="checkbox" aria-label={`Marcar a nota ${n.numero ?? ""}`} className="mt-1.5 size-4 shrink-0 accent-destaque" checked={marcada} onChange={(e) => marcar(e.target.checked)} />
-      <button type="button" onClick={abrir} disabled={!n.completa} className="flex min-w-0 flex-1 flex-col gap-2 rounded-lg text-left sm:flex-row sm:items-center sm:gap-4 disabled:cursor-default">
-        <div className="min-w-0 flex-1">
-          <p className="font-medium [overflow-wrap:anywhere]">{n.emitente_nome ?? "Fornecedor"} <span className="text-texto-2">· NF {n.numero ?? "—"}</span></p>
-          <p className="text-xs text-texto-2">
-            {n.emitente_doc ? formatarDoc(n.emitente_doc) : ""}{n.emitente_uf ? ` · ${n.emitente_uf}` : ""} · emitida em {dataXml(n.data_emissao)}
-            {n.manifesto && <> · chegou em {formatarData(n.manifesto.data_chegada)}</>}
-          </p>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {!n.completa ? <Selo tom="neutro" icone={CircleDashed}>Sem XML completo</Selo>
-              : n.manifesto ? <Selo tom="ok" icone={BadgeCheck}>{rotulo(c.destinacoes, n.manifesto.destinacao)}</Selo>
-                : <Selo tom="alerta" icone={AlertTriangle}>Sem manifesto</Selo>}
-            {t.st_destacada > 0 && <Selo tom="destaque" icone={Truck}>ST na nota em {t.st_destacada} {t.st_destacada === 1 ? "item" : "itens"}</Selo>}
-            {n.manifesto && t.conferir > 0 && <Selo tom="alerta" icone={AlertTriangle}>{t.conferir} para conferir</Selo>}
-          </div>
-        </div>
-        <div className="shrink-0 sm:text-right">
-          <p className="font-num text-sm">{moeda(n.valor_total)}</p>
-          {n.manifesto && <p className="font-num text-xs text-texto-2">{recolher > 0 ? `${moeda(recolher)} a recolher` : "Nada a recolher"}</p>}
-        </div>
-      </button>
-    </li>
+    <span className={cn("font-num tabular-nums", !n.analisada && "text-texto-2")}>
+      {moeda(n.imposto)}{!n.analisada && <span className="block text-[11px]">previsto</span>}
+    </span>
   );
 }
 
-function Manifestar({ aberto, fechar, empresaId, c, notas, aoSalvar }: {
-  aberto: boolean; fechar: () => void; empresaId: number; c: ConfigIcms; notas: NotaIcms[]; aoSalvar: () => void;
-}) {
-  const m = useManifesto(empresaId);
-  const [destinacao, setDestinacao] = useState("");
-  const [chegada, setChegada] = useState("");
-  useEffect(() => {
-    if (!aberto) return;
-    const ja = notas.find((n) => n.manifesto)?.manifesto;
-    setDestinacao(ja?.destinacao ?? c.destinacao_padrao ?? "");
-    setChegada(notas.length === 1 ? notas[0].manifesto?.data_chegada ?? "" : "");
-  }, [aberto]); // eslint-disable-line react-hooks/exhaustive-deps
-  const ok = () => { aoSalvar(); fechar(); };
-  const ids = notas.map((n) => n.id);
+type AcoesProps = { analisar: (id: number) => void; manifestar: (id: number) => void };
+
+function Acoes({ n, analisar, manifestar, compacto }: AcoesProps & { n: NotaIcms; compacto?: boolean }) {
+  const cls = cn(compacto && "h-11 flex-1");
   return (
-    <Dialog open={aberto} onOpenChange={(o) => !o && fechar()}>
-      <DialogContent titulo={`Manifesto de ${notas.length} ${notas.length === 1 ? "nota" : "notas"}`}
-        descricao="A destinação muda o cálculo de cada item. A data de chegada é o fato gerador e decide o mês da guia.">
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); m.mutate({ notas: ids, destinacao, data_chegada: chegada || null }, { onSuccess: ok }); }}>
-          <Campo rotulo="Destinação da mercadoria" obrigatorio>
-            {(p) => <Select {...p} required value={destinacao} onChange={(e) => setDestinacao(e.target.value)}>
-              <option value="" disabled>Escolha</option>{c.destinacoes.map((d) => <option key={d.id} value={d.id}>{d.rotulo}</option>)}</Select>}
-          </Campo>
-          <Campo rotulo="Data de chegada" ajuda={notas.length > 1 ? "Vazio: mantém a chegada já marcada ou usa a emissão de cada nota." : "Vazio: a data de emissão da nota."}>
-            {(p) => <Input {...p} type="date" value={chegada} onChange={(e) => setChegada(e.target.value)} />}
-          </Campo>
-          <p className="text-xs text-texto-2">Um item pode ter destinação própria depois, no detalhe da nota.</p>
-          <div className="flex flex-wrap justify-end gap-2 pt-2">
-            {notas.some((n) => n.manifesto) && (
-              <Button type="button" variante="fantasma" disabled={m.isPending} onClick={() => m.mutate({ notas: ids, destinacao: null, data_chegada: null }, { onSuccess: ok })}>Tirar o manifesto</Button>
-            )}
-            <Button type="button" onClick={fechar}>Cancelar</Button>
-            <Button type="submit" variante="primario" disabled={m.isPending || !destinacao}>{m.isPending && <Loader2 className="animate-spin" aria-hidden />}Salvar manifesto</Button>
+    <div className={cn("flex items-center gap-1", compacto && "w-full")}>
+      {n.situacao === "aguardando_manifesto" ? (
+        <Button tamanho="pequeno" variante={compacto ? "fantasma" : "primario"} className={cls} onClick={() => manifestar(n.id)}><ClipboardCheck aria-hidden />Manifestar</Button>
+      ) : (
+        <Button tamanho="pequeno" variante={compacto ? "fantasma" : n.analisada ? "secundario" : "primario"} className={cls} disabled={!n.completa} onClick={() => analisar(n.id)}>
+          <Calculator aria-hidden />{n.analisada ? "Ver análise" : "Analisar"}
+        </Button>
+      )}
+      <Button asChild tamanho="pequeno" variante="fantasma" className={cls}>
+        <a href={`/api/entradas/${n.id}/xml`} aria-label={`Baixar o XML da nota ${n.numero ?? ""}`}><FileCode2 aria-hidden />XML</a>
+      </Button>
+    </div>
+  );
+}
+
+function Tabela({ notas, carregando, ...acoes }: AcoesProps & { notas: NotaIcms[]; carregando: boolean }) {
+  return (
+    <div className={cn("hidden overflow-x-auto rounded-2xl border border-borda bg-superficie shadow-1 transition-opacity xl:block", carregando && "opacity-70")}>
+      <table className="w-full min-w-[1120px] table-fixed text-sm">
+        <colgroup>
+          <col /><col className="w-14" /><col className="w-[105px]" /><col className="w-[110px]" /><col className="w-[120px]" />
+          <col className="w-[120px]" /><col className="w-[175px]" /><col className="w-[200px]" />
+        </colgroup>
+        <thead className="whitespace-nowrap border-b border-borda bg-superficie-2/50 text-left text-xs text-texto-2">
+          <tr>
+            <th className="px-4 py-2.5 font-medium">Fornecedor</th>
+            <th className="px-3 py-2.5 font-medium">UF</th>
+            <th className="px-3 py-2.5 font-medium">Emissão</th>
+            <th className="px-3 py-2.5 font-medium">Número / Série</th>
+            <th className="px-3 py-2.5 text-right font-medium">Valor</th>
+            <th className="px-3 py-2.5 text-right font-medium">Imposto</th>
+            <th className="px-3 py-2.5 font-medium">Situação</th>
+            <th className="px-3 py-2.5"><span className="sr-only">Ações</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {notas.map((n) => (
+            <tr key={n.id} className="group border-b border-borda last:border-0 hover:bg-superficie-2 focus-within:bg-superficie-2">
+              <td className="min-w-0 px-4 py-2">
+                <div className="truncate font-medium">{n.emitente_nome ?? "—"}</div>
+                <div className="flex min-w-0 items-center gap-2 text-xs text-texto-2">
+                  {n.emitente_doc && <span className="shrink-0 font-num">{formatarDoc(n.emitente_doc)}</span>}
+                  <span className="min-w-0 truncate"><Copiar texto={n.chave} className="max-w-full truncate text-[11px]" /></span>
+                </div>
+              </td>
+              <td className="px-3 py-2 font-num text-[13px] font-bold">{n.emitente_uf ?? "—"}</td>
+              <td className="px-3 py-2 font-num text-[13px] tabular-nums text-texto-2">{dataXml(n.data_emissao)}</td>
+              <td className="px-3 py-2 font-num text-[13px] tabular-nums">{n.numero ?? "—"}<span className="text-texto-2"> / {n.serie ?? "—"}</span></td>
+              <td className="px-3 py-2 text-right font-num text-[13px] tabular-nums">{moeda(n.valor_total)}</td>
+              <td className="px-3 py-2 text-right text-[13px]"><Imposto n={n} /></td>
+              <td className="px-3 py-2"><SeloSituacao n={n} /></td>
+              <td className="px-3 py-2">
+                <div className="opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+                  <Acoes n={n} {...acoes} />
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Cartoes({ notas, ...acoes }: AcoesProps & { notas: NotaIcms[] }) {
+  return (
+    <ul className="grid gap-2 md:grid-cols-2 xl:hidden">
+      {notas.map((n) => (
+        <li key={n.id} className="overflow-hidden rounded-2xl border border-borda bg-superficie shadow-1">
+          <div className="px-4 pb-3 pt-3.5">
+            <div className="flex items-start gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-medium">{n.emitente_nome ?? "—"}</div>
+                <div className="font-num text-xs text-texto-2">{n.emitente_doc ? formatarDoc(n.emitente_doc) : ""} · <strong>{n.emitente_uf}</strong></div>
+              </div>
+              <div className="shrink-0 text-right font-num text-[15px] font-bold">{moeda(n.valor_total)}</div>
+            </div>
+            <div className="mt-2 font-num text-xs text-texto-2">Nº {n.numero ?? "—"} · {dataXml(n.data_emissao)}</div>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><SeloSituacao n={n} /><span className="text-sm"><Imposto n={n} /></span></div>
           </div>
-        </form>
+          <div className="flex border-t border-borda"><Acoes n={n} {...acoes} compacto /></div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Janela "Analisar NF-e": a tributação de cada item, escolhida entre as opções, e a conclusão
+// ---------------------------------------------------------------------------------------------------------------
+
+function nomeOpcao(i: ItemIcms, id: string | null): string {
+  if (!id) return "—";
+  if (id === "manual") return "Ajuste manual";
+  const o = i.opcoes.find((x) => x.id === id);
+  if (!o) return "—";
+  return o.tipo === "st" ? `ST · item ${o.regra?.item}${o.mva_tipo && o.mva_tipo !== "Tabela" ? ` · MVA ${o.mva_tipo.toLowerCase()}` : ""}` : o.titulo;
+}
+
+function AnalisarNota({ notaId, fechar, c, manifestar }: { notaId: number | null; fechar: () => void; c: ConfigIcms; manifestar: (id: number) => void }) {
+  const q = useDetalheIcms(notaId);
+  const d = q.data;
+  return (
+    <Dialog open={notaId !== null} onOpenChange={(o) => !o && fechar()}>
+      <DialogContent amplo titulo={d ? `${d.analisada ? "Análise" : "Analisar"} · NF-e nº ${d.numero ?? "—"}` : "Analisar NF-e"}
+        descricao={d && <>{d.emitente_nome ?? "Fornecedor"}{d.emitente_doc && ` · ${formatarDoc(d.emitente_doc)}`} · {d.emitente_uf} · {moeda(d.valor_total)}</>}>
+        {q.isLoading && <Esqueleto className="h-72 w-full" />}
+        {q.isError && <EstadoErro mensagem={(q.error as Error).message} tentarDeNovo={() => q.refetch()} />}
+        {d && notaId !== null && <Analise key={d.id} d={d} c={c} fechar={fechar} manifestar={() => { fechar(); manifestar(d.id); }} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-const TOM: Record<Decisao["resposta"], "ok" | "alerta" | "neutro"> = { sim: "alerta", conferir: "alerta", nao: "neutro" };
+function Analise({ d, c, fechar, manifestar }: { d: DetalheIcms; c: ConfigIcms; fechar: () => void; manifestar: () => void }) {
+  const concluir = useConcluirAnalise(d.id);
+  const cancelar = useCancelarAnalise(d.id);
+  const salvarManifesto = useSalvarManifestoNota(d.id);
+  const escolher = useEscolherOpcao(d.id);
+  const [obs, setObs] = useState(d.analise?.observacao ?? "");
+  const [semIncidencia, setSemIncidencia] = useState(d.analise?.sem_incidencia ?? false);
+  const [chegada, setChegada] = useState(d.manifesto?.data_chegada ?? "");
+  const [item, setItem] = useState<ItemIcms | null>(null);
+  const [memoria, setMemoria] = useState<ItemIcms | null>(null);
+  const [manual, setManual] = useState<ItemIcms | null>(null);
+  const travada = d.analisada;
+  const faltam = d.itens_detalhe.filter((i) => !i.escolha).length;
+  const sugeridas = d.itens_detalhe.filter((i) => !i.escolha && i.sugerida.opcao);
+  const total = d.itens_detalhe.reduce((s, i) => s + (i.escolha ? i.imposto.valor : 0), 0);
 
-function Resultado({ nome, d }: { nome: string; d: Decisao }) {
-  return (
-    <div className="min-w-0">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-xs font-bold">{nome}</span>
-        {d.resposta === "sim" ? <Selo tom="alerta" icone={Calculator}>Recolher {moeda(d.valor)}</Selo>
-          : <Selo tom={TOM[d.resposta]} icone={d.resposta === "conferir" ? AlertTriangle : BadgeCheck}>{d.resposta === "conferir" ? "Conferir" : "Não"}</Selo>}
+  if (!d.manifesto) {
+    return (
+      <div className="space-y-4">
+        <Aviso tom="alerta">Falta o manifesto desta nota: a destinação de cada item decide o que é calculado.</Aviso>
+        <div className="flex justify-end gap-2"><Button onClick={fechar}>Fechar</Button><Button variante="primario" onClick={manifestar}><ClipboardCheck aria-hidden />Fazer o manifesto</Button></div>
       </div>
-      <p className="mt-1 text-xs leading-relaxed text-texto-2">{d.motivo}{d.fcp > 0 && ` (inclui FCP de ${moeda(d.fcp)})`}</p>
+    );
+  }
+
+  const usarSugestoes = async () => {
+    for (const i of sugeridas) await escolher.mutateAsync({ n_item: i.n_item, opcao: i.sugerida.opcao!, mesmo_ncm: false });
+  };
+
+  return (
+    <div className="space-y-4">
+      {!travada && <Aviso tom="alerta">Ao concluir a análise, você declara estar apto e assume a responsabilidade pela incidência e pelo cálculo dos impostos. O cálculo é uma estimativa para conferência.</Aviso>}
+      {travada && <Aviso tom="info"><Lock className="mr-1 inline size-4" aria-hidden />Nota analisada: os valores estão guardados e vão para a guia. Para mudar, cancele a análise.</Aviso>}
+
+      <div className="grid gap-3 rounded-xl border border-borda bg-superficie-2/50 p-3 text-sm md:grid-cols-[1fr_auto]">
+        <div className="min-w-0 space-y-1">
+          <p className="flex min-w-0 items-center gap-1.5"><span className="shrink-0 text-texto-2">Chave:</span><Copiar texto={d.chave} className="min-w-0 truncate font-num text-xs" /></p>
+          <p><span className="text-texto-2">Emissão:</span> {dataXml(d.data_emissao)} · <span className="text-texto-2">Regime do fornecedor:</span> <strong>{d.regime_fornecedor}</strong></p>
+          <p><span className="text-texto-2">Destinação da nota:</span> {rotulo(c.destinacoes, d.manifesto.destinacao)}
+            {!travada && <> · <button type="button" className="font-medium text-destaque hover:underline" onClick={manifestar}>Mudar no manifesto</button></>}</p>
+        </div>
+        <div className="space-y-2">
+          <div className="flex items-end gap-2">
+            <Campo rotulo="Data de chegada">
+              {(p) => <Input {...p} type="date" className="w-[160px]" value={chegada} disabled={travada} onChange={(e) => setChegada(e.target.value)} />}
+            </Campo>
+            {!travada && chegada !== d.manifesto.data_chegada && (
+              <Button tamanho="icone" variante="primario" className="mb-0 size-11" aria-label="Salvar a data de chegada" disabled={salvarManifesto.isPending}
+                onClick={() => salvarManifesto.mutate({ data_chegada: chegada, itens: d.itens_detalhe.map((i) => ({ n_item: i.n_item, destinacao: i.destinacao || d.manifesto!.destinacao })) })}>
+                <Pencil aria-hidden />
+              </Button>
+            )}
+          </div>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-0.5 size-4 accent-destaque" checked={semIncidencia} disabled={travada} onChange={(e) => setSemIncidencia(e.target.checked)} />
+            Não há incidência de ICMS-ST, antecipação, DIFAL nem FCP nesta nota
+          </label>
+        </div>
+      </div>
+
+      {!semIncidencia && !travada && sugeridas.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destaque/30 bg-destaque-suave/40 px-3 py-2 text-sm">
+          <span><Lightbulb className="mr-1 inline size-4 text-destaque" aria-hidden />O sistema tem sugestão para {sugeridas.length} {sugeridas.length === 1 ? "item ainda sem escolha" : "itens ainda sem escolha"}. Confira antes de usar.</span>
+          <Button tamanho="pequeno" disabled={escolher.isPending} onClick={usarSugestoes}>{escolher.isPending && <Loader2 className="animate-spin" aria-hidden />}Usar as sugestões</Button>
+        </div>
+      )}
+
+      <div className={cn("overflow-x-auto rounded-xl border border-borda", semIncidencia && !travada && "opacity-60")}>
+        <table className="w-full min-w-[1180px] text-sm">
+          <thead className="border-b border-borda bg-superficie-2/50 text-left text-xs text-texto-2">
+            <tr>
+              <th className="px-3 py-2 font-medium">NCM</th>
+              <th className="px-3 py-2 font-medium">CFOP</th>
+              <th className="px-3 py-2 font-medium">CEST</th>
+              <th className="px-3 py-2 font-medium">Descrição</th>
+              <th className="px-3 py-2 text-right font-medium">Valor</th>
+              <th className="px-3 py-2 text-right font-medium">ICMS</th>
+              <th className="px-3 py-2 text-right font-medium">IPI</th>
+              <th className="px-3 py-2 text-right font-medium">Frete</th>
+              <th className="px-3 py-2 font-medium">Destinação</th>
+              <th className="px-3 py-2 font-medium">Sugestão</th>
+              <th className="px-3 py-2 text-center font-medium">Análise</th>
+              <th className="px-3 py-2 text-right font-medium">Imposto</th>
+              <th className="px-3 py-2 text-center font-medium">Detalhes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.itens_detalhe.map((i) => {
+              const s = i.sugerida;
+              return (
+                <tr key={i.n_item} className="border-b border-borda align-top last:border-0">
+                  <td className="px-3 py-2 font-num text-xs">{i.ncm || "—"}</td>
+                  <td className="px-3 py-2 font-num text-xs">{i.cfop}</td>
+                  <td className="px-3 py-2 font-num text-xs">{i.cest || "—"}</td>
+                  <td className="max-w-[240px] px-3 py-2">
+                    <span className="line-clamp-2 [overflow-wrap:anywhere]">{i.descricao}</span>
+                    {i.st_na_nota.tipo === "destacada" && <span className="mt-1 inline-flex"><Selo tom="destaque" icone={Truck}>ST na nota {moeda(i.st_na_nota.valor)}</Selo></span>}
+                    {i.st_na_nota.tipo === "retida_antes" && <span className="mt-1 inline-flex"><Selo tom="destaque" icone={Truck}>ST recolhida antes</Selo></span>}
+                  </td>
+                  <td className="px-3 py-2 text-right font-num text-xs tabular-nums">{moeda(i.valor_operacao)}</td>
+                  <td className="px-3 py-2 text-right font-num text-xs tabular-nums">{pct(i.p_icms)}</td>
+                  <td className="px-3 py-2 text-right font-num text-xs tabular-nums">{moeda(i.v_ipi)}</td>
+                  <td className="px-3 py-2 text-right font-num text-xs tabular-nums">{moeda(i.v_frete)}</td>
+                  <td className="px-3 py-2 text-xs">{rotulo(c.destinacoes, i.destinacao)}{i.destinacao_origem === "item" && <span className="block text-texto-2">só este item</span>}</td>
+                  <td className="px-3 py-2 text-xs">
+                    {s.opcao ? (
+                      <div>
+                        <Dica texto={s.motivo}><span className="font-medium">{nomeOpcao(i, s.opcao)}</span></Dica>
+                        <span className="block font-num text-texto-2">{moeda(s.valor)}</span>
+                        {!travada && i.escolha !== s.opcao && (
+                          <button type="button" className="mt-0.5 font-medium text-destaque hover:underline disabled:opacity-50" disabled={escolher.isPending}
+                            onClick={() => escolher.mutate({ n_item: i.n_item, opcao: s.opcao!, mesmo_ncm: false })}>Usar</button>
+                        )}
+                      </div>
+                    ) : <Dica texto={s.motivo}><span className="text-rejeitada">Conferir</span></Dica>}
+                  </td>
+                  <td className="px-3 py-2 text-center">
+                    <Button tamanho="icone" variante={i.escolha ? "primario" : "secundario"} className={cn("size-9", !i.escolha && "border-rejeitada/50 text-rejeitada")}
+                      disabled={travada || semIncidencia} aria-label={i.escolha ? `Tributação do item ${i.n_item}: ${nomeOpcao(i, i.escolha)}. Mudar` : `Escolher a tributação do item ${i.n_item}`}
+                      onClick={() => setItem(i)}>
+                      {i.escolha ? <Check aria-hidden /> : <X aria-hidden />}
+                    </Button>
+                    {i.escolha && <span className="mt-1 block text-[11px] leading-tight text-texto-2">{nomeOpcao(i, i.escolha)}</span>}
+                  </td>
+                  <td className="px-3 py-2 text-right font-num text-xs tabular-nums">{i.escolha ? moeda(i.imposto.valor) : "—"}</td>
+                  <td className="px-3 py-2 text-center">
+                    <Button tamanho="icone" variante="fantasma" className="size-9" aria-label={`Memória do cálculo do item ${i.n_item}`} onClick={() => setMemoria(i)}><Calculator aria-hidden /></Button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <Campo rotulo="Observações">
+        {(p) => <textarea {...p} className={estiloTexto} maxLength={2000} value={obs} disabled={travada} onChange={(e) => setObs(e.target.value)} />}
+      </Campo>
+      <div className="space-y-0.5 text-xs text-texto-2">
+        {d.manifesto_por && <p>Manifesto por {d.manifesto_por.nome ?? "—"} em {formatarDataHora(d.manifesto_por.em)}</p>}
+        {d.analise && <p>Análise por {d.analise.nome ?? "—"} em {formatarDataHora(d.analise.em)}</p>}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-borda pt-3">
+        <p className="mr-auto text-sm">
+          {travada ? <>Imposto guardado: <strong className="font-num">{moeda(d.analise?.total ?? 0)}</strong></>
+            : semIncidencia ? "Nota sem incidência: nada a recolher."
+              : faltam > 0 ? <span className="text-texto-2">Falta escolher a tributação de {faltam} {faltam === 1 ? "item" : "itens"}.</span>
+                : <>Imposto da nota: <strong className="font-num">{moeda(total)}</strong></>}
+        </p>
+        <Button onClick={fechar}>Fechar</Button>
+        {travada ? (
+          <Button variante="perigo" disabled={cancelar.isPending} onClick={async () => {
+            if (await confirmar({ titulo: "Cancelar a análise?", mensagem: "A nota volta para Aguardando análise e pode ser mudada. Os valores guardados deixam de valer.", acao: "Cancelar a análise", perigo: true })) cancelar.mutate();
+          }}><RotateCcw aria-hidden />Cancelar análise</Button>
+        ) : (
+          <Button variante="primario" disabled={(!semIncidencia && faltam > 0) || concluir.isPending}
+            onClick={() => concluir.mutate({ observacao: obs.trim() || null, sem_incidencia: semIncidencia }, { onSuccess: fechar })}>
+            {concluir.isPending && <Loader2 className="animate-spin" aria-hidden />}Concluir análise
+          </Button>
+        )}
+      </div>
+
+      {item && <OpcoesItem notaId={d.id} item={item} itens={d.itens_detalhe} fechar={() => setItem(null)} ajustarAMao={() => { setManual(item); setItem(null); }} />}
+      {memoria && <Memoria item={memoria} fechar={() => setMemoria(null)} />}
+      {manual && <AjustarItem nota={d.id} item={manual} itens={d.itens_detalhe} c={c} fechar={() => setManual(null)} />}
     </div>
   );
 }
 
-function DetalheNota({ notaId, fechar, c }: { notaId: number | null; fechar: () => void; c: ConfigIcms }) {
-  const q = useDetalheIcms(notaId);
-  const [editar, setEditar] = useState<ItemIcms | null>(null);
-  const d = q.data;
+function OpcoesItem({ notaId, item, itens, fechar, ajustarAMao }: { notaId: number; item: ItemIcms; itens: ItemIcms[]; fechar: () => void; ajustarAMao: () => void }) {
+  const escolher = useEscolherOpcao(notaId);
+  const [todas, setTodas] = useState(false);
+  const [mesmo, setMesmo] = useState(false);
+  const iguais = useMemo(() => itens.filter((i) => i.ncm === item.ncm).length, [itens, item.ncm]);
+  const indicadas = item.opcoes.filter((o) => o.indicada);
+  const lista = todas ? item.opcoes : indicadas;
   return (
-    <Dialog open={notaId !== null} onOpenChange={(o) => !o && fechar()}>
-      <DialogContent largo titulo={d ? `NF ${d.numero ?? "—"} · ${d.emitente_nome ?? ""}` : "Itens da nota"}
-        descricao={d && <>{d.manifesto ? <>{rotulo(c.destinacoes, d.manifesto.destinacao)} · chegou em {formatarData(d.manifesto.data_chegada)}</> : "Sem manifesto: marque a destinação para calcular."}
-          {d.fornecedor_simples && " · fornecedor do Simples"}</>}>
-        {q.isLoading && <Esqueleto className="h-64 w-full" />}
-        {q.isError && <EstadoErro mensagem={(q.error as Error).message} tentarDeNovo={() => q.refetch()} />}
-        {d && (
-          <ul className="space-y-3">
-            {d.itens_detalhe.map((i) => (
-              <li key={i.n_item} className="rounded-xl border border-borda p-3">
-                <div className="flex items-start gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium [overflow-wrap:anywhere]">{i.n_item}. {i.descricao}</p>
-                    <p className="font-num mt-0.5 text-xs text-texto-2">NCM {i.ncm || "—"}{i.cest && ` · CEST ${i.cest}`} · CFOP {i.cfop} · CST {i.orig}{i.cst} · {moeda(i.valor_operacao)}</p>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {i.st_na_nota.tipo === "destacada" && <Selo tom="destaque" icone={Truck}>ST destacada {moeda(i.st_na_nota.valor)}</Selo>}
-                      {i.st_na_nota.tipo === "retida_antes" && <Selo tom="destaque" icone={Truck}>ST recolhida antes</Selo>}
-                      {i.destinacao && <Selo tom="neutro" icone={ClipboardCheck}>{rotulo(c.destinacoes, i.destinacao)}{i.destinacao_origem === "item" && " (só este item)"}</Selo>}
-                      {i.ajuste && i.ajuste.tratamento !== "auto" && <Selo tom="neutro" icone={Pencil}>{rotulo(c.tratamentos, i.ajuste.tratamento)}</Selo>}
-                    </div>
-                  </div>
-                  <Button tamanho="pequeno" variante="fantasma" onClick={() => setEditar(i)} aria-label={`Ajustar o item ${i.n_item}`}><Pencil aria-hidden />Ajustar</Button>
-                </div>
-                {d.manifesto && (
-                  <div className="mt-3 grid gap-3 border-t border-borda pt-3 sm:grid-cols-3">
-                    <Resultado nome="ST" d={i.st} />
-                    <Resultado nome="DIFAL" d={i.difal} />
-                    {c.antecipacao && <Resultado nome="Antecipação" d={i.antecipacao} />}
-                  </div>
-                )}
-                {i.regra && <p className="mt-2 text-xs text-texto-2">Tabela de ST do DF: item {i.regra.item}, linha {i.regra.linha} · {i.regra.descricao}</p>}
-                {i.avisos.map((a) => <p key={a} className="mt-1 text-xs text-rejeitada">{a}</p>)}
-              </li>
-            ))}
-          </ul>
+    <Dialog open onOpenChange={(o) => !o && fechar()}>
+      <DialogContent amplo titulo={`Análise do item: ${item.ncm} – ${item.descricao}`}
+        descricao={<>As tributações que podem valer para este NCM com a destinação do item. {item.sugerida.opcao && <>Sugestão do sistema: <strong>{nomeOpcao(item, item.sugerida.opcao)}</strong>.</>}</>}>
+        <ul className="divide-y divide-borda overflow-hidden rounded-xl border border-borda">
+          {lista.map((o) => <LinhaOpcao key={o.id} o={o} escolhida={item.escolha === o.id} sugerida={item.sugerida.opcao === o.id} ocupado={escolher.isPending}
+            escolher={() => escolher.mutate({ n_item: item.n_item, opcao: o.id, mesmo_ncm: mesmo }, { onSuccess: fechar })} />)}
+        </ul>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-3">
+            {item.opcoes.length > indicadas.length && (
+              <Button tamanho="pequeno" variante="fantasma" onClick={() => setTodas(!todas)}>{todas ? "Só as indicadas para a destinação" : `Ver todas as opções (${item.opcoes.length})`}</Button>
+            )}
+            <Button tamanho="pequeno" variante="fantasma" onClick={ajustarAMao}><Pencil aria-hidden />Ajustar à mão (MVA, alíquota)</Button>
+          </div>
+          {iguais > 1 && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="size-4 accent-destaque" checked={mesmo} onChange={(e) => setMesmo(e.target.checked)} />
+              Aplicar aos {iguais} itens com o NCM {item.ncm}
+            </label>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function LinhaOpcao({ o, escolhida, sugerida, ocupado, escolher }: { o: OpcaoItem; escolhida: boolean; sugerida: boolean; ocupado: boolean; escolher: () => void }) {
+  return (
+    <li className={cn("grid gap-3 p-3 sm:grid-cols-[1fr_110px_120px_120px] sm:items-start", escolhida && "bg-destaque-suave/40")}>
+      <div className="min-w-0 text-sm">
+        <p className="font-medium">
+          {o.tipo === "st" && o.regra ? <>{o.regra.descricao} <span className="font-normal text-texto-2">· item {o.regra.item}, linha {o.regra.linha}</span></> : o.titulo}
+          {sugerida && <span className="ml-2 inline-flex align-middle"><Selo tom="destaque" icone={Lightbulb}>Sugestão</Selo></span>}
+        </p>
+        {o.tipo === "st" && (
+          <div className="mt-1 space-y-0.5 text-xs leading-relaxed text-texto-2">
+            {o.obs && <p><strong className="text-texto">Observação:</strong> {o.obs}</p>}
+            {o.regra?.base_legal && <p><strong className="text-texto">Base legal:</strong> {o.regra.base_legal}</p>}
+            <p><strong className="text-texto">Alíquota interna:</strong> {pct(o.aliquota_interna)}</p>
+          </div>
         )}
-        {d && editar && <AjustarItem nota={d.id} item={editar} itens={d.itens_detalhe} c={c} fechar={() => setEditar(null)} />}
+        <p className={cn("mt-1 text-xs", o.resposta === "conferir" ? "text-rejeitada" : "text-texto-2")}>{o.motivo}</p>
+      </div>
+      <div className="text-sm sm:text-right">
+        {o.tipo === "st" ? <><span className="font-num">{pct(o.mva_pct)}</span><span className="block text-xs text-texto-2">MVA {o.mva_tipo?.toLowerCase()}</span></> : <span className="text-texto-2">—</span>}
+      </div>
+      <div className="font-num text-sm sm:text-right">{moeda(o.valor)}{o.fcp > 0 && <span className="block text-xs text-texto-2">FCP {moeda(o.fcp)}</span>}</div>
+      <div className="sm:text-right">
+        <Button tamanho="pequeno" variante={escolhida ? "primario" : "secundario"} disabled={ocupado} onClick={escolher}>
+          {escolhida ? <><Check aria-hidden />Selecionada</> : "Selecionar"}
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+const MEMORIA: Record<string, [string, "pct" | "reais"]> = {
+  base: ["Base de cálculo", "reais"], mva: ["MVA", "pct"], aliquota: ["Alíquota interna (DF)", "pct"], aliquota_df: ["Alíquota do DF", "pct"],
+  aliquota_origem: ["Alíquota da origem", "pct"], fcp: ["FCP", "pct"], icms_proprio: ["ICMS próprio (crédito)", "reais"],
+  icms_origem: ["ICMS da origem", "reais"], credito: ["Crédito da nota", "reais"], devida: ["Imposto devido", "reais"],
+  difal: ["DIFAL", "reais"], fcp_devido: ["FCP devido", "reais"], st_descontada: ["ST da nota descontada", "reais"],
+};
+
+function Memoria({ item, fechar }: { item: ItemIcms; fechar: () => void }) {
+  const o = item.opcoes.find((x) => x.id === (item.escolha ?? item.sugerida.opcao));
+  const calc = o?.calculo;
+  return (
+    <Dialog open onOpenChange={(v) => !v && fechar()}>
+      <DialogContent titulo={`Memória do cálculo · item ${item.n_item}`} descricao={item.descricao}>
+        <p className="text-sm"><span className="text-texto-2">Tributação:</span> <strong>{o ? nomeOpcao(item, o.id) : "Sem escolha"}</strong></p>
+        {o && <p className="mt-1 text-sm text-texto-2">{o.motivo}</p>}
+        {calc ? (
+          <dl className="mt-3 divide-y divide-borda rounded-xl border border-borda text-sm">
+            {Object.entries(calc).filter(([k]) => MEMORIA[k]).map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-3 px-3 py-2">
+                <dt className="text-texto-2">{MEMORIA[k][0]}</dt>
+                <dd className="font-num">{MEMORIA[k][1] === "pct" ? pct(Number(v) * 100) : moeda(Number(v))}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : <p className="mt-3 text-sm text-texto-2">Sem conta para mostrar nesta opção.</p>}
+        <div className="mt-3 space-y-1 text-xs">
+          <p className="text-texto-2">{item.st_na_nota.texto ?? ""}</p>
+          {item.avisos.map((a) => <p key={a} className="text-rejeitada">{a}</p>)}
+        </div>
       </DialogContent>
     </Dialog>
   );

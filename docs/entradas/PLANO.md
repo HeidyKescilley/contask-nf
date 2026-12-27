@@ -71,8 +71,8 @@ consulta reabre a espera para todos.
 Consequências:
 - Com outro sistema de captura ativo na mesma empresa, a captura do Contask não consegue rodar.
   Também não deve insistir, porque cada tentativa zera a hora de espera do outro sistema.
-- Depois do segundo 656 seguido, o Contask recua 6 horas e pede, na tela, para desligar a captura
-  no outro sistema.
+- Depois de cada 656, inclusive seguidos, o Contask espera só a 1 hora pedida pela SEFAZ e tenta de
+  novo (decisão de 27/12/2026). No segundo seguido, pede na tela para desligar a captura no outro sistema.
 - A ciência e o XML completo ainda não foram testados de ponta a ponta em produção. Isso precisa
   de uma empresa sem outro sistema de captura.
 

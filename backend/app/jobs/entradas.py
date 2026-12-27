@@ -41,7 +41,6 @@ MAX_TENTATIVAS_CIENCIA = 3
 # Consulta pela chave (consChNFe): no máximo 20 por hora por CNPJ; a 21ª dá 656 e bloqueia o CNPJ por 1 hora,
 # inclusive a distribuição por NSU (NT 2014.002, 3.11.4.2)
 LIMITE_CHAVES_HORA = 20
-ESPERA_RECUO = timedelta(hours=6)
 # Rejeições da ciência que não adianta repetir (prazo, nota inexistente, cancelada, denegada...)
 CIENCIA_DEFINITIVA = {"217", "218", "236", "573", "580", "596", "650", "651"}
 
@@ -226,7 +225,7 @@ def importar_nfe(db: Session, por_cnpj: dict[str, list[Empresa]], xmls: list[tup
                 continue
             if n is None:
                 n = NfeEntrada(empresa_id=empresa.id, chave=lido.chave, completa=False, situacao="autorizada",
-                               ciencia_tentativas=0)
+                               ciencia_tentativas=0, origem="importada")
                 db.add(n)
                 r.notas_novas += 1
                 r.por_empresa[empresa.id] = r.por_empresa.get(empresa.id, 0) + 1
@@ -401,13 +400,12 @@ def capturar(db: Session, empresa: Empresa, fabrica: FabricaSefaz, *, ambiente: 
         sync.situacao = "em_dia"
     except ConsumoIndevido as e:
         db.rollback()
-        # Cada consulta durante o bloqueio zera a hora de espera do CNPJ, também para outro sistema de captura
-        # do cliente. Depois do segundo 656 seguido, recua para não travar os dois.
-        espera = ESPERA_RECUO if ja_bloqueada else ESPERA_SEM_DOCUMENTOS
-        sync.situacao, sync.proxima_consulta_em = "bloqueada", momento() + espera
+        # Espera só a 1 hora que a SEFAZ pede (decisão de 27/12/2026), também depois de 656 seguidos: tentar antes
+        # disso zera o relógio do CNPJ.
+        sync.situacao, sync.proxima_consulta_em = "bloqueada", momento() + ESPERA_SEM_DOCUMENTOS
         sync.ultimo_erro = (
             "A SEFAZ bloqueou as consultas deste CNPJ de novo: outro sistema de captura parece consultar a mesma "
-            "empresa a cada hora, e os dois dividem o mesmo limite. Nova tentativa em 6 horas. Para a captura "
+            "empresa a cada hora, e os dois dividem o mesmo limite. Nova tentativa em 1 hora. Para a captura "
             "funcionar, desligue a captura de NF-e no outro sistema."
             if ja_bloqueada else
             "A SEFAZ pediu 1 hora de intervalo para este CNPJ (consumo indevido). Se a empresa usa outro sistema "

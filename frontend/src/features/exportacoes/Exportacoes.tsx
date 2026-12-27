@@ -1,11 +1,13 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, ChevronRight, FileArchive, FileSpreadsheet, FileText, Loader2, Lock, PackageOpen, ReceiptText } from "lucide-react";
+import { ChevronRight, FileArchive, FileSpreadsheet, FileText, Loader2, Lock, PackageOpen, ReceiptText } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Cabecalho, Esqueleto } from "@/components/estados";
 import { Button } from "@/components/ui/button";
+import { Segmentado } from "@/components/ui/abas";
 import { Aviso, Input, estiloCampo, estiloSelect } from "@/components/ui/campos";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { AvisosCaptura } from "@/features/issnet/AvisosCaptura";
 import { api } from "@/lib/api";
 import { nomeExibicao, useEmpresaSelecionada } from "@/lib/empresas";
@@ -105,18 +107,30 @@ export function Exportacoes() {
     queryFn: () => api<Previa>(`/api/empresas/${empresa!.id}/exportacoes/previa`, { method: "POST", body: corpo(fDeb) }),
     enabled: !!empresa && !!doc, placeholderData: keepPreviousData, retry: false,
   });
+  const [params, setParams] = useSearchParams();
+  const abaHistorico = params.get("historico") === "gerais" ? "gerais" : "empresa";
+  const trocarAba = (a: string) => setParams((x) => { const n = new URLSearchParams(x); a === "gerais" ? n.set("historico", "gerais") : n.delete("historico"); return n; }, { replace: true });
+  const emAndamento = (d?: ItemHistorico[]) => (d?.some((x) => x.status === "fila" || x.status === "gerando") ? 1500 : false);
   const historico = useQuery({
     queryKey: ["exportacoes", "historico", empresa?.id],
     queryFn: () => api<ItemHistorico[]>(`/api/empresas/${empresa!.id}/exportacoes`),
-    enabled: !!empresa,
-    refetchInterval: (q) => (q.state.data?.some((x) => x.status === "fila" || x.status === "gerando") ? 1500 : false),
+    enabled: !!empresa && abaHistorico === "empresa",
+    refetchInterval: (q) => emAndamento(q.state.data),
+  });
+  const gerais = useQuery({
+    queryKey: ["exportacoes", "historico", "escritorio"],
+    queryFn: () => api<ItemHistorico[]>("/api/exportacoes"),
+    enabled: abaHistorico === "gerais",
+    refetchInterval: (q) => emAndamento(q.state.data),
   });
   const gerar = useMutation({
     mutationFn: () => api<ItemHistorico>(`/api/empresas/${empresa!.id}/exportacoes`, { method: "POST", body: corpo(f) }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["exportacoes", "historico"] }); qc.invalidateQueries({ queryKey: ["uso"] });
+      trocarAba(f.escopo === "empresa" ? "empresa" : "gerais");
+      setDoc(null);
       toast.success(f.escopo === "empresa" ? "Exportação na fila. O download aparece no histórico ao terminar."
-        : "Exportação na fila. Ela fica no histórico do escritório, em Configurações > Exportações.");
+        : "Exportação na fila. Ela fica no histórico, na aba Gerais.");
     },
     onError: (e) => toast.error((e as Error).message),
   });
@@ -125,7 +139,6 @@ export function Exportacoes() {
   if (carregando || teste.carregando) return <><Cabecalho titulo="Exportações" /><Esqueleto className="h-96 w-full" /></>;
   if (!empresa) return <><Cabecalho titulo="Exportações" descricao={DESCRICAO} /><EstadoSemEmpresa icone={FileArchive} /></>;
   const escolher = (d: Documento) => {
-    if (doc === d) { setDoc(null); return; }
     setDoc(d);
     setF((x) => ({ ...PADRAO(d), inicio: x.inicio, fim: x.fim, escopo: x.escopo, relatorio: x.relatorio }));
   };
@@ -142,12 +155,7 @@ export function Exportacoes() {
 
   return (
     <>
-      <Cabecalho titulo="Exportações" descricao={DESCRICAO} acoes={
-        <Link to="/configuracoes?aba=exportacoes" className="toque inline-flex max-w-xs items-start gap-2 rounded-xl border border-borda bg-superficie px-3 py-2 text-xs text-texto-2 hover:border-borda-forte hover:text-texto">
-          <Building2 className="mt-0.5 size-4 shrink-0 text-destaque" aria-hidden />
-          <span>Exportações de várias empresas ficam no histórico do escritório. <span className="font-medium text-destaque">Ver</span></span>
-        </Link>
-      } />
+      <Cabecalho titulo="Exportações" descricao={DESCRICAO} />
       <AvisosCaptura className="mb-5" />
       <div className="mb-6"><AreaImportacao /></div>
       {teste.emTeste && (
@@ -163,35 +171,39 @@ export function Exportacoes() {
         <h2 id="titulo-nova" className="mb-2 text-sm font-bold">Nova exportação</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {TIPOS.map((t) => (
-            <button key={t.id} type="button" onClick={() => escolher(t.id)} aria-expanded={doc === t.id} aria-controls="form-exportacao"
-              className={cn("toque flex items-start gap-3 rounded-2xl border bg-superficie p-4 text-left shadow-1 transition-colors",
-                doc === t.id ? "border-destaque ring-1 ring-destaque" : "border-borda hover:border-borda-forte")}>
-              <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", doc === t.id ? "bg-primaria text-primaria-texto" : "bg-destaque-suave text-destaque")}>
+            <button key={t.id} type="button" onClick={() => escolher(t.id)} aria-haspopup="dialog"
+              className="toque flex items-start gap-3 rounded-2xl border border-borda bg-superficie p-4 text-left shadow-1 transition-colors hover:border-borda-forte">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-destaque-suave text-destaque">
                 <t.icone className="size-5" aria-hidden />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-base font-bold">{t.titulo}</span>
                 <span className="mt-0.5 block text-sm text-texto-2">{t.texto}</span>
               </span>
-              <ChevronRight className={cn("mt-2.5 size-4 shrink-0 text-texto-2 transition-transform", doc === t.id && "rotate-90 text-destaque")} aria-hidden />
+              <ChevronRight className="mt-2.5 size-4 shrink-0 text-texto-2" aria-hidden />
             </button>
           ))}
         </div>
 
-      {doc && (
-        <form id="form-exportacao" onSubmit={(e) => { e.preventDefault(); gerar.mutate(); }} className="mt-3 max-w-3xl rounded-2xl border border-borda bg-superficie p-5 shadow-1">
+      </section>
+
+      <Dialog open={doc !== null} onOpenChange={(o) => { if (!o && !gerar.isPending) setDoc(null); }}>
+        <DialogContent largo titulo={`Exportar ${nfe ? "NF-e" : "NFS-e"}`}
+          descricao={nfe ? "XMLs das NF-e de entrada em ZIP, com relatório." : "XMLs das NFS-e prestadas e tomadas em ZIP, com relatório."}>
+        {doc && (
+        <form id="form-exportacao" onSubmit={(e) => { e.preventDefault(); gerar.mutate(); }}>
           <Grupo rotulo="Empresas" ajuda={nfe
             ? (f.escopo === "todas"
-              ? "Um único ZIP: tomados/NF-e e uma pasta por empresa (número-nome, ex.: 1001-Contelb). Fica no histórico do escritório."
+              ? "Um único ZIP: tomados/NF-e e uma pasta por empresa (número-nome, ex.: 1001-Contelb). Fica na aba Gerais do histórico."
               : "Pastas: tomados/NF-e e a pasta da empresa (número-nome, ex.: 1001-Contelb).")
             : f.escopo === "todas"
-              ? "Um único ZIP: prestados e tomados, dentro deles NFS-e e uma pasta por empresa (número-nome, ex.: 1001-Contelb). Os relatórios ficam em relatorios/ e o resumo geral na raiz. Fica no histórico do escritório."
+              ? "Um único ZIP: prestados e tomados, dentro deles NFS-e e uma pasta por empresa (número-nome, ex.: 1001-Contelb). Os relatórios ficam em relatorios/ e o resumo geral na raiz. Fica na aba Gerais do histórico."
               : "Pastas: prestados e tomados, depois NFS-e e a pasta da empresa (número-nome, ex.: 1001-Contelb)."}>
             <Opcoes nome="Empresas" valor={f.escopo} aoMudar={(v) => set("escopo", v)}
               opcoes={[{ id: "empresa", rotulo: `Só ${nomeExibicao(empresa)}` }, { id: "todas", rotulo: `Todas as empresas (${ativas} ${ativas === 1 ? "ativa" : "ativas"})` }]} />
           </Grupo>
           {nfe && (
-            <Grupo rotulo="Pastas" ajuda="A destinação vem do manifesto de cada nota (NF-e de entrada > DIFAL, ST e antecipação). Nota sem manifesto vai para a pasta Sem destinação.">
+            <Grupo rotulo="Pastas" ajuda="A destinação vem do manifesto de cada nota (NF-e de entrada: marque as notas e indique a destinação). Nota sem destinação vai para a pasta Sem destinação.">
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.por_destinacao} onChange={(e) => set("por_destinacao", e.target.checked)} className="size-4 accent-[var(--destaque)]" /> Separar por destinação (Revenda, Uso e consumo, Ativo imobilizado…)</label>
             </Grupo>
           )}
@@ -294,13 +306,23 @@ export function Exportacoes() {
             {semExportacao ? "Exportação do teste já usada" : p && qtd === 0 ? "Nenhuma nota para exportar" : `Gerar exportação de ${nfe ? "NF-e" : "NFS-e"}`}
           </Button>
         </form>
-      )}
-      </section>
+        )}
+        </DialogContent>
+      </Dialog>
 
       <section aria-labelledby="titulo-historico">
-        <h2 id="titulo-historico" className="mb-2 text-sm font-bold">Histórico de {nomeExibicao(empresa)}</h2>
-        <TabelaExportacoes itens={historico.data} carregando={historico.isLoading} erro={historico.error as Error | null}
-          tentarDeNovo={() => historico.refetch()} vazio="Nenhuma exportação desta empresa ainda. Escolha NF-e ou NFS-e acima para pedir a primeira." />
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 id="titulo-historico" className="text-sm font-bold">Histórico</h2>
+          <Segmentado rotulo="Histórico de exportações" valor={abaHistorico} aoTrocar={trocarAba}
+            itens={[{ id: "empresa", rotulo: nomeExibicao(empresa) }, { id: "gerais", rotulo: "Gerais (várias empresas)" }]} />
+        </div>
+        {abaHistorico === "empresa" ? (
+          <TabelaExportacoes itens={historico.data} carregando={historico.isLoading} erro={historico.error as Error | null}
+            tentarDeNovo={() => historico.refetch()} vazio="Nenhuma exportação desta empresa ainda. Escolha NF-e ou NFS-e acima para pedir a primeira." />
+        ) : (
+          <TabelaExportacoes itens={gerais.data} carregando={gerais.isLoading} erro={gerais.error as Error | null} doEscritorio
+            tentarDeNovo={() => gerais.refetch()} vazio="Nenhuma exportação de várias empresas ainda. Escolha NF-e ou NFS-e acima e marque Todas as empresas." />
+        )}
       </section>
     </>
   );

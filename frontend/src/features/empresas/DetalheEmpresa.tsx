@@ -13,6 +13,7 @@ import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/
 import { PainelIssnet } from "@/features/issnet/Issnet";
 import { InterruptorCaptura } from "@/features/entradas/InterruptorCaptura";
 import { PainelIcmsEmpresa } from "@/features/entradas/AjustesIcms";
+import { ImportarXml } from "@/features/notas/ImportarXml";
 import { api, apiForm, type Empresa, type EmpresaCriada } from "@/lib/api";
 import { nomeExibicao, useAtualizarEmpresas, useContabilidade } from "@/lib/empresas";
 import { formatarData, formatarDataHora, formatarDoc, limparCnpj, UFS } from "@/lib/formato";
@@ -283,6 +284,12 @@ function PainelCapturaNfe({ e }: { e: Empresa }) {
           )}
         </div>
         <InterruptorCaptura e={e} comRotulo />
+      </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-borda pt-4">
+        <p className="min-w-0 flex-1 text-sm text-texto-2">
+          NF-e anteriores à captura: envie os XMLs (soltos, ZIP ou RAR). Elas ficam marcadas como importadas e entram nas exportações com as demais.
+        </p>
+        <ImportarXml />
       </div>
     </Painel>
   );

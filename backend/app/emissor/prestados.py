@@ -36,13 +36,14 @@ def _ler(rel: str | None) -> bytes | None:
         return None
 
 
-def _evento(db: Session, empresa_id: int, chave: str, codigo: str, data: datetime | None) -> bool:
+def _evento(db: Session, empresa_id: int, chave: str, codigo: str, data: datetime | None,
+            xml_path: str | None = None) -> bool:
     ja = db.scalar(select(EventoNota.id).where(EventoNota.empresa_id == empresa_id, EventoNota.chave == chave,
                                                EventoNota.codigo == codigo))
     if ja:
         return False
     db.add(EventoNota(empresa_id=empresa_id, chave=chave, codigo=codigo, descricao=DESCRICOES.get(codigo),
-                      data_evento=data))
+                      data_evento=data, xml_path=xml_path))
     return True
 
 
@@ -95,7 +96,7 @@ def _espelhar(db: Session, nota: NotaEmitida) -> bool:
         codigo, data = _cancelamento(nota)
         if not any(db.scalars(select(EventoNota.id).where(EventoNota.empresa_id == e.id, EventoNota.chave == nota.chave,
                                                           EventoNota.codigo.in_(CANCELAMENTOS)))):
-            _evento(db, e.id, nota.chave, codigo, data)
+            _evento(db, e.id, nota.chave, codigo, data, nota.xml_cancelamento_path if _ler(nota.xml_cancelamento_path) else None)
     if nota.subst_chave:  # a substituta autorizada cancela a original, do Contask ou não
         if db.scalar(select(Nota.id).where(Nota.empresa_id == e.id, Nota.chave == nota.subst_chave)):
             _evento(db, e.id, nota.subst_chave, "105102", nota.autorizado_em)

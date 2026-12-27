@@ -25,7 +25,7 @@ export function CapturaEmLote() {
   const [aberto, setAberto] = useState(false);
   return (
     <>
-      <Button onClick={() => setAberto(true)}><ListChecks /> Ligar em várias empresas</Button>
+      <Button onClick={() => setAberto(true)}><ListChecks /> Captura de NF-e em lote</Button>
       <Dialog open={aberto} onOpenChange={setAberto}>
         <DialogContent largo titulo="Captura de NF-e em várias empresas"
           descricao="Só entram as empresas com certificado e-CNPJ próprio (ou da mesma raiz). Procuração não vale na SEFAZ.">

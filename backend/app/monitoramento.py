@@ -36,7 +36,8 @@ FUNCOES = [
     ("dashboard", "Dashboard", ["/dashboard"], []),
     ("notas", "Notas tomadas e prestadas", ["/tomados", "/prestados"], ["danfse", "xml"]),
     ("entradas", "NF-e de entrada", ["/entradas"], ["entrada_captura", "entrada_detalhe", "entrada_xml"]),
-    ("icms_entrada", "NF-e de entrada: DIFAL, ST e antecipação", ["/entradas/icms"], ["icms_manifesto", "icms_ajuste", "icms_guia"]),
+    ("entradas_manifesto", "NF-e de entrada: manifesto", ["/entradas/manifesto"], ["icms_manifesto", "icms_manifesto_nota"]),
+    ("icms_entrada", "NF-e de entrada: cálculo do ICMS", ["/entradas/icms"], ["icms_ajuste", "icms_opcao", "icms_analise", "icms_guia"]),
     ("busca", "Busca de notas", [], ["busca"]),
     ("issnet", "Notas do ISSNet (DF)", [], ["issnet_inscricao"]),
     ("importacao_xml", "Importação de XML", [], ["xml_importado"]),
@@ -98,7 +99,7 @@ LANCADAS_EM = {
     "leiaute_nfse": date(2026, 12, 24), "emissor_sp": date(2026, 12, 24), "resultados": date(2026, 12, 24),
     "primeiros_passos": date(2026, 12, 25),
     "pesquisa_teste": date(2026, 12, 25),
-    "icms_entrada": date(2026, 12, 26), "reforma_precificacao": date(2026, 12, 26),
+    "icms_entrada": date(2026, 12, 26), "entradas_manifesto": date(2026, 12, 27), "reforma_precificacao": date(2026, 12, 26),
     "certificados_lote": date(2026, 12, 27),
 }
 DIAS_NOVA = 60  # até quando a função aparece como nova na adoção

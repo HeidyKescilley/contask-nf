@@ -269,19 +269,19 @@ def test_api_lista_detalhe_xml_e_isolamento(base, cliente):
     assert cliente.put(f"/api/empresas/{base[C3]}/entradas/captura", json={"ligar": False}).status_code == 404
 
 
-def test_segundo_656_seguido_recua_6_horas(base):
-    """Outro sistema consultando o mesmo CNPJ toda hora: não ficar zerando o relógio da SEFAZ dele."""
+def test_segundo_656_seguido_espera_so_1_hora(base):
+    """Bloqueio seguido: espera só a hora pedida pela SEFAZ e tenta de novo (decisão de 27/12/2026)."""
     s, rel = SefazSimulada(), Relogio()
     _ligar(base[C3])
     s.bloquear = True
     _rodar(s, base[C3], rel)
     rel.t += timedelta(hours=1, minutes=1)
     r = _rodar(s, base[C3], rel)
-    assert r.situacao == "bloqueada" and "6 horas" in r.mensagem
+    assert r.situacao == "bloqueada" and "1 hora" in r.mensagem and "outro sistema" in r.mensagem
     with nova_sessao() as db:
-        assert entradas._utc(db.get(NfeSync, base[C3]).proxima_consulta_em) == rel.t + timedelta(hours=6)
+        assert entradas._utc(db.get(NfeSync, base[C3]).proxima_consulta_em) == rel.t + entradas.ESPERA_SEM_DOCUMENTOS
     s.bloquear = False
-    rel.t += timedelta(hours=6, minutes=1)
+    rel.t += entradas.ESPERA_SEM_DOCUMENTOS + timedelta(minutes=1)
     assert _rodar(s, base[C3], rel).situacao == "em_dia"
 
 
@@ -359,6 +359,9 @@ def test_envio_unico_de_xml_reconhece_nfe_de_entrada(base, cliente):
     assert set(notas) == {chave(80), chave(81), chave(82)} and all(v[0] for v in notas.values())
     assert notas[chave(82)][1] == "cancelada"
     assert not notas[chave(81)][3]  # importada: sem ciência
+    with nova_sessao() as db:  # a importada fica marcada; a que veio da SEFAZ e só foi completada, não
+        origens = {n.chave: n.origem for n in db.query(NfeEntrada).filter(NfeEntrada.empresa_id == base[C3])}
+    assert origens == {chave(80): None, chave(81): "importada", chave(82): "importada"}
     # Outro escritório não grava nas empresas deste: a nota fica como "de outra empresa"
     cliente.post("/api/auth/sair")
     assert cliente.post("/api/auth/cadastrar", json={"nome": "Outro", "email": "o2@contask.local",

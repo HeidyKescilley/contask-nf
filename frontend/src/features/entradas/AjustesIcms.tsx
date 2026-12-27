@@ -66,7 +66,7 @@ export function PainelIcmsEmpresa({ empresaId }: { empresaId: number }) {
           {config.data.contribuinte !== null && !config.data.liberado && <div className="mb-4"><Aviso tom="info">{config.data.motivo}</Aviso></div>}
           <FormAjustesIcms empresaId={empresaId} c={config.data} />
           {config.data.liberado && (
-            <Link to={`/entradas/icms?empresa=${empresaId}`} className="mt-2 inline-block text-sm font-medium text-destaque hover:underline">Ver DIFAL, ST e antecipação</Link>
+            <Link to={`/entradas/icms?empresa=${empresaId}`} className="mt-2 inline-block text-sm font-medium text-destaque hover:underline">Ver o cálculo do ICMS</Link>
           )}
         </>
       )}

@@ -208,12 +208,14 @@ def _gravar_evento(db: Session, empresa: Empresa, xml: bytes) -> bool:
     if db.scalar(select(EventoNota.id).where(EventoNota.empresa_id == empresa.id, EventoNota.chave == ev.chave,
                                              EventoNota.codigo == ev.codigo)):
         return False
-    from .sincronizador import _gravar
-    _gravar(config().dados_dir / "empresas" / empresa.cnpj / "eventos" / ev.mes_arquivo /
-            f"{ev.chave}_{ev.codigo or 'desconhecido'}_issnet.xml", xml)
+    from .sincronizador import _gravar, _rel
+    caminho = (config().dados_dir / "empresas" / empresa.cnpj / "eventos" / ev.mes_arquivo /
+               f"{ev.chave}_{ev.codigo or 'desconhecido'}_issnet.xml")
+    _gravar(caminho, xml)
     # Sem NSU: se o mesmo evento vier depois pelo ADN, ele só completa este
     db.add(EventoNota(empresa_id=empresa.id, chave=ev.chave, codigo=ev.codigo,
-                      descricao=ev.descricao or DESCRICOES.get(ev.codigo or ""), data_evento=ev.data_evento))
+                      descricao=ev.descricao or DESCRICOES.get(ev.codigo or ""), data_evento=ev.data_evento,
+                      xml_path=_rel(caminho)))
     db.flush()
     return True
 

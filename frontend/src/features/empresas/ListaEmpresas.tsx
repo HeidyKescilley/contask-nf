@@ -7,6 +7,7 @@ import { SeloAcesso, SeloBusca, SeloCertificado } from "@/components/selos";
 import { Button } from "@/components/ui/button";
 import { Segmentado } from "@/components/ui/abas";
 import { Aviso, Input } from "@/components/ui/campos";
+import { CapturaEmLote } from "@/features/entradas/CapturaEmLote";
 import { InterruptorCaptura } from "@/features/entradas/InterruptorCaptura";
 import { api, type Empresa } from "@/lib/api";
 import { nomeExibicao, useContabilidade } from "@/lib/empresas";
@@ -65,7 +66,7 @@ export function ListaEmpresas() {
       <Cabecalho
         titulo="Empresas"
         descricao="Cadastro, certificados, procurações e situação das buscas."
-        acoes={<><Button asChild><Link to="/empresas/certificados"><FileKey2 /> Importar certificados</Link></Button><Button asChild><Link to="/empresas/importar"><FileSpreadsheet /> Importar planilha</Link></Button><Button variante="primario" asChild><Link to="/empresas/nova"><Plus /> Nova empresa</Link></Button></>}
+        acoes={<><CapturaEmLote /><Button asChild><Link to="/empresas/certificados"><FileKey2 /> Importar certificados</Link></Button><Button asChild><Link to="/empresas/importar"><FileSpreadsheet /> Importar planilha</Link></Button><Button variante="primario" asChild><Link to="/empresas/nova"><Plus /> Nova empresa</Link></Button></>}
       />
 
       {contabCert && contabCert.situacao !== "ok" && (

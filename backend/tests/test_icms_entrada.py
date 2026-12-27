@@ -249,7 +249,9 @@ def test_manifesto_em_lote_chegada_e_replica_por_ncm(cliente):
     assert cliente.get(f"/api/empresas/{emp}/icms/notas?mes=2026-12").json()["notas"] == []
     jan = cliente.get(f"/api/empresas/{emp}/icms/notas?mes=2027-01").json()
     assert len(jan["notas"]) == 2 and jan["resumo"]["sem_manifesto"] == 0
-    assert jan["resumo"]["difal"] > 0 and any(g["tipo"] == "difal" for g in jan["guias"])
+    # antes da análise o imposto é só previsto, e nenhuma guia é preparada
+    assert jan["resumo"]["previsto"] > 0 and jan["resumo"]["a_recolher"] == 0 and jan["guias"] == []
+    assert {n["situacao"] for n in jan["notas"]} == {"aguardando_analise"}
 
     d = cliente.get(f"/api/icms/notas/{ids[0]}").json()
     itens = d["itens_detalhe"]
@@ -267,11 +269,36 @@ def test_manifesto_em_lote_chegada_e_replica_por_ncm(cliente):
     assert cliente.delete(f"/api/icms/notas/{ids[0]}/itens/2").status_code == 200
     assert cliente.get(f"/api/icms/notas/{ids[0]}").json()["itens_detalhe"][1]["ajuste"] is None
 
-    # guia emitida tira os itens das próximas guias preparadas
-    g = next(g for g in cliente.get(f"/api/empresas/{emp}/icms/notas?mes=2027-01").json()["guias"] if g["tipo"] == "difal")
+    # análise: cada item precisa de uma escolha; a sugestão do sistema é uma das opções
+    assert cliente.post(f"/api/icms/notas/{ids[0]}/analise", json={}).status_code == 422
+    for i in cliente.get(f"/api/icms/notas/{ids[0]}").json()["itens_detalhe"]:
+        op = i["sugerida"]["opcao"] or "nenhum"
+        assert cliente.put(f"/api/icms/notas/{ids[0]}/itens/{i['n_item']}/opcao", json={"opcao": op}).status_code == 200
+    assert cliente.put(f"/api/icms/notas/{ids[0]}/itens/1/opcao", json={"opcao": "st:inexistente:a"}).status_code == 422
+    r = cliente.post(f"/api/icms/notas/{ids[0]}/analise", json={"observacao": "Conferido"})
+    assert r.status_code == 201 and r.json()["total"] > 0
+    # analisada: travada para ajuste, opção e manifesto
+    assert cliente.put(f"/api/icms/notas/{ids[0]}/itens/1", json={"tratamento": "nenhum"}).status_code == 409
+    assert cliente.put(f"/api/icms/notas/{ids[0]}/itens/1/opcao", json={"opcao": "nenhum"}).status_code == 409
+    assert cliente.put(f"/api/empresas/{emp}/icms/manifesto", json={"notas": [ids[0]], "destinacao": "revenda"}).status_code == 409
+    d = cliente.get(f"/api/icms/notas/{ids[0]}").json()
+    assert d["analise"]["observacao"] == "Conferido" and d["situacao"] == "aguardando_guia"
+
+    # guia só das notas analisadas, com o valor guardado; emitida, tira os itens das próximas e a nota fica analisada
+    jan = cliente.get(f"/api/empresas/{emp}/icms/notas?mes=2027-01").json()
+    assert jan["resumo"]["a_recolher"] == r.json()["total"]
+    g = next(g for g in jan["guias"] if g["tipo"] == "difal")
+    assert all(x.startswith(f"{ids[0]}-") for x in g["itens"])
     r = cliente.post(f"/api/empresas/{emp}/icms/guias", json={"tipo": "difal", "mes": g["mes"], "valor": g["valor"], "itens": g["itens"]})
     assert r.status_code == 201
-    assert not any(x["tipo"] == "difal" for x in cliente.get(f"/api/empresas/{emp}/icms/notas?mes=2027-01").json()["guias"])
+    jan = cliente.get(f"/api/empresas/{emp}/icms/notas?mes=2027-01").json()
+    assert not any(x["tipo"] == "difal" for x in jan["guias"])
+    assert next(n for n in jan["notas"] if n["id"] == ids[0])["situacao"] == "analisada"
+    assert [n["id"] for n in cliente.get(f"/api/empresas/{emp}/icms/notas?mes=2027-01&situacao=analisada").json()["notas"]] == [ids[0]]
+    # com guia emitida a análise não pode ser cancelada; sem o registro da guia, pode
+    assert cliente.delete(f"/api/icms/notas/{ids[0]}/analise").status_code == 409
+    cliente.delete(f"/api/icms/guias/{r.json()['id']}")
+    assert cliente.delete(f"/api/icms/notas/{ids[0]}/analise").status_code == 200
 
     # tirar o manifesto volta a nota para o mês da emissão
     cliente.put(f"/api/empresas/{emp}/icms/manifesto", json={"notas": [ids[1]], "destinacao": None})
@@ -288,3 +315,76 @@ def test_outro_escritorio_nao_ve_as_notas(cliente, app_teste):
         assert outro.get(f"/api/empresas/{emp}/icms/config").status_code == 404
         assert outro.get(f"/api/icms/notas/{ids[0]}").status_code == 404
         assert outro.put(f"/api/icms/notas/{ids[0]}/itens/1", json={"tratamento": "nenhum"}).status_code == 404
+
+
+def test_destinacao_em_lote_na_lista_de_notas_vale_para_qualquer_empresa(cliente):
+    """Tela NF-e de entrada: marcar notas e indicar a destinação, mesmo sem calcular o ICMS (separa a exportação)."""
+    emp, ids = _preparar(cliente, uf="GO")  # fora do DF e sem confirmar contribuinte: não calcula
+    with nova_sessao() as db:
+        db.get(NfeEntrada, ids[1]).origem = "importada"
+        db.commit()
+    lista = cliente.get(f"/api/empresas/{emp}/entradas").json()
+    assert lista["totais"]["sem_destinacao"] == 2 and all(i["manifesto"] is None for i in lista["itens"])
+    assert {i["id"]: i["origem"] for i in lista["itens"]} == {ids[0]: None, ids[1]: "importada"}
+    r = cliente.put(f"/api/empresas/{emp}/icms/manifesto", json={"notas": [ids[0]], "destinacao": "revenda"})
+    assert r.status_code == 200
+    lista = cliente.get(f"/api/empresas/{emp}/entradas").json()
+    marcada = next(i for i in lista["itens"] if i["id"] == ids[0])
+    assert marcada["manifesto"]["destinacao"] == "revenda" and marcada["manifesto"]["rotulo"]
+    assert lista["totais"]["sem_destinacao"] == 1
+    assert [i["id"] for i in cliente.get(f"/api/empresas/{emp}/entradas?destinacao=sem").json()["itens"]] == [ids[1]]
+    assert [i["id"] for i in cliente.get(f"/api/empresas/{emp}/entradas?destinacao=revenda").json()["itens"]] == [ids[0]]
+    assert cliente.get(f"/api/empresas/{emp}/entradas?destinacao=xyz").status_code == 422
+
+
+def test_manifesto_por_item_opcoes_e_compra_interna(cliente):
+    emp, ids = _preparar(cliente)
+    cliente.put(f"/api/empresas/{emp}/icms/config", json={"contribuinte": True})
+    m = cliente.get(f"/api/icms/notas/{ids[0]}/manifesto").json()
+    assert [i["n_item"] for i in m["itens"]] == [1, 2, 3] and m["manifesto"] is None and not m["interna"]
+    assert all(i["sugestao"] and i["motivo_sugestao"] for i in m["itens"])
+    # falta item: recusado
+    assert cliente.put(f"/api/icms/notas/{ids[0]}/manifesto", json={"itens": [{"n_item": 1, "destinacao": "revenda"}]}).status_code == 422
+    r = cliente.put(f"/api/icms/notas/{ids[0]}/manifesto", json={"data_chegada": "2026-12-12", "itens": [
+        {"n_item": 1, "destinacao": "revenda"}, {"n_item": 2, "destinacao": "revenda"}, {"n_item": 3, "destinacao": "uso_consumo"}]})
+    assert r.json() == {"destinacao": "revenda", "data_chegada": "2026-12-12"}
+    m = cliente.get(f"/api/icms/notas/{ids[0]}/manifesto").json()
+    assert [i["destinacao"] for i in m["itens"]] == ["revenda", "revenda", "uso_consumo"]
+
+    d = cliente.get(f"/api/icms/notas/{ids[0]}").json()
+    peca = d["itens_detalhe"][2]
+    assert peca["destinacao"] == "uso_consumo" and peca["destinacao_origem"] == "item"
+    ind = {o["tipo"] for o in peca["opcoes"] if o["indicada"]}
+    assert ind == {"difal", "nenhum"}  # uso e consumo: DIFAL, nunca ST
+    revenda = {o["tipo"] for o in d["itens_detalhe"][0]["opcoes"] if o["indicada"]}
+    assert "difal" not in revenda and "nenhum" in revenda
+    # opção de ST traz a MVA ajustada e a original da mesma linha da tabela
+    st = [o for o in peca["opcoes"] if o["tipo"] == "st"]
+    assert st and {o["mva_tipo"] for o in st} <= {"Ajustada", "Original", "Tabela"}
+
+    # a mesma opção para os itens com o mesmo NCM; mudar a destinação do item apaga a escolha
+    r = cliente.put(f"/api/icms/notas/{ids[0]}/itens/1/opcao", json={"opcao": "nenhum", "mesmo_ncm": True})
+    assert r.json()["itens"] == [1, 2]
+    cliente.put(f"/api/icms/notas/{ids[0]}/manifesto", json={"itens": [
+        {"n_item": 1, "destinacao": "uso_consumo"}, {"n_item": 2, "destinacao": "revenda"}, {"n_item": 3, "destinacao": "revenda"}]})
+    itens = cliente.get(f"/api/icms/notas/{ids[0]}").json()["itens_detalhe"]
+    assert itens[0]["escolha"] is None and itens[1]["escolha"] == "nenhum"
+
+    # sem incidência na nota inteira: analisa com zero
+    r = cliente.post(f"/api/icms/notas/{ids[0]}/analise", json={"sem_incidencia": True})
+    assert r.status_code == 201 and r.json()["total"] == 0
+
+    # compra dentro do DF fica fora do cálculo (não há ST, antecipação nem DIFAL na entrada)
+    with nova_sessao() as db:
+        db.get(NfeEntrada, ids[1]).emitente_uf = "DF"
+        db.commit()
+    lista = cliente.get(f"/api/empresas/{emp}/icms/notas?mes=2026-12").json()
+    assert [n["id"] for n in lista["notas"]] == [ids[0]] and lista["resumo"]["internas"] == 1
+    assert lista["notas"][0]["situacao"] == "analisada"
+    assert cliente.get(f"/api/empresas/{emp}/icms/notas?mes=2026-12&q=parafuso").json()["notas"][0]["id"] == ids[0]
+    assert cliente.get(f"/api/empresas/{emp}/icms/notas?mes=2026-12&q=inexistente").json()["notas"] == []
+
+
+def test_compra_dentro_do_df_nao_tem_st():
+    r = analisar(n=nota(emitente_uf="DF"))
+    assert r.st.resposta == "nao" and "dentro do DF" in r.st.motivo

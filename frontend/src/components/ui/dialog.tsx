@@ -8,7 +8,11 @@ export const DialogTrigger = D.Trigger;
 export const DialogClose = D.Close;
 
 /** Janela: no computador, centralizada; no celular, folha que sobe da borda de baixo. */
-export function DialogContent({ titulo, descricao, children, largo }: { titulo: string; descricao?: ReactNode; children: ReactNode; largo?: boolean }) {
+export function DialogContent({ titulo, descricao, children, largo, amplo }: {
+  titulo: string; descricao?: ReactNode; children: ReactNode; largo?: boolean;
+  /** Tabelas de itens (manifesto e análise da NF-e): quase a tela toda no computador. */
+  amplo?: boolean;
+}) {
   return (
     <D.Portal>
       <D.Overlay className="anima-fundo fixed inset-0 z-50 bg-cortina" />
@@ -19,7 +23,8 @@ export function DialogContent({ titulo, descricao, children, largo }: { titulo: 
           "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-3xl pb-[env(safe-area-inset-bottom)]",
           // computador: centralizada
           "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:-translate-x-1/2 sm:rounded-3xl sm:pb-0",
-          largo ? "sm:top-[6vh] sm:max-h-[88vh] sm:w-[min(720px,94vw)]" : "sm:top-[12vh] sm:max-h-[80vh] sm:w-[min(500px,92vw)]",
+          amplo ? "sm:top-[4vh] sm:max-h-[92vh] sm:w-[min(1280px,96vw)]"
+            : largo ? "sm:top-[6vh] sm:max-h-[88vh] sm:w-[min(720px,94vw)]" : "sm:top-[12vh] sm:max-h-[80vh] sm:w-[min(500px,92vw)]",
         )}
       >
         <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-borda-forte sm:hidden" aria-hidden />

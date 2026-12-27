@@ -1,6 +1,6 @@
 import {
-  AlertTriangle, BadgeCheck, Ban, ChevronLeft, ChevronRight, CircleDashed, Clock, FileCode2, FileText, Loader2, PackageOpen,
-  Power, Search, ShieldX, X, type LucideIcon,
+  AlertTriangle, BadgeCheck, Ban, ChevronLeft, ChevronRight, CircleDashed, ClipboardCheck, Clock, FileCode2, FileText, FileUp,
+  Loader2, PackageOpen, Search, Settings2, ShieldX, X, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -9,18 +9,18 @@ import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/esta
 import { Selo } from "@/components/selos";
 import { Button } from "@/components/ui/button";
 import { Segmentado } from "@/components/ui/abas";
-import { Input } from "@/components/ui/campos";
+import { Aviso, Input, Select } from "@/components/ui/campos";
 import { Dica } from "@/components/ui/tooltip";
 import { useEmpresaSelecionada } from "@/lib/empresas";
-import { useAlternarCaptura, useCaptura, useEntradas, type Captura, type NotaEntrada } from "@/lib/entradas";
+import { useCaptura, useEntradas, type Captura, type NotaEntrada } from "@/lib/entradas";
+import { useConfigIcms } from "@/lib/icms";
 import { formatarDataHora, formatarDoc } from "@/lib/formato";
 import { dataHoraXml, moeda, periodo } from "@/lib/notas";
-import { CONTRATE, useContaEmpresa, useTesteGratis } from "@/lib/sessao";
+import { CONTRATE, useTesteGratis } from "@/lib/sessao";
 import { cn } from "@/lib/utils";
 import { EstadoSemEmpresa } from "@/pages/paginas";
-import { CapturaEmLote } from "./CapturaEmLote";
-import { ImportarXml } from "@/features/notas/ImportarXml";
 import { AbasEntradas } from "./AbasEntradas";
+import { Manifestar } from "./Manifestar";
 
 const SITUACOES = [
   { id: "", rotulo: "Todas" }, { id: "autorizada", rotulo: "Autorizadas" },
@@ -44,13 +44,12 @@ function useFiltrosUrl() {
     }, { replace: true });
   return {
     q: p.get("q") ?? "", inicio: p.get("inicio") ?? "", fim: p.get("fim") ?? "", situacao: p.get("situacao") ?? "",
-    page: Number(p.get("page")) || 1, definir,
+    destinacao: p.get("destinacao") ?? "", page: Number(p.get("page")) || 1, definir,
   };
 }
 
 export function PaginaEntradas() {
   const { empresa, carregando } = useEmpresaSelecionada();
-  const contaEmpresa = useContaEmpresa();
   const f = useFiltrosUrl();
   const [busca, setBusca] = useState(f.q);
   useEffect(() => setBusca(f.q), [f.q]);
@@ -59,21 +58,25 @@ export function PaginaEntradas() {
     return () => clearTimeout(t);
   }, [busca]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const filtros = useMemo(() => ({ q: f.q, inicio: f.inicio, fim: f.fim, situacao: f.situacao, page: f.page }),
-    [f.q, f.inicio, f.fim, f.situacao, f.page]);
+  const filtros = useMemo(() => ({ q: f.q, inicio: f.inicio, fim: f.fim, situacao: f.situacao, destinacao: f.destinacao, page: f.page }),
+    [f.q, f.inicio, f.fim, f.situacao, f.destinacao, f.page]);
   const lista = useEntradas(empresa?.id, filtros);
   const captura = useCaptura(empresa?.id);
+  const config = useConfigIcms(empresa?.id);
+  const [marcadas, setMarcadas] = useState<number[]>([]);
+  const [manifestar, setManifestar] = useState(false);
+  useEffect(() => setMarcadas([]), [filtros, empresa?.id]);
 
   if (carregando) return <><Cabecalho titulo={TITULO} descricao={DESCRICAO} /><Esqueleto className="h-96 w-full" /></>;
   if (!empresa) return <><Cabecalho titulo={TITULO} descricao={DESCRICAO} /><EstadoSemEmpresa icone={PackageOpen} /></>;
 
-  const temFiltro = !!(f.q || f.inicio || f.fim || f.situacao);
+  const temFiltro = !!(f.q || f.inicio || f.fim || f.situacao || f.destinacao);
   const d = lista.data;
   const atalhoAtivo = ATALHOS.find((a) => { const [i, fi] = periodo(a.id); return i === f.inicio && fi === f.fim; })?.id;
 
   return (
     <>
-      <Cabecalho titulo={TITULO} descricao={DESCRICAO} acoes={<>{!contaEmpresa && <CapturaEmLote />}<ImportarXml /></>} />
+      <Cabecalho titulo={TITULO} descricao={DESCRICAO} />
       <AbasEntradas />
       <PainelCaptura empresaId={empresa.id} captura={captura.data} carregando={captura.isLoading}
         erro={captura.isError ? (captura.error as Error).message : null} tentarDeNovo={() => captura.refetch()} />
@@ -99,8 +102,13 @@ export function PaginaEntradas() {
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <Segmentado rotulo="Situação" valor={f.situacao} aoTrocar={(id) => f.definir({ situacao: id || null })} itens={SITUACOES} />
+          <Select aria-label="Destinação" value={f.destinacao} onChange={(e) => f.definir({ destinacao: e.target.value || null })} className="h-9 w-full sm:w-[220px]">
+            <option value="">Todas as destinações</option>
+            <option value="sem">Sem destinação</option>
+            {config.data?.destinacoes.map((o) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
+          </Select>
           {temFiltro && (
-            <button onClick={() => { setBusca(""); f.definir({ q: null, inicio: null, fim: null, situacao: null }); }} className="h-8 rounded-lg px-1 text-[13px] font-medium text-destaque hover:underline">
+            <button onClick={() => { setBusca(""); f.definir({ q: null, inicio: null, fim: null, situacao: null, destinacao: null }); }} className="h-8 rounded-lg px-1 text-[13px] font-medium text-destaque hover:underline">
               Limpar filtros
             </button>
           )}
@@ -122,19 +130,55 @@ export function PaginaEntradas() {
         <EstadoVazio icone={PackageOpen} titulo={temFiltro ? "Nenhuma nota com esses filtros" : "Nenhuma NF-e de entrada ainda"}>
           {temFiltro ? "Tente outro período, situação ou termo de busca."
             : captura.data?.ligada
-              ? "A captura está ligada. As NF-e novas aparecem aqui conforme a SEFAZ entrega. As anteriores, envie os XMLs pelo botão Enviar XML."
-              : "Ligue a captura acima para receber as NF-e novas destinadas a esta empresa, ou importe os XMLs das anteriores."}
+              ? "A captura está ligada. As NF-e novas aparecem aqui conforme a SEFAZ entrega. As anteriores, envie os XMLs no cadastro da empresa."
+              : "Ligue a captura no cadastro da empresa para receber as NF-e novas destinadas a ela, ou envie lá os XMLs das anteriores."}
         </EstadoVazio>
       )}
       {d && d.total > 0 && (
         <>
-          <div className="hidden lg:block"><Tabela itens={d.itens} carregando={lista.isFetching} /></div>
-          <Cartoes itens={d.itens} carregando={lista.isFetching} />
+          {d.totais.sem_destinacao > 0 && f.destinacao !== "sem" && (
+            <div className="mb-3">
+              <Aviso tom="alerta">
+                <span className="font-medium">{d.totais.sem_destinacao} {d.totais.sem_destinacao === 1 ? "nota está" : "notas estão"} sem destinação.</span>{" "}
+                Na exportação, elas vão para a pasta "Sem destinação".{" "}
+                <button type="button" className="font-medium underline" onClick={() => f.definir({ destinacao: "sem" })}>Ver só essas</button>
+              </Aviso>
+            </div>
+          )}
+          <BarraSelecao total={d.itens.length} marcadas={marcadas.length} pronto={!!config.data}
+            marcarTodas={(v) => setMarcadas(v ? d.itens.map((n) => n.id) : [])} manifestar={() => setManifestar(true)} />
+          <div className="hidden lg:block"><Tabela itens={d.itens} carregando={lista.isFetching} marcadas={marcadas} marcar={(id, v) => setMarcadas((m) => (v ? [...m, id] : m.filter((x) => x !== id)))} /></div>
+          <Cartoes itens={d.itens} carregando={lista.isFetching} marcadas={marcadas} marcar={(id, v) => setMarcadas((m) => (v ? [...m, id] : m.filter((x) => x !== id)))} />
           <Paginacao pagina={d.pagina} paginas={Math.max(1, Math.ceil(d.total / d.por_pagina))} total={d.total} limite={d.por_pagina}
             ir={(p) => f.definir({ page: p > 1 ? String(p) : null }, true)} />
+          {config.data && (
+            <Manifestar aberto={manifestar} fechar={() => setManifestar(false)} empresaId={empresa.id} c={config.data}
+              notas={d.itens.filter((n) => marcadas.includes(n.id))} aoSalvar={() => setMarcadas([])} />
+          )}
         </>
       )}
     </>
+  );
+}
+
+function BarraSelecao({ total, marcadas, pronto, marcarTodas, manifestar }: {
+  total: number; marcadas: number; pronto: boolean; marcarTodas: (v: boolean) => void; manifestar: () => void;
+}) {
+  return (
+    <div className="mb-3 flex min-h-11 flex-wrap items-center gap-3 rounded-2xl border border-borda bg-superficie px-4 py-2 shadow-1">
+      <label className="flex min-h-9 items-center gap-2 text-sm font-medium">
+        <input type="checkbox" className="size-4 accent-destaque" checked={total > 0 && marcadas === total}
+          onChange={(e) => marcarTodas(e.target.checked)} />
+        {marcadas ? `${marcadas} ${marcadas === 1 ? "marcada" : "marcadas"}` : "Marcar as notas desta página"}
+      </label>
+      {marcadas > 0 ? (
+        <Button tamanho="pequeno" variante="primario" disabled={!pronto} onClick={manifestar} className="sm:ml-auto">
+          <ClipboardCheck aria-hidden />Indicar a destinação de {marcadas}
+        </Button>
+      ) : (
+        <span className="text-xs text-texto-2 sm:ml-auto">Marque as notas para indicar a destinação de várias de uma vez.</span>
+      )}
+    </div>
   );
 }
 
@@ -150,7 +194,6 @@ const SITUACAO_CAPTURA: Record<Captura["situacao"], [("ok" | "alerta" | "erro" |
 function PainelCaptura({ empresaId, captura, carregando, erro, tentarDeNovo }: {
   empresaId: number; captura?: Captura; carregando: boolean; erro: string | null; tentarDeNovo: () => void;
 }) {
-  const { alternar, pendente } = useAlternarCaptura(empresaId);
   if (carregando) return <Esqueleto className="mb-4 h-24 w-full rounded-2xl" />;
   if (erro) return <div className="mb-4"><EstadoErro mensagem={erro} tentarDeNovo={tentarDeNovo} /></div>;
   if (!captura) return null;
@@ -158,40 +201,50 @@ function PainelCaptura({ empresaId, captura, carregando, erro, tentarDeNovo }: {
   const [tom, icone, texto] = captura.ligada ? SITUACAO_CAPTURA[captura.situacao] : ["neutro", CircleDashed, "Desligada"] as const;
   return (
     <section aria-label="Captura de NF-e" className="mb-4 rounded-2xl border border-borda bg-superficie p-4 shadow-1">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-[15px] font-bold">Captura pela SEFAZ</h2>
-            <Selo tom={tom} icone={icone} className={captura.situacao === "buscando" && captura.ligada ? "[&_svg]:animate-spin" : undefined}>{texto}</Selo>
-          </div>
-          {captura.ligada ? (
-            <p className="text-sm text-texto-2">
-              {captura.ultima_consulta_em ? <>Última consulta em <span className="font-num">{formatarDataHora(captura.ultima_consulta_em)}</span>. </> : null}
-              {captura.proxima_consulta_em ? <>Próxima a partir de <span className="font-num">{formatarDataHora(captura.proxima_consulta_em)}</span> (a SEFAZ pede 1 hora entre consultas). </> : null}
-              Ciência da Operação registrada automaticamente.
-            </p>
-          ) : (
-            <p className="text-sm text-texto-2">
-              Desligada. Ao ligar, o Contask consulta a SEFAZ e registra a Ciência da Operação para baixar o XML completo.
-            </p>
-          )}
-          {captura.ligada && captura.ultimo_erro && (
-            <p className="flex items-start gap-1.5 text-sm text-rejeitada"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{captura.ultimo_erro}</p>
-          )}
-          {!captura.certificado.ok && (
-            <p className="flex items-start gap-1.5 text-sm text-texto-2">
-              <ShieldX className="mt-0.5 size-4 shrink-0 text-cancelada" aria-hidden />
-              <span>A SEFAZ exige o certificado e-CNPJ da própria empresa (procuração não vale). <Link to={`/empresas/${empresaId}`} className="font-medium text-destaque hover:underline">Enviar certificado</Link></span>
-            </p>
-          )}
+      <div className="min-w-0 space-y-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-[15px] font-bold">Captura pela SEFAZ</h2>
+          <Selo tom={tom} icone={icone} className={captura.situacao === "buscando" && captura.ligada ? "[&_svg]:animate-spin" : undefined}>{texto}</Selo>
+          <Link to={`/empresas/${empresaId}`} className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-destaque hover:underline sm:ml-auto">
+            <Settings2 className="size-4" aria-hidden />Captura, XMLs e ajustes no cadastro da empresa
+          </Link>
         </div>
-        <Button variante={captura.ligada ? "secundario" : "primario"} disabled={pendente || (!captura.ligada && !captura.certificado.ok)}
-          onClick={() => void alternar(!captura.ligada)} className="shrink-0">
-          {pendente ? <Loader2 className="animate-spin" /> : <Power />}
-          {captura.ligada ? "Desligar" : "Ligar captura"}
-        </Button>
+        {captura.ligada ? (
+          <p className="text-sm text-texto-2">
+            {captura.ultima_consulta_em ? <>Última consulta em <span className="font-num">{formatarDataHora(captura.ultima_consulta_em)}</span>. </> : null}
+            {captura.proxima_consulta_em ? <>Próxima a partir de <span className="font-num">{formatarDataHora(captura.proxima_consulta_em)}</span> (a SEFAZ pede 1 hora entre consultas). </> : null}
+            Ciência da Operação registrada automaticamente.
+          </p>
+        ) : (
+          <p className="text-sm text-texto-2">
+            Desligada. Ao ligar, no cadastro da empresa, o Contask consulta a SEFAZ e registra a Ciência da Operação para baixar o XML completo.
+          </p>
+        )}
+        {captura.ligada && captura.ultimo_erro && (
+          <p className="flex items-start gap-1.5 text-sm text-rejeitada"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{captura.ultimo_erro}</p>
+        )}
+        {!captura.certificado.ok && (
+          <p className="flex items-start gap-1.5 text-sm text-texto-2">
+            <ShieldX className="mt-0.5 size-4 shrink-0 text-cancelada" aria-hidden />
+            <span>A SEFAZ exige o certificado e-CNPJ da própria empresa (procuração não vale). <Link to={`/empresas/${empresaId}`} className="font-medium text-destaque hover:underline">Enviar certificado</Link></span>
+          </p>
+        )}
       </div>
     </section>
+  );
+}
+
+function SeloDestinacao({ n }: { n: NotaEntrada }) {
+  if (n.manifesto) return <Selo tom="ok" icone={BadgeCheck}>{n.manifesto.rotulo}</Selo>;
+  return <Selo tom="neutro" icone={CircleDashed}>Sem destinação</Selo>;
+}
+
+function SeloOrigem({ n }: { n: NotaEntrada }) {
+  if (n.origem !== "importada") return null;
+  return (
+    <Dica texto="Enviada por XML. Fica com as notas capturadas e sai nas exportações normalmente." lado="top">
+      <span tabIndex={0} className="rounded-md"><Selo tom="neutro" icone={FileUp}>Importada</Selo></span>
+    </Dica>
   );
 }
 
@@ -243,23 +296,27 @@ function AcaoXml({ n, compacto }: { n: NotaEntrada; compacto?: boolean }) {
   );
 }
 
-function Tabela({ itens, carregando }: { itens: NotaEntrada[]; carregando: boolean }) {
+type Selecao = { marcadas: number[]; marcar: (id: number, v: boolean) => void };
+
+function Tabela({ itens, carregando, marcadas, marcar }: { itens: NotaEntrada[]; carregando: boolean } & Selecao) {
   return (
     <div className={cn("overflow-x-auto rounded-2xl border border-borda bg-superficie shadow-1 transition-opacity duration-150", carregando && "opacity-70")}>
-      <table className="w-full min-w-[1080px] table-fixed text-sm">
+      <table className="w-full min-w-[1400px] table-fixed text-sm">
         <colgroup>
-          <col /><col className="w-12" /><col className="w-[110px]" /><col className="w-[120px]" /><col className="w-[135px]" />
-          <col className="w-[120px]" /><col className="w-[140px]" /><col className="w-[200px]" /><col className="w-12" />
+          <col className="w-11" /><col /><col className="w-12" /><col className="w-[110px]" /><col className="w-[120px]" /><col className="w-[135px]" />
+          <col className="w-[130px]" /><col className="w-[140px]" /><col className="w-[170px]" /><col className="w-[200px]" /><col className="w-12" />
         </colgroup>
         <thead className="whitespace-nowrap border-b border-borda bg-superficie-2/50 text-left text-xs text-texto-2">
           <tr>
-            <th className="px-4 py-2.5 font-medium">Fornecedor</th>
+            <th className="py-2.5 pl-4"><span className="sr-only">Marcar</span></th>
+            <th className="px-3 py-2.5 font-medium">Fornecedor</th>
             <th className="px-3 py-2.5 font-medium">UF</th>
             <th className="px-3 py-2.5 font-medium">Número / Série</th>
             <th className="px-3 py-2.5 text-right font-medium">Valor</th>
             <th className="px-3 py-2.5 font-medium">Emissão</th>
             <th className="px-3 py-2.5 font-medium">Situação</th>
             <th className="px-3 py-2.5 font-medium">XML</th>
+            <th className="px-3 py-2.5 font-medium">Destinação</th>
             <th className="px-3 py-2.5 font-medium">Manifestação</th>
             <th className="px-3 py-2.5"><span className="sr-only">Baixar</span></th>
           </tr>
@@ -268,8 +325,12 @@ function Tabela({ itens, carregando }: { itens: NotaEntrada[]; carregando: boole
           {itens.map((n) => {
             const cancelada = n.situacao !== "autorizada";
             return (
-              <tr key={n.id} className="border-b border-borda last:border-0 hover:bg-superficie-2">
-                <td className="min-w-0 px-4 py-2">
+              <tr key={n.id} className={cn("border-b border-borda last:border-0 hover:bg-superficie-2", marcadas.includes(n.id) && "bg-destaque-suave/40")}>
+                <td className="py-2 pl-4">
+                  <input type="checkbox" className="size-4 accent-destaque" aria-label={`Marcar a nota ${n.numero ?? ""} de ${n.emitente_nome ?? "fornecedor"}`}
+                    checked={marcadas.includes(n.id)} onChange={(e) => marcar(n.id, e.target.checked)} />
+                </td>
+                <td className="min-w-0 px-3 py-2">
                   <div className="truncate font-medium">{n.emitente_nome ?? "—"}</div>
                   <div className="flex min-w-0 items-center gap-2 text-xs text-texto-2">
                     {n.emitente_doc && <span className="shrink-0 font-num">{formatarDoc(n.emitente_doc)}</span>}
@@ -281,7 +342,8 @@ function Tabela({ itens, carregando }: { itens: NotaEntrada[]; carregando: boole
                 <td className={cn("px-3 py-2 text-right font-num text-[13px] tabular-nums", cancelada && "text-texto-2 line-through")}>{moeda(n.valor_total)}</td>
                 <td className="whitespace-nowrap px-3 py-2 font-num text-[13px] tabular-nums text-texto-2">{dataHoraXml(n.data_emissao)}</td>
                 <td className="px-3 py-2"><SeloSituacao n={n} /></td>
-                <td className="px-3 py-2"><SeloXml n={n} /></td>
+                <td className="px-3 py-2"><div className="flex flex-wrap gap-1"><SeloXml n={n} /><SeloOrigem n={n} /></div></td>
+                <td className="px-3 py-2"><SeloDestinacao n={n} /></td>
                 <td className="px-3 py-2"><Manifestacao n={n} /></td>
                 <td className="px-3 py-2"><AcaoXml n={n} /></td>
               </tr>
@@ -293,13 +355,15 @@ function Tabela({ itens, carregando }: { itens: NotaEntrada[]; carregando: boole
   );
 }
 
-function Cartoes({ itens, carregando }: { itens: NotaEntrada[]; carregando: boolean }) {
+function Cartoes({ itens, carregando, marcadas, marcar }: { itens: NotaEntrada[]; carregando: boolean } & Selecao) {
   return (
     <ul className={cn("grid gap-2 transition-opacity duration-150 md:grid-cols-2 lg:hidden", carregando && "opacity-70")}>
       {itens.map((n) => (
         <li key={n.id} className="overflow-hidden rounded-2xl border border-borda bg-superficie shadow-1">
           <div className="px-4 pb-3 pt-3.5">
             <div className="flex items-start gap-3">
+              <input type="checkbox" className="mt-1 size-5 shrink-0 accent-destaque" aria-label={`Marcar a nota ${n.numero ?? ""} de ${n.emitente_nome ?? "fornecedor"}`}
+                checked={marcadas.includes(n.id)} onChange={(e) => marcar(n.id, e.target.checked)} />
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{n.emitente_nome ?? "—"}</div>
                 {n.emitente_doc && <div className="font-num text-xs text-texto-2">{formatarDoc(n.emitente_doc)}</div>}
@@ -307,7 +371,7 @@ function Cartoes({ itens, carregando }: { itens: NotaEntrada[]; carregando: bool
               <div className={cn("shrink-0 text-right font-num text-[15px] font-bold", n.situacao !== "autorizada" && "text-texto-2 line-through")}>{moeda(n.valor_total)}</div>
             </div>
             <div className="mt-2 font-num text-xs text-texto-2">Nº {n.numero ?? "—"} · {dataHoraXml(n.data_emissao)}</div>
-            <div className="mt-2 flex flex-wrap gap-1.5"><SeloSituacao n={n} /><SeloXml n={n} /></div>
+            <div className="mt-2 flex flex-wrap gap-1.5"><SeloSituacao n={n} /><SeloXml n={n} /><SeloDestinacao n={n} /><SeloOrigem n={n} /></div>
             <div className="mt-2"><Manifestacao n={n} /></div>
           </div>
           <div className="flex border-t border-borda text-[13px] active:bg-superficie-2"><AcaoXml n={n} compacto /></div>

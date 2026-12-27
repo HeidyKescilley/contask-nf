@@ -141,7 +141,7 @@ def _item(n: NfeEntrada, hoje: datetime) -> dict:
         "emitente_doc": n.emitente_doc, "emitente_nome": n.emitente_nome, "emitente_uf": n.emitente_uf,
         "natureza": n.natureza, "data_emissao": _utc(n.data_emissao),
         "valor_total": n.valor_total, "valor_icms": n.valor_icms, "valor_ipi": n.valor_ipi,
-        "situacao": n.situacao, "completa": n.completa,
+        "situacao": n.situacao, "completa": n.completa, "origem": n.origem,
         "manifestacao": n.manifestacao, "manifestacao_descricao": DESCRICOES.get(n.manifestacao or ""),
         "ciencia_em": _utc(n.ciencia_em), "ciencia_erro": n.ciencia_erro,
         "prazo_manifestacao": prazo,
@@ -151,7 +151,10 @@ def _item(n: NfeEntrada, hoje: datetime) -> dict:
 
 @router.get("/empresas/{empresa_id}/entradas")
 def listar(empresa_id: int, q: str = "", inicio: str | None = None, fim: str | None = None, situacao: str = "",
-           page: int = Query(1, ge=1), db: Session = Depends(sessao), esc: int = Depends(escritorio_atual)):
+           destinacao: str = "", page: int = Query(1, ge=1), db: Session = Depends(sessao),
+           esc: int = Depends(escritorio_atual)):
+    from app.icms.calculo import DESTINACOES
+    from app.models import IcmsManifesto
     e = obter_empresa(db, empresa_id, esc)
     filtros = [NfeEntrada.empresa_id == e.id]
     d_ini, d_fim = _data(inicio, "inicio"), _data(fim, "fim")
@@ -165,6 +168,15 @@ def listar(empresa_id: int, q: str = "", inicio: str | None = None, fim: str | N
         filtros.append(NfeEntrada.situacao == situacao)
     if q.strip():
         filtros.append(_busca(q))
+    base = list(filtros)  # a contagem "sem destinação" não depende do filtro de destinação
+    if destinacao == "sem":
+        filtros.append(~NfeEntrada.id.in_(select(IcmsManifesto.nfe_entrada_id)))
+    elif destinacao == "com":
+        filtros.append(NfeEntrada.id.in_(select(IcmsManifesto.nfe_entrada_id)))
+    elif destinacao:
+        if destinacao not in DESTINACOES:
+            raise HTTPException(422, "Destinação inválida.")
+        filtros.append(NfeEntrada.id.in_(select(IcmsManifesto.nfe_entrada_id).where(IcmsManifesto.destinacao == destinacao)))
     total = db.scalar(select(func.count()).select_from(NfeEntrada).where(*filtros)) or 0
     valor = db.scalar(select(func.coalesce(func.sum(NfeEntrada.valor_total), 0))
                       .where(*filtros, NfeEntrada.situacao == "autorizada"))
@@ -175,10 +187,22 @@ def listar(empresa_id: int, q: str = "", inicio: str | None = None, fim: str | N
                         .order_by(NfeEntrada.data_emissao.desc(), NfeEntrada.id.desc())
                         .offset((page - 1) * POR_PAGINA).limit(POR_PAGINA)).all()
     hoje = datetime.now(timezone.utc)
+    manifestos = {m.nfe_entrada_id: m for m in db.scalars(
+        select(IcmsManifesto).where(IcmsManifesto.nfe_entrada_id.in_([n.id for n in linhas])))} if linhas else {}
+    sem_destinacao = db.scalar(select(func.count()).select_from(NfeEntrada).where(
+        *base, ~NfeEntrada.id.in_(select(IcmsManifesto.nfe_entrada_id)))) or 0
+    itens = []
+    for n in linhas:
+        it, m = _item(n, hoje), manifestos.get(n.id)
+        it["manifesto"] = None if m is None else {
+            "destinacao": m.destinacao, "rotulo": DESTINACOES.get(m.destinacao, "Outros"), "data_chegada": m.data_chegada}
+        itens.append(it)
     return {
         "total": total, "pagina": page, "por_pagina": POR_PAGINA,
-        "totais": {"valor_autorizado": valor or 0, "sem_xml": sem_xml, "canceladas": canceladas},
-        "itens": [_item(n, hoje) for n in linhas],
+        "totais": {"valor_autorizado": valor or 0, "sem_xml": sem_xml, "canceladas": canceladas,
+                   "sem_destinacao": sem_destinacao,
+                   "com_destinacao": (db.scalar(select(func.count()).select_from(NfeEntrada).where(*base)) or 0) - sem_destinacao},
+        "itens": itens,
     }
 
 

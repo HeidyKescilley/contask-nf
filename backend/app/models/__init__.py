@@ -654,6 +654,8 @@ class EventoNota(Base):
     data_evento: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     nsu: Mapped[int | None] = mapped_column(Integer)
     documento_id: Mapped[int | None] = mapped_column(ForeignKey("documento_dfe.id", ondelete="SET NULL"))
+    # XML do evento que não veio pelo ADN (ISSNet, cancelamento pelo Contask, consulta à Sefin), relativo a dados/
+    xml_path: Mapped[str | None] = mapped_column(String(500))
 
 
 class BuscaJob(Base):
@@ -1111,6 +1113,8 @@ class NfeEntrada(Base):
     resumo_path: Mapped[str | None] = mapped_column(String(500))
     xml_path: Mapped[str | None] = mapped_column(String(500))
     nsu: Mapped[int | None] = mapped_column(Integer)
+    # None: capturada da SEFAZ; importada: XML enviado pela pessoa (Exportações > Importar ou Enviar XML)
+    origem: Mapped[str | None] = mapped_column(String(12))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
 
 
@@ -1758,8 +1762,25 @@ class IcmsAjuste(Base):
     regra_id: Mapped[str | None] = mapped_column(String(40))
     aliquota_interna: Mapped[Decimal | None] = mapped_column(Numeric(7, 4))  # %
     mva: Mapped[Decimal | None] = mapped_column(Numeric(9, 4))  # %
+    # Opção escolhida na análise do item (st:<regra>:<a|o|t>, difal, antecipacao, nenhum); vazio = ajuste avulso
+    opcao: Mapped[str | None] = mapped_column(String(80))
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class IcmsAnalise(Base):
+    """Nota analisada: a pessoa escolheu a tributação de cada item e concluiu. Guarda o valor de cada item (é ele
+    que vai para a guia) e trava o manifesto e os ajustes até a análise ser cancelada."""
+    __tablename__ = "icms_analise"
+    nfe_entrada_id: Mapped[int] = mapped_column(ForeignKey("nfe_entrada.id", ondelete="CASCADE"), primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"), index=True)
+    sem_incidencia: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    observacao: Mapped[str | None] = mapped_column(Text)
+    # [{"n_item", "tipo": st|difal|antecipacao|nenhum, "valor", "fcp", "opcao"}]
+    itens: Mapped[list] = mapped_column(JSON)
+    total: Mapped[Decimal] = mapped_column(Numeric(15, 2), default=0)
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+    analisado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
 
 
 class IcmsGuia(Base):
