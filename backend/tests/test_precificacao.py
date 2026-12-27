@@ -39,6 +39,22 @@ def test_genforce_fornecedor_mantem_e_baixa():
         {"custo_2027": D("240.29"), "economia": D("9.10"), "ps": D("363.11"), "cbs": D("36.25"), "ibs": D("0.35"), "nota": D("399.71")}
 
 
+def test_variacao_separa_pis_cofins_do_credito_e_diz_a_base_do_icms():
+    """A tela dizia que o preço "cai com o crédito", mas quase tudo é o PIS e a Cofins saindo do preço."""
+    r = m.calcular(venda(), compra(), LP)
+    for c in (r["mantem"], r["baixa"]):
+        assert abs(c["variacao_pis_cofins"] + c["variacao_compra"] - c["variacao_credito"]) < D("0.000001")
+    assert r["mantem"]["variacao_pis_cofins"] < 0 and r["mantem"]["variacao_compra"] == 0  # fornecedor mantém: só PIS e Cofins
+    assert r["baixa"]["variacao_compra"] < 0  # o fornecedor baixa: entra o crédito
+    sem = m.calcular(venda(sem_pis_cofins=True), compra(), LP)
+    assert sem["mantem"]["variacao_pis_cofins"] == 0
+    margem = m.calcular(venda(preco=Z), compra(), LP, m.Margem(D("0.2"), "custo", D("0.05")))
+    assert abs(margem["mantem"]["variacao_pis_cofins"] + margem["mantem"]["variacao_compra"]
+               - margem["mantem"]["variacao_credito"]) < D("0.000001")
+    assert "sem a CBS e o IBS na base" in r["nota_base"] and "art. 12" in r["nota_base"]
+    assert "ISS" in m.calcular(venda(tipo="servico"), None, LP)["nota_base"]
+
+
 def test_fornecedor_do_simples_sem_percentual_na_nota():
     r = m.calcular(venda(), compra(simples=True), LP)
     assert r["mantem"]["custo_2027"] == D("249.39") and r["mantem"]["nota"] == D("410.40") and r["baixa"] is None

@@ -1,5 +1,5 @@
 import {
-  ArrowDownRight, Calculator, History, Link2, Loader2, Save, Search, Settings2, Tag, Upload,
+  ArrowDownRight, ArrowUpRight, Calculator, History, Link2, Loader2, Save, Search, Settings2, Tag, Upload,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
@@ -325,6 +325,7 @@ function Resultado({ r }: { r: ResultadoPreco }) {
       <p className="text-xs text-texto-2">Classificação {r.classe.codigo}{r.classe.descricao && ` · ${r.classe.descricao.replace(/\.+$/, "")}`}
         {(r.reducao_cbs > 0 || r.reducao_ibs > 0) && ` · redução de ${pct(r.reducao_cbs * 100, 0)} na CBS e ${pct(r.reducao_ibs * 100, 0)} no IBS`}.
         {" "}Custo de hoje {moeda(r.custo_hoje)}.</p>
+      {r.nota_base && <p className="text-xs text-texto-2">{r.nota_base}</p>}
     </div>
   );
 }
@@ -341,8 +342,38 @@ function Bloco({ titulo, c, principal }: { titulo: string; c: Cenario; principal
         <Linha rotulo="IBS" valor={moeda(c.ibs)} />
         {c.economia !== 0 && <Linha rotulo="Economia no custo" valor={moeda(c.economia)} />}
       </dl>
-      {c.variacao_credito < 0 && <p className="mt-2 flex items-center gap-1 text-xs text-autorizada"><ArrowDownRight className="size-3.5" aria-hidden />O preço do produto cai {pct(-c.variacao_credito * 100, 1)} com o crédito.</p>}
+      <Variacao c={c} />
     </div>
+  );
+}
+
+/** Por que o preço sem os tributos mudou: a saída do PIS e da Cofins e o efeito da compra, cada um com o seu número.
+ *  As partes são arredondadas antes, para a soma bater com o total que aparece. */
+export function textoVariacao(c: Cenario): string | null {
+  const um = (x: number) => Math.round(x * 1000) / 10; // em pontos percentuais, uma casa
+  const total = um(c.variacao_credito);
+  if (total === 0) return null;
+  const inicio = `O preço do produto, sem a CBS e o IBS, fica ${pct(Math.abs(total), 1)} ${total < 0 ? "menor" : "maior"} que hoje`;
+  if (c.variacao_pis_cofins === undefined) return `${inicio}.`;
+  const pis = um(c.variacao_pis_cofins);
+  const compra = Math.round((total - pis) * 10) / 10;
+  const partes: [string, string][] = []; // [com o número, sem o número (quando é a única causa)]
+  if (pis < 0) partes.push([`${pct(-pis, 1)} porque o PIS e a Cofins saem do preço`, "porque o PIS e a Cofins saem do preço"]);
+  if (compra < 0) partes.push([`${pct(-compra, 1)} pelo crédito da compra`, "pelo crédito da compra"]);
+  if (compra > 0) partes.push([`o custo da compra sobe e devolve ${pct(compra, 1)}`, "porque o custo da compra sobe"]);
+  if (partes.length === 1) return `${inicio}, ${partes[0][1]}.`;
+  return partes.length ? `${inicio}: ${partes.map((x) => x[0]).join(" e ")}.` : `${inicio}.`;
+}
+
+function Variacao({ c }: { c: Cenario }) {
+  const texto = textoVariacao(c);
+  if (!texto) return null;
+  const cai = c.variacao_credito < 0;
+  return (
+    <p className={cn("mt-2 flex items-start gap-1 text-xs", cai ? "text-autorizada" : "text-texto-2")}>
+      {cai ? <ArrowDownRight className="mt-px size-3.5 shrink-0" aria-hidden /> : <ArrowUpRight className="mt-px size-3.5 shrink-0" aria-hidden />}
+      {texto}
+    </p>
   );
 }
 

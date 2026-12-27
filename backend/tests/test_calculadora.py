@@ -49,6 +49,8 @@ def test_resultado_vai_por_email_e_whatsapp_e_nunca_para_a_tela(envios, cliente)
     assert "R$ 187,79" in email["html"] and "reforma-tributaria/#teste" in email["html"]
     (zap,) = envios["zap"]
     assert zap["para"] == "5561988887777" and "R$ 187,79" in zap["texto"] and "por e-mail" in zap["texto"]
+    # a regra da base do ICMS vai junto, no e-mail e no WhatsApp
+    assert all("sem a CBS e o IBS na base" in x for x in (email["texto"], email["html"], zap["texto"]))
     with nova_sessao() as db:
         lead = db.query(Lead).one()
         assert (lead.campanha, lead.resultado, lead.email_status, lead.segmento) == ("precificacao", "calculadora", "enviado", "nenhum")

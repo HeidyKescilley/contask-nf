@@ -21,7 +21,7 @@ interface Classe {
 }
 interface Item {
   ncm: string; ncm_formatado: string; descricao: string | null; hierarquia: { codigo: string; codigo_formatado: string; descricao: string | null }[]; regime_diferenciado: boolean;
-  classificacoes: Classe[]; imposto_seletivo: { aliquota: number; inicio: string } | null;
+  classificacoes: Classe[]; imposto_seletivo: { aliquota: number | null; inicio: string; sem_aliquota: boolean; texto: string } | null;
 }
 interface Resp { consulta: string; interpretado_como: string; itens: Item[]; fonte: { versao_base: string | null; data_base: string | null } }
 interface Sugestao { ncm: string; ncm_formatado: string; descricao: string | null; contexto: string | null }
@@ -207,10 +207,7 @@ function CartaoProduto({ item, ia }: { item: Item; ia?: boolean }) {
         )}
       </div>
       {item.imposto_seletivo && (
-        <p className="mt-3 rounded-xl bg-rejeitada-suave px-3 py-2 text-sm">
-          Imposto Seletivo de {pct(item.imposto_seletivo.aliquota)} a partir de {item.imposto_seletivo.inicio.split("-").reverse().join("/")},
-          além da CBS e do IBS.
-        </p>
+        <p className="mt-3 rounded-xl bg-rejeitada-suave px-3 py-2 text-sm">{item.imposto_seletivo.texto}</p>
       )}
     </article>
   );

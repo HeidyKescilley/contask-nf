@@ -112,6 +112,15 @@ class Margem:
     despesas: Decimal
 
 
+def nota_base(tipo: str) -> str:
+    """A regra adotada para a base do ICMS (ou do ISS), dita em todo resultado: um contador confere isso primeiro.
+    Fundamentação e ressalvas: docs/reforma/PRECIFICACAO.md, "Base do ICMS e do ISS"."""
+    imposto = "ISS" if tipo == "servico" else "ICMS"
+    return (f"O {imposto} foi calculado sem a CBS e o IBS na base: eles vêm por fora, destacados na nota, e a "
+            f"LC 214/2025 tira o {imposto} da base deles (art. 12, § 2º, V), mas não diz o contrário. "
+            f"Se o {'município' if tipo == 'servico' else 'estado'} passar a incluir, o preço muda.")
+
+
 class Recusa(Exception):
     def __init__(self, motivo: str, mensagem: str):
         super().__init__(mensagem)
@@ -168,6 +177,10 @@ def calcular(v: Venda, c: Compra | None, o: Opcoes, m: Margem | None = None, exi
 
     red_c = (reducao(c.cclasstrib) if c else None) or (ZERO, ZERO)
     aliq_compra = vig["cbs"] * (UM - red_c[0]) + vig["ibs"] * (UM - red_c[1])
+    # Preço só com o PIS e a Cofins saindo (custo de hoje, sem crédito novo): separa as duas causas da variação,
+    # para a tela não dizer que o crédito baixou o preço quando quem baixou foi o PIS e a Cofins.
+    so_pis = pela_margem(custo_hoje, t + irc) if m else (P * (UM - t - pis - irc) / (UM - t - irc))
+    so_pis = r(so_pis) if so_pis is not None else P
 
     def cenario(fator: Decimal) -> dict:
         preco27 = (c.preco if c else ZERO) * fator
@@ -191,7 +204,12 @@ def calcular(v: Venda, c: Compra | None, o: Opcoes, m: Margem | None = None, exi
         return {"preco_compra": r(preco27), "imposto_compra": r(imposto), "credito_compra": r(credito),
                 "credito_icms": r(cred_icms * fator), "custo_2027": r(custo), "economia": economia, "ps": ps,
                 "base": r(base), "cbs": cbs, "ibs": ibs, "nota": nota,
-                "variacao_final": (nota / P - UM) if P else ZERO, "variacao_credito": (ps / P - UM) if P else ZERO}
+                "variacao_final": (nota / P - UM) if P else ZERO,
+                # variacao_credito é a variação inteira do preço sem os tributos (nome antigo, guardado nos cálculos
+                # salvos); ela é a soma da saída do PIS e da Cofins com o efeito da compra
+                "variacao_credito": (ps / P - UM) if P else ZERO,
+                "variacao_pis_cofins": (so_pis / P - UM) if P else ZERO,
+                "variacao_compra": ((ps - so_pis) / P) if P else ZERO}
 
     mantem = cenario(UM)
     baixa = cenario(UM - o.reducao_fornecedor) if (c and c.preco > 0 and not c.simples and o.reducao_fornecedor > 0) else None
@@ -203,7 +221,7 @@ def calcular(v: Venda, c: Compra | None, o: Opcoes, m: Margem | None = None, exi
         "parametros": {"versao": parametros()["versao"], "inicio": vig["inicio"], "cbs": vig["cbs"], "ibs": vig["ibs"]},
         "preco_hoje": P, "pis": pis, "irc": irc, "reducao_cbs": red[0], "reducao_ibs": red[1],
         "custo_hoje": r(custo_hoje), "credito_pis_compra": r(cred_pis), "credito_icms_hoje": r(cred_icms),
-        "mantem": mantem, "baixa": baixa,
+        "mantem": mantem, "baixa": baixa, "nota_base": nota_base(v.tipo),
     }
 
 

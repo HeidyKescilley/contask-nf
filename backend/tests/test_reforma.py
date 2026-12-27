@@ -70,6 +70,22 @@ def test_consulta_de_produto_pelo_ncm_e_pela_descricao(cliente):
     assert produtos.reducao_provavel("84183000") is None
 
 
+def test_imposto_seletivo_por_periodo_e_sem_aliquota(cliente):
+    """Refrigerante aparecia só com a alíquota cheia: a base perdia as alíquotas do IS que têm data de fim."""
+    item = cliente.get("/api/reforma/produtos", params={"q": "2202.10.00"}).json()["itens"][0]
+    sel = item["imposto_seletivo"]
+    assert sel["aliquota"] == 10 and sel["periodos"][0]["fim"] == "2033-12-31" and not sel["sem_aliquota"]
+    assert "10% de 2027 a 2033" in sel["texto"] and "primeiro fornecimento" in sel["texto"]
+    cerveja = produtos.imposto_seletivo("22030000")
+    assert [x["aliquota"] for x in cerveja["periodos"]] == [3, 5, 7, 9, 11, 20]
+    assert produtos.imposto_seletivo("24021000")["ad_rem"][0]["unidade"] == "vintena"
+    caminhao = produtos.imposto_seletivo("87042110")  # sujeito ao IS, ainda sem alíquota na tabela da Receita
+    assert caminhao["sem_aliquota"] and caminhao["aliquota"] is None and "ainda não está na tabela" in caminhao["texto"]
+    assert produtos.imposto_seletivo("22011000") is None  # água sem açúcar
+    publico = cliente.get("/api/publico/produtos", params={"q": "2202.10.00"})
+    assert publico.status_code == 200 and "10% de 2027 a 2033" in publico.json()["itens"][0]["imposto_seletivo"]["texto"]
+
+
 def test_simulador_completo(cliente):
     r = cliente.post("/api/reforma/simulacoes", json={"cnpj": "11.222.333/0001-81", "nome": "Padaria Exemplo",
                                                       "regime": "presumido", "atividade": "1091102 Fabricação de produtos de padaria"})

@@ -24,12 +24,14 @@ export interface ProdutoCompra {
 export interface Cenario {
   preco_compra: number; imposto_compra: number; credito_compra: number; credito_icms: number; custo_2027: number;
   economia: number; ps: number; base: number; cbs: number; ibs: number; nota: number; variacao_final: number; variacao_credito: number;
+  // a variação do preço sem os tributos em duas partes (ausentes nos cálculos salvos antes de 27/12/2026)
+  variacao_pis_cofins?: number; variacao_compra?: number;
 }
 
 export interface ResultadoPreco {
   id?: number; preco_hoje: number; pis: number; irc: number; reducao_cbs: number; reducao_ibs: number; custo_hoje: number;
   credito_pis_compra: number; credito_icms_hoje: number; mantem: Cenario; baixa: Cenario | null; avisos: string[];
-  classe: { codigo: string; descricao: string | null }; regime: string;
+  classe: { codigo: string; descricao: string | null }; regime: string; nota_base?: string;
   parametros: { versao: string; inicio: string; cbs: number; ibs: number };
 }
 

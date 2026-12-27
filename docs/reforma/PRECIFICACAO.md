@@ -30,6 +30,23 @@ Origem: o módulo `src/motor` do repositório da colega (contask-precificacao), 
 - Simples Nacional não calcula.
 - Isolamento: tudo por empresa do escritório da sessão (`obter_empresa`).
 
+## Base do ICMS e do ISS (decisão de 27/12/2026)
+
+- O ICMS (ou o ISS) é calculado **sem** a CBS e o IBS na base: fica dentro do preço do produto (`ps·t`), como hoje,
+  e a base da CBS e do IBS é `ps·(1 − t)`.
+- Fundamentação: a CBS e o IBS são "por fora" (destacados na nota, não fazem parte do preço) e a LC 214/2025 tira o
+  ICMS e o ISS da base deles de 2026 a 2032 (art. 12, § 2º, V). A lei não tem regra expressa no sentido contrário
+  (a PEC 45 tinha; o texto caiu na tramitação). A doutrina defende a exclusão pelo mesmo motivo do Tema 69 do STF.
+- Ressalva, dita em todo resultado (`precificacao.nota_base`, na tela, no e-mail e no WhatsApp da calculadora): se o
+  estado (ou o município) passar a incluir a CBS e o IBS na base, o preço muda.
+
+## Por que o preço sem os tributos muda
+
+- `variacao_credito` (nome antigo, guardado nos cálculos salvos) é a variação inteira de `ps` sobre o preço de hoje.
+  Ela tem duas causas, separadas em `variacao_pis_cofins` (o PIS e a Cofins saem do preço, com o custo de hoje) e
+  `variacao_compra` (o crédito da CBS e do IBS da compra; positiva quando o custo sobe). A tela diz as duas:
+  "fica 3,8% menor que hoje: 3,6% porque o PIS e a Cofins saem do preço e 0,2% pelo crédito da compra".
+
 ## Limites
 
 - Estimativa com as regras conhecidas (LC 214/2025); o aviso aparece na tela.

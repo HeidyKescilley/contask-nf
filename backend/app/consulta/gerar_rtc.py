@@ -169,13 +169,31 @@ def exportar_produtos(db: Path) -> dict:
         if ref:
             anexos[ref] = " ".join((texto or "").split())
         aplicaveis.append([cd, cls, ref, sorted(excecoes.get(nid, [])), ini])
-    seletivo = {}
-    for cd, valor, ini in q("select p.AAVP_NCM_CD, v.AADV_VALOR, p.AAVP_INICIO_VIGENCIA from ALIQUOTA_AD_VALOREM_PRODUTO p "
-                            "join ALIQUOTA_AD_VALOREM v on v.AADV_ID = p.AAVP_AADV_ID "
-                            "where v.AADV_TBTO_ID = 1 and p.AAVP_FIM_VIGENCIA is null"):
-        seletivo[cd] = {"aliquota": valor, "inicio": ini}
+    # Imposto Seletivo. As alíquotas vêm por período (cerveja 3% em 2027 e 2028, 5% em 2029...): todas entram, com
+    # início e fim; filtrar "sem fim de vigência" deixava de fora quase todas (refrigerante, bebidas, fumo, carros).
+    seletivo: dict[str, list] = {}
+    for cd, valor, ini, fim in q("select p.AAVP_NCM_CD, v.AADV_VALOR, p.AAVP_INICIO_VIGENCIA, p.AAVP_FIM_VIGENCIA "
+                                 "from ALIQUOTA_AD_VALOREM_PRODUTO p join ALIQUOTA_AD_VALOREM v on v.AADV_ID = p.AAVP_AADV_ID "
+                                 "where v.AADV_TBTO_ID = 1 order by p.AAVP_NCM_CD, p.AAVP_INICIO_VIGENCIA"):
+        seletivo.setdefault(cd, []).append([valor, ini, fim])
+    # Parte específica (R$ por unidade), que se soma à ad valorem (cigarros: por vintena)
+    seletivo_ad_rem: dict[str, list] = {}
+    for cd, valor, sigla, unidade, ini, fim in q(
+            "select p.AARP_NCM_CD, r.AARE_VALOR, u.UNMD_SIGLA, u.UNMD_NOME, p.AARP_INICIO_VIGENCIA, p.AARP_FIM_VIGENCIA "
+            "from ALIQUOTA_AD_REM_PRODUTO p join ALIQUOTA_AD_REM r on r.AARE_ID = p.AARP_AARE_ID "
+            "join UNIDADE_MEDIDA u on u.UNMD_ID = r.AARE_UNMD_ID where r.AARE_TBTO_ID = 1 "
+            "order by p.AARP_NCM_CD, p.AARP_INICIO_VIGENCIA"):
+        seletivo_ad_rem.setdefault(cd, []).append([valor, (unidade or sigla or "").lower(), ini, fim])
+    # Quem está sujeito ao IS (por prefixo do NCM, com as exceções): vale também para o NCM ainda sem alíquota na tabela
+    seletivo_ncm = []
+    for nid, cd, ini in q("select a.NCMA_ID, a.NCMA_NCM_CD, a.NCMA_INICIO_VIGENCIA from NCM_APLICAVEL a "
+                          "join CLASSIFICACAO_TRIBUTARIA t on t.CLTR_ID = a.NCMA_CLTR_ID "
+                          "where t.CLTR_CD = '000001' and a.NCMA_FIM_VIGENCIA is null "
+                          f"and t.CLTR_SITR_ID in ({SO_SELETIVO}) order by a.NCMA_NCM_CD"):
+        seletivo_ncm.append([cd, ini, sorted(excecoes.get(nid, []))])
     c.close()
-    return {"ncm": ncm, "aplicaveis": aplicaveis, "anexos": anexos, "seletivo": seletivo}
+    return {"ncm": ncm, "aplicaveis": aplicaveis, "anexos": anexos, "seletivo": seletivo,
+            "seletivo_ad_rem": seletivo_ad_rem, "seletivo_ncm": seletivo_ncm}
 
 
 def main(repo: str) -> None:

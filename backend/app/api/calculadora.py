@@ -198,6 +198,8 @@ def texto_email(lead: Lead) -> tuple[str, str, str]:
         linhas += ["", titulo + ":", f"- Preço do produto: {moeda(c['ps'])}", f"- CBS: {moeda(c['cbs'])}",
                    f"- IBS: {moeda(c['ibs'])}", f"- Total da nota: {moeda(c['nota'])}"]
     linhas += ["", f"Classificação usada: {_classe(r)}."] + [f"Obs.: {a}" for a in r.get("avisos", [])]
+    if r.get("nota_base"):
+        linhas.append(f"Obs.: {r['nota_base']}")
     linhas += ["", AVISO, "", "Quer calcular todos os produtos com as suas notas de venda e de compra? "
                f"Teste o Contask Reforma por 14 dias grátis: {LINK_TESTE}", "",
                f"Dúvidas? Responda este e-mail ou chame no WhatsApp {WHATSAPP_SUPORTE}.", "", "Equipe Contask NF"]
@@ -217,7 +219,8 @@ def texto_email(lead: Lead) -> tuple[str, str, str]:
                 f'</td></tr></table>')
 
     blocos = "".join(bloco(t, c, i == 0) for i, (t, c) in enumerate(_cenarios(r)))
-    obs = "".join(f'<p style="margin:0 0 6px;color:#5b5b76;font-size:13px">{_esc(a)}</p>' for a in r.get("avisos", []))
+    obs = "".join(f'<p style="margin:0 0 6px;color:#5b5b76;font-size:13px">{_esc(a)}</p>'
+                  for a in [*r.get("avisos", []), *([r["nota_base"]] if r.get("nota_base") else [])])
     html = f"""<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f7f7fc;font-family:'DM Sans',Arial,Helvetica,sans-serif;color:#1e1b4b">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:28px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e4e4f0;border-radius:16px">
@@ -251,6 +254,8 @@ def texto_whatsapp(lead: Lead) -> str:
         partes.append(f"*{titulo}*\nPreço do produto: {moeda(c['ps'])}\nCBS: {moeda(c['cbs'])}\nIBS: {moeda(c['ibs'])}\n"
                       f"*Total da nota: {moeda(c['nota'])}*")
     email = " Mandei os detalhes também por e-mail." if lead.email_status == "enviado" else ""
+    if r.get("nota_base"):
+        partes.append(r["nota_base"])
     partes.append("É uma estimativa com os valores que você informou; confira com o seu contador antes de mudar a "
                   f"tabela.{email}\n\nQuer calcular todos os produtos com as suas notas? "
                   f"O teste do Contask Reforma é grátis por 14 dias: {LINK_TESTE}")

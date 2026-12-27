@@ -559,7 +559,7 @@
             linha.append(el("small", "", k.descricao + (k.anexo ? " · Anexo " + k.anexo + (k.item_anexo ? ", item " + k.item_anexo : "") : "") + (k.reducao ? " · redução de " + pct(k.reducao) : "")));
             c.append(linha);
           });
-          if (i.imposto_seletivo) c.append(el("p", "ctx", "Imposto Seletivo de " + pct(i.imposto_seletivo.aliquota) + "."));
+          if (i.imposto_seletivo) c.append(el("p", "ctx", i.imposto_seletivo.texto));
           return c;
         });
         const fim = el("p", "msg", d.total > d.itens.length ? `Mostrando ${d.itens.length} de ${d.total}. No sistema a consulta é completa, com a condição de cada anexo.` : "No sistema você vê a condição de cada anexo e a tributação integral.");

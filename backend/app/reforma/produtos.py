@@ -217,13 +217,49 @@ def consultar(q: str, dia: date | None = None) -> dict:
         if integral:
             classes.append({**integral, "anexo": None, "item_anexo": None, "alternativa": bool(aplicaveis),
                             "condicao": ("Quando o produto ou a venda não cumpre as condições acima." if aplicaveis else None)})
-        sel = d["seletivo"].get(cd)
+        sel = imposto_seletivo(cd)
         itens.append({"ncm": cd, "ncm_formatado": ncm_fmt(cd), "descricao": d["ncm"].get(cd),
                       "hierarquia": descricao_completa(cd)[:-1], "regime_diferenciado": bool(aplicaveis),
                       "classificacoes": classes,
-                      "imposto_seletivo": {"aliquota": sel["aliquota"], "inicio": sel["inicio"]} if sel else None})
+                      "imposto_seletivo": sel})
     return {"consulta": q, "interpretado_como": tipo, "data": dia.isoformat(), "anos": anos, "itens": itens,
             "fonte": d["fonte"]}
+
+
+def _pct(x: float) -> str:
+    return f"{x:.2f}".rstrip("0").rstrip(".").replace(".", ",") + "%"
+
+
+def _anos(ini: str, fim: str | None) -> str:
+    a, b = ini[:4], (fim or "")[:4]
+    if not b:
+        return f"a partir de {a}"
+    return f"em {a}" if a == b else f"de {a} a {b}"
+
+
+def imposto_seletivo(cd: str) -> dict | None:
+    """Imposto Seletivo do NCM pela tabela oficial da Receita: as alíquotas por período (ad valorem), a parte por
+    unidade (ad rem) e, quando o NCM está sujeito ao IS mas ainda não tem alíquota na tabela, só o aviso.
+    Nunca inventa alíquota. `texto` é a frase pronta, a mesma na tela do sistema e no site."""
+    d = base()
+    sujeito = next(((p, ini) for p, ini, exc in d.get("seletivo_ncm", [])
+                    if cd.startswith(p) and not any(cd.startswith(e) for e in exc)), None)
+    periodos = [{"aliquota": a, "inicio": i, "fim": f} for a, i, f in d["seletivo"].get(cd, [])]
+    ad_rem = [{"valor": v, "unidade": u, "inicio": i, "fim": f} for v, u, i, f in d.get("seletivo_ad_rem", {}).get(cd, [])]
+    if not (sujeito or periodos or ad_rem):
+        return None
+    inicio = (periodos[0]["inicio"] if periodos else ad_rem[0]["inicio"] if ad_rem else sujeito[1])
+    partes = [f"{_pct(x['aliquota'])} {_anos(x['inicio'], x['fim'])}" for x in periodos]
+    partes += [f"R$ {x['valor']:.2f}".replace(".", ",") + f" por {x['unidade']} {_anos(x['inicio'], x['fim'])}" for x in ad_rem]
+    if partes:
+        texto = "Imposto Seletivo, além da CBS e do IBS: " + "; ".join(partes) + "."
+    else:
+        texto = (f"Sujeito ao Imposto Seletivo a partir de {inicio[:4]} (LC 214/2025, art. 409 e Anexo XVII), além da "
+                 "CBS e do IBS. A alíquota deste NCM ainda não está na tabela oficial da Receita.")
+    texto += (" Ele é cobrado uma vez só, no primeiro fornecimento (do fabricante ou do importador): na revenda não há "
+              "IS destacado, mas ele já vem no custo.")
+    return {"aliquota": periodos[0]["aliquota"] if periodos else None, "inicio": inicio, "periodos": periodos,
+            "ad_rem": ad_rem, "sem_aliquota": not (periodos or ad_rem), "texto": texto}
 
 
 def sugerir(q: str, limite: int = 8) -> list[dict]:
