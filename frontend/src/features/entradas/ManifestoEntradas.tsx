@@ -58,10 +58,10 @@ export function ManifestoEntradas() {
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-texto-2" aria-hidden />
           <Input aria-label="Buscar notas" placeholder="Chave, número, fornecedor ou valor" className="pl-9" value={busca} onChange={(e) => setBusca(e.target.value)} />
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Input type="date" aria-label="Emitidas a partir de" className="w-[150px]" value={inicio} onChange={(e) => setInicio(e.target.value)} />
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <Input type="date" aria-label="Emitidas a partir de" className="min-w-0 flex-1 sm:w-[150px] sm:flex-none" value={inicio} onChange={(e) => setInicio(e.target.value)} />
           <span className="text-sm text-texto-2">a</span>
-          <Input type="date" aria-label="Emitidas até" className="w-[150px]" value={fim} onChange={(e) => setFim(e.target.value)} />
+          <Input type="date" aria-label="Emitidas até" className="min-w-0 flex-1 sm:w-[150px] sm:flex-none" value={fim} onChange={(e) => setFim(e.target.value)} />
           {temFiltro && <Button variante="fantasma" tamanho="icone" aria-label="Limpar filtros" onClick={() => { setBusca(""); setInicio(""); setFim(""); }}><X aria-hidden /></Button>}
         </div>
       </div>

@@ -126,12 +126,12 @@ export function Administracao() {
       )}
       {d.length > 0 && (
         <>
-          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             <Indicador rotulo="Ativos" valor={conta((e) => e.situacao === "ativo")} />
             <Indicador rotulo="Em teste" valor={conta((e) => e.situacao === "teste")} />
             <Indicador rotulo="Em atraso" valor={conta((e) => e.dias_atraso > 0)} alerta={conta((e) => e.dias_atraso > 0) > 0} />
             <Indicador rotulo="Suspensos" valor={conta((e) => e.situacao === "suspenso")} />
-            <Indicador rotulo="Mensalidades (ativos)" valor={moeda(receita)} />
+            <Indicador rotulo="Mensalidades (ativos)" valor={moeda(receita)} className="col-span-2 sm:col-span-1" />
           </div>
           <Segmentado rotulo="Tipo de conta" className="mb-3" valor={tipo} aoTrocar={setTipo} itens={[
             { id: "todos", rotulo: "Todos", contagem: d.length },
@@ -156,9 +156,9 @@ export function Administracao() {
   );
 }
 
-function Indicador({ rotulo, valor, alerta }: { rotulo: string; valor: ReactNode; alerta?: boolean }) {
+function Indicador({ rotulo, valor, alerta, className }: { rotulo: string; valor: ReactNode; alerta?: boolean; className?: string }) {
   return (
-    <div className={cn("rounded-xl border bg-superficie px-4 py-3", alerta ? "border-rejeitada/40" : "border-borda")}>
+    <div className={cn("flex flex-col justify-between rounded-xl border bg-superficie px-4 py-3", alerta ? "border-rejeitada/40" : "border-borda", className)}>
       <p className="text-xs text-texto-2">{rotulo}</p>
       <p className={cn("mt-0.5 font-num text-lg font-bold tabular-nums", alerta && "text-rejeitada")}>{valor}</p>
     </div>

@@ -32,7 +32,7 @@ import { SeloValidacao, ValidacaoDialog, validarNota } from "./ValidacaoNota";
 import { confirmar } from "@/components/confirmar";
 
 const SITUACOES = [
-  { id: "", rotulo: "Todas as situações" },
+  { id: "", rotulo: "Todas" },
   { id: "autorizada", rotulo: "Autorizadas" },
   { id: "cancelada", rotulo: "Canceladas" },
   { id: "rejeitada", rotulo: "Rejeitadas" },

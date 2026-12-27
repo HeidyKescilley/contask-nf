@@ -311,8 +311,8 @@ function Recolhivel({ titulo, resumo, forcar, children, className }: {
 function Secao({ n, titulo, children, acao, id }: { n: number; titulo: string; children: ReactNode; acao?: ReactNode; id?: SecaoId }) {
   return (
     <section id={id ? `emissao-${id}` : undefined} className="scroll-mt-20 rounded-2xl border border-borda bg-superficie shadow-1 p-5">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2.5 text-[15px] font-bold">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 className="flex items-center gap-2.5 whitespace-nowrap text-[15px] font-bold">
           <span className="flex size-6 items-center justify-center rounded-full bg-destaque-suave text-xs font-bold text-destaque">{n}</span>
           {titulo}
         </h2>

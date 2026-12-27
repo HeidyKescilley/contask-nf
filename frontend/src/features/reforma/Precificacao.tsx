@@ -108,7 +108,7 @@ function Calcular({ empresaId, c }: { empresaId: number; c: ConfigPreco }) {
   const falta = !pode ? "regime" : f.novo ? (!f.temCompra || !valido(f.cPreco) || !valido(f.margem)) : !valido(f.preco);
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
       <div className="space-y-6">
         <Passo n={1} titulo="Produto e preço de hoje">
           <Segmentado rotulo="Tipo de cálculo" className="mb-4" valor={f.novo ? "novo" : "atual"} aoTrocar={(v) => set({ novo: v === "novo" })}

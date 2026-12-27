@@ -156,7 +156,7 @@ function Mes({ empresaId, c, d, filtrado, carregando }: { empresaId: number; c: 
 
 function Total({ rotulo, valor, alerta, ajuda }: { rotulo: string; valor: string; alerta?: boolean; ajuda?: string }) {
   return (
-    <div className="rounded-2xl border border-borda bg-superficie p-4">
+    <div className="flex flex-col justify-between gap-1 rounded-2xl border border-borda bg-superficie p-4">
       <p className="flex items-center gap-1 text-xs font-medium text-texto-2">{rotulo}
         {ajuda && <Dica texto={ajuda} toque><button type="button" aria-label={ajuda} className="text-texto-2"><Info className="size-3.5" aria-hidden /></button></Dica>}</p>
       <p className={cn("font-num mt-1 text-xl font-bold", alerta && "text-rejeitada")}>{valor}</p>
