@@ -1386,6 +1386,10 @@ class AtContato(Base):
     interesse: Mapped[str | None] = mapped_column(String(300))
     resumo: Mapped[str | None] = mapped_column(Text)
     observacoes: Mapped[str | None] = mapped_column(Text)
+    # Memória das conversas (atendimento/memoria.py): resumo feito pela IA, atualizado quando a conversa esfria
+    memoria: Mapped[str | None] = mapped_column(Text)
+    memoria_ate_id: Mapped[int | None] = mapped_column(Integer)  # última AtMensagem que já entrou no resumo
+    memoria_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     optout: Mapped[bool] = mapped_column(Boolean, default=False)  # pediu para não receber mensagens ativas
     # A Luiza fica quieta até aqui (humano assumiu ou foi chamado); cada mensagem humana empurra o prazo
     pausada_ate: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

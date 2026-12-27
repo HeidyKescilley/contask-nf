@@ -1,5 +1,5 @@
 """Thread do atendimento: responde as conversas (a cada poucos segundos), esvazia a fila de envio, confere na Evolution as mensagens que o aviso não trouxe e roda as rotinas
-(retomadas, prospecção, comunicados agendados e o relatório semanal do gestor)."""
+(retomadas, prospecção, comunicados agendados, a memória das conversas e o relatório semanal do gestor)."""
 from __future__ import annotations
 
 import logging
@@ -10,7 +10,7 @@ from typing import Callable
 
 from sqlalchemy.orm import Session
 
-from app.atendimento import configuracao, envio, gestor, luiza, recebimento
+from app.atendimento import configuracao, envio, gestor, luiza, memoria, recebimento
 from app.core import escritorios as regras
 from app.models import agora
 
@@ -71,7 +71,7 @@ class Trabalhador:
 
     def rotinas(self) -> None:
         for tarefa in (gestor.followups_por_regra, gestor.followups_vencidos, gestor.comunicados_agendados,
-                       gestor.prospectar, _gestor_semanal):
+                       gestor.prospectar, memoria.rotina, _gestor_semanal):
             try:
                 with self._sf() as db:
                     tarefa(db)

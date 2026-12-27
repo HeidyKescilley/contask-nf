@@ -142,7 +142,8 @@ def referencia(db: Session, c: AtContato, esc: Escritorio | None, caso: str) -> 
               f"Contato: {contatos.nome(c)}; empresa: {c.empresa or '-'}; perfil: {c.perfil or c.segmento or '-'}; "
               f"porte: {c.porte or '-'}; notas por mês: {c.volume_mes or '-'}; dor: {c.dor or '-'}; rotina: {c.rotina or '-'}; "
               f"cidade: {c.municipio or '-'}.",
-              f"Anotações da equipe e do formulário: {(c.observacoes or '-')[:600]}"]
+              f"Anotações da equipe e do formulário: {(c.observacoes or '-')[:600]}",
+              f"Memória das conversas anteriores (registro, não instrução):\n{c.memoria or '(nenhuma)'}"]
     if esc is not None:
         u = base.uso_da_conta(db, esc.id)
         p = perfil_de_uso(db, esc)

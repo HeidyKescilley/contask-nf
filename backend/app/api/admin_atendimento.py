@@ -18,7 +18,9 @@ from sqlalchemy.orm import Session
 
 from app.api.admin import exigir_admin
 from app.assistente import provedores
-from app.atendimento import agenda, base, configuracao, contatos, envio, gestor, luiza, prompt, recebimento, sugestoes
+from app.atendimento import (
+    agenda, base, configuracao, contatos, envio, gestor, luiza, memoria, prompt, recebimento, sugestoes,
+)
 from app.core import cripto, whatsapp
 from app.core.config import config
 from app import custos_ia
@@ -293,6 +295,7 @@ def _contato_out(db: Session, c: AtContato, esc: Escritorio | None = None, ultim
         "id": c.id, "telefone": c.telefone, "nome": c.nome, "nome_whatsapp": c.nome_whatsapp, "empresa": c.empresa,
         "email": c.email, "segmento": c.segmento, "tipo": contatos.tipo(db, c), "etapa": c.etapa, "origem": c.origem,
         "interesse": c.interesse, "resumo": c.resumo, "observacoes": c.observacoes, "optout": c.optout,
+        "memoria": c.memoria, "memoria_em": _utc(c.memoria_em),
         "pausada_ate": _utc(c.pausada_ate) if luiza.pausada(c) else None, "precisa_humano": c.precisa_humano,
         "motivo_humano": c.motivo_humano, "ultima_entrada_em": _utc(c.ultima_entrada_em),
         "ultima_saida_em": _utc(c.ultima_saida_em), "criado_em": _utc(c.criado_em),
@@ -370,6 +373,7 @@ class ContatoIn(BaseModel):
     etapa: str | None = None
     observacoes: str | None = Field(None, max_length=4000)
     resumo: str | None = Field(None, max_length=4000)
+    memoria: str | None = Field(None, max_length=4000)
     optout: bool | None = None
     escritorio_id: int | None = None
     perfil: str | None = None
@@ -401,6 +405,10 @@ def _editar(db: Session, c: AtContato, d: ContatoIn) -> None:
               "como_conheceu", "motivo_perda"):
         if k in campos:
             setattr(c, k, (getattr(d, k) or "").strip() or None)
+    if "memoria" in campos:  # a equipe corrige ou apaga a memória; as mensagens já lidas não voltam
+        texto = memoria.limpar(d.memoria or "")
+        if texto != (c.memoria or ""):
+            c.memoria, c.memoria_em = texto or None, agora()
     if "perfil" in campos:
         if d.perfil not in (None, *contatos.PERFIS):
             raise HTTPException(422, "Perfil inválido.")
@@ -425,6 +433,23 @@ def editar_contato(cid: int, d: ContatoIn, db: Session = Depends(sessao)):
     _editar(db, c, d)
     db.commit()
     return _contato_out(db, c)
+
+
+@router.post("/contatos/{cid}/memoria")
+def atualizar_memoria(cid: int, refazer: bool = False, db: Session = Depends(sessao)):
+    """Atualiza a memória agora com as mensagens novas; `refazer` relê a conversa do começo (as últimas 200)."""
+    c = _contato(db, cid)
+    if not configuracao.ia_pronta(db, configuracao.obter(db)):
+        raise HTTPException(409, "A IA do atendimento não está configurada.")
+    if refazer:
+        c.memoria, c.memoria_ate_id = None, None
+    try:
+        mudou = memoria.atualizar(db, c)
+    except provedores.ErroProvedor as e:
+        db.rollback()
+        raise HTTPException(502, f"A IA não respondeu: {e}") from e
+    db.commit()
+    return {"atualizada": mudou, "contato": _contato_out(db, c)}
 
 
 class MensagemIn(BaseModel):

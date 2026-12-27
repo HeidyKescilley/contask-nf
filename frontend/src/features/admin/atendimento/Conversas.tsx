@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowLeft, Ban, Bot, Download, Hand, Loader2, MessageSquareDashed, RotateCcw, Search, Send, UserRound, Users,
+  ArrowLeft, Ban, Bot, Brain, Download, Hand, Loader2, MessageSquareDashed, RotateCcw, Search, Send, UserRound, Users,
 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -192,7 +192,7 @@ function Balao({ m }: { m: Mensagem }) {
 
 const inicial = (c: Contato) => ({
   nome: c.nome ?? "", empresa: c.empresa ?? "", email: c.email ?? "", etapa: c.etapa, observacoes: c.observacoes ?? "",
-  resumo: c.resumo ?? "", optout: c.optout, perfil: c.qualificacao.perfil ?? "", porte: c.qualificacao.porte ?? "",
+  resumo: c.resumo ?? "", memoria: c.memoria ?? "", optout: c.optout, perfil: c.qualificacao.perfil ?? "", porte: c.qualificacao.porte ?? "",
   rotina: c.qualificacao.rotina ?? "", volume_mes: c.qualificacao.volume_mes == null ? "" : String(c.qualificacao.volume_mes),
   dor: c.qualificacao.dor ?? "", municipio: c.qualificacao.municipio ?? "", como_conheceu: c.qualificacao.como_conheceu ?? "",
   motivo_perda: c.motivo_perda ?? "",
@@ -205,6 +205,15 @@ function DadosContato({ c, uso, followups, acoes, aoSalvar }: { c: Contato; uso:
     mutationFn: () => pedir(`/contatos/${c.id}`, "PUT", {
       ...f, perfil: f.perfil || null, volume_mes: f.volume_mes === "" ? null : Number(f.volume_mes) }),
     onSuccess: () => { toast.success("Contato salvo."); aoSalvar(); },
+    onError: (e) => toast.error((e as Error).message),
+  });
+  const lembrar = useMutation({
+    mutationFn: (refazer: boolean) => pedir<{ atualizada: boolean; contato: Contato }>(`/contatos/${c.id}/memoria${refazer ? "?refazer=true" : ""}`, "POST"),
+    onSuccess: (r) => {
+      setF((x) => ({ ...x, memoria: r.contato.memoria ?? "" }));
+      toast.success(r.atualizada ? "Memória atualizada." : "Nenhuma mensagem nova para resumir.");
+      aoSalvar();
+    },
     onError: (e) => toast.error((e as Error).message),
   });
   return (
@@ -236,6 +245,16 @@ function DadosContato({ c, uso, followups, acoes, aoSalvar }: { c: Contato; uso:
           </fieldset>
           <Campo rotulo="Anotações para a Luiza" ajuda="Ela lê isto antes de responder (ex.: combinado com o cliente).">
             {(p) => <textarea {...p} className={estiloTexto} value={f.resumo} onChange={(e) => setF({ ...f, resumo: e.target.value })} maxLength={4000} />}</Campo>
+          <div className="space-y-2 rounded-lg border border-borda p-3">
+            <Campo rotulo="Memória das conversas" ajuda={<>Resumo automático das conversas anteriores, que a Luiza lê antes de responder. Atualiza quando a conversa fica 30 minutos parada. Pode corrigir ou apagar.{c.memoria_em && <> Última atualização: {formatarDataHora(c.memoria_em)}.</>}</>}>
+              {(p) => <textarea {...p} className={cn(estiloTexto, "min-h-40")} value={f.memoria} placeholder="Ainda não há memória deste contato." onChange={(e) => setF({ ...f, memoria: e.target.value })} maxLength={4000} />}</Campo>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variante="secundario" tamanho="pequeno" disabled={lembrar.isPending} onClick={() => lembrar.mutate(false)}>
+                {lembrar.isPending ? <Loader2 className="animate-spin" /> : <Brain />}Atualizar agora</Button>
+              <Button type="button" variante="fantasma" tamanho="pequeno" disabled={lembrar.isPending} onClick={() => lembrar.mutate(true)}>
+                <RotateCcw />Refazer do começo</Button>
+            </div>
+          </div>
           <Campo rotulo="Observações internas">{(p) => <textarea {...p} className={estiloTexto} value={f.observacoes} onChange={(e) => setF({ ...f, observacoes: e.target.value })} maxLength={4000} />}</Campo>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-destaque" checked={f.optout} onChange={(e) => setF({ ...f, optout: e.target.checked })} />Não mandar mensagens ativas (comunicados, follow-ups e ofertas)</label>
           <Button type="submit" variante="primario" tamanho="pequeno" disabled={salvar.isPending}>{salvar.isPending && <Loader2 className="animate-spin" />}Salvar contato</Button>

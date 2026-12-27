@@ -18,7 +18,7 @@ export type Tipo = "lead" | "teste" | "cliente";
 export interface Contato {
   id: number; telefone: string; nome: string | null; nome_whatsapp: string | null; empresa: string | null;
   email: string | null; segmento: string | null; tipo: Tipo; etapa: string; origem: string; interesse: string | null;
-  resumo: string | null; observacoes: string | null; optout: boolean; pausada_ate: string | null;
+  resumo: string | null; observacoes: string | null; memoria: string | null; memoria_em: string | null; optout: boolean; pausada_ate: string | null;
   precisa_humano: boolean; motivo_humano: string | null; ultima_entrada_em: string | null; ultima_saida_em: string | null;
   criado_em: string; motivo_perda: string | null;
   qualificacao: { perfil: string | null; porte: string | null; rotina: string | null; volume_mes: number | null; dor: string | null;
