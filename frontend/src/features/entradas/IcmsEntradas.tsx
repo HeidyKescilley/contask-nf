@@ -14,7 +14,7 @@ import { Aviso, Campo, Input, Select, estiloTexto } from "@/components/ui/campos
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Dica } from "@/components/ui/tooltip";
 import { useEmpresaSelecionada } from "@/lib/empresas";
-import { deslocarMes, formatarDataHora, formatarDoc, mesAtual, nomeMes } from "@/lib/formato";
+import { deslocarMes, formatarData, formatarDataHora, formatarDoc, mesAtual, nomeMes } from "@/lib/formato";
 import {
   SITUACOES_ICMS, useAjustarItem, useApagarGuia, useCancelarAnalise, useConcluirAnalise, useConfigIcms, useDesfazerAjuste,
   useDetalheIcms, useEscolherOpcao, useNotasIcms, useRegistrarGuia, useSalvarConfigIcms, useSalvarManifestoNota,
@@ -334,7 +334,12 @@ function Analise({ d, c, fechar, manifestar }: { d: DetalheIcms; c: ConfigIcms; 
           Ao concluir a análise, você declara estar apto e assume a responsabilidade pela incidência e pelo cálculo dos impostos. O cálculo é uma estimativa para conferência.
         </p>
       )}
-      {travada && <Aviso tom="info"><Lock className="mr-1 inline size-4" aria-hidden />Nota analisada: os valores estão guardados e vão para a guia. Para mudar, cancele a análise.</Aviso>}
+      {travada && (
+        <p className="flex items-start gap-2 text-xs leading-relaxed text-texto-2">
+          <Lock className="mt-px size-4 shrink-0" aria-hidden />
+          Nota analisada: os valores estão guardados e vão para a guia. Para mudar, cancele a análise.
+        </p>
+      )}
 
       <div className="grid gap-3 rounded-xl border border-borda p-3 text-sm md:grid-cols-[1fr_auto]">
         <div className="min-w-0 space-y-1">
@@ -343,23 +348,30 @@ function Analise({ d, c, fechar, manifestar }: { d: DetalheIcms; c: ConfigIcms; 
           <p><span className="text-texto-2">Destinação da nota:</span> {rotulo(c.destinacoes, d.manifesto.destinacao)}
             {!travada && <> · <button type="button" className="font-medium text-destaque hover:underline" onClick={manifestar}>Mudar no manifesto</button></>}</p>
         </div>
-        <div className="space-y-2">
-          <div className="flex items-end gap-2">
-            <Campo rotulo="Data de chegada">
-              {(p) => <Input {...p} type="date" className="w-[160px]" value={chegada} disabled={travada} onChange={(e) => setChegada(e.target.value)} />}
-            </Campo>
-            {!travada && chegada !== d.manifesto.data_chegada && (
-              <Button tamanho="icone" variante="primario" className="mb-0 size-11" aria-label="Salvar a data de chegada" disabled={salvarManifesto.isPending}
-                onClick={() => salvarManifesto.mutate({ data_chegada: chegada, itens: d.itens_detalhe.map((i) => ({ n_item: i.n_item, destinacao: i.destinacao || d.manifesto!.destinacao })) })}>
-                <Pencil aria-hidden />
-              </Button>
-            )}
+        {travada ? (
+          <div className="space-y-1 md:text-right">
+            <p><span className="text-texto-2">Data de chegada:</span> <strong className="font-num">{d.manifesto.data_chegada ? formatarData(d.manifesto.data_chegada) : "—"}</strong></p>
+            {d.analise?.sem_incidencia && <p className="text-texto-2">Sem incidência de ICMS-ST, antecipação, DIFAL e FCP</p>}
           </div>
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-0.5 size-4 accent-destaque" checked={semIncidencia} disabled={travada} onChange={(e) => setSemIncidencia(e.target.checked)} />
-            Não há incidência de ICMS-ST, antecipação, DIFAL nem FCP nesta nota
-          </label>
-        </div>
+        ) : (
+          <div className="space-y-2">
+            <div className="flex items-end gap-2">
+              <Campo rotulo="Data de chegada">
+                {(p) => <Input {...p} type="date" className="w-[160px]" value={chegada} disabled={travada} onChange={(e) => setChegada(e.target.value)} />}
+              </Campo>
+              {!travada && chegada !== d.manifesto.data_chegada && (
+                <Button tamanho="icone" variante="primario" className="mb-0 size-11" aria-label="Salvar a data de chegada" disabled={salvarManifesto.isPending}
+                  onClick={() => salvarManifesto.mutate({ data_chegada: chegada, itens: d.itens_detalhe.map((i) => ({ n_item: i.n_item, destinacao: i.destinacao || d.manifesto!.destinacao })) })}>
+                  <Pencil aria-hidden />
+                </Button>
+              )}
+            </div>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-0.5 size-4 accent-destaque" checked={semIncidencia} disabled={travada} onChange={(e) => setSemIncidencia(e.target.checked)} />
+              Não há incidência de ICMS-ST, antecipação, DIFAL nem FCP nesta nota
+            </label>
+          </div>
+        )}
       </div>
 
       {!semIncidencia && !travada && sugeridas.length > 0 && (
@@ -370,7 +382,7 @@ function Analise({ d, c, fechar, manifestar }: { d: DetalheIcms; c: ConfigIcms; 
       )}
 
       <div className={cn("overflow-x-auto rounded-xl border border-borda", semIncidencia && !travada && "opacity-60")}>
-        <table className="w-full min-w-[960px] text-sm">
+        <table className={cn("w-full text-sm", travada ? "min-w-[820px]" : "min-w-[960px]")}>
           <thead className="border-b border-borda text-left text-xs text-texto-2">
             <tr>
               <th className="px-3 py-2 font-medium">Item</th>
@@ -379,7 +391,7 @@ function Analise({ d, c, fechar, manifestar }: { d: DetalheIcms; c: ConfigIcms; 
               <th className="px-3 py-2 text-right font-medium">ICMS</th>
               <th className="px-3 py-2 text-right font-medium">IPI</th>
               <th className="px-3 py-2 text-right font-medium">Frete</th>
-              <th className="px-3 py-2 font-medium">Sugestão</th>
+              {!travada && <th className="px-3 py-2 font-medium">Sugestão</th>}
               <th className="px-3 py-2 font-medium">Tributação</th>
               <th className="px-3 py-2 text-right font-medium">Imposto</th>
               <th className="w-12 px-2 py-2"><span className="sr-only">Memória do cálculo</span></th>
@@ -403,7 +415,7 @@ function Analise({ d, c, fechar, manifestar }: { d: DetalheIcms; c: ConfigIcms; 
                   <td className="whitespace-nowrap px-3 py-2.5 text-right font-num text-xs tabular-nums">{pct(i.p_icms)}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right font-num text-xs tabular-nums">{moeda(i.v_ipi)}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right font-num text-xs tabular-nums">{moeda(i.v_frete)}</td>
-                  <td className="px-3 py-2.5 text-xs">
+                  {!travada && <td className="px-3 py-2.5 text-xs">
                     {s.opcao ? (
                       <div>
                         <Dica texto={s.motivo}><span className="font-medium">{nomeOpcao(i, s.opcao)}</span></Dica>
@@ -414,8 +426,11 @@ function Analise({ d, c, fechar, manifestar }: { d: DetalheIcms; c: ConfigIcms; 
                         )}
                       </div>
                     ) : <Dica texto={s.motivo}><span className="text-rejeitada">Conferir</span></Dica>}
-                  </td>
+                  </td>}
                   <td className="px-3 py-2.5">
+                    {travada ? (
+                      <span className="text-xs font-medium">{i.escolha ? nomeOpcao(i, i.escolha) : d.analise?.sem_incidencia ? "Sem incidência" : "—"}</span>
+                    ) : (
                     <div className="flex items-center gap-2">
                       <Button tamanho="icone" variante={i.escolha ? "primario" : "secundario"} className={cn("size-9 shrink-0", !i.escolha && "border-rejeitada/50 text-rejeitada")}
                         disabled={travada || semIncidencia} aria-label={i.escolha ? `Tributação do item ${i.n_item}: ${nomeOpcao(i, i.escolha)}. Mudar` : `Escolher a tributação do item ${i.n_item}`}
@@ -424,6 +439,7 @@ function Analise({ d, c, fechar, manifestar }: { d: DetalheIcms; c: ConfigIcms; 
                       </Button>
                       <span className={cn("text-xs leading-tight", i.escolha ? "text-texto" : "text-rejeitada")}>{i.escolha ? nomeOpcao(i, i.escolha) : "Escolher"}</span>
                     </div>
+                    )}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right font-num text-sm font-medium tabular-nums">{i.escolha ? moeda(i.imposto.valor) : "—"}</td>
                   <td className="px-2 py-2.5 text-center">
@@ -438,13 +454,22 @@ function Analise({ d, c, fechar, manifestar }: { d: DetalheIcms; c: ConfigIcms; 
         </table>
       </div>
 
-      <Campo rotulo="Observações">
-        {(p) => <textarea {...p} className={estiloTexto} maxLength={2000} value={obs} disabled={travada} onChange={(e) => setObs(e.target.value)} />}
-      </Campo>
-      <div className="space-y-0.5 text-xs text-texto-2">
-        {d.manifesto_por && <p>Manifesto por {d.manifesto_por.nome ?? "—"} em {formatarDataHora(d.manifesto_por.em)}</p>}
-        {d.analise && <p>Análise por {d.analise.nome ?? "—"} em {formatarDataHora(d.analise.em)}</p>}
-      </div>
+      {travada ? (
+        <div className="space-y-1 text-sm">
+          <p><span className="text-texto-2">Observações:</span> {d.analise?.observacao || <span className="text-texto-2">nenhuma</span>}</p>
+          <p className="text-xs text-texto-2">
+            {[d.manifesto_por && `Manifesto por ${d.manifesto_por.nome ?? "—"} em ${formatarDataHora(d.manifesto_por.em)}`,
+              d.analise && `Análise por ${d.analise.nome ?? "—"} em ${formatarDataHora(d.analise.em)}`].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+      ) : (
+        <>
+          <Campo rotulo="Observações">
+            {(p) => <textarea {...p} className={estiloTexto} maxLength={2000} value={obs} onChange={(e) => setObs(e.target.value)} />}
+          </Campo>
+          {d.manifesto_por && <p className="text-xs text-texto-2">Manifesto por {d.manifesto_por.nome ?? "—"} em {formatarDataHora(d.manifesto_por.em)}</p>}
+        </>
+      )}
 
       <div className="flex flex-wrap items-center justify-end gap-2 border-t border-borda pt-3">
         <p className="mr-auto text-sm">
