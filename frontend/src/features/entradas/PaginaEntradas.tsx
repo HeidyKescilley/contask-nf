@@ -1,6 +1,6 @@
 import {
   AlertTriangle, BadgeCheck, Ban, ChevronLeft, ChevronRight, CircleDashed, ClipboardCheck, Clock, FileCode2, FileText, FileUp,
-  Loader2, PackageOpen, Search, Settings2, ShieldX, X, type LucideIcon,
+  Info, Loader2, PackageOpen, Search, Settings2, ShieldX, X, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -9,7 +9,7 @@ import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/esta
 import { Selo } from "@/components/selos";
 import { Button } from "@/components/ui/button";
 import { Segmentado } from "@/components/ui/abas";
-import { Aviso, Input, Select } from "@/components/ui/campos";
+import { Input, Select } from "@/components/ui/campos";
 import { Dica } from "@/components/ui/tooltip";
 import { useEmpresaSelecionada } from "@/lib/empresas";
 import { useCaptura, useEntradas, type Captura, type NotaEntrada } from "@/lib/entradas";
@@ -137,13 +137,14 @@ export function PaginaEntradas() {
       {d && d.total > 0 && (
         <>
           {d.totais.sem_destinacao > 0 && f.destinacao !== "sem" && (
-            <div className="mb-3">
-              <Aviso tom="alerta">
-                <span className="font-medium">{d.totais.sem_destinacao} {d.totais.sem_destinacao === 1 ? "nota está" : "notas estão"} sem destinação.</span>{" "}
+            <p className="mb-3 flex items-start gap-1.5 text-xs leading-relaxed text-texto-2">
+              <Info className="mt-px size-4 shrink-0" aria-hidden />
+              <span>
+                <span className="font-medium text-texto">{d.totais.sem_destinacao} {d.totais.sem_destinacao === 1 ? "nota está" : "notas estão"} sem destinação.</span>{" "}
                 Na exportação, elas vão para a pasta "Sem destinação".{" "}
-                <button type="button" className="font-medium underline" onClick={() => f.definir({ destinacao: "sem" })}>Ver só essas</button>
-              </Aviso>
-            </div>
+                <button type="button" className="font-medium text-destaque hover:underline" onClick={() => f.definir({ destinacao: "sem" })}>Ver só essas</button>
+              </span>
+            </p>
           )}
           <BarraSelecao total={d.itens.length} marcadas={marcadas.length} pronto={!!config.data}
             marcarTodas={(v) => setMarcadas(v ? d.itens.map((n) => n.id) : [])} manifestar={() => setManifestar(true)} />
@@ -186,7 +187,7 @@ const SITUACAO_CAPTURA: Record<Captura["situacao"], [("ok" | "alerta" | "erro" |
   nunca: ["neutro", Clock, "Primeira consulta agendada"],
   buscando: ["destaque", Loader2, "Consultando a SEFAZ"],
   em_dia: ["ok", BadgeCheck, "Em dia"],
-  bloqueada: ["alerta", Clock, "Aguardando a SEFAZ"],
+  bloqueada: ["neutro", Clock, "Aguardando a SEFAZ"],
   sem_certificado: ["erro", ShieldX, "Sem certificado da empresa"],
   erro: ["erro", AlertTriangle, "Erro na última consulta"],
 };
@@ -221,7 +222,7 @@ function PainelCaptura({ empresaId, captura, carregando, erro, tentarDeNovo }: {
           </p>
         )}
         {captura.ligada && captura.ultimo_erro && (
-          <p className="flex items-start gap-1.5 text-sm text-rejeitada"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{captura.ultimo_erro}</p>
+          <p className="flex items-start gap-1.5 text-xs leading-relaxed text-texto-2"><Info className="mt-px size-4 shrink-0" aria-hidden />{captura.ultimo_erro}</p>
         )}
         {!captura.certificado.ok && (
           <p className="flex items-start gap-1.5 text-sm text-texto-2">
