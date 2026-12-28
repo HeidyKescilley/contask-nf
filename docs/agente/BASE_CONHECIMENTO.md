@@ -1,6 +1,6 @@
 # Contask NF: base de conhecimento para agentes de IA
 
-Atualizado em 22/12/2026. Fonte: o próprio sistema (`backend/app/core/planos.py`) e o site (contasknf.com.br).
+Atualizado em 28/12/2026. Fonte: o próprio sistema (`backend/app/core/planos.py`) e o site (contasknf.com.br).
 Quando um preço ou uma função mudar, atualize este arquivo e envie de novo ao agente.
 
 ---
@@ -124,7 +124,12 @@ Todos os planos da reforma trazem nota de risco, histórico e PDF da certidão, 
 - **Central de buscas**: acompanha ao vivo o que está sendo baixado, pausa, retoma e mostra o histórico.
 - **Envio de XML**: inclui notas que vieram por fora (do portal ou da prefeitura).
 - **ISSNet do Distrito Federal** (em fase de teste): muitas notas do ISSNet não chegam ao Portal Nacional. O Contask busca direto na fonte as notas do DF emitidas desde outubro de 2026 e junta na mesma lista. Ainda pode faltar alguma nota.
-- **NF-e de entrada (notas de mercadoria)**: as NF-e emitidas contra o cliente vêm da SEFAZ com o XML completo. O sistema registra sozinho a Ciência da Operação para poder baixar o XML. Liga em uma empresa ou em várias de uma vez e usa o certificado e-CNPJ da própria empresa. Confirmação, desconhecimento ou "operação não realizada" só quando a pessoa confirma na tela. A SEFAZ não devolve notas antigas por esse caminho: as anteriores ao início só pela chave.
+- **NF-e de entrada (notas de mercadoria)**: as NF-e emitidas contra o cliente vêm da SEFAZ com o XML completo. O sistema registra sozinho a Ciência da Operação para poder baixar o XML. A captura liga no cadastro da empresa (ou em várias de uma vez, na tela Empresas) e usa o certificado e-CNPJ da própria empresa (procuração não vale na SEFAZ). A SEFAZ não devolve notas antigas por esse caminho: as anteriores ao início só pela chave (até 20 por hora). Entre uma consulta e outra a SEFAZ exige 1 hora de espera; outros sistemas de captura do cliente dividem esse mesmo limite.
+  - **Lista das notas**: uma linha por nota, com o XML num ícone que baixa o arquivo. Dá para marcar várias notas e indicar a destinação de uma vez, e filtrar por destinação ou "Sem destinação".
+  - **Destinação (manifesto interno)**: para cada item, o sistema sugere a destinação (revenda, uso e consumo, ativo imobilizado etc.) pelo CFOP do fornecedor e pelo NCM do item comparado com a atividade (CNAE) da empresa; a pessoa confirma ou troca, e informa a data de chegada da mercadoria. Isso é só um controle interno, não é a manifestação na SEFAZ.
+  - **Manifestação na SEFAZ**: confirmação da operação, desconhecimento ou "operação não realizada" saem na janela Destinação e manifestação, só quando a pessoa confirma na tela. Nem o assistente, nem a Luiza, nem o MCP registram esses eventos.
+- **ICMS na entrada (só empresas do DF contribuintes do ICMS)**: para compras de outro estado, o sistema calcula DIFAL, ICMS-ST e antecipação. Passo a passo: (1) destinação e data de chegada (a data decide o mês); (2) análise da nota, em que a pessoa escolhe a tributação de cada item entre as opções do NCM (revenda: ST e antecipação; uso e consumo e ativo: DIFAL) ou "sem incidência", com ajuste que pode ser repetido para os itens do mesmo NCM; (3) concluir a análise guarda os valores e trava a nota; (4) a tela Cálculo do ICMS soma o mês das notas analisadas. A ST já destacada na nota não é recolhida de novo, mas o valor é conferido (se veio a menos, aparece o complemento). O DAR é emitido pela própria pessoa no portal da SEFAZ-DF (o portal tem captcha); o sistema prepara os campos e registra a guia emitida. Os ajustes da empresa (contribuinte, Simples, destinação padrão, antecipação parcial, credenciada) ficam no cadastro da empresa. Nota de fornecedor do DF não entra no cálculo. É apoio ao contador, que confere os valores.
+- **Conferência do ISSNet (DF)**: a exportação, o fechamento e a Central de Buscas mostram as notas que só existem no ISSNet (não chegaram ao Portal Nacional), os números pulados nas notas emitidas e o que impede conferir (sem autorização, sem inscrição no CF/DF).
 
 ### Emissor de NFS-e
 - **Emissão na tela**: tomador preenchido pelo CNPJ e guardado; serviço escolhido numa lista; o sistema confere tudo antes de enviar ao Sistema Nacional.
@@ -154,18 +159,25 @@ Todos os planos da reforma trazem nota de risco, histórico e PDF da certidão, 
 - Quem não consegue entrar no sistema na hora pode receber um código no e-mail cadastrado, pela própria Luiza.
 
 ### Conexão MCP (mesmos planos do assistente)
-- Liga o Contask NF ao Claude ou ao ChatGPT: a pessoa cria um token, cola o endereço no assistente e pede em português.
-- Ela escolhe se o assistente pode emitir, quantas notas por dia e o valor máximo de cada uma.
+- Liga o Contask NF ao Claude, ao ChatGPT ou a outro agente de IA: a pessoa cria um token em Configurações > Assistente e MCP, cola o endereço no assistente e pede em português.
+- O objetivo é o MCP fazer o que a pessoa faz na tela: empresas (ver, editar, número), notas capturadas e NF-e de entrada, Dashboard, resumo e fechamento do mês, buscas (pausar, retomar, cancelar), exportações e importação de XML, captura de NF-e, destinação, Cálculo do ICMS e guias, emissor (emitir, cancelar, conferir, reenviar, enviar a nota por e-mail ou WhatsApp, tomadores, recorrentes, ambiente), ISSNet, reforma (produtos, check-up de fornecedor, créditos), uso da conta e primeiros passos.
+- Permissões do token: só consulta por padrão; "configurar" libera mudanças de cadastro e da captura; "emitir" libera emitir, cancelar, reenviar e criar recorrente, com valor máximo e limite por dia. Ações que enviam, apagam, gastam certidão ou concluem algo pedem a confirmação da pessoa.
+- Ficam só na tela, de propósito: cadastrar empresa, certificado e senha, chaves e tokens, assinatura e pagamento, login e termos, e a manifestação conclusiva na SEFAZ.
+- Na conta de escritório o token vê todos os clientes; token preso a uma empresa só vê ela. Arquivos saem por link válido por 24 horas.
 
 ### API para sistemas (área Desenvolvedor)
 - Para o sistema de vendas ou o ERP do cliente: emitir, consultar, cancelar e baixar PDF e XML.
 - Chaves de teste e de produção; envio mensal dos XMLs para o contador; documentação aberta em português em https://app.contasknf.com.br/desenvolvedores (as chaves ficam na área Desenvolvedor, dentro do sistema).
+- Também tem as funções do escritório: empresas, notas capturadas, NF-e de entrada, resumo e fechamento do mês, buscas, exportação em lote e importação de XML.
 - Na API, as retenções federais ainda são informadas em R$.
 
 ### Conferência e fechamento
 - **Dashboard por competência**: prestados, tomados, valor autorizado, canceladas e rejeitadas de cada empresa, com os últimos 6 meses.
 - **Fechamento do mês**: lista do que está pronto e do que falta em cada cliente, com totais e retenções. Concluir marca o mês como conferido; se uma nota chega depois, aparece como "mudou depois". Relatório em PDF e resumo por e-mail (opcional, vem desligado).
-- **Exportação e relatórios**: ZIP com XMLs e PDFs de um cliente ou de todos, uma pasta por empresa, com relatório em Excel ou PDF. Filtros por período, situação e tipo.
+- **Exportação e relatórios** (tela Exportações): dois pedidos separados, NF-e ou NFS-e. ZIP com XMLs, PDFs e eventos de um cliente, de vários ou de todos, uma pasta por empresa (`prestados/NFS-e/1001-Nome/`, `tomados/NF-e/...`), com relatório em Excel ou PDF que também baixa sozinho. A NF-e de entrada sai separada em pastas por destinação. Histórico em duas abas: as exportações da empresa e as gerais (várias ou todas). Nenhum XML fica de fora: até os eventos que não vieram pelo Portal Nacional entram.
+- **Importação de XML** (na mesma tela): XML, ZIP ou RAR, com NF-e e NFS-e misturadas; o sistema reconhece cada nota, junta com as capturadas (marcada como importada) e ela sai nas exportações normalmente.
+- **Número da empresa** (conta de escritório): o código do cliente no escritório, no cadastro, na planilha de importação (coluna Número ou Código), na busca e no nome das pastas da exportação.
+- **Importação de certificados em lote** (Empresas > Certificados, conta de escritório): vários .pfx de uma vez. A senha pode ir no nome do arquivo (a palavra depois de "senha", ou a última palavra); o que não abrir pede a senha na tela. Cada e-CNPJ cadastra a empresa dona (ou vira o certificado dela) e vale também para as filiais da mesma raiz sem certificado próprio. e-CPF e certificado vencido não entram. Respeita o limite do plano.
 
 ### Consulta tributária
 - Descreve o serviço e vê os códigos, as alíquotas de IBS e CBS e o que reter.
@@ -179,11 +191,15 @@ Todos os planos da reforma trazem nota de risco, histórico e PDF da certidão, 
 - **Simulador 2027**: envia os XMLs de um ano e compara o PIS e a COFINS de hoje com a CBS e o IBS, mês a mês, com os créditos das compras. Mostra quais fornecedores geram pouco crédito. Sai em PDF.
 - **Consulta de produtos**: pelo NCM ou nome, mostra a classificação (cClassTrib), o CST, a redução e o Imposto Seletivo, com a condição de cada redução. Tabela oficial da Receita.
 - **Monitor de créditos**: prévia, até a Receita liberar a apuração assistida.
+- **Precificação 2027** (nos planos do Contask NF; fora da conta só da reforma): calcula o preço de 2027 de cada produto que mantém o lucro em reais, com as vendas pelos XMLs que a pessoa envia e o custo pelas NF-e de entrada. Simples Nacional não calcula; Lucro Real exige o custo. Cobrança da CBS e do IBS a partir de 01/03/2027.
 - **Alíquotas usadas**: CBS de 2027 de 10,4% (Resolução do Senado 61/2026) mais 0,1% de IBS. De 2028 em diante é projeção.
 - **Argumento principal**: em 2027 o crédito de CBS e IBS de quem compra depende, em regra, de o imposto da nota ter sido pago pelo fornecedor (art. 47 da LC 214/2025). Fornecedor que não paga = compra mais cara. Exemplo: compra de R$ 100.000,00 com fornecedor que não paga custa R$ 10.500,00 a mais.
 - Tudo é estimativa, com o aviso na tela e no PDF.
 
 ### Outras
+- **Dashboard**: os três totais do mês (XMLs, NFS-e e valor autorizado) e atalhos para as funções que a pessoa mais usa e as que combinam com elas.
+- **Primeiros passos** (no teste): cartão no Dashboard com certificado ou procuração, empresas, primeira busca, primeira nota ou recorrência e WhatsApp.
+- **Configurações**: abas Conta, WhatsApp, Assistente e MCP e Uso (XMLs, CNPJs, notas e certidões dos últimos 6 meses), com links para Plano e pagamento e Desenvolvedor.
 - Claro e escuro, no computador e no celular.
 - Janela de novidades com as funções mais recentes.
 
@@ -247,7 +263,13 @@ Todos os planos da reforma trazem nota de risco, histórico e PDF da certidão, 
 
 **Posso ganhar mais dias de teste?** Quem não conseguiu usar pode pedir; a equipe avalia e libera mais 14 dias.
 
-**Vocês emitem NF-e (mercadoria)?** Não. O Contask emite NFS-e (serviço). Para NF-e ele só **baixa** as notas de entrada.
+**Vocês emitem NF-e (mercadoria)?** Não. O Contask emite NFS-e (serviço). Para NF-e ele **baixa** as notas de entrada, organiza a destinação e, no DF, calcula o ICMS da entrada (DIFAL, ST e antecipação).
+
+**Calcula o ICMS das compras?** Sim, para empresa do DF contribuinte do ICMS, nas compras de outro estado. A pessoa analisa cada nota e o sistema soma o mês; o DAR é emitido por ela no portal da SEFAZ-DF.
+
+**Consigo mandar vários certificados de uma vez?** Sim, na conta de escritório: Empresas > Certificados, com a senha no nome do arquivo ou digitada na tela.
+
+**Dá para usar o Contask pelo meu agente de IA?** Sim, pelo MCP (planos com IA): quase tudo que se faz na tela, com permissões escolhidas no token.
 
 **Como pago?** Pelo Asaas: boleto, PIX ou cartão, com vencimento no dia 15.
 
