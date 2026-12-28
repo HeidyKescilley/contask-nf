@@ -169,6 +169,95 @@ DEFINICOES: list[dict] = [
     {"name": "apagar_guia_icms",
      "description": "Apaga o registro de uma guia de ICMS (o id vem de emitidas, em icms_do_mes).",
      "schema": _obj({"guia_id": {"type": "integer"}}, ["guia_id"])},
+    {"name": "tomadores",
+     "description": "Tomadores cadastrados para a emissão (nome, CPF/CNPJ, e-mail, endereço).",
+     "schema": _obj({"busca": {"type": "string", "description": "Parte do nome ou do documento."}})},
+    {"name": "salvar_tomador",
+     "description": "Cadastra ou atualiza um tomador (pelo CPF/CNPJ). Para conferir os dados de um CNPJ, use buscar_tomador antes.",
+     "schema": _obj({"documento": S, "nome": S, "email": S, "telefone": S, "inscricao_municipal": S, "cep": S,
+                     "cod_municipio": {"type": "string", "description": "IBGE, 7 dígitos."}, "municipio": S, "uf": S,
+                     "logradouro": S, "numero": S, "complemento": S, "bairro": S}, ["documento", "nome"])},
+    {"name": "apagar_tomador",
+     "description": "Apaga o cadastro de um tomador (o id vem de tomadores). Só depois do sim do usuário.",
+     "schema": _obj({"tomador_id": {"type": "integer"}, "confirmado": {"type": "boolean"}}, ["tomador_id", "confirmado"])},
+    {"name": "verificar_situacao_nota",
+     "description": "Confere na Sefin (só leitura) e nos eventos do ADN se uma nota emitida foi cancelada ou substituída fora do Contask.",
+     "schema": _obj({"nota_id": {"type": "integer", "description": "id da nota emitida (consultar_notas)."}}, ["nota_id"])},
+    {"name": "reenviar_nota",
+     "description": "Reenvia uma nota emitida que foi rejeitada ou ficou sem resposta, com os mesmos dados. Mostre a nota "
+                    "ao usuário e só chame com confirmado=true depois do sim dele.",
+     "schema": _obj({"nota_id": {"type": "integer"}, "confirmado": {"type": "boolean"}}, ["nota_id", "confirmado"])},
+    {"name": "enviar_nota",
+     "description": "Envia o PDF e o XML de uma nota autorizada por e-mail ou pelo WhatsApp do Contask. origem emitida: "
+                    "nota emitida pelo Contask (consultar_notas); capturada: NFS-e capturada (notas_capturadas). Mostre o "
+                    "destino ao usuário e só chame com confirmado=true depois do sim dele.",
+     "schema": _obj({"origem": {"type": "string", "enum": ["emitida", "capturada"]}, "nota_id": {"type": "integer"},
+                     "canal": {"type": "string", "enum": ["email", "whatsapp"]},
+                     "para": {"type": "string", "description": "E-mails separados por vírgula ou o número de WhatsApp com DDD."},
+                     "assunto": S, "mensagem": S, "confirmado": {"type": "boolean"}},
+                    ["origem", "nota_id", "canal", "para", "confirmado"])},
+    {"name": "notas_recorrentes",
+     "description": "Notas recorrentes da empresa: dia, competência, tomador, valor, próxima emissão e a última nota.",
+     "schema": _obj({"empresa": {"type": "string", "description": "CNPJ ou número da empresa."}}, ["empresa"])},
+    {"name": "criar_recorrente",
+     "description": "Cria uma nota recorrente a partir de uma nota preparada com preparar_nota (rascunho_id): a nota sai "
+                    "sozinha todo mês no dia escolhido. Mostre o resumo ao usuário e só chame com confirmado=true depois "
+                    "do sim dele. A descrição aceita variáveis como {mes} e {ano}.",
+     "schema": _obj({"rascunho_id": {"type": "integer"}, "nome": S, "dia": {"type": "integer", "minimum": 1, "maximum": 31},
+                     "competencia": {"type": "string", "enum": ["atual", "anterior"]},
+                     "email_enviar": {"type": "boolean", "description": "Envia a nota ao tomador por e-mail quando sair."},
+                     "confirmado": {"type": "boolean"}}, ["rascunho_id", "nome", "dia", "confirmado"])},
+    {"name": "pausar_recorrente",
+     "description": "Pausa (ativa=false) ou retoma (ativa=true) uma nota recorrente.",
+     "schema": _obj({"recorrente_id": {"type": "integer"}, "ativa": {"type": "boolean"}}, ["recorrente_id", "ativa"])},
+    {"name": "apagar_recorrente",
+     "description": "Apaga uma nota recorrente. Só depois do sim do usuário.",
+     "schema": _obj({"recorrente_id": {"type": "integer"}, "confirmado": {"type": "boolean"}}, ["recorrente_id", "confirmado"])},
+    {"name": "ambiente_de_emissao",
+     "description": "Põe a empresa em produção (notas com valor fiscal) ou em homologação (teste, sem valor). Confirme com "
+                    "o usuário antes; só chame com confirmado=true depois do sim dele.",
+     "schema": _obj({"empresa": {"type": "string", "description": "CNPJ ou número da empresa."}, "producao": {"type": "boolean"}, "confirmado": {"type": "boolean"}},
+                    ["empresa", "producao", "confirmado"])},
+    {"name": "ver_empresa",
+     "description": "O cadastro da empresa: dados, certificado (sem a senha), busca, emissão e captura.",
+     "schema": _obj({"empresa": {"type": "string", "description": "CNPJ ou número da empresa."}}, ["empresa"])},
+    {"name": "editar_empresa",
+     "description": "Muda o cadastro da empresa: razão social, nome fantasia, apelido, UF, município, se está ativa e se "
+                    "emite NFS-e. Desativar para as buscas; reativar ocupa uma vaga do plano. Confirme com o usuário antes.",
+     "schema": _obj({"empresa": {"type": "string", "description": "CNPJ ou número da empresa."}, "razao_social": S, "nome_fantasia": S, "apelido": S, "uf": S, "municipio": S,
+                     "ativa": {"type": "boolean"}, "emite_nfse": {"type": "boolean"}}, ["empresa"])},
+    {"name": "issnet",
+     "description": "Busca no ISSNet do DF: com a empresa, a situação dela; sem, o painel de todas (o que falta para "
+                    "buscar, como a inscrição no CF/DF).",
+     "schema": _obj({"empresa": {"type": "string", "description": "CNPJ ou número. Vazio: todas."}})},
+    {"name": "inscricao_issnet",
+     "description": "Grava a inscrição no CF/DF da empresa, usada na busca das notas prestadas no ISSNet.",
+     "schema": _obj({"empresa": {"type": "string", "description": "CNPJ ou número da empresa."}, "inscricao": S}, ["empresa", "inscricao"])},
+    {"name": "produtos_da_reforma",
+     "description": "Consulta da reforma tributária pela base oficial: produto por NCM ou nome, com as classificações "
+                    "(cClassTrib), reduções, Imposto Seletivo e as condições de cada benefício. É estimativa.",
+     "schema": _obj({"busca": {"type": "string", "description": "NCM ou nome do produto (2 letras ou mais)."}}, ["busca"])},
+    {"name": "checkups_de_fornecedores",
+     "description": "Check-ups de fornecedores da conta (nota, certidão, regime), de uma empresa ou de todas.",
+     "schema": _obj({"empresa": {"type": "string", "description": "CNPJ da empresa compradora. Vazio: todos."}})},
+    {"name": "ver_checkup",
+     "description": "Detalhe de um check-up de fornecedor: nota, certidão, sanções e o que falta.",
+     "schema": _obj({"checkup_id": {"type": "integer"}}, ["checkup_id"])},
+    {"name": "checkup_fornecedor",
+     "description": "Faz o check-up de um fornecedor pelo CNPJ (dados públicos e certidão negativa). Cada certidão nova "
+                    "gasta uma do plano: avise o usuário e só chame com confirmado=true depois do sim dele. Com "
+                    "atualizar=true refaz um check-up existente.",
+     "schema": _obj({"cnpj": S, "empresa": {"type": "string", "description": "CNPJ da empresa compradora (opcional)."},
+                     "atualizar": {"type": "boolean"}, "confirmado": {"type": "boolean"}}, ["cnpj", "confirmado"])},
+    {"name": "creditos_da_reforma",
+     "description": "Monitor de créditos de IBS e CBS a partir das notas de entrada (prévia, é estimativa), por período.",
+     "schema": _obj({"empresa": {"type": "string", "description": "CNPJ ou número. Vazio: todas."}, **PERIODO})},
+    {"name": "consumo_da_conta",
+     "description": "Uso da conta nos últimos meses: XMLs, CNPJs, notas e certidões, com os limites do plano.",
+     "schema": _obj({})},
+    {"name": "primeiros_passos",
+     "description": "Roteiro do teste grátis: o que já foi feito e o que falta (vazio fora do teste).",
+     "schema": _obj({})},
     {"name": "definir_numero_empresa",
      "description": "Grava (ou apaga, com numero vazio) o número da empresa no escritório, o código usado nas pastas da "
                     "exportação e nas buscas. Confirme com o usuário antes.",
@@ -177,12 +266,16 @@ DEFINICOES: list[dict] = [
                     ["empresa"])},
 ]
 
-CONFIGURACAO = {"definir_numero_empresa"}  # captura_nfe só muda com o escopo, abaixo
+# Só com o escopo "configurar" do token (captura_nfe só para mudar, conferido na função)
+CONFIGURACAO = {"definir_numero_empresa", "editar_empresa", "inscricao_issnet", "ambiente_de_emissao"}
+# Só com o escopo "emitir": geram nota
+EMISSAO = {"reenviar_nota", "criar_recorrente"}
 NOMES = {d["name"] for d in DEFINICOES}
 
 
 def definicoes(token) -> list[dict]:
-    return [d for d in DEFINICOES if d["name"] not in CONFIGURACAO or (token and token.configurar)]
+    fora = (set() if token and token.configurar else CONFIGURACAO) | (set() if token and token.emitir else EMISSAO)
+    return [d for d in DEFINICOES if d["name"] not in fora]
 
 
 def _escopo(ctx) -> ig.Escopo:
@@ -430,6 +523,192 @@ def apagar_guia_icms(ctx, guia_id: int) -> dict:
     from app.api import icms_entradas as ic
     r = _chamar(ic.apagar_guia, int(guia_id), ctx.db, ctx.escritorio_id)
     return {**(r if isinstance(r, dict) else {"ok": True}), "_auditoria": f"guia {guia_id} apagada"}
+
+
+# ---------------------------------------------------------------------------
+# Emissor (tomadores, reenvio, envio da nota, recorrentes, ambiente), Empresas, ISSNet, Reforma e uso da conta
+# ---------------------------------------------------------------------------
+
+def _ok(r, auditoria: str) -> dict:
+    if r is None or not isinstance(r, dict):
+        r = {"ok": True} if not isinstance(r, list) else {"dados": r}
+    return {**r, "_auditoria": auditoria}
+
+
+def tomadores(ctx, busca: str = "") -> dict:
+    from app.api.emissor import listar_tomadores
+    return {"tomadores": _chamar(listar_tomadores, busca or "", ctx.db, ctx.escritorio_id)}
+
+
+def salvar_tomador(ctx, documento: str, nome: str, **campos) -> dict:
+    from app.api.emissor import TomadorIn, salvar_tomador as salvar
+    t = _chamar(TomadorIn, documento=documento, nome=nome, **campos)
+    return _ok(_chamar(salvar, t, ctx.db, ctx.escritorio_id), f"tomador salvo: {nome[:60]}")
+
+
+def apagar_tomador(ctx, tomador_id: int, confirmado: bool = False) -> dict:
+    from app.api.emissor import excluir_tomador
+    _confirmado(confirmado)
+    _chamar(excluir_tomador, int(tomador_id), ctx.db, ctx.escritorio_id)
+    return {"apagado": True, "_auditoria": f"tomador {tomador_id} apagado"}
+
+
+def verificar_situacao_nota(ctx, nota_id: int) -> dict:
+    from app.api.emissor import verificar_situacao
+    return _chamar(verificar_situacao, int(nota_id), ctx.db, ctx.escritorio_id)
+
+
+def reenviar_nota(ctx, nota_id: int, confirmado: bool = False) -> dict:
+    from app.api.emissor import reenviar_nota as reenviar
+    _confirmado(confirmado)
+    r = _chamar(reenviar, int(nota_id), None, ctx.db, ctx.escritorio_id)
+    return _ok(r, f"reenvio da nota {nota_id}: {r.get('situacao') if isinstance(r, dict) else ''}")
+
+
+def enviar_nota(ctx, origem: str, nota_id: int, canal: str, para: str, confirmado: bool = False,
+                assunto: str | None = None, mensagem: str | None = None) -> dict:
+    from app.api import emissor, notas
+    _confirmado(confirmado)
+    mod = emissor if origem == "emitida" else notas
+    if canal == "whatsapp":
+        d = _chamar(notas.EnvioWhatsappIn, para=para, mensagem=mensagem)
+        r = _chamar(mod.enviar_por_whatsapp, int(nota_id), d, _req(ctx), ctx.db, ctx.escritorio_id)
+    else:
+        d = _chamar(notas.EnvioEmailIn, para=para, assunto=assunto, mensagem=mensagem)
+        r = _chamar(mod.enviar_por_email, int(nota_id), d, _req(ctx), ctx.db, ctx.escritorio_id)
+    return _ok(r, f"nota {origem} {nota_id} enviada por {canal}")
+
+
+def notas_recorrentes(ctx, empresa: str) -> dict:
+    from app.api.emissor_notas import listar_recorrentes
+    return {"recorrentes": _chamar(listar_recorrentes, _emp(ctx, empresa).id, ctx.db, ctx.escritorio_id)}
+
+
+def criar_recorrente(ctx, rascunho_id: int, nome: str, dia: int, confirmado: bool = False, competencia: str = "atual",
+                     email_enviar: bool = False) -> dict:
+    from app.api.emissor_notas import RecorrenteIn, criar_recorrente as criar
+    from app.assistente.ferramentas import ErroFerramenta
+    from app.models import IaRascunho
+    _confirmado(confirmado)
+    r = ctx.db.get(IaRascunho, int(rascunho_id))
+    if r is None or r.escritorio_id != ctx.escritorio_id or r.tipo != "emissao" or (ctx.token and r.token_id != ctx.token.id):
+        raise ErroFerramenta("Rascunho não encontrado: prepare a nota com preparar_nota antes.")
+    dados = {k: v for k, v in r.dados.items() if k not in ("rascunho_id", "empresa_id", "competencia")}
+    d = _chamar(RecorrenteIn, empresa_id=r.dados.get("empresa_id"), nome=nome, dia=int(dia), competencia=competencia,
+                dados=dados, email_enviar=bool(email_enviar))
+    out = _chamar(criar, d, _req(ctx), ctx.db, ctx.escritorio_id)
+    return _ok(out, f"recorrente criada: {nome[:60]} (dia {dia})")
+
+
+def pausar_recorrente(ctx, recorrente_id: int, ativa: bool) -> dict:
+    from app.api.emissor_notas import _recorrente, _recorrente_out
+    from app.emissor.recorrencia import calcular_proxima, hoje_brasilia
+    r = _chamar(_recorrente, ctx.db, int(recorrente_id), ctx.escritorio_id)
+    r.ativa = bool(ativa)
+    r.proxima_em = calcular_proxima(r, hoje_brasilia()) if r.ativa else None
+    ctx.db.commit()
+    return _ok(_recorrente_out(ctx.db, r), f"recorrente {recorrente_id} {'retomada' if ativa else 'pausada'}")
+
+
+def apagar_recorrente(ctx, recorrente_id: int, confirmado: bool = False) -> dict:
+    from app.api.emissor_notas import excluir_recorrente
+    _confirmado(confirmado)
+    _chamar(excluir_recorrente, int(recorrente_id), ctx.db, ctx.escritorio_id)
+    return {"apagada": True, "_auditoria": f"recorrente {recorrente_id} apagada"}
+
+
+def ambiente_de_emissao(ctx, empresa: str, producao: bool, confirmado: bool = False) -> dict:
+    from app.api.emissor import LiberacaoIn, liberar_producao
+    _confirmado(confirmado)
+    r = _chamar(liberar_producao, _emp(ctx, empresa).id, LiberacaoIn(liberada=bool(producao)), ctx.db, ctx.escritorio_id)
+    return _ok(r, f"emissão em {'produção' if producao else 'homologação'}")
+
+
+def ver_empresa(ctx, empresa: str) -> dict:
+    from app.api.empresas import obter_empresa
+    r = _chamar(obter_empresa, _emp(ctx, empresa).id, ctx.db, ctx.escritorio_id)
+    return r.model_dump(mode="json") if hasattr(r, "model_dump") else r
+
+
+def editar_empresa(ctx, empresa: str, **campos) -> dict:
+    from app.api.empresas import editar_empresa as editar
+    from app.schemas import EmpresaPatch
+    p = _chamar(EmpresaPatch, **campos)
+    r = _chamar(editar, _emp(ctx, empresa).id, p, ctx.db, ctx.escritorio_id)
+    out = r.model_dump(mode="json") if hasattr(r, "model_dump") else r
+    return _ok(out, "empresa editada: " + ", ".join(sorted(campos)))
+
+
+def issnet(ctx, empresa: str | None = None) -> dict:
+    from app.api import issnet as rota
+    if empresa:
+        return _chamar(rota.da_empresa, _emp(ctx, empresa).id, ctx.db, ctx.escritorio_id)
+    return _chamar(rota.painel, ctx.db, ctx.escritorio_id)
+
+
+def inscricao_issnet(ctx, empresa: str, inscricao: str) -> dict:
+    from app.api import issnet as rota
+    r = _chamar(rota.informar_inscricao, _emp(ctx, empresa).id, _chamar(rota.Inscricao, inscricao=inscricao),
+                ctx.db, ctx.escritorio_id)
+    return _ok(r, "inscrição no CF/DF gravada")
+
+
+def _usuario(ctx):
+    return _req(ctx).state.usuario
+
+
+def produtos_da_reforma(ctx, busca: str) -> dict:
+    from app.api.reforma import consultar_produto
+    return _chamar(consultar_produto, (busca or "")[:120], _usuario(ctx))
+
+
+def checkups_de_fornecedores(ctx, empresa: str | None = None) -> dict:
+    from app.api.reforma import listar_checkups
+    r = _chamar(listar_checkups, _emp(ctx, empresa).cnpj if empresa else None, _usuario(ctx), ctx.db)
+    return r if isinstance(r, dict) else {"checkups": r}
+
+
+def ver_checkup(ctx, checkup_id: int) -> dict:
+    from app.api.reforma import ver_checkup as ver
+    return _chamar(ver, int(checkup_id), _usuario(ctx), ctx.db)
+
+
+def checkup_fornecedor(ctx, cnpj: str, confirmado: bool = False, empresa: str | None = None,
+                       atualizar: bool = False) -> dict:
+    import threading
+    from fastapi import BackgroundTasks
+    from app.api import reforma
+    _confirmado(confirmado)
+    tarefas = BackgroundTasks()
+    u = _usuario(ctx)
+    if atualizar:
+        existente = next((c for c in (checkups_de_fornecedores(ctx).get("checkups") or [])
+                          if str(c.get("cnpj")) == "".join(ch for ch in cnpj if ch.isdigit())), None)
+        if existente is None:
+            from app.assistente.ferramentas import ErroFerramenta
+            raise ErroFerramenta("Não há check-up desse CNPJ para atualizar.")
+        r = _chamar(reforma.atualizar_checkup, int(existente["id"]), tarefas, u, ctx.db)
+    else:
+        r = _chamar(reforma.novo_checkup, reforma.PedidoCheckup(cnpj=cnpj, empresa=_emp(ctx, empresa).cnpj if empresa else None), tarefas, u, ctx.db)
+    for t in tarefas.tasks:  # a certidão termina em segundo plano, como na tela
+        threading.Thread(target=t.func, args=t.args, kwargs=t.kwargs, daemon=True).start()
+    return _ok(r, f"check-up do fornecedor {cnpj[:20]}" + (" (atualizado)" if atualizar else ""))
+
+
+def creditos_da_reforma(ctx, empresa: str | None = None, inicio: str | None = None, fim: str | None = None) -> dict:
+    from app.api.reforma import monitor_creditos
+    eid = _emp(ctx, empresa).id if empresa else None
+    return _chamar(monitor_creditos, eid, ig._data(inicio, "inicio"), ig._data(fim, "fim"), _usuario(ctx), ctx.db)
+
+
+def consumo_da_conta(ctx) -> dict:
+    from app.api.uso import consumo_do_plano
+    return _chamar(consumo_do_plano, _req(ctx), ctx.db)
+
+
+def primeiros_passos(ctx) -> dict:
+    from app.api.uso import primeiros_passos as pp
+    return _chamar(pp, _req(ctx), ctx.db)
 
 
 FUNCOES = {d["name"]: globals()[d["name"]] for d in DEFINICOES}

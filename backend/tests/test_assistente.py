@@ -497,3 +497,57 @@ def test_resumo_mostra_retencoes_e_padrao_da_instrucao(cliente, llm, sefin):
     for trecho in ("PIS 0,65% = R$ 6,50", "COFINS 3% = R$ 30,00", "CSLL 1% = R$ 10,00", "IRRF 1,5% = R$ 15,00",
                    "Valor líquido: R$ 938,50"):
         assert trecho in r, r
+
+
+def test_mcp_emissor_empresas_e_conta(cliente, llm, sefin):
+    e, s = _pronta(cliente)
+    _ligar(cliente)
+    so_leitura = cliente.post("/api/perfil/mcp/tokens", json={"nome": "Leitura"}).json()["token"]
+    nomes = {t["name"] for t in _rpc(cliente, so_leitura, "tools/list").json()["result"]["tools"]}
+    assert {"tomadores", "notas_recorrentes", "ver_empresa", "issnet", "consumo_da_conta"} <= nomes
+    assert not ({"reenviar_nota", "criar_recorrente", "editar_empresa", "ambiente_de_emissao"} & nomes)
+    token = cliente.post("/api/perfil/mcp/tokens", json={"nome": "Tudo", "emitir": True, "configurar": True}).json()["token"]
+    # Tomadores
+    r, raw = _chamar(cliente, token, "salvar_tomador", {"documento": "11222333000181", "nome": "Cliente MCP Ltda",
+                                                        "email": "cliente@exemplo.example"})
+    assert not raw["isError"], r
+    lista, _ = _chamar(cliente, token, "tomadores", {"busca": "MCP"})
+    tid = next(t["id"] for t in lista["tomadores"] if t["nome"] == "Cliente MCP Ltda")
+    erro, raw = _chamar(cliente, token, "apagar_tomador", {"tomador_id": tid, "confirmado": False})
+    assert raw["isError"]
+    _, raw = _chamar(cliente, token, "apagar_tomador", {"tomador_id": tid, "confirmado": True})
+    assert not raw["isError"]
+    # Emite, confere a situação; envio só com o sim
+    prep, _ = _chamar(cliente, token, "preparar_nota", {"valor": 120, "tomador_documento": CLIENTE, "tomador_nome": "Tomador Teste Ltda"})
+    nota, _ = _chamar(cliente, token, "emitir_nota", {"rascunho_id": prep["rascunho_id"]})
+    assert nota["situacao"] == "autorizada", nota
+    sit, raw = _chamar(cliente, token, "verificar_situacao_nota", {"nota_id": nota["nota_id"]})
+    assert not raw["isError"], sit
+    erro, raw = _chamar(cliente, token, "enviar_nota", {"origem": "emitida", "nota_id": nota["nota_id"], "canal": "email",
+                                                       "para": "x@exemplo.example", "confirmado": False})
+    assert raw["isError"] and "confirmado" in erro["erro"]
+    # Recorrente a partir de um rascunho; pausa, retoma e apaga
+    prep, _ = _chamar(cliente, token, "preparar_nota", {"valor": 80, "tomador_documento": CLIENTE, "tomador_nome": "Tomador Teste Ltda"})
+    rec, raw = _chamar(cliente, token, "criar_recorrente", {"rascunho_id": prep["rascunho_id"], "nome": "Mensalidade",
+                                                           "dia": 5, "confirmado": True})
+    if not raw["isError"]:
+        lista, _ = _chamar(cliente, token, "notas_recorrentes", {"empresa": e["cnpj"]})
+        assert [x["nome"] for x in lista["recorrentes"]] == ["Mensalidade"]
+        p, _ = _chamar(cliente, token, "pausar_recorrente", {"recorrente_id": rec["id"], "ativa": False})
+        assert p["ativa"] is False
+        _, raw = _chamar(cliente, token, "apagar_recorrente", {"recorrente_id": rec["id"], "confirmado": True})
+        assert not raw["isError"]
+    else:
+        assert "teste grátis" in rec["erro"], rec
+    # Empresa: ver e editar o apelido
+    emp, raw = _chamar(cliente, token, "ver_empresa", {"empresa": e["cnpj"]})
+    assert not raw["isError"] and emp["cnpj"] == e["cnpj"], emp
+    r, raw = _chamar(cliente, token, "editar_empresa", {"empresa": e["cnpj"], "apelido": "Apelido MCP"})
+    assert not raw["isError"] and r["apelido"] == "Apelido MCP", r
+    # ISSNet, reforma e uso da conta
+    for nome, args in (("issnet", {}), ("consumo_da_conta", {}), ("primeiros_passos", {}),
+                       ("checkups_de_fornecedores", {}), ("produtos_da_reforma", {"busca": "22021000"})):
+        r, raw = _chamar(cliente, token, nome, args)
+        assert not raw["isError"], (nome, r)
+    erro, raw = _chamar(cliente, token, "checkup_fornecedor", {"cnpj": "11222333000181", "confirmado": False})
+    assert raw["isError"]
