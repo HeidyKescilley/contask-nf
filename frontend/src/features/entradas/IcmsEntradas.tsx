@@ -328,10 +328,15 @@ function Analise({ d, c, fechar, manifestar }: { d: DetalheIcms; c: ConfigIcms; 
 
   return (
     <div className="space-y-4">
-      {!travada && <Aviso tom="alerta">Ao concluir a análise, você declara estar apto e assume a responsabilidade pela incidência e pelo cálculo dos impostos. O cálculo é uma estimativa para conferência.</Aviso>}
+      {!travada && (
+        <p className="flex items-start gap-2 text-xs leading-relaxed text-texto-2">
+          <Info className="mt-px size-4 shrink-0" aria-hidden />
+          Ao concluir a análise, você declara estar apto e assume a responsabilidade pela incidência e pelo cálculo dos impostos. O cálculo é uma estimativa para conferência.
+        </p>
+      )}
       {travada && <Aviso tom="info"><Lock className="mr-1 inline size-4" aria-hidden />Nota analisada: os valores estão guardados e vão para a guia. Para mudar, cancele a análise.</Aviso>}
 
-      <div className="grid gap-3 rounded-xl border border-borda bg-superficie-2/50 p-3 text-sm md:grid-cols-[1fr_auto]">
+      <div className="grid gap-3 rounded-xl border border-borda p-3 text-sm md:grid-cols-[1fr_auto]">
         <div className="min-w-0 space-y-1">
           <p className="flex min-w-0 items-center gap-1.5"><span className="shrink-0 text-texto-2">Chave:</span><Copiar texto={d.chave} className="min-w-0 truncate font-num text-xs" /></p>
           <p><span className="text-texto-2">Emissão:</span> {dataXml(d.data_emissao)} · <span className="text-texto-2">Regime do fornecedor:</span> <strong>{d.regime_fornecedor}</strong></p>
@@ -358,29 +363,26 @@ function Analise({ d, c, fechar, manifestar }: { d: DetalheIcms; c: ConfigIcms; 
       </div>
 
       {!semIncidencia && !travada && sugeridas.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destaque/30 bg-destaque-suave/40 px-3 py-2 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-borda px-3 py-2 text-sm">
           <span><Lightbulb className="mr-1 inline size-4 text-destaque" aria-hidden />O sistema tem sugestão para {sugeridas.length} {sugeridas.length === 1 ? "item ainda sem escolha" : "itens ainda sem escolha"}. Confira antes de usar.</span>
           <Button tamanho="pequeno" disabled={escolher.isPending} onClick={usarSugestoes}>{escolher.isPending && <Loader2 className="animate-spin" aria-hidden />}Usar as sugestões</Button>
         </div>
       )}
 
       <div className={cn("overflow-x-auto rounded-xl border border-borda", semIncidencia && !travada && "opacity-60")}>
-        <table className="w-full min-w-[1180px] text-sm">
-          <thead className="border-b border-borda bg-superficie-2/50 text-left text-xs text-texto-2">
+        <table className="w-full min-w-[960px] text-sm">
+          <thead className="border-b border-borda text-left text-xs text-texto-2">
             <tr>
-              <th className="px-3 py-2 font-medium">NCM</th>
-              <th className="px-3 py-2 font-medium">CFOP</th>
-              <th className="px-3 py-2 font-medium">CEST</th>
-              <th className="px-3 py-2 font-medium">Descrição</th>
+              <th className="px-3 py-2 font-medium">Item</th>
+              <th className="px-3 py-2 font-medium">Destinação</th>
               <th className="px-3 py-2 text-right font-medium">Valor</th>
               <th className="px-3 py-2 text-right font-medium">ICMS</th>
               <th className="px-3 py-2 text-right font-medium">IPI</th>
               <th className="px-3 py-2 text-right font-medium">Frete</th>
-              <th className="px-3 py-2 font-medium">Destinação</th>
               <th className="px-3 py-2 font-medium">Sugestão</th>
-              <th className="px-3 py-2 text-center font-medium">Análise</th>
+              <th className="px-3 py-2 font-medium">Tributação</th>
               <th className="px-3 py-2 text-right font-medium">Imposto</th>
-              <th className="px-3 py-2 text-center font-medium">Detalhes</th>
+              <th className="w-12 px-2 py-2"><span className="sr-only">Memória do cálculo</span></th>
             </tr>
           </thead>
           <tbody>
@@ -388,20 +390,20 @@ function Analise({ d, c, fechar, manifestar }: { d: DetalheIcms; c: ConfigIcms; 
               const s = i.sugerida;
               return (
                 <tr key={i.n_item} className="border-b border-borda align-top last:border-0">
-                  <td className="px-3 py-2 font-num text-xs">{i.ncm || "—"}</td>
-                  <td className="px-3 py-2 font-num text-xs">{i.cfop}</td>
-                  <td className="px-3 py-2 font-num text-xs">{i.cest || "—"}</td>
-                  <td className="max-w-[240px] px-3 py-2">
-                    <span className="line-clamp-2 [overflow-wrap:anywhere]">{i.descricao}</span>
+                  <td className="min-w-[220px] max-w-[300px] px-3 py-2.5">
+                    <span className="line-clamp-2 font-medium [overflow-wrap:anywhere]">{i.descricao}</span>
+                    <span className="mt-0.5 block font-num text-xs text-texto-2">
+                      NCM {i.ncm || "—"} · CFOP {i.cfop}{i.cest ? ` · CEST ${i.cest}` : ""}
+                    </span>
                     {i.st_na_nota.tipo === "destacada" && <span className="mt-1 inline-flex"><Selo tom="destaque" icone={Truck}>ST na nota {moeda(i.st_na_nota.valor)}</Selo></span>}
                     {i.st_na_nota.tipo === "retida_antes" && <span className="mt-1 inline-flex"><Selo tom="destaque" icone={Truck}>ST recolhida antes</Selo></span>}
                   </td>
-                  <td className="px-3 py-2 text-right font-num text-xs tabular-nums">{moeda(i.valor_operacao)}</td>
-                  <td className="px-3 py-2 text-right font-num text-xs tabular-nums">{pct(i.p_icms)}</td>
-                  <td className="px-3 py-2 text-right font-num text-xs tabular-nums">{moeda(i.v_ipi)}</td>
-                  <td className="px-3 py-2 text-right font-num text-xs tabular-nums">{moeda(i.v_frete)}</td>
-                  <td className="px-3 py-2 text-xs">{rotulo(c.destinacoes, i.destinacao)}{i.destinacao_origem === "item" && <span className="block text-texto-2">só este item</span>}</td>
-                  <td className="px-3 py-2 text-xs">
+                  <td className="px-3 py-2.5 text-xs">{rotulo(c.destinacoes, i.destinacao)}{i.destinacao_origem === "item" && <span className="block text-texto-2">só este item</span>}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right font-num text-xs tabular-nums">{moeda(i.valor_operacao)}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right font-num text-xs tabular-nums">{pct(i.p_icms)}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right font-num text-xs tabular-nums">{moeda(i.v_ipi)}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right font-num text-xs tabular-nums">{moeda(i.v_frete)}</td>
+                  <td className="px-3 py-2.5 text-xs">
                     {s.opcao ? (
                       <div>
                         <Dica texto={s.motivo}><span className="font-medium">{nomeOpcao(i, s.opcao)}</span></Dica>
@@ -413,17 +415,21 @@ function Analise({ d, c, fechar, manifestar }: { d: DetalheIcms; c: ConfigIcms; 
                       </div>
                     ) : <Dica texto={s.motivo}><span className="text-rejeitada">Conferir</span></Dica>}
                   </td>
-                  <td className="px-3 py-2 text-center">
-                    <Button tamanho="icone" variante={i.escolha ? "primario" : "secundario"} className={cn("size-9", !i.escolha && "border-rejeitada/50 text-rejeitada")}
-                      disabled={travada || semIncidencia} aria-label={i.escolha ? `Tributação do item ${i.n_item}: ${nomeOpcao(i, i.escolha)}. Mudar` : `Escolher a tributação do item ${i.n_item}`}
-                      onClick={() => setItem(i)}>
-                      {i.escolha ? <Check aria-hidden /> : <X aria-hidden />}
-                    </Button>
-                    {i.escolha && <span className="mt-1 block text-[11px] leading-tight text-texto-2">{nomeOpcao(i, i.escolha)}</span>}
+                  <td className="px-3 py-2.5">
+                    <div className="flex items-center gap-2">
+                      <Button tamanho="icone" variante={i.escolha ? "primario" : "secundario"} className={cn("size-9 shrink-0", !i.escolha && "border-rejeitada/50 text-rejeitada")}
+                        disabled={travada || semIncidencia} aria-label={i.escolha ? `Tributação do item ${i.n_item}: ${nomeOpcao(i, i.escolha)}. Mudar` : `Escolher a tributação do item ${i.n_item}`}
+                        onClick={() => setItem(i)}>
+                        {i.escolha ? <Check aria-hidden /> : <X aria-hidden />}
+                      </Button>
+                      <span className={cn("text-xs leading-tight", i.escolha ? "text-texto" : "text-rejeitada")}>{i.escolha ? nomeOpcao(i, i.escolha) : "Escolher"}</span>
+                    </div>
                   </td>
-                  <td className="px-3 py-2 text-right font-num text-xs tabular-nums">{i.escolha ? moeda(i.imposto.valor) : "—"}</td>
-                  <td className="px-3 py-2 text-center">
-                    <Button tamanho="icone" variante="fantasma" className="size-9" aria-label={`Memória do cálculo do item ${i.n_item}`} onClick={() => setMemoria(i)}><Calculator aria-hidden /></Button>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right font-num text-sm font-medium tabular-nums">{i.escolha ? moeda(i.imposto.valor) : "—"}</td>
+                  <td className="px-2 py-2.5 text-center">
+                    <Dica texto="Memória do cálculo">
+                      <Button tamanho="icone" variante="fantasma" className="size-9" aria-label={`Memória do cálculo do item ${i.n_item}`} onClick={() => setMemoria(i)}><Calculator aria-hidden /></Button>
+                    </Dica>
                   </td>
                 </tr>
               );
