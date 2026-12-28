@@ -387,10 +387,8 @@ def buscar_regras(q: str = Query("", max_length=60), esc: int = Depends(escritor
 
 def _sugestao_destinacao(p: calculo.Perfil, padrao: str | None, i) -> tuple[str, str]:
     achado = regras.achar(i.ncm, i.cest)
-    sug, motivo = calculo.finalidade_sugerida(p, achado.regra.item if achado else None, i.cfop)
-    if sug in ("transferencia", "devolucao", "remessa"):
-        return sug, motivo
-    if padrao:
+    sug, motivo = calculo.finalidade_sugerida(p, achado.regra.item if achado else None, i.cfop, i.ncm)
+    if padrao and not sug:  # a comparação do NCM com o ramo da empresa vale mais que a destinação padrão
         return padrao, "Destinação padrão da empresa"
     return sug, motivo
 
@@ -415,7 +413,7 @@ def ver_manifesto(nota_id: int, db: Session = Depends(sessao), esc: int = Depend
         itens.append({"n_item": i.n_item, "descricao": i.descricao, "ncm": i.ncm, "cest": i.cest, "cfop": i.cfop,
                       "valor": float(i.valor_operacao), "v_icms": float(i.v_icms), "p_icms": float(i.p_icms),
                       "v_ipi": float(i.v_ipi), "v_frete": float(i.v_frete),
-                      "sugestao": sug or None, "motivo_sugestao": motivo,
+                      "sugestao": sug or None, "motivo_sugestao": motivo, "segmento": (regras.segmento_do_ncm(i.ncm) or {}).get("nome"),
                       "destinacao": (a.destinacao if a and a.destinacao else None) or (m.destinacao if m else None)})
     emissao = n.data_emissao.date() if n.data_emissao else None
     return {"id": n.id, "chave": n.chave, "numero": n.numero, "serie": n.serie, "emitente_nome": n.emitente_nome,
@@ -424,7 +422,8 @@ def ver_manifesto(nota_id: int, db: Session = Depends(sessao), esc: int = Depend
             "manifesto": None if m is None else {"destinacao": m.destinacao, "data_chegada": m.data_chegada,
                                                  "nome": _nome(db, m.usuario_id), "em": m.atualizado_em},
             "data_chegada": m.data_chegada if m else emissao,
-            "analisada": db.get(IcmsAnalise, n.id) is not None, "itens": itens}
+            "analisada": db.get(IcmsAnalise, n.id) is not None, "situacao": n.situacao,
+            "manifestacao": n.manifestacao, "itens": itens}
 
 
 class ItemManifesto(BaseModel):

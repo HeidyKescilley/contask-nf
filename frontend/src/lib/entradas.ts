@@ -123,3 +123,47 @@ export function useAlternarCaptura(empresaId: number | undefined) {
   };
   return { alternar, pendente: mudar.isPending };
 }
+
+/** Manifestação conclusiva do destinatário na SEFAZ. Só sai com a pessoa confirmando na tela. */
+export const MANIFESTACOES_SEFAZ = [
+  { id: "210200", rotulo: "Confirmar a operação", curto: "Confirmada", texto: "Confirmação da Operação",
+    explica: "A mercadoria chegou e a compra está certa." },
+  { id: "210220", rotulo: "Desconhecer a operação", curto: "Desconhecida", texto: "Desconhecimento da Operação",
+    explica: "A empresa não reconhece esta compra (nota emitida contra o CNPJ sem pedido)." },
+  { id: "210240", rotulo: "Operação não realizada", curto: "Não realizada", texto: "Operação não Realizada",
+    explica: "A compra existiu, mas não se concretizou (devolvida, recusada, cancelada). Pede justificativa." },
+] as const;
+
+export const MANIFESTACAO_CURTA: Record<string, string> = {
+  "210210": "Ciência", ...Object.fromEntries(MANIFESTACOES_SEFAZ.map((m) => [m.id, m.curto])),
+};
+
+export function useManifestarSefaz() {
+  const qc = useQueryClient();
+  const m = useMutation({
+    mutationFn: (p: { notas: number[]; tipo: string; justificativa?: string | null }) =>
+      api<{ registradas: number; falhas: number; resultados: { id: number; numero: string | null; ok: boolean; mensagem: string }[] }>(
+        "/api/entradas/manifestacao", { method: "POST", body: JSON.stringify({ ...p, confirmado: true }) }),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ["entradas"] });
+      qc.invalidateQueries({ queryKey: ["icms"] });
+      if (r.registradas) toast.success(`Manifestação registrada na SEFAZ em ${r.registradas} ${r.registradas === 1 ? "nota" : "notas"}.`);
+      const f = r.resultados.filter((x) => !x.ok);
+      if (f.length) toast.error(f.length === 1 ? `Nota ${f[0].numero ?? ""}: ${f[0].mensagem}` : `${f.length} notas não foram manifestadas. ${f[0].mensagem}`);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  /** Pede a confirmação da pessoa e envia. Devolve true se enviou. */
+  const enviar = async (notas: number[], tipo: string, justificativa?: string | null) => {
+    const def = MANIFESTACOES_SEFAZ.find((x) => x.id === tipo)!;
+    const sim = await confirmar({
+      titulo: `${def.texto} em ${notas.length} ${notas.length === 1 ? "nota" : "notas"}?`,
+      mensagem: `${def.explica} O evento vai para a SEFAZ em nome da empresa, com o certificado dela, e é definitivo: não dá para desfazer.`,
+      acao: "Registrar na SEFAZ", perigo: tipo !== "210200",
+    });
+    if (!sim) return false;
+    await m.mutateAsync({ notas, tipo, justificativa });
+    return true;
+  };
+  return { enviar, pendente: m.isPending };
+}

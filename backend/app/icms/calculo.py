@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
 from app.fiscal.nfe_itens import Item, Nota
-from app.icms.regras import Achado, Regra, achar, comercio_por_item, parametros
+from app.icms.regras import Achado, Regra, achar, comercio_por_item, parametros, segmento_do_ncm, segmentos_ncm
 
 D = Decimal
 ZERO = D(0)
@@ -218,9 +218,39 @@ CFOP_DEVOLUCAO = re.compile(r"^[56](20\d|210|41[0-3]|503|553|555|556|66[0-2])$")
 CFOP_REMESSA = re.compile(r"^[56]9(0\d|1[2-9]|[23]\d|4[0-8])$")  # 5910/5911 (bonificação, amostra) e 5949 ficam de fora
 
 
-def finalidade_sugerida(perfil: Perfil, item_st: str | None, cfop: str = "") -> tuple[str, str]:
+def _pelo_segmento(cnaes: list[str], item_st: str | None, ncm: str) -> tuple[str, str] | None:
+    """Compara o segmento da mercadoria (NCM) com os CNAEs da empresa. None quando o NCM não tem segmento na tabela."""
+    seg = segmento_do_ncm(ncm)
+    if seg is None:
+        return None
+    t = comercio_por_item()
+    revende = [*seg["comercio"], *segmentos_ncm()["varejo_geral"],
+               *((t["geral"] + (t["itens"].get(item_st) or [])) if item_st else [])]
+    nome = seg["nome"]
+
+    def bate(c: str, lista: list[str]) -> bool:
+        return any(c.startswith(p) for p in lista)
+
+    principal, secundarios = cnaes[0], cnaes[1:]
+    fora = seg.get("fora") or "uso_consumo"
+    # Equipamento (o que fica na empresa) usado no serviço é ativo; o resto é insumo do serviço
+    no_servico = ("ativo", "usa como equipamento") if fora == "ativo" else ("insumo_servico", "usa no serviço")
+    regras_ = ((revende, "revenda", "revende"), (seg["industria"], "industrializacao", "produz com"),
+               (seg["servicos"], *no_servico))
+    for lista, dest, como in regras_:
+        if bate(principal, lista):
+            return dest, f"NCM de {nome}: o CNAE principal {principal} {como} esse tipo de mercadoria"
+    for lista, dest, como in regras_:
+        sec = next((c for c in secundarios if bate(c, lista)), None)
+        if sec:
+            return dest, f"NCM de {nome}: o CNAE secundário {sec} {como} esse tipo de mercadoria (confira)"
+    return fora, f"NCM de {nome}, fora do ramo da empresa (CNAE principal {principal}): {DESTINACOES[fora].lower()}"
+
+
+def finalidade_sugerida(perfil: Perfil, item_st: str | None, cfop: str = "", ncm: str = "") -> tuple[str, str]:
     """Sugestão da destinação do item: pelo CFOP do fornecedor (transferência, devolução, remessa) e, nas compras,
-    pelo NCM do item comparado com a atividade (CNAE) da empresa: revenda, uso_consumo ou '' (sem como sugerir)."""
+    pelo segmento da mercadoria (NCM, `segmentos_ncm.json`) comparado com a atividade (CNAE) da empresa; sem segmento,
+    pela lista de revenda do Anexo IV. Devolve '' quando não há como sugerir."""
     c = re.sub(r"\D", "", cfop or "")
     if CFOP_TRANSFERENCIA.match(c):
         return "transferencia", f"CFOP {c} do fornecedor é de transferência"
@@ -231,6 +261,9 @@ def finalidade_sugerida(perfil: Perfil, item_st: str | None, cfop: str = "") -> 
     cnaes = perfil.cnaes
     if not cnaes:
         return "", "CNAEs da empresa não cadastrados"
+    pelo_segmento = _pelo_segmento(cnaes, item_st, ncm)
+    if pelo_segmento is not None:
+        return pelo_segmento
 
     def comercio(c): return bool(re.match(r"^4[567]", c))
 
@@ -421,7 +454,7 @@ def analisar_item(nota: Nota, i: Item, perfil: Perfil, destinacao_nota: str | No
     if ajuste.regra_id and not achado:
         from app.icms.regras import por_id
         regra = por_id(ajuste.regra_id)
-    sugestao, motivo_sug = finalidade_sugerida(perfil, regra.item if regra else None, i.cfop)
+    sugestao, motivo_sug = finalidade_sugerida(perfil, regra.item if regra else None, i.cfop, i.ncm)
     dest = ajuste.destinacao or destinacao_nota or ""
     origem = "item" if ajuste.destinacao else "nota" if destinacao_nota else ""
     avisos = list(achado.avisos) if achado else []

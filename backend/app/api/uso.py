@@ -85,6 +85,7 @@ ACOES = [
     ("PUT", re.compile(r"^/api/fechamento/resumo-email$"), "fechamento_resumo"),
     ("GET", re.compile(r"^/api/entradas/\d+$"), "entrada_detalhe"),
     ("GET", re.compile(r"^/api/entradas/\d+/xml$"), "entrada_xml"),
+    ("POST", re.compile(r"^/api/entradas/manifestacao$"), "entrada_manifestacao"),
     ("PUT", re.compile(r"^/api/empresas/\d+/icms/manifesto$"), "icms_manifesto"),
     ("PUT", re.compile(r"^/api/icms/notas/\d+/itens/\d+$"), "icms_ajuste"),
     ("PUT", re.compile(r"^/api/icms/notas/\d+/manifesto$"), "icms_manifesto_nota"),

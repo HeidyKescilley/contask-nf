@@ -230,6 +230,34 @@ def detalhe(nota_id: int, db: Session = Depends(sessao), esc: int = Depends(escr
     return item
 
 
+class PedidoManifestacao(BaseModel):
+    notas: list[int] = Field(min_length=1, max_length=200)
+    tipo: str = Field(pattern=r"^2102(00|20|40)$")
+    justificativa: str | None = Field(default=None, max_length=255)
+    confirmado: bool = False  # a pessoa confirmou na tela: evento conclusivo nunca sai sem isso
+
+
+@router.post("/entradas/manifestacao")
+def manifestar(p: PedidoManifestacao, db: Session = Depends(sessao), esc: int = Depends(escritorio_atual)):
+    """Confirmação, desconhecimento ou operação não realizada na SEFAZ, pedida e confirmada pela pessoa na tela.
+    Fica fora da API pública e do MCP de propósito."""
+    from app.jobs import entradas as job
+    if not p.confirmado:
+        raise HTTPException(400, "Confirme a manifestação na tela antes de enviar.")
+    just = " ".join((p.justificativa or "").split()) or None
+    if p.tipo == "210240" and not (just and len(just) >= 15):
+        raise HTTPException(400, "Escreva a justificativa da Operação não Realizada (pelo menos 15 caracteres).")
+    fabrica = job.fabrica_padrao(config().entradas_ambiente)
+    resultados = []
+    for nota_id in dict.fromkeys(p.notas):
+        n = _obter(db, nota_id, esc)
+        e = db.get(Empresa, n.empresa_id)
+        r = job.manifestar(db, e, n, p.tipo, fabrica, justificativa=just)
+        resultados.append({"id": n.id, "numero": n.numero, "ok": r.ok, "mensagem": r.mensagem})
+    ok = sum(1 for r in resultados if r["ok"])
+    return {"registradas": ok, "falhas": len(resultados) - ok, "resultados": resultados}
+
+
 @router.get("/entradas/{nota_id}/xml")
 def baixar_xml(nota_id: int, db: Session = Depends(sessao), esc: int = Depends(escritorio_atual)):
     from app.core.escritorios import exigir_plano

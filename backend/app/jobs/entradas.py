@@ -289,6 +289,49 @@ def registrar_ciencias(db: Session, empresa: Empresa, cli: ClienteSefaz, r: Resu
         db.commit()
 
 
+@dataclass
+class ResultadoManifestacao:
+    ok: bool
+    mensagem: str
+    protocolo: str | None = None
+
+
+def manifestar(db: Session, empresa: Empresa, nota: NfeEntrada, tipo: str, fabrica: FabricaSefaz, *,
+               justificativa: str | None = None, momento: Callable[[], datetime] = agora) -> ResultadoManifestacao:
+    """Manifestação conclusiva (210200, 210220, 210240) pedida pela pessoa na tela. Na conta de demonstração nada
+    sai do servidor: o evento é simulado."""
+    from app.core.demonstracao import eh_demonstracao
+    if nota.situacao != "autorizada":
+        return ResultadoManifestacao(False, "Só nota autorizada recebe manifestação.")
+    if nota.manifestacao == tipo:
+        return ResultadoManifestacao(True, "Essa manifestação já estava registrada.")
+    descricao = nfe.DESCRICOES[tipo]
+    if eh_demonstracao(db, empresa.escritorio_id):
+        protocolo, xml = f"DEMO{int(momento().timestamp())}", None
+    else:
+        cert = certificado_para(db, empresa)
+        if cert is None:
+            return ResultadoManifestacao(False, "Sem certificado e-CNPJ da própria empresa.")
+        pfx, senha = carregar_pfx(cert)
+        try:
+            with fabrica(pfx, senha) as cli:
+                ret = cli.manifestar(doc=empresa.cnpj, chave=nota.chave, tipo=tipo, justificativa=justificativa)
+        except (ErroSefaz, ValueError) as e:
+            return ResultadoManifestacao(False, str(e))
+        finally:
+            pfx = senha = None  # noqa: F841
+        if not ret.ok:
+            return ResultadoManifestacao(False, f"A SEFAZ recusou: {ret.c_stat} - {ret.motivo}")
+        protocolo, xml = ret.protocolo, ret.xml
+    ev = nfe.EventoEntrada(chave=nota.chave, codigo=tipo, descricao=descricao, sequencia=1, data_evento=momento(),
+                           autor_doc=empresa.cnpj, protocolo=protocolo)
+    doc = DocZip(nsu=None, schema="retEvento", xml=xml) if xml else None
+    _gravar_evento(db, empresa, ev, doc, {}, Resultado(situacao=""), origem="contask")
+    recalcular(db, empresa.id, {nota.chave})
+    db.commit()
+    return ResultadoManifestacao(True, f"{descricao} registrada.", protocolo)
+
+
 def buscar_por_chave(db: Session, empresa: Empresa, fabrica: FabricaSefaz, chaves: list[str], *,
                      momento: Callable[[], datetime] = agora, limite: int = LIMITE_CHAVES_HORA) -> Resultado:
     """Busca notas pontuais pela chave: as anteriores ao primeiro uso da distribuição (a SEFAZ não gera NSU

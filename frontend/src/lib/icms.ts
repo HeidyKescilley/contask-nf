@@ -76,14 +76,14 @@ export interface DetalheIcms extends NotaIcms {
 
 export interface ItemManifesto {
   n_item: number; descricao: string; ncm: string; cest: string; cfop: string; valor: number; v_icms: number; p_icms: number;
-  v_ipi: number; v_frete: number; sugestao: string | null; motivo_sugestao: string; destinacao: string | null;
+  v_ipi: number; v_frete: number; sugestao: string | null; motivo_sugestao: string; destinacao: string | null; segmento?: string | null;
 }
 
 export interface ManifestoNota {
   id: number; chave: string; numero: string | null; serie: string | null; emitente_nome: string | null; emitente_doc: string | null;
   emitente_uf: string | null; valor_total: number | null; data_emissao: string | null; interna: boolean;
   manifesto: { destinacao: string; data_chegada: string; nome: string | null; em: string } | null;
-  data_chegada: string | null; analisada: boolean; itens: ItemManifesto[];
+  data_chegada: string | null; analisada: boolean; situacao?: string; manifestacao?: string | null; itens: ItemManifesto[];
 }
 
 const chave = (empresaId: number | undefined) => ["icms", empresaId];

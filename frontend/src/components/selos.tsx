@@ -22,7 +22,7 @@ export function Selo({ tom, icone: Icone, children, className }: { tom: Tom; ico
     // Nunca passa da largura de quem o contém: no celular, o texto longo quebra dentro do selo em vez de vazar
     <span className={cn("inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-bold leading-tight", TONS[tom], className)}>
       <Icone className="size-3.5 shrink-0" aria-hidden />
-      <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere] sm:whitespace-nowrap">{children}</span>
     </span>
   );
 }

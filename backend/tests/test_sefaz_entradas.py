@@ -190,3 +190,17 @@ def test_consulta_pela_chave_devolve_documento_sem_nsu():
     corpo = corpo.replace(b"<ultNSU>000000000000000</ultNSU><maxNSU>000000000000000</maxNSU>", b"")
     r = ler_distribuicao(corpo)
     assert r.c_stat == "138" and len(r.documentos) == 1 and r.documentos[0].nsu is None
+
+
+def test_operacao_nao_realizada_leva_a_justificativa():
+    from app.sefaz.distribuicao import pedido_evento
+    pfx = criar_pfx("PADARIA EXEMPLO", cnpj=CNPJ)
+    chave_privada, cert = assinatura.carregar_chave(pfx, SENHA)
+    corpo = pedido_evento(ambiente=2, doc=CNPJ, chave=CHAVE, tipo="210240", chave_privada=chave_privada, cert=cert,
+                          justificativa="Mercadoria   devolvida <avaria>")
+    env = etree.fromstring(corpo)
+    det = next(e for e in env.iter() if etree.QName(e).localname == "detEvento")
+    assert det.findtext(f"{{{NS_NFE}}}xJust") == "Mercadoria devolvida <avaria>"
+    with pytest.raises(ValueError):
+        pedido_evento(ambiente=2, doc=CNPJ, chave=CHAVE, tipo="210240", chave_privada=chave_privada, cert=cert,
+                      justificativa="curta")

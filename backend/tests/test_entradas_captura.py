@@ -98,6 +98,11 @@ class _Cliente:
         return RetornoEvento(self.s.resposta_ciencia, "x", "891" if self.s.resposta_ciencia == "135" else None, b"")
 
 
+    def manifestar(self, *, doc, chave, tipo, justificativa=None):
+        self.s.conclusivas = getattr(self.s, "conclusivas", []) + [(chave, tipo, justificativa)]
+        return RetornoEvento("135", "Evento registrado", "892", b"<retEvento/>")
+
+
 class Relogio:
     def __init__(self):
         self.t = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
@@ -370,3 +375,28 @@ def test_envio_unico_de_xml_reconhece_nfe_de_entrada(base, cliente):
                      files=[("arquivos", ("a.xml", proc_nfe(chave(90), C3), "application/xml"))]).json()
     assert d["nfe_novas"] == 0 and d["sem_empresa"] == 1
     assert chave(90) not in _notas(base[C3])
+
+
+def test_manifestacao_conclusiva_so_com_confirmacao_e_justificativa(base, cliente, monkeypatch):
+    s, rel = SefazSimulada(), Relogio()
+    _ligar(base[C3])
+    s.publicar(C3, "resNFe_v1.01.xsd", res_nfe(chave(60)))
+    s.publicar(C3, "resNFe_v1.01.xsd", res_nfe(chave(61)))
+    _rodar(s, base[C3], rel)
+    ids = [i["id"] for i in cliente.get(f"/api/empresas/{base[C3]}/entradas").json()["itens"]]
+    monkeypatch.setattr(entradas, "fabrica_padrao", lambda amb: s.fabrica)
+    # Sem a confirmação da pessoa, nada sai
+    r = cliente.post("/api/entradas/manifestacao", json={"notas": ids, "tipo": "210200"})
+    assert r.status_code == 400 and not getattr(s, "conclusivas", [])
+    # Operação não realizada exige justificativa
+    r = cliente.post("/api/entradas/manifestacao", json={"notas": ids[:1], "tipo": "210240", "confirmado": True})
+    assert r.status_code == 400
+    r = cliente.post("/api/entradas/manifestacao", json={"notas": ids, "tipo": "210200", "confirmado": True})
+    assert r.status_code == 200 and r.json()["registradas"] == 2
+    assert {t for _, t, _ in s.conclusivas} == {"210200"}
+    assert {v[2] for v in _notas(base[C3]).values()} == {"210200"}
+    r = cliente.post("/api/entradas/manifestacao", json={"notas": ids[:1], "tipo": "210240", "confirmado": True,
+                                                         "justificativa": "Mercadoria devolvida por avaria"})
+    assert r.json()["registradas"] == 1 and s.conclusivas[-1][2] == "Mercadoria devolvida por avaria"
+    # Tipo que não é conclusivo é recusado
+    assert cliente.post("/api/entradas/manifestacao", json={"notas": ids, "tipo": "210210", "confirmado": True}).status_code == 422

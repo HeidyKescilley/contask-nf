@@ -159,6 +159,27 @@ def test_sugestao_pelo_cnae():
     assert c.finalidade_sugerida(c.Perfil("DF", ["1091102"], False, False), None)[0] == "industrializacao"
 
 
+def test_sugestao_pelo_segmento_do_ncm():
+    """O NCM diz o ramo da mercadoria; comparado com os CNAEs da empresa, sugere a destinação."""
+    def sug(cnaes, ncm):
+        return c.finalidade_sugerida(c.Perfil("DF", cnaes, False, False), None, "6102", ncm)[0]
+    cosmeticos = ["4646002"]
+    assert sug(cosmeticos, "33059000") == "revenda"
+    assert sug(cosmeticos, "84713012") == "ativo"  # computador fora do ramo
+    assert sug(cosmeticos, "84439933") == "uso_consumo"  # toner
+    assert sug(cosmeticos, "34022000") == "uso_consumo"  # detergente
+    assert sug(["9602501"], "33051000") == "insumo_servico"  # salão de beleza e xampu
+    assert sug(["8630503"], "90183119") == "insumo_servico"  # clínica e seringa
+    assert sug(["8630503"], "90221200") == "ativo"  # clínica e raio-x
+    assert sug(["4520001"], "87083090") == "insumo_servico"  # oficina e pastilha de freio
+    assert sug(["1091102"], "11010010") == "industrializacao"  # padaria industrial e farinha
+    assert sug(["1091102"], "48191000") == "industrializacao"  # embalagem para quem produz
+    assert sug(["4711302"], "85167100") == "revenda"  # supermercado revende de tudo
+    assert sug(["6920601"], "94013000") == "ativo"  # escritório e cadeira
+    assert sug(["4772500", "4761003"], "48025610") == "revenda"  # CNAE secundário de papelaria
+    assert sug(cosmeticos, "99999999") == ""  # NCM sem segmento: não sugere
+
+
 def test_sugestao_pelo_cfop_do_fornecedor():
     p = c.Perfil("DF", ["4530703"], False, False)
     assert c.finalidade_sugerida(p, "28", "6152")[0] == "transferencia"

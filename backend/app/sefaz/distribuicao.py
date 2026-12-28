@@ -12,6 +12,7 @@ Regras do serviço (NT 2014.002 e regras de uso indevido):
 from __future__ import annotations
 
 import base64
+from xml.sax.saxutils import escape
 import gzip
 import logging
 from pathlib import Path
@@ -50,6 +51,8 @@ UF_IBGE = {
 }
 
 CIENCIA = "210210"
+NAO_REALIZADA = "210240"  # exige a justificativa (xJust, 15 a 255 caracteres)
+CONCLUSIVOS = ("210200", "210220", "210240")
 DESCRICOES_EVENTO = {
     "210200": "Confirmacao da Operacao",
     "210210": "Ciencia da Operacao",
@@ -182,7 +185,7 @@ def _fuso_brasilia(momento: datetime) -> str:
 
 
 def pedido_evento(*, ambiente: int, doc: str, chave: str, tipo: str, chave_privada, cert,
-                  momento: datetime | None = None, seq: int = 1) -> bytes:
+                  momento: datetime | None = None, seq: int = 1, justificativa: str | None = None) -> bytes:
     """envEvento assinado (C14N inclusiva + RSA-SHA1, padrão da NF-e) dentro do envelope SOAP 1.2."""
     id_evento = f"ID{tipo}{chave}{seq:02d}"
     xml = (f'<envEvento xmlns="{NS_NFE}" versao="1.00"><idLote>{secrets.randbelow(10**15)}</idLote>'
@@ -190,13 +193,21 @@ def pedido_evento(*, ambiente: int, doc: str, chave: str, tipo: str, chave_priva
            f"{_doc_interessado(doc)}<chNFe>{chave}</chNFe>"
            f"<dhEvento>{_fuso_brasilia(momento or datetime.now(timezone.utc))}</dhEvento>"
            f"<tpEvento>{tipo}</tpEvento><nSeqEvento>{seq}</nSeqEvento><verEvento>1.00</verEvento>"
-           f'<detEvento versao="1.00"><descEvento>{DESCRICOES_EVENTO[tipo]}</descEvento></detEvento>'
+           f'<detEvento versao="1.00"><descEvento>{DESCRICOES_EVENTO[tipo]}</descEvento>'
+           f"{_just(justificativa) if tipo == NAO_REALIZADA else ''}</detEvento>"
            f"</infEvento></evento></envEvento>")
     env = etree.fromstring(xml.encode(), parser=_PARSER)
     evento = env.find(f"{{{NS_NFE}}}evento")
     assinatura.assinar(evento, evento.find(f"{{{NS_NFE}}}infEvento"), chave_privada, cert, assinatura.ISSNET)
     corpo = etree.tostring(env, encoding="utf-8", xml_declaration=False)
     return _envelope(f'<nfeDadosMsg xmlns="{NS_WS_EVENTO}">'.encode() + corpo + b"</nfeDadosMsg>")
+
+
+def _just(texto: str | None) -> str:
+    t = " ".join((texto or "").split())
+    if not 15 <= len(t) <= 255:
+        raise ValueError("A justificativa da Operação não Realizada precisa ter de 15 a 255 caracteres.")
+    return f"<xJust>{escape(t)}</xJust>"
 
 
 def ler_evento(conteudo: bytes) -> RetornoEvento:
@@ -260,4 +271,14 @@ class ClienteSefaz:
         chave_privada, cert = assinatura.carregar_chave(self._pfx, self._senha)
         corpo = pedido_evento(ambiente=self.ambiente, doc=doc, chave=chave, tipo=CIENCIA,
                               chave_privada=chave_privada, cert=cert)
+        return ler_evento(self._post(URLS_EVENTO[self.ambiente], corpo, f"{NS_WS_EVENTO}/nfeRecepcaoEvento"))
+
+    def manifestar(self, *, doc: str, chave: str, tipo: str, justificativa: str | None = None) -> RetornoEvento:
+        """Manifestação conclusiva do destinatário (confirmação, desconhecimento ou operação não realizada).
+        Só a pedido da pessoa, confirmado na tela: nunca automática."""
+        if tipo not in CONCLUSIVOS:
+            raise ValueError("Manifestação desconhecida.")
+        chave_privada, cert = assinatura.carregar_chave(self._pfx, self._senha)
+        corpo = pedido_evento(ambiente=self.ambiente, doc=doc, chave=chave, tipo=tipo, chave_privada=chave_privada,
+                              cert=cert, justificativa=justificativa)
         return ler_evento(self._post(URLS_EVENTO[self.ambiente], corpo, f"{NS_WS_EVENTO}/nfeRecepcaoEvento"))

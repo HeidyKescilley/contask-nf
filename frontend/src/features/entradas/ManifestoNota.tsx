@@ -11,6 +11,7 @@ import { formatarDoc } from "@/lib/formato";
 import { useManifestoNota, useSalvarManifestoNota, type Opcao } from "@/lib/icms";
 import { dataXml, moeda } from "@/lib/notas";
 import { cn } from "@/lib/utils";
+import { ManifestacaoSefaz } from "./ManifestacaoSefaz";
 
 const rotulo = (lista: Opcao[], id: string | null | undefined) => lista.find((o) => o.id === id)?.rotulo ?? "—";
 
@@ -119,6 +120,7 @@ function Formulario({ notaId, d, destinacoes, fechar }: {
                         )}
                       </div>
                     ) : <Dica texto={i.motivo_sugestao}><span className="text-xs text-texto-2">Sem sugestão</span></Dica>}
+                    {i.segmento && <span className="mt-1 block text-[11px] leading-tight text-texto-2">Segmento: {i.segmento}</span>}
                   </td>
                   <td className="px-3 py-2">
                     <label className="sr-only" htmlFor={`dest-${i.n_item}`}>Destinação do item {i.n_item}</label>
@@ -143,6 +145,7 @@ function Formulario({ notaId, d, destinacoes, fechar }: {
           {salvar.isPending && <Loader2 className="animate-spin" aria-hidden />}Salvar manifesto
         </Button>
       </div>
+      <ManifestacaoSefaz notas={[notaId]} atual={d.manifestacao} desligado={d.situacao !== "autorizada"} />
     </form>
   );
 }

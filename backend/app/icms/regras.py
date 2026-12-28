@@ -32,6 +32,24 @@ def comercio_por_item() -> dict:
 
 
 @lru_cache
+def segmentos_ncm() -> dict:
+    return json.loads((PASTA / "segmentos_ncm.json").read_text(encoding="utf-8"))
+
+
+def segmento_do_ncm(ncm: str) -> dict | None:
+    """Segmento da mercadoria pelo NCM: vale o prefixo mais longo da tabela."""
+    n = re.sub(r"\D", "", ncm or "")
+    if not n:
+        return None
+    melhor, tam = None, 0
+    for s in segmentos_ncm()["segmentos"]:
+        for p in s["ncm"]:
+            if len(p) > tam and n.startswith(p):
+                melhor, tam = s, len(p)
+    return melhor
+
+
+@lru_cache
 def guias() -> dict:
     return json.loads((PASTA / "guias.json").read_text(encoding="utf-8"))
 

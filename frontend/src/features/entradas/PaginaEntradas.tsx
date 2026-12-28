@@ -1,5 +1,5 @@
 import {
-  AlertTriangle, BadgeCheck, Ban, ChevronLeft, ChevronRight, CircleDashed, ClipboardCheck, Clock, FileCode2, FileText, FileUp,
+  AlertTriangle, BadgeCheck, Ban, ChevronLeft, ChevronRight, CircleDashed, ClipboardCheck, Clock, FileCode2, FileUp,
   Info, Loader2, PackageOpen, Search, Settings2, ShieldX, X, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -12,7 +12,7 @@ import { Segmentado } from "@/components/ui/abas";
 import { Input, Select } from "@/components/ui/campos";
 import { Dica } from "@/components/ui/tooltip";
 import { useEmpresaSelecionada } from "@/lib/empresas";
-import { useCaptura, useEntradas, type Captura, type NotaEntrada } from "@/lib/entradas";
+import { MANIFESTACAO_CURTA, useCaptura, useEntradas, type Captura, type NotaEntrada } from "@/lib/entradas";
 import { useConfigIcms } from "@/lib/icms";
 import { formatarDataHora, formatarDoc } from "@/lib/formato";
 import { dataHoraXml, moeda, periodo } from "@/lib/notas";
@@ -65,6 +65,7 @@ export function PaginaEntradas() {
   const config = useConfigIcms(empresa?.id);
   const [marcadas, setMarcadas] = useState<number[]>([]);
   const [manifestar, setManifestar] = useState(false);
+  const [porLinha, setPorLinha] = useState(false); // aberto pelo clique na linha: fechar desmarca
   useEffect(() => setMarcadas([]), [filtros, empresa?.id]);
 
   if (carregando) return <><Cabecalho titulo={TITULO} descricao={DESCRICAO} /><Esqueleto className="h-96 w-full" /></>;
@@ -148,12 +149,14 @@ export function PaginaEntradas() {
           )}
           <BarraSelecao total={d.itens.length} marcadas={marcadas.length} pronto={!!config.data}
             marcarTodas={(v) => setMarcadas(v ? d.itens.map((n) => n.id) : [])} manifestar={() => setManifestar(true)} />
-          <div className="hidden lg:block"><Tabela itens={d.itens} carregando={lista.isFetching} marcadas={marcadas} marcar={(id, v) => setMarcadas((m) => (v ? [...m, id] : m.filter((x) => x !== id)))} /></div>
-          <Cartoes itens={d.itens} carregando={lista.isFetching} marcadas={marcadas} marcar={(id, v) => setMarcadas((m) => (v ? [...m, id] : m.filter((x) => x !== id)))} />
+          <div className="hidden lg:block"><Tabela itens={d.itens} carregando={lista.isFetching} marcadas={marcadas} marcar={(id, v) => setMarcadas((m) => (v ? [...m, id] : m.filter((x) => x !== id)))}
+            abrir={(id) => { setMarcadas([id]); setPorLinha(true); setManifestar(true); }} /></div>
+          <Cartoes itens={d.itens} carregando={lista.isFetching} marcadas={marcadas} marcar={(id, v) => setMarcadas((m) => (v ? [...m, id] : m.filter((x) => x !== id)))}
+            abrir={(id) => { setMarcadas([id]); setPorLinha(true); setManifestar(true); }} />
           <Paginacao pagina={d.pagina} paginas={Math.max(1, Math.ceil(d.total / d.por_pagina))} total={d.total} limite={d.por_pagina}
             ir={(p) => f.definir({ page: p > 1 ? String(p) : null }, true)} />
           {config.data && (
-            <Manifestar aberto={manifestar} fechar={() => setManifestar(false)} empresaId={empresa.id} c={config.data}
+            <Manifestar aberto={manifestar} fechar={() => { setManifestar(false); if (porLinha) { setMarcadas([]); setPorLinha(false); } }} empresaId={empresa.id} c={config.data}
               notas={d.itens.filter((n) => marcadas.includes(n.id))} aoSalvar={() => setMarcadas([])} />
           )}
         </>
@@ -174,10 +177,10 @@ function BarraSelecao({ total, marcadas, pronto, marcarTodas, manifestar }: {
       </label>
       {marcadas > 0 ? (
         <Button tamanho="pequeno" variante="primario" disabled={!pronto} onClick={manifestar} className="sm:ml-auto">
-          <ClipboardCheck aria-hidden />Indicar a destinação de {marcadas}
+          <ClipboardCheck aria-hidden />Destinação e manifestação de {marcadas}
         </Button>
       ) : (
-        <span className="text-xs text-texto-2 sm:ml-auto">Marque as notas para indicar a destinação de várias de uma vez.</span>
+        <span className="text-xs text-texto-2 sm:ml-auto">Marque as notas para indicar a destinação ou manifestar várias de uma vez.</span>
       )}
     </div>
   );
@@ -255,57 +258,58 @@ function SeloSituacao({ n }: { n: NotaEntrada }) {
   return <Selo tom="ok" icone={BadgeCheck}>Autorizada</Selo>;
 }
 
-function SeloXml({ n }: { n: NotaEntrada }) {
-  if (n.completa) return <Selo tom="neutro" icone={FileCode2}>XML completo</Selo>;
-  if (n.ciencia_erro && !n.ciencia_em)
+/** XML num ícone só: o estado (completo, aguardando, só resumo) na cor e na dica, e o download no clique. */
+function IconeXml({ n, grande }: { n: NotaEntrada; grande?: boolean }) {
+  const { emTeste } = useTesteGratis();
+  const [Icone, cor, dica] = n.completa
+    ? [FileCode2, "text-texto-2 hover:text-destaque", "XML completo. Clique para baixar."]
+    : n.ciencia_erro && !n.ciencia_em
+      ? [AlertTriangle, "text-rejeitada", `Só o resumo: a SEFAZ recusou a ciência (${n.ciencia_erro}). Clique para baixar o resumo.`]
+      : [Clock, "text-destaque", "Aguardando o XML completo da SEFAZ. Clique para baixar o resumo."];
+  const tam = grande ? "size-11" : "size-8";
+  const texto = n.origem === "importada" ? `${dica} Enviada por XML.` : dica;
+  if (emTeste) {
     return (
-      <Dica texto={`A SEFAZ recusou a ciência: ${n.ciencia_erro}`} lado="top">
-        <span tabIndex={0} className="rounded-md"><Selo tom="alerta" icone={AlertTriangle}>Só resumo</Selo></span>
+      <Dica texto={`${dica.split(".")[0]}. ${CONTRATE}`} lado="top">
+        <span tabIndex={0} className={cn("inline-flex items-center justify-center rounded-lg", tam, cor)}><Icone className="size-4" aria-hidden /></span>
       </Dica>
     );
-  return <Selo tom="destaque" icone={Clock}>Aguardando XML</Selo>;
-}
-
-function Manifestacao({ n }: { n: NotaEntrada }) {
-  const conclusiva = n.manifestacao && n.manifestacao !== "210210";
-  const dias = n.dias_para_prazo;
+  }
   return (
-    <div className="text-[13px] leading-tight">
-      <div>{n.manifestacao_descricao ?? "Sem manifestação"}</div>
-      {n.ciencia_em && n.manifestacao === "210210" && (
-        <div className="text-xs text-texto-2">pelo Contask em <span className="font-num">{formatarDataHora(n.ciencia_em)}</span></div>
-      )}
-      {!conclusiva && n.situacao === "autorizada" && dias !== null && (
-        <div className={cn("font-num text-xs", dias <= 10 ? "font-medium text-rejeitada" : "text-texto-2")}>
-          {dias >= 0 ? `${dias} dia${dias === 1 ? "" : "s"} para a manifestação conclusiva` : "Prazo encerrado: operação tida como confirmada"}
-        </div>
-      )}
-    </div>
+    <Dica texto={texto} lado="top">
+      <a href={`/api/entradas/${n.id}/xml`} aria-label={`${dica.split(".")[0]} da nota ${n.numero ?? ""}: baixar`}
+        className={cn("relative inline-flex items-center justify-center rounded-lg transition-colors hover:bg-superficie-2", tam, cor)}>
+        <Icone className="size-4" aria-hidden />
+        {n.origem === "importada" && <FileUp className="absolute -right-0.5 -top-0.5 size-3 text-texto-2" aria-hidden />}
+      </a>
+    </Dica>
   );
 }
 
-function AcaoXml({ n, compacto }: { n: NotaEntrada; compacto?: boolean }) {
-  const { emTeste } = useTesteGratis();
-  if (emTeste) return <span className="text-xs text-texto-2" title={CONTRATE}>Download no plano</span>;
-  const rotulo = n.completa ? "XML" : "Resumo";
+/** Destinação (manifesto interno) e manifestação na SEFAZ na mesma linha; o clique abre os dois. */
+function DestinacaoManifestacao({ n, abrir }: { n: NotaEntrada; abrir: (id: number) => void }) {
+  const manif = n.manifestacao ? MANIFESTACAO_CURTA[n.manifestacao] ?? n.manifestacao_descricao : "Sem manifestação";
+  const dica = `Na SEFAZ: ${n.manifestacao_descricao ?? "sem manifestação"}${n.ciencia_em && n.manifestacao === "210210" ? `, pelo Contask em ${formatarDataHora(n.ciencia_em)}` : ""}. Clique para indicar a destinação ou manifestar.`;
   return (
-    <a href={`/api/entradas/${n.id}/xml`} className={cn("inline-flex items-center gap-1.5 rounded-lg text-texto-2 hover:text-destaque",
-      compacto ? "h-11 flex-1 justify-center font-medium" : "p-1.5")} aria-label={`Baixar ${rotulo.toLowerCase()} da nota ${n.numero ?? ""}`}>
-      {n.completa ? <FileCode2 className="size-4" aria-hidden /> : <FileText className="size-4" aria-hidden />}
-      {compacto && rotulo}
-    </a>
+    <Dica texto={dica} lado="top">
+      <button type="button" onClick={() => abrir(n.id)}
+        className="-mx-1.5 inline-flex max-w-full items-center gap-2 whitespace-nowrap rounded-lg px-1.5 py-1 text-left hover:bg-superficie-2">
+        <SeloDestinacao n={n} />
+        <span className={cn("truncate text-xs", n.manifestacao && n.manifestacao !== "210210" ? "font-medium text-texto" : "text-texto-2")}>{manif}</span>
+      </button>
+    </Dica>
   );
 }
 
 type Selecao = { marcadas: number[]; marcar: (id: number, v: boolean) => void };
 
-function Tabela({ itens, carregando, marcadas, marcar }: { itens: NotaEntrada[]; carregando: boolean } & Selecao) {
+function Tabela({ itens, carregando, marcadas, marcar, abrir }: { itens: NotaEntrada[]; carregando: boolean; abrir: (id: number) => void } & Selecao) {
   return (
     <div className={cn("overflow-x-auto rounded-2xl border border-borda bg-superficie shadow-1 transition-opacity duration-150", carregando && "opacity-70")}>
-      <table className="w-full min-w-[1400px] table-fixed text-sm">
+      <table className="w-full min-w-[1180px] table-fixed whitespace-nowrap text-sm">
         <colgroup>
-          <col className="w-11" /><col /><col className="w-12" /><col className="w-[110px]" /><col className="w-[120px]" /><col className="w-[135px]" />
-          <col className="w-[130px]" /><col className="w-[140px]" /><col className="w-[170px]" /><col className="w-[200px]" /><col className="w-12" />
+          <col className="w-11" /><col /><col className="w-12" /><col className="w-[120px]" /><col className="w-[120px]" /><col className="w-[140px]" />
+          <col className="w-[124px]" /><col className="w-14" /><col className="w-[260px]" />
         </colgroup>
         <thead className="whitespace-nowrap border-b border-borda bg-superficie-2/50 text-left text-xs text-texto-2">
           <tr>
@@ -316,10 +320,8 @@ function Tabela({ itens, carregando, marcadas, marcar }: { itens: NotaEntrada[];
             <th className="px-3 py-2.5 text-right font-medium">Valor</th>
             <th className="px-3 py-2.5 font-medium">Emissão</th>
             <th className="px-3 py-2.5 font-medium">Situação</th>
-            <th className="px-3 py-2.5 font-medium">XML</th>
-            <th className="px-3 py-2.5 font-medium">Destinação</th>
-            <th className="px-3 py-2.5 font-medium">Manifestação</th>
-            <th className="px-3 py-2.5"><span className="sr-only">Baixar</span></th>
+            <th className="px-2 py-2.5 text-center font-medium">XML</th>
+            <th className="px-3 py-2.5 font-medium">Destinação e manifestação</th>
           </tr>
         </thead>
         <tbody>
@@ -343,10 +345,8 @@ function Tabela({ itens, carregando, marcadas, marcar }: { itens: NotaEntrada[];
                 <td className={cn("px-3 py-2 text-right font-num text-[13px] tabular-nums", cancelada && "text-texto-2 line-through")}>{moeda(n.valor_total)}</td>
                 <td className="whitespace-nowrap px-3 py-2 font-num text-[13px] tabular-nums text-texto-2">{dataHoraXml(n.data_emissao)}</td>
                 <td className="px-3 py-2"><SeloSituacao n={n} /></td>
-                <td className="px-3 py-2"><div className="flex flex-wrap gap-1"><SeloXml n={n} /><SeloOrigem n={n} /></div></td>
-                <td className="px-3 py-2"><SeloDestinacao n={n} /></td>
-                <td className="px-3 py-2"><Manifestacao n={n} /></td>
-                <td className="px-3 py-2"><AcaoXml n={n} /></td>
+                <td className="px-2 py-2 text-center"><IconeXml n={n} /></td>
+                <td className="min-w-0 px-3 py-2"><DestinacaoManifestacao n={n} abrir={abrir} /></td>
               </tr>
             );
           })}
@@ -356,7 +356,7 @@ function Tabela({ itens, carregando, marcadas, marcar }: { itens: NotaEntrada[];
   );
 }
 
-function Cartoes({ itens, carregando, marcadas, marcar }: { itens: NotaEntrada[]; carregando: boolean } & Selecao) {
+function Cartoes({ itens, carregando, marcadas, marcar, abrir }: { itens: NotaEntrada[]; carregando: boolean; abrir: (id: number) => void } & Selecao) {
   return (
     <ul className={cn("grid gap-2 transition-opacity duration-150 md:grid-cols-2 lg:hidden", carregando && "opacity-70")}>
       {itens.map((n) => (
@@ -372,10 +372,9 @@ function Cartoes({ itens, carregando, marcadas, marcar }: { itens: NotaEntrada[]
               <div className={cn("shrink-0 text-right font-num text-[15px] font-bold", n.situacao !== "autorizada" && "text-texto-2 line-through")}>{moeda(n.valor_total)}</div>
             </div>
             <div className="mt-2 font-num text-xs text-texto-2">Nº {n.numero ?? "—"} · {dataHoraXml(n.data_emissao)}</div>
-            <div className="mt-2 flex flex-wrap gap-1.5"><SeloSituacao n={n} /><SeloXml n={n} /><SeloDestinacao n={n} /><SeloOrigem n={n} /></div>
-            <div className="mt-2"><Manifestacao n={n} /></div>
+            <div className="mt-2 flex items-center gap-1.5"><SeloSituacao n={n} /><SeloOrigem n={n} /><span className="ml-auto"><IconeXml n={n} grande /></span></div>
+            <div className="mt-1"><DestinacaoManifestacao n={n} abrir={abrir} /></div>
           </div>
-          <div className="flex border-t border-borda text-[13px] active:bg-superficie-2"><AcaoXml n={n} compacto /></div>
         </li>
       ))}
     </ul>

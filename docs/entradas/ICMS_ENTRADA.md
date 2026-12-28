@@ -34,8 +34,14 @@ Origem: o módulo `src/st` do repositório da colega (contask-precificacao), por
   ainda é revenda, uso e consumo etc.): os manifestos antigos com "bonificação" viraram "Outros" (migração a3c5e7f9b1d4).
 - **Sugestão automática:** primeiro o CFOP do fornecedor (transferência 5/6.15x, 408, 409, 552, 557; devolução
   5/6.20x, 410-413, 503, 553, 555, 556, 660-662; remessa 5/6.90x-948, menos 910, 911 e 949, que não dizem a destinação);
-  depois o NCM do item comparado com os CNAEs da empresa (item da tabela de ST que combina com a atividade: revenda;
-  indústria: matéria-prima; o resto: uso e consumo). A destinação padrão da empresa, se marcada, vem antes de tudo no lote.
+  depois o segmento da mercadoria pelo NCM (`app/icms/segmentos_ncm.json`, vale o prefixo mais longo: alimentos,
+  bebidas, cosméticos, hospitalar, limpeza, construção, autopeças, informática, móveis, papelaria, máquinas etc.)
+  comparado com os CNAEs da empresa: CNAE que revende o segmento (ou varejo geral, como supermercado) dá revenda; que
+  produz com ele, matéria-prima; que usa no serviço, usado no serviço (equipamento usado no serviço, como aparelho de
+  clínica, dá ativo). Primeiro o CNAE principal; o secundário também sugere, com "confira" no motivo. Fora do ramo
+  da empresa vale a destinação do segmento: equipamento (informática, móveis, eletrodomésticos, máquinas, veículos)
+  é ativo e o resto, uso e consumo. NCM sem segmento segue a lista de revenda do Anexo IV pelo item da ST. A tela do
+  manifesto mostra o segmento embaixo da sugestão. A destinação padrão da empresa só vale onde não há sugestão.
   - Revenda: ST pela tabela; antecipação parcial só se a empresa estiver marcada (RICMS-DF art. 320) e o item não tiver ST.
   - Uso e consumo, insumo de serviço, ativo: sem ST; DIFAL (base dupla), descontando a ST já paga na nota.
   - Industrialização: sem ST e sem DIFAL (Conv. ICMS 142/2018).

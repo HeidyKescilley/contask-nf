@@ -4,10 +4,12 @@ import { Button } from "@/components/ui/button";
 import { Campo, Input, Select } from "@/components/ui/campos";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useManifesto, type ConfigIcms } from "@/lib/icms";
+import { ManifestacaoSefaz } from "./ManifestacaoSefaz";
 
 /** Nota com o manifesto interno (destinação e data de chegada): da aba Notas ou da aba DIFAL, ST e antecipação. */
 export interface NotaComManifesto {
   id: number;
+  manifestacao?: string | null;
   manifesto: { destinacao: string; data_chegada: string } | null;
 }
 
@@ -29,7 +31,7 @@ export function Manifestar({ aberto, fechar, empresaId, c, notas, aoSalvar }: {
   const ids = notas.map((n) => n.id);
   return (
     <Dialog open={aberto} onOpenChange={(o) => !o && fechar()}>
-      <DialogContent titulo={`Manifesto de ${notas.length} ${notas.length === 1 ? "nota" : "notas"}`}
+      <DialogContent titulo={`Destinação e manifestação de ${notas.length} ${notas.length === 1 ? "nota" : "notas"}`}
         descricao="A destinação muda o cálculo de cada item. A data de chegada é o fato gerador e decide o mês da guia.">
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); m.mutate({ notas: ids, destinacao, data_chegada: chegada || null }, { onSuccess: ok }); }}>
           <Campo rotulo="Destinação da mercadoria" obrigatorio>
@@ -48,6 +50,7 @@ export function Manifestar({ aberto, fechar, empresaId, c, notas, aoSalvar }: {
             <Button type="submit" variante="primario" disabled={m.isPending || !destinacao}>{m.isPending && <Loader2 className="animate-spin" aria-hidden />}Salvar manifesto</Button>
           </div>
         </form>
+        <ManifestacaoSefaz notas={ids} atual={notas.length === 1 ? notas[0].manifestacao : undefined} />
       </DialogContent>
     </Dialog>
   );

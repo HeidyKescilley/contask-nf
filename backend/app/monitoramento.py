@@ -36,7 +36,7 @@ FUNCOES = [
     ("dashboard", "Dashboard", ["/dashboard"], []),
     ("notas", "Notas tomadas e prestadas", ["/tomados", "/prestados"], ["danfse", "xml"]),
     ("entradas", "NF-e de entrada", ["/entradas"], ["entrada_captura", "entrada_detalhe", "entrada_xml"]),
-    ("entradas_manifesto", "NF-e de entrada: manifesto", ["/entradas/manifesto"], ["icms_manifesto", "icms_manifesto_nota"]),
+    ("entradas_manifesto", "NF-e de entrada: manifesto", ["/entradas/manifesto"], ["icms_manifesto", "icms_manifesto_nota", "entrada_manifestacao"]),
     ("icms_entrada", "NF-e de entrada: cálculo do ICMS", ["/entradas/icms"], ["icms_ajuste", "icms_opcao", "icms_analise", "icms_guia"]),
     ("busca", "Busca de notas", [], ["busca"]),
     ("issnet", "Notas do ISSNet (DF)", [], ["issnet_inscricao"]),
