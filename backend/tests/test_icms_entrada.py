@@ -10,6 +10,7 @@ from app.icms import calculo as c
 from app.icms import regras
 from app.models import Empresa, NfeEntrada
 from tests.certs import dv_cnpj
+from tests.test_assistente import llm  # noqa: F401 (fixture)
 
 EMPRESA = dv_cnpj("112223330001")
 FORNECEDOR = dv_cnpj("998887770001")
@@ -409,3 +410,55 @@ def test_manifesto_por_item_opcoes_e_compra_interna(cliente):
 def test_compra_dentro_do_df_nao_tem_st():
     r = analisar(n=nota(emitente_uf="DF"))
     assert r.st.resposta == "nao" and "dentro do DF" in r.st.motivo
+
+
+def test_icms_e_fechamento_pelo_mcp(cliente, llm):  # noqa: F811
+    from tests.test_assistente import _chamar, _ligar, _rpc
+    emp, ids = _preparar(cliente)
+    cliente.put(f"/api/empresas/{emp}/icms/config", json={"contribuinte": True})
+    _ligar(cliente)
+    token = cliente.post("/api/perfil/mcp/tokens", json={"nome": "Agente"}).json()["token"]
+    nomes = {t["name"] for t in _rpc(cliente, token, "tools/list").json()["result"]["tools"]}
+    assert {"destinacao_nfe", "icms_do_mes", "ver_analise_icms", "escolher_tributacao_icms", "concluir_analise_icms",
+            "concluir_fechamento", "captura_nfe", "controlar_busca", "painel_da_empresa"} <= nomes
+    # Manifesto interno pela ferramenta
+    r, raw = _chamar(cliente, token, "destinacao_nfe", {"empresa": EMPRESA, "notas": [ids[0]], "destinacao": "revenda",
+                                                        "data_chegada": "2026-12-12"})
+    assert not raw["isError"], r
+    lista, _ = _chamar(cliente, token, "icms_do_mes", {"empresa": EMPRESA, "mes": "2026-12"})
+    assert {n["id"]: n["situacao"] for n in lista["notas"]}[ids[0]] == "aguardando_analise"
+    d, _ = _chamar(cliente, token, "ver_analise_icms", {"nfe_id": ids[0]})
+    assert len(d["itens_detalhe"]) == 3
+    r, _ = _chamar(cliente, token, "escolher_tributacao_icms", {"nfe_id": ids[0], "n_item": 1, "opcao": "nenhum", "mesmo_ncm": True})
+    assert r["itens"] == [1, 2]
+    _chamar(cliente, token, "escolher_tributacao_icms", {"nfe_id": ids[0], "n_item": 3, "opcao": "nenhum"})
+    # Concluir só com o sim do usuário
+    erro, raw = _chamar(cliente, token, "concluir_analise_icms", {"nfe_id": ids[0], "confirmado": False})
+    assert raw["isError"] and "confirmado" in erro["erro"]
+    r, raw = _chamar(cliente, token, "concluir_analise_icms", {"nfe_id": ids[0], "confirmado": True})
+    assert not raw["isError"], r
+    lista, _ = _chamar(cliente, token, "icms_do_mes", {"empresa": EMPRESA, "mes": "2026-12", "situacao": "analisada"})
+    assert [n["id"] for n in lista["notas"]] == [ids[0]]
+    r, raw = _chamar(cliente, token, "reabrir_analise_icms", {"nfe_id": ids[0]})
+    assert not raw["isError"], r
+    # Captura: consulta sem o escopo; mudar exige o escopo configurar
+    cap, raw = _chamar(cliente, token, "captura_nfe", {"empresa": EMPRESA})
+    assert not raw["isError"] and cap["ligada"] is False
+    erro, raw = _chamar(cliente, token, "captura_nfe", {"empresa": EMPRESA, "ligar": True})
+    assert raw["isError"] and "escopo" in erro["erro"]
+    # Fechamento de novembro: concluir com o sim e reabrir
+    erro, raw = _chamar(cliente, token, "concluir_fechamento", {"mes": "2026-11", "empresas": [EMPRESA], "confirmado": False})
+    assert raw["isError"]
+    r, raw = _chamar(cliente, token, "concluir_fechamento", {"mes": "2026-11", "empresas": [EMPRESA], "confirmado": True})
+    assert not raw["isError"] and r["concluidas"] == 1, r
+    r, _ = _chamar(cliente, token, "reabrir_fechamento", {"mes": "2026-11", "empresas": [EMPRESA]})
+    assert r["reabertas"] == 1
+    # Dashboard, histórico de exportações e uma busca que não existe
+    painel, raw = _chamar(cliente, token, "painel_da_empresa", {"empresa": EMPRESA})
+    assert not raw["isError"], painel
+    hist, raw = _chamar(cliente, token, "exportacoes_feitas", {})
+    assert not raw["isError"] and hist["exportacoes"] == []
+    erro, raw = _chamar(cliente, token, "controlar_busca", {"busca_id": 999999, "acao": "pausar"})
+    assert raw["isError"]
+    erro, raw = _chamar(cliente, token, "destinacao_nfe", {"empresa": EMPRESA, "notas": [ids[0]], "destinacao": "xyz"})
+    assert raw["isError"]

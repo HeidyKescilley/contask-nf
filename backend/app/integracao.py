@@ -322,6 +322,38 @@ def fechamento(db: Session, es: Escopo, mes: str | None = None) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Importação de XML (NFS-e fora do ADN e NF-e anteriores à captura), como em Exportações > Importar
+# ---------------------------------------------------------------------------
+
+MAX_ARQUIVOS_IMPORTACAO = 50
+
+
+def importar_xml(db: Session, es: Escopo, arquivos: list[tuple[str, bytes]], empresa_ref: str | None = None) -> dict:
+    """XML, ZIP ou RAR. Cada nota vai para a empresa da conta que é prestadora, tomadora ou destinatária dela;
+    com a empresa informada (ou chave presa a uma empresa), só para ela. Nota já existente é ignorada."""
+    from app.api.importacao_xml import importar_na_sessao, nome_valido
+    from app.fiscal.importacao import MAX_UPLOAD
+    if not arquivos:
+        raise HTTPException(422, "Envie ao menos um arquivo.")
+    if len(arquivos) > MAX_ARQUIVOS_IMPORTACAO:
+        raise HTTPException(422, f"Envie até {MAX_ARQUIVOS_IMPORTACAO} arquivos por vez (ou junte em um ZIP).")
+    lidos = []
+    for nome_arq, dados in arquivos:
+        n = nome_valido(nome_arq)
+        if len(dados) > MAX_UPLOAD:
+            raise HTTPException(413, f"{n}: passa de 100 MB. Divida em arquivos menores.")
+        if not dados:
+            raise HTTPException(422, f"{n}: arquivo vazio.")
+        lidos.append((n, dados))
+    empresa_id = empresa(db, es, empresa_ref).id if empresa_ref not in (None, "") else es.empresa_fixa
+    r = importar_na_sessao(db, es.escritorio_id, lidos, empresa_id)
+    nomes = {e.id: e for e in db.scalars(select(Empresa).where(Empresa.id.in_([x["id"] for x in r["empresas"]] or [-1])))}
+    r["empresas"] = [{**x, "cnpj": nomes[x["id"]].cnpj, "numero": nomes[x["id"]].numero}
+                     for x in r["empresas"] if x["id"] in nomes]
+    return r
+
+
+# ---------------------------------------------------------------------------
 # Exportação em lote
 # ---------------------------------------------------------------------------
 

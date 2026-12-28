@@ -7,6 +7,8 @@ from pathlib import Path
 import pytest
 
 from tests.adn_simulado import chave_fake, evento_xml, nfse_xml
+from tests.test_api_publica import _limites_zerados  # noqa: F401 (fixture)
+from tests.test_assistente import llm  # noqa: F401 (fixture)
 from tests.xml_municipal import abrasf_10, abrasf_204
 
 PREST = "11444777000161"
@@ -125,3 +127,52 @@ def test_pdf_de_nota_abrasf_explica(cliente, empresas):
     r = cliente.get(f"/api/notas/{n.id}/pdf")
     assert r.status_code == 422 and "ABRASF" in r.json()["detail"]
     assert cliente.get(f"/api/notas/{n.id}/xml").status_code in (200, 402, 403)
+
+
+def test_importacao_pela_api_publica(cliente, empresas, _limites_zerados):  # noqa: F811
+    from tests.test_api_publica import _chave, _h
+    chave = _chave(cliente)
+    files = [("arquivos", ("notas.zip", _zip(("a.xml", abrasf_204(321, prest=PREST, toma=TOMA))), "application/zip"))]
+    r = cliente.post("/api/v1/importacoes", files=files, headers=_h(chave))
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["notas_novas"] == 2 and {e["cnpj"] for e in d["empresas"]} == {PREST, TOMA}
+    assert _notas(empresas["prest"])["MUN5300108" + PREST + "321"].origem == "importada_abrasf"
+    # Empresa informada: só ela recebe a nota
+    files = [("arquivos", ("b.xml", abrasf_204(322, prest=PREST, toma=TOMA), "application/xml"))]
+    d = cliente.post("/api/v1/importacoes", params={"empresa": TOMA}, files=files, headers=_h(chave)).json()
+    assert d["notas_novas"] == 1 and "MUN5300108" + PREST + "322" not in _notas(empresas["prest"])
+    # Chave presa a uma empresa: só as notas dela
+    presa = _chave(cliente, empresa_id=empresas["prest"])
+    files = [("arquivos", ("c.xml", abrasf_204(323, prest=PREST, toma=TOMA), "application/xml"))]
+    d = cliente.post("/api/v1/importacoes", files=files, headers=_h(presa)).json()
+    assert d["notas_novas"] == 1 and "MUN5300108" + PREST + "323" not in _notas(empresas["toma"])
+    assert cliente.post("/api/v1/importacoes", params={"empresa": TOMA}, files=files, headers=_h(presa)).status_code == 404
+    # Tipo errado e sem chave
+    ruim = [("arquivos", ("nota.pdf", b"%PDF", "application/pdf"))]
+    assert cliente.post("/api/v1/importacoes", files=ruim, headers=_h(chave)).status_code == 422
+    assert cliente.post("/api/v1/importacoes", files=files).status_code == 401
+
+
+def test_importacao_pelo_mcp(cliente, empresas, llm):  # noqa: F811
+    import base64
+    from sqlalchemy import select
+    from app.core.db import nova_sessao
+    from app.models import IaAuditoria
+    from tests.test_assistente import _chamar, _ligar, _rpc
+    _ligar(cliente)
+    token = cliente.post("/api/perfil/mcp/tokens", json={"nome": "Agente"}).json()["token"]
+    assert "importar_xml" in {t["name"] for t in _rpc(cliente, token, "tools/list").json()["result"]["tools"]}
+    b64 = base64.b64encode(abrasf_204(401, prest=PREST, toma=TOMA)).decode()
+    r, raw = _chamar(cliente, token, "importar_xml", {"arquivos": [{"nome": "n.xml", "conteudo_base64": b64}],
+                                                      "empresa": PREST})
+    assert not raw["isError"] and r["notas_novas"] == 1, r
+    assert _notas(empresas["prest"])["MUN5300108" + PREST + "401"].origem == "importada_abrasf"
+    # A auditoria não guarda o conteúdo do arquivo
+    with nova_sessao() as db:
+        a = db.scalars(select(IaAuditoria).where(IaAuditoria.ferramenta == "importar_xml")).all()[-1]
+        assert b64 not in str(a.entrada) and "NFS-e" in a.resultado
+    erro, raw = _chamar(cliente, token, "importar_xml", {"arquivos": [{"nome": "n.xml", "conteudo_base64": "@@@"}]})
+    assert raw["isError"] and "base64" in erro["erro"]
+    erro, raw = _chamar(cliente, token, "importar_xml", {"arquivos": [{"nome": "n.txt", "conteudo_base64": b64}]})
+    assert raw["isError"] and "XML, ZIP ou RAR" in erro["erro"]

@@ -392,13 +392,15 @@ def executar(ctx: Contexto, nome: str, args: dict) -> dict:
 
 def _resumo_entrada(args: dict) -> dict:
     """Entrada da auditoria sem texto longo (descrição e informações ficam só com o tamanho)."""
-    saida = {}
-    for k, v in (args or {}).items():
+    def curto(v):
         if isinstance(v, str) and len(v) > 60:
-            saida[k] = f"<{len(v)} caracteres>"
-        else:
-            saida[k] = v
-    return saida
+            return f"<{len(v)} caracteres>"
+        if isinstance(v, dict):
+            return {k: curto(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [curto(x) for x in v[:20]] + ([f"<mais {len(v) - 20}>"] if len(v) > 20 else [])
+        return v
+    return {k: curto(v) for k, v in (args or {}).items()}
 
 
 def listar_empresas(ctx: Contexto) -> dict:

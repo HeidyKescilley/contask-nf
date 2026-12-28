@@ -7,7 +7,7 @@
  * uma rota pública não estiver documentada (campo `rota`, no formato "MÉTODO /api/v1/caminho").
  */
 
-export const VERSAO = "1.9";
+export const VERSAO = "1.10";
 export const ATUALIZADA_EM = "26/12/2026";
 export const URL_BASE = "https://app.contasknf.com.br/api/v1";
 
@@ -968,6 +968,44 @@ Authorization: Bearer cnf_prod_...`,
     respostas: [{ status: "200", quando: "ZIP." }, { status: "409", quando: "Ainda gerando, ou terminou com erro." }, { status: "410", quando: "O arquivo foi apagado: gere de novo." }],
   },
   {
+    id: "importar",
+    rota: "POST /api/v1/importacoes",
+    titulo: "Importar XMLs de notas que não estão no sistema",
+    resumo: "Envia XMLs soltos, em ZIP ou em RAR: NFS-e que não chegaram pelo Portal Nacional e NF-e anteriores à captura. É a mesma importação da tela Exportações. Cada nota vai para a empresa da conta que é prestadora, tomadora ou destinatária dela; nota que já existe é ignorada.",
+    detalhes: [
+      "A nota importada fica marcada como importada e sai nas exportações normalmente.",
+      "Até 50 arquivos por envio e 100 MB por arquivo. Para mais, junte em um ZIP.",
+      "Com a chave presa a uma empresa, só as notas dessa empresa entram.",
+    ],
+    campos: [
+      { titulo: "Corpo (multipart/form-data)", itens: [{ nome: "arquivos", tipo: "arquivo", obrigatorio: "sim", descricao: "Um ou mais arquivos .xml, .zip ou .rar, todos no campo arquivos." }] },
+      { titulo: "Parâmetros (query string)", itens: [{ nome: "empresa", tipo: "texto", descricao: "CNPJ ou número da empresa. Vazio: cada nota vai para a empresa da conta que aparece nela." }] },
+    ],
+    exemplos: [
+      {
+        titulo: "Enviar um ZIP",
+        linguagem: "bash",
+        codigo: `curl -X POST "${URL_BASE}/importacoes?empresa=1001" \
+  -H "Authorization: Bearer cnf_prod_SUA_CHAVE" \
+  -F "arquivos=@notas_novembro.zip"`,
+      },
+      {
+        titulo: "Resposta (200)",
+        linguagem: "json",
+        codigo: `{ "arquivos_xml": 42, "notas_novas": 30, "duplicadas": 8, "eventos_novos": 2, "sem_empresa": 1, "invalidos": 0,
+  "nao_nfse": 0, "nfe_novas": 3, "nfe_completadas": 0,
+  "empresas": [{ "id": 12, "cnpj": "12345678000190", "numero": "1001", "nome": "Contelb", "prestadas": 20, "tomadas": 10, "entradas": 3 }],
+  "avisos": [] }`,
+      },
+    ],
+    respostas: [
+      { status: "200", quando: "Importação feita (veja as contagens)." },
+      { status: "404", quando: "Empresa não encontrada." },
+      { status: "413", quando: "Arquivo acima de 100 MB." },
+      { status: "422", quando: "Nenhum arquivo, tipo de arquivo inválido ou ZIP/RAR que não abre." },
+    ],
+  },
+  {
     id: "openapi",
     rota: "GET /api/v1/openapi.json",
     titulo: "Especificação OpenAPI",
@@ -1100,6 +1138,13 @@ export const BOAS_PRATICAS: string[] = [
 ];
 
 export const HISTORICO: { versao: string; data: string; mudancas: string[] }[] = [
+  {
+    versao: "1.10",
+    data: "28/12/2026",
+    mudancas: [
+      "POST /importacoes: envia XMLs (soltos, em ZIP ou RAR) de NFS-e e NF-e que não estão no sistema, como a importação da tela Exportações.",
+    ],
+  },
   {
     versao: "1.9",
     data: "27/12/2026",

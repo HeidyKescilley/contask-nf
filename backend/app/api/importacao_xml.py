@@ -26,14 +26,32 @@ async def _ler(arq: UploadFile) -> bytes:
     return b"".join(partes)
 
 
+def nome_valido(nome: str | None) -> str:
+    """Só o nome do arquivo (sem pastas); aceita XML, ZIP ou RAR."""
+    n = (nome or "arquivo").rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+    if not n.lower().endswith((".xml", ".zip", ".rar")):
+        raise HTTPException(422, f"{n}: envie XML, ZIP ou RAR.")
+    return n
+
+
+def importar_na_sessao(db, esc: int, arquivos: list[tuple[str, bytes]], empresa_id: int | None) -> dict:
+    """Importa e grava (commit). Usado pela tela, pela API pública e pelo MCP."""
+    try:
+        r = importacao.importar(db, esc, arquivos, empresa_id)
+    except importacao.ErroArquivo as e:
+        db.rollback()
+        raise HTTPException(422, str(e)) from None
+    db.commit()
+    log.info("Importação de XML: escritório %s, %s notas novas, %s duplicadas", esc, r.notas_novas, r.duplicadas)
+    return resumo_out(r)
+
+
 def _processar(esc: int, arquivos: list[tuple[str, bytes]], empresa_id: int | None) -> dict:
     with nova_sessao() as db:
-        try:
-            r = importacao.importar(db, esc, arquivos, empresa_id)
-        except importacao.ErroArquivo as e:
-            db.rollback()
-            raise HTTPException(422, str(e)) from None
-        db.commit()
+        return importar_na_sessao(db, esc, arquivos, empresa_id)
+
+
+def resumo_out(r) -> dict:
     return {
         "arquivos_xml": r.arquivos_xml, "notas_novas": r.notas_novas, "duplicadas": r.duplicadas,
         "eventos_novos": r.eventos_novos, "sem_empresa": r.sem_empresa, "invalidos": r.invalidos, "nao_nfse": r.nao_nfse,
@@ -51,16 +69,9 @@ async def importar_xmls(arquivos: list[UploadFile] = File(...), empresa_id: int 
         raise HTTPException(422, "Envie ao menos um arquivo.")
     if len(arquivos) > MAX_ARQUIVOS_ENVIO:
         raise HTTPException(422, f"Envie até {MAX_ARQUIVOS_ENVIO} arquivos por vez (ou junte em um ZIP).")
-    lidos = []
-    for a in arquivos:
-        nome = (a.filename or "arquivo").rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
-        if not nome.lower().endswith((".xml", ".zip", ".rar")):
-            raise HTTPException(422, f"{nome}: envie XML, ZIP ou RAR.")
-        lidos.append((nome, await _ler(a)))
+    lidos = [(nome_valido(a.filename), await _ler(a)) for a in arquivos]
     if empresa_id is not None:
         from app.api.escopo import obter_empresa
         with nova_sessao() as db:
             obter_empresa(db, empresa_id, esc)  # 404 se não for do escritório
-    resultado = await run_in_threadpool(_processar, esc, lidos, empresa_id)
-    log.info("Importação de XML: escritório %s, %s notas novas, %s duplicadas", esc, resultado["notas_novas"], resultado["duplicadas"])
-    return resultado
+    return await run_in_threadpool(_processar, esc, lidos, empresa_id)

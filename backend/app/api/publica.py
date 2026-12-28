@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
@@ -807,6 +807,24 @@ def nova_busca(d: BuscaIn, ctx: Contexto = Depends(contexto), db: Session = Depe
 def fechamento(mes: str | None = None, ctx: Contexto = Depends(contexto), db: Session = Depends(sessao)):
     from app import integracao as ig
     return ig.fechamento(db, _es(ctx), mes)
+
+
+@router.post("/importacoes")
+async def importar_xml(arquivos: list[UploadFile] = File(...), empresa: str | None = None,
+                       ctx: Contexto = Depends(contexto)):
+    """Envia XMLs (soltos, em ZIP ou RAR) de notas que não estão no sistema: NFS-e e NF-e. Multipart, campo arquivos."""
+    from starlette.concurrency import run_in_threadpool
+    from app import integracao as ig
+    from app.api.importacao_xml import _ler
+    from app.core.db import nova_sessao
+    if len(arquivos) > ig.MAX_ARQUIVOS_IMPORTACAO:
+        raise HTTPException(422, f"Envie até {ig.MAX_ARQUIVOS_IMPORTACAO} arquivos por vez (ou junte em um ZIP).")
+    lidos = [(a.filename, await _ler(a)) for a in arquivos]
+
+    def _rodar():
+        with nova_sessao() as db:
+            return ig.importar_xml(db, _es(ctx), lidos, empresa)
+    return await run_in_threadpool(_rodar)
 
 
 @router.post("/exportacoes", status_code=202)
