@@ -56,13 +56,15 @@ img, svg { display: block; max-width: 100%; }
 
 /* Topo */
 header.topo { position: sticky; top: 0; z-index: 50; background: var(--fundo); border-bottom: 1px solid var(--borda); }
-.topo .container { display: flex; align-items: center; gap: 32px; height: 76px; }
+.topo .container { display: flex; align-items: center; gap: 24px; height: 76px; }
 .topo .botao { gap: 4px; }
 .marca { flex-shrink: 0; }
 .marca img { height: 34px; width: auto; }
 .marca .no-escuro { display: none; }
-nav.links { display: flex; gap: 4px; margin-left: auto; font-size: 14px; font-weight: 500; }
-nav.links a { text-decoration: none; color: var(--texto-2); padding: 12px 10px; border-radius: 10px; }
+nav.links { display: flex; gap: 2px; margin-left: auto; font-size: 14px; font-weight: 500; white-space: nowrap; }
+nav.links a { text-decoration: none; color: var(--texto-2); padding: 12px 8px; border-radius: 10px; white-space: nowrap; }
+/* Sem espaço para os 9 links: os menos usados saem antes do menu inteiro (que some em 1100) */
+@media (max-width: 1279px) { nav.links .opcional { display: none; } }
 nav.links a:hover { color: var(--texto); background: var(--destaque-suave); }
 .acoes-topo { display: flex; gap: 8px; align-items: center; }
 nav.links + .acoes-topo { margin-left: 0; }
@@ -149,7 +151,9 @@ section.bloco.suave { background: var(--destaque-suave); }
 .coluna.depois { background: var(--primaria); border-color: var(--primaria); color: #fff; }
 .coluna h3 { margin-bottom: 20px; }
 .coluna ul, .lista-check, .plano ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
-.coluna li, .lista-check li, .plano li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; }
+/* Ícone à esquerda e o texto corrido ao lado (link, negrito e texto ficam na mesma linha, nunca em células separadas) */
+.coluna li, .lista-check li, .plano li { position: relative; display: block; padding-left: 30px; }
+.coluna li > svg:first-child, .lista-check li > svg:first-child, .plano li > svg:first-child { position: absolute; left: 0; top: 0; }
 .coluna li svg, .lista-check li svg { width: 20px; height: 20px; margin-top: 2px; }
 .antes li svg { color: var(--erro); }
 .depois li svg { color: var(--accent-400); }
@@ -354,7 +358,7 @@ details p a { color: var(--destaque); font-weight: 500; }
 .fone-topo img { border-radius: 10px; }
 .fone-topo b { display: block; font-size: 15px; line-height: 20px; }
 .fone-topo small { display: block; font-size: 12px; line-height: 16px; color: var(--brand-200); }
-.fone-conversa { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 14px 12px 18px; border-radius: 0 0 32px 32px; background: var(--brand-50); overflow: hidden; }
+.fone-conversa { flex: 1; display: flex; flex-direction: column; justify-content: flex-start; gap: 10px; padding: 18px 12px; border-radius: 0 0 32px 32px; background: var(--brand-50); overflow: hidden; }
 .zap .fone-conversa p, .fone-conversa .msg { margin: 0; max-width: 86%; padding: 9px 12px; border-radius: 14px 14px 14px 4px; background: #fff; color: var(--brand-900); font-size: 14px; line-height: 20px; box-shadow: 0 1px 1px rgb(30 27 75 / .08); }
 .zap .fone-conversa .eu { align-self: flex-end; border-radius: 14px 14px 4px 14px; background: var(--primaria); color: #fff; }
 .fone-conversa .eu small { display: block; margin-top: 6px; font-size: 12px; line-height: 16px; color: var(--brand-200); font-style: italic; }
@@ -363,7 +367,7 @@ details p a { color: var(--destaque); font-weight: 500; }
 .audio i { display: block; width: 3px; border-radius: 2px; background: currentColor; opacity: .85; }
 .audio i:nth-child(3n+2) { height: 14px; } .audio i:nth-child(3n) { height: 8px; } .audio i:nth-child(3n+1) { height: 18px; }
 .audio i:last-of-type { margin-right: 6px; }
-.fone-conversa .ok { display: flex; align-items: center; gap: 6px; font-weight: 700; color: #147a39; }
+.fone-conversa .ok { display: flex; align-items: center; gap: 6px; font-weight: 700; color: #147a39; white-space: nowrap; }
 .fone-conversa .ok svg { width: 16px; height: 16px; }
 .fone-conversa .pdf { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; font-weight: 500; }
 .fone-conversa .pdf svg { grid-row: span 2; width: 28px; height: 28px; padding: 5px; border-radius: 8px; background: var(--brand-50); color: var(--primaria); }
@@ -372,16 +376,20 @@ details p a { color: var(--destaque); font-weight: 500; }
 .digitando i { width: 6px; height: 6px; border-radius: 50%; background: var(--brand-400); animation: zap-pula 1s infinite; }
 .digitando i:nth-child(2) { animation-delay: .15s; } .digitando i:nth-child(3) { animation-delay: .3s; }
 @keyframes zap-pula { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-4px); } }
-/* A conversa se monta em 14 s e recomeça; cada mensagem entra na sua vez */
-.fone-conversa .msg, .fone-conversa .digitando { animation-duration: 14s; animation-iteration-count: infinite; animation-timing-function: ease-out; }
+/* A conversa se monta em 14 s e recomeça. Cada mensagem já tem o seu lugar (nada empurra nada): só aparece na sua
+   vez. As respostas da Luiza mostram antes o "digitando" no mesmo lugar. */
+.vez { position: relative; display: flex; flex-direction: column; }
+.zap .fone-conversa .vez .digitando { position: absolute; top: 0; left: 0; }
+.fone-conversa .msg, .fone-conversa .digitando { animation-duration: 14s; animation-iteration-count: infinite; animation-timing-function: ease-out; animation-fill-mode: both; }
 .m1 { animation-name: zap-m1; } .m2 { animation-name: zap-m2; } .m3 { animation-name: zap-m3; } .m4 { animation-name: zap-m4; } .m5 { animation-name: zap-m5; }
-.fone-conversa .digitando { animation-name: zap-dig; }
-@keyframes zap-m1 { 0%, 3% { opacity: 0; transform: translateY(8px); max-height: 0; padding-block: 0; margin-top: -8px; } 7%, 94% { opacity: 1; transform: none; max-height: 200px; } 100% { opacity: 0; } }
-@keyframes zap-m2 { 0%, 22% { opacity: 0; transform: translateY(8px); max-height: 0; padding-block: 0; margin-top: -8px; } 26%, 94% { opacity: 1; transform: none; max-height: 200px; } 100% { opacity: 0; } }
-@keyframes zap-m3 { 0%, 42% { opacity: 0; transform: translateY(8px); max-height: 0; padding-block: 0; margin-top: -8px; } 46%, 94% { opacity: 1; transform: none; max-height: 200px; } 100% { opacity: 0; } }
-@keyframes zap-m4 { 0%, 58% { opacity: 0; transform: translateY(8px); max-height: 0; padding-block: 0; margin-top: -8px; } 62%, 94% { opacity: 1; transform: none; max-height: 200px; } 100% { opacity: 0; } }
-@keyframes zap-m5 { 0%, 68% { opacity: 0; transform: translateY(8px); max-height: 0; padding-block: 0; margin-top: -8px; } 72%, 94% { opacity: 1; transform: none; max-height: 200px; } 100% { opacity: 0; } }
-@keyframes zap-dig { 0%, 9% { opacity: 0; max-height: 0; padding-block: 0; margin-top: -8px; } 10%, 21% { opacity: 1; max-height: 40px; } 22%, 47% { opacity: 0; max-height: 0; padding-block: 0; margin-top: -8px; } 48%, 57% { opacity: 1; max-height: 40px; } 58%, 100% { opacity: 0; max-height: 0; padding-block: 0; margin-top: -8px; } }
+.v2 .digitando { animation-name: zap-d2; } .v4 .digitando { animation-name: zap-d4; }
+@keyframes zap-m1 { 0%, 4% { opacity: 0; transform: translateY(6px); } 7%, 92% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; } }
+@keyframes zap-d2 { 0%, 10% { opacity: 0; } 12%, 23% { opacity: 1; } 25%, 100% { opacity: 0; } }
+@keyframes zap-m2 { 0%, 24% { opacity: 0; transform: translateY(6px); } 27%, 92% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; } }
+@keyframes zap-m3 { 0%, 40% { opacity: 0; transform: translateY(6px); } 43%, 92% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; } }
+@keyframes zap-d4 { 0%, 46% { opacity: 0; } 48%, 57% { opacity: 1; } 59%, 100% { opacity: 0; } }
+@keyframes zap-m4 { 0%, 58% { opacity: 0; transform: translateY(6px); } 61%, 92% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; } }
+@keyframes zap-m5 { 0%, 66% { opacity: 0; transform: translateY(6px); } 69%, 92% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .fone-conversa .msg { animation: none; } .fone-conversa .digitando { display: none !important; } .digitando i { animation: none; }
 }
@@ -390,7 +398,7 @@ details p a { color: var(--destaque); font-weight: 500; }
   .zap .vitrine + .vitrine { margin-top: 72px; }
 }
 .chamada-zap { max-width: 100%; }
-@media (max-width: 400px) { .fone { width: 290px; height: 560px; } }
+@media (max-width: 400px) { .fone { width: 290px; height: 560px; } .zap .fone-conversa .msg { font-size: 13px; } }
 @media (max-width: 640px) { .zap .botao.grande { width: 100%; justify-content: center; } }
 
 /* Páginas das capitais (site/nfse, geradas por ferramentas/seo/gerar_paginas.py) */

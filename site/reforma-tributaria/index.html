@@ -57,7 +57,8 @@
   .campo input::placeholder { color: var(--texto-2); opacity: 1; }
   .campo input:focus { border-color: var(--destaque); box-shadow: 0 0 0 3px color-mix(in srgb, var(--foco) 35%, transparent); }
   .campo input[aria-invalid=true] { border-color: var(--erro); }
-  .opcoes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .opcoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 188px), 1fr)); gap: 8px; }
+  .opcoes label { white-space: nowrap; }
   .opcoes label { position: relative; display: flex; align-items: center; justify-content: center; text-align: center; min-height: 48px; padding: 6px 10px;
     border-radius: 10px; border: 1px solid var(--borda-forte); background: var(--superficie); font-size: 14px; font-weight: 500; line-height: 1.25; cursor: pointer; transition: border-color .15s, background .15s; }
   .opcoes label:hover { border-color: var(--destaque); }
@@ -101,7 +102,7 @@
   .linha-tempo .ano { font-size: 28px; font-weight: 700; color: var(--destaque); font-variant-numeric: tabular-nums; }
   .linha-tempo p { margin: 6px 0 0; color: var(--texto-2); font-size: 15px; line-height: 22px; }
   .aviso-legal { font-size: 14px; color: var(--texto-2); max-width: 760px; }
-  @media (max-width: 1020px) { .duas-partes { grid-template-columns: 1fr; gap: 40px; } .cartao-form { max-width: 600px; } }
+  @media (max-width: 1020px) { .duas-partes { grid-template-columns: minmax(0, 1fr); gap: 40px; } .cartao-form { max-width: 600px; } }
   @media (max-width: 900px) { .linha-tempo { grid-template-columns: 1fr 1fr; } .lado-a-lado { grid-template-columns: 1fr; } }
   @media (max-width: 560px) { .cartao-form, .dossie { padding: 22px 18px; } .duas-col { grid-template-columns: 1fr; } .busca { flex-direction: column; } .busca input { flex: none; } .busca .botao { width: 100%; justify-content: center; } .linha-tempo { grid-template-columns: 1fr; } .consulta { padding: 18px; } }
   .contas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
@@ -168,13 +169,13 @@
   <div class="container">
     <a class="marca" href="https://contasknf.com.br/" aria-label="Contask NF, início"><img src="/brand/contasknf-logo-horizontal.svg" alt="Contask NF" width="160" height="34"></a>
     <nav class="links" aria-label="Seções">
-      <a href="#credito">O crédito</a>
+      <a class="opcional" href="#credito">O crédito</a>
       <a href="#nota">Nota do fornecedor</a>
-      <a href="#sua-nota">A sua nota</a>
+      <a class="opcional" href="#sua-nota">A sua nota</a>
       <a href="#ferramentas">Ver o sistema</a>
       <a href="https://contasknf.com.br/calculadora-reforma/">Calculadora de preços</a>
       <a href="#preco">Planos</a>
-      <a href="#duvidas">Dúvidas</a>
+      <a class="opcional" href="#duvidas">Dúvidas</a>
     </nav>
     <div class="acoes-topo">
       <a class="botao secundario" href="https://app.contasknf.com.br/entrar" data-entrar>Entrar</a>
@@ -197,7 +198,7 @@
         <ul class="garantias">
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> Certidão em até 1 minuto, com PDF</li>
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> Vários fornecedores de uma vez, pelos XMLs de compra</li>
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg> A partir de R$ 49,90 por mês</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg> A partir de R$&nbsp;49,90 por mês</li>
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> Sem cartão de crédito no teste</li>
         </ul>
       </div>
@@ -212,23 +213,23 @@
       <div class="titulo-secao">
         <span class="sobre">O custo da compra</span>
         <h2 id="t-credito">O mesmo produto pode custar R$&nbsp;10.500,00 a mais</h2>
-        <p>Uma compra de R$ 100.000,00 em 2027, com a CBS de 10,4% e o IBS de 0,1% somados por fora. O que muda é o fornecedor.</p>
+        <p>Uma compra de R$&nbsp;100.000,00 em 2027, com a CBS de 10,4% e o IBS de 0,1% somados por fora. O que muda é o fornecedor.</p>
       </div>
       <div class="contas">
         <article class="conta">
           <h3>Fornecedor que paga</h3><p>Fora do Simples, com o imposto da nota pago.</p>
-          <dl><div><dt>Você paga</dt><dd>R$ 110.500,00</dd></div><div><dt>Crédito que volta</dt><dd>R$ 10.500,00</dd></div></dl>
-          <div class="real"><span>Custo real</span><strong>R$ 100.000,00</strong></div>
+          <dl><div><dt>Você paga</dt><dd>R$&nbsp;110.500,00</dd></div><div><dt>Crédito que volta</dt><dd>R$&nbsp;10.500,00</dd></div></dl>
+          <div class="real"><span>Custo real</span><strong>R$&nbsp;100.000,00</strong></div>
         </article>
         <article class="conta perda">
           <h3>Fornecedor que não paga</h3><p>A nota é igual à primeira, mas o imposto ficou em aberto.</p>
-          <dl><div><dt>Você paga</dt><dd>R$ 110.500,00</dd></div><div><dt>Crédito que volta</dt><dd>R$ 0,00</dd></div></dl>
-          <div class="real"><span>Custo real</span><strong>R$ 110.500,00</strong></div>
+          <dl><div><dt>Você paga</dt><dd>R$&nbsp;110.500,00</dd></div><div><dt>Crédito que volta</dt><dd>R$&nbsp;0,00</dd></div></dl>
+          <div class="real"><span>Custo real</span><strong>R$&nbsp;110.500,00</strong></div>
         </article>
         <article class="conta">
           <h3>Fornecedor do Simples</h3><p>Com tudo no DAS, o crédito é só a parte paga no DAS.</p>
-          <dl><div><dt>Você paga</dt><dd>R$ 105.000,00</dd></div><div><dt>Crédito que volta</dt><dd>R$ 1.575,00</dd></div></dl>
-          <div class="real"><span>Custo real</span><strong>R$ 103.425,00</strong></div>
+          <dl><div><dt>Você paga</dt><dd>R$&nbsp;105.000,00</dd></div><div><dt>Crédito que volta</dt><dd>R$&nbsp;1.575,00</dd></div></dl>
+          <div class="real"><span>Custo real</span><strong>R$&nbsp;103.425,00</strong></div>
         </article>
       </div>
       <p class="nota-secao">Exemplo para quem compra no Lucro Presumido ou no Lucro Real. No Simples, o preço e o crédito mudam com a faixa do fornecedor; usamos 1,5%. Se o imposto em aberto for pago depois, o crédito sai depois.</p>
@@ -309,29 +310,29 @@
       </div>
       <div class="palco">
         <article class="funcao ativa" id="f-produto">
-          <h3><button type="button" aria-expanded="true" aria-controls="c-produto"><span class="icone"><svg aria-hidden="true"><use href="#i-box"/></svg></span>Consulta de produtos</button></h3>
+          <h3><button type="button" aria-expanded="true" aria-controls="c-produto"><span class="icone"><svg aria-hidden="true"><use href="#i-box"/></svg></span><span class="rotulo">Consulta de produtos</span></button></h3>
           <div class="funcao-corpo" id="c-produto"><p>Digite o NCM ou o nome do produto e veja a classificação (cClassTrib), o CST, a redução e o Imposto Seletivo.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> A condição de cada redução aparece junto da alíquota</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Tabela oficial da Receita</li></ul></div>
           <figure class="demo" data-demo="produto">
             <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a tributação de um produto em 2027, com a condição de cada redução" width="1380" height="900"><source src="/demos/produto-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/produto.mp4" type="video/mp4"></video>
           </figure>
         </article>
         <article class="funcao" id="f-simulador">
-          <h3><button type="button" aria-expanded="false" aria-controls="c-simulador"><span class="icone"><svg aria-hidden="true"><use href="#i-chart"/></svg></span>Simulador 2027</button></h3>
+          <h3><button type="button" aria-expanded="false" aria-controls="c-simulador"><span class="icone"><svg aria-hidden="true"><use href="#i-chart"/></svg></span><span class="rotulo">Simulador 2027</span></button></h3>
           <div class="funcao-corpo" id="c-simulador"><p>Envie os XMLs de um ano e compare o PIS e a COFINS de hoje com a CBS e o IBS, mês a mês, com os créditos das compras.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> Mostra quais fornecedores geram pouco crédito</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Sai em PDF</li></ul></div>
           <figure class="demo" data-demo="simulador">
             <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: o resultado de uma simulação, com o imposto de hoje e o de 2027" width="1380" height="900"><source src="/demos/simulador-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/simulador.mp4" type="video/mp4"></video>
           </figure>
         </article>
         <article class="funcao" id="f-consulta">
-          <h3><button type="button" aria-expanded="false" aria-controls="c-consulta"><span class="icone"><svg aria-hidden="true"><use href="#i-search"/></svg></span>Consulta de serviços</button></h3>
+          <h3><button type="button" aria-expanded="false" aria-controls="c-consulta"><span class="icone"><svg aria-hidden="true"><use href="#i-search"/></svg></span><span class="rotulo">Consulta de serviços</span></button></h3>
           <div class="funcao-corpo" id="c-consulta"><p>Descreva o serviço e veja os códigos, a alíquota e quem pode usar cada uma. A locação a 3,65%, por exemplo, só vale para contrato antigo, com prazo e registro.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> No Contask NF completo</li></ul></div>
           <figure class="demo" data-demo="consulta">
             <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a consulta de locação de imóvel, com os requisitos da alíquota de 3,65%" width="1380" height="900"><source src="/demos/consulta-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/consulta.mp4" type="video/mp4"></video>
           </figure>
         </article>
         <article class="funcao" id="f-emitir">
-          <h3><button type="button" aria-expanded="false" aria-controls="c-emitir"><span class="icone"><svg aria-hidden="true"><use href="#i-send"/></svg></span>Emissor de NFS-e</button></h3>
-          <div class="funcao-corpo" id="c-emitir"><p>Escolha o serviço e informe o valor: o sistema preenche o IBS e a CBS e confere a nota antes de enviar ao Sistema Nacional.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> No Contask NF completo, a partir de R$ 29,90 por mês</li></ul></div>
+          <h3><button type="button" aria-expanded="false" aria-controls="c-emitir"><span class="icone"><svg aria-hidden="true"><use href="#i-send"/></svg></span><span class="rotulo">Emissor de NFS-e</span></button></h3>
+          <div class="funcao-corpo" id="c-emitir"><p>Escolha o serviço e informe o valor: o sistema preenche o IBS e a CBS e confere a nota antes de enviar ao Sistema Nacional.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> No Contask NF completo, a partir de R$&nbsp;29,90 por mês</li></ul></div>
           <figure class="demo" data-demo="emitir">
             <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a emissão de uma nota de serviço do começo até a autorização" width="1380" height="900"><source src="/demos/emitir-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/emitir.mp4" type="video/mp4"></video>
           </figure>
@@ -375,7 +376,7 @@
           <div class="valor"><strong>R$&nbsp;49,90</strong><span>/mês</span></div>
           <ul>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> <b>50 certidões por mês</b></li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg> R$ 1,00 por fornecedor conferido</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> R$&nbsp;1,00 por fornecedor conferido</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Nota de risco, histórico e PDF da certidão</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Vigilância mensal com aviso por e-mail</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Simulador 2027 e consulta de produtos sem limite</li>
@@ -388,7 +389,7 @@
           <div class="valor"><strong>R$&nbsp;79,90</strong><span>/mês</span></div>
           <ul>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> <b>100 certidões por mês</b></li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg> R$ 0,80 por fornecedor conferido</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> R$&nbsp;0,80 por fornecedor conferido</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Nota de risco, histórico e PDF da certidão</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Vigilância mensal com aviso por e-mail</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Simulador 2027 e consulta de produtos sem limite</li>
@@ -401,7 +402,7 @@
           <div class="valor"><strong>R$&nbsp;129,90</strong><span>/mês</span></div>
           <ul>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> <b>200 certidões por mês</b></li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg> R$ 0,65 por fornecedor conferido</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> R$&nbsp;0,65 por fornecedor conferido</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Nota de risco, histórico e PDF da certidão</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Vigilância mensal com aviso por e-mail</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Simulador 2027 e consulta de produtos sem limite</li>

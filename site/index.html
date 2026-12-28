@@ -95,11 +95,11 @@
     <nav class="links" aria-label="Seções">
       <a href="#whatsapp">WhatsApp</a>
       <a href="#como-funciona">Como funciona</a>
-      <a href="#recursos">Recursos</a>
+      <a class="opcional" href="#recursos">Recursos</a>
       <a href="#f-assistente">IA e MCP</a>
       <a href="#emissor">Emissor</a>
       <a href="#reforma">Reforma</a>
-      <a href="#seguranca">Segurança</a>
+      <a class="opcional" href="#seguranca">Segurança</a>
       <a href="#preco">Preço</a>
       <a href="/emissor/">Para empresas</a>
     </nav>
@@ -146,7 +146,7 @@
         <div>
           <span class="sobre">Novo · Notas pelo WhatsApp</span>
           <h2 id="t-zap">Mande uma mensagem. A nota sai e o PDF chega na conversa.</h2>
-          <p>Conecte o seu número uma vez, no sistema. Depois é só escrever ou mandar um áudio: “emite uma nota de R$ 1.500,00 para a Clínica Modelo”. A Luiza, assistente do Contask NF, monta o resumo, espera o seu “sim” e devolve a nota em PDF ali mesmo.</p>
+          <p>Conecte o seu número uma vez, no sistema. Depois é só escrever ou mandar um áudio: “emite uma nota de R$&nbsp;1.500,00 para a Clínica Modelo”. A Luiza, assistente do Contask NF, monta o resumo, espera o seu “sim” e devolve a nota em PDF ali mesmo.</p>
           <ul class="lista-check">
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Emite, consulta e cancela pelo WhatsApp, por texto ou áudio</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> A nota só sai depois do seu “sim” ao resumo</li>
@@ -160,12 +160,11 @@
           <div class="fone" role="img" aria-label="Animação com dados fictícios: a pessoa pede a nota pelo WhatsApp, recebe o resumo, responde sim e recebe o PDF da nota autorizada.">
             <div class="fone-topo"><img src="/brand/contasknf-icone-app.svg" alt="" width="32" height="32"><div><b>Contask NF</b><small>Luiza · equipe Contask NF</small></div></div>
             <div class="fone-conversa" aria-hidden="true">
-              <p class="msg eu m1"><span class="audio"><svg><use href="#i-play"/></svg><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i> 0:06</span><small>“Emite uma nota de R$ 1.500,00 para a Clínica Modelo, consulta de dezembro”</small></p>
-              <p class="msg m2"><b>Confere?</b><br>Clínica Modelo · Consulta<br>R$ 1.500,00 · competência 12/2026<br>Responda <b>sim</b> para emitir.</p>
+              <p class="msg eu m1"><span class="audio"><svg><use href="#i-play"/></svg><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i> 0:06</span><small>“Emite uma nota de R$&nbsp;1.500,00 para a Clínica Modelo, consulta de dezembro”</small></p>
+              <div class="vez v2"><p class="digitando"><i></i><i></i><i></i></p><p class="msg m2"><b>Confere?</b><br>Clínica Modelo · Consulta<br>R$&nbsp;1.500,00<br>Competência 12/2026<br>Responda <b>sim</b> para emitir.</p></div>
               <p class="msg eu m3">sim</p>
-              <p class="msg m4"><span class="ok"><svg><use href="#i-check"/></svg> NFS-e nº 1043 autorizada</span></p>
+              <div class="vez v4"><p class="digitando"><i></i><i></i><i></i></p><p class="msg m4"><span class="ok"><svg><use href="#i-check"/></svg> NFS-e nº 1043 autorizada</span></p></div>
               <p class="msg m5"><span class="pdf"><svg><use href="#i-file"/></svg> NFSe_1043.pdf<small>1 página · PDF</small></span></p>
-              <p class="digitando"><i></i><i></i><i></i></p>
             </div>
           </div>
         </div>
@@ -271,28 +270,28 @@
       <h2 class="grupo" id="t-buscar">Busque as notas sem entrar em portal nenhum</h2>
       <div class="palco">
         <article class="funcao ativa" id="f-busca">
-          <h3><button type="button" aria-expanded="true" aria-controls="c-busca"><span class="icone"><svg aria-hidden="true"><use href="#i-refresh"/></svg></span>Busca automática das <span class="junto">NFS-e</span></button></h3>
+          <h3><button type="button" aria-expanded="true" aria-controls="c-busca"><span class="icone"><svg aria-hidden="true"><use href="#i-refresh"/></svg></span><span class="rotulo">Busca automática das <span class="junto">NFS-e</span></span></button></h3>
           <div class="funcao-corpo" id="c-busca"><p>As notas prestadas e tomadas de cada cliente chegam do Ambiente Nacional sozinhas, a cada 6 horas, pela procuração ou pelo certificado da empresa.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> Histórico completo na primeira busca</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Mostra quem ainda não deu procuração</li></ul></div>
           <figure class="demo" data-demo="busca">
             <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a busca de notas trazendo 310 documentos de uma empresa" width="1380" height="900"><source src="/demos/busca-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/busca.mp4" type="video/mp4"></video>
           </figure>
         </article>
         <article class="funcao" id="f-entradas">
-          <h3><button type="button" aria-expanded="false" aria-controls="c-entradas"><span class="icone"><svg aria-hidden="true"><use href="#i-box"/></svg></span>Captura das <span class="junto">NF-e</span> de entrada</button></h3>
+          <h3><button type="button" aria-expanded="false" aria-controls="c-entradas"><span class="icone"><svg aria-hidden="true"><use href="#i-box"/></svg></span><span class="rotulo">Captura das <span class="junto">NF-e</span> de entrada</span></button></h3>
           <div class="funcao-corpo" id="c-entradas"><p>As notas de mercadoria emitidas contra o seu cliente vêm da SEFAZ com o XML completo. O sistema registra a Ciência da Operação por você.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> Liga em uma empresa ou em várias de uma vez</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Usa o certificado e-CNPJ da própria empresa</li></ul></div>
           <figure class="demo" data-demo="entradas">
             <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a captura de NF-e sendo ligada e as notas aparecendo" width="1380" height="900"><source src="/demos/entradas-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/entradas.mp4" type="video/mp4"></video>
           </figure>
         </article>
         <article class="funcao" id="f-issnet">
-          <h3><button type="button" aria-expanded="false" aria-controls="c-issnet"><span class="icone"><svg aria-hidden="true"><use href="#i-map"/></svg></span>ISSNet do Distrito Federal</button></h3>
+          <h3><button type="button" aria-expanded="false" aria-controls="c-issnet"><span class="icone"><svg aria-hidden="true"><use href="#i-map"/></svg></span><span class="rotulo">ISSNet do Distrito Federal</span></button></h3>
           <div class="funcao-corpo" id="c-issnet"><p>Nem toda nota do ISSNet chega ao Portal Nacional. O Contask busca direto na fonte as notas do DF emitidas desde outubro de 2026 e junta tudo na mesma lista.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> Em fase de teste: ainda pode faltar alguma nota</li></ul></div>
           <figure class="demo" data-demo="issnet">
             <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a lista de notas com a etiqueta ISSNet DF" width="1380" height="900"><source src="/demos/issnet-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/issnet.mp4" type="video/mp4"></video>
           </figure>
         </article>
         <article class="funcao" id="f-nota">
-          <h3><button type="button" aria-expanded="false" aria-controls="c-nota"><span class="icone"><svg aria-hidden="true"><use href="#i-file"/></svg></span>Nota, DANFSe e situação</button></h3>
+          <h3><button type="button" aria-expanded="false" aria-controls="c-nota"><span class="icone"><svg aria-hidden="true"><use href="#i-file"/></svg></span><span class="rotulo">Nota, DANFSe e situação</span></button></h3>
           <div class="funcao-corpo" id="c-nota"><p>Ache qualquer nota pelo número, valor, chave ou nome. A situação vem dos eventos oficiais: cancelada, substituída ou rejeitada.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> PDF no modelo oficial e XML a um clique</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Envio por e-mail na mesma tela</li></ul></div>
           <figure class="demo" data-demo="nota">
             <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a pesquisa de uma nota e os detalhes dela" width="1380" height="900"><source src="/demos/nota-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/nota.mp4" type="video/mp4"></video>
@@ -307,7 +306,7 @@
       <div>
         <span class="sobre">Emissão com IA</span>
         <h2 id="t-ia">Peça a nota por escrito, por áudio ou com o PDF. A IA prepara, você confirma.</h2>
-        <p>Escreva como falaria com alguém da equipe: “emita uma nota de R$ 2.400,00 para a Horizonte”. Ou mande o contrato em PDF, a foto do pedido ou um áudio. O assistente encontra o tomador, o valor e o serviço, mostra o resumo e só envia depois do seu “sim”. Agora também pelo WhatsApp: conecte o seu número no sistema e peça a nota na conversa, com as mesmas regras.</p>
+        <p>Escreva como falaria com alguém da equipe: “emita uma nota de R$&nbsp;2.400,00 para a Horizonte”. Ou mande o contrato em PDF, a foto do pedido ou um áudio. O assistente encontra o tomador, o valor e o serviço, mostra o resumo e só envia depois do seu “sim”. Agora também pelo WhatsApp: conecte o seu número no sistema e peça a nota na conversa, com as mesmas regras.</p>
         <ul class="lista-check">
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> Emite, consulta e cancela notas na conversa</li>
           <li><svg aria-hidden="true"><use href="#i-check"/></svg> Lê PDF e foto e entende áudio; o arquivo não fica guardado</li>
@@ -333,21 +332,21 @@
       </div>
       <div class="palco">
         <article class="funcao ativa" id="f-emitir">
-          <h3><button type="button" aria-expanded="true" aria-controls="c-emitir"><span class="icone"><svg aria-hidden="true"><use href="#i-send"/></svg></span>Emissão na tela</button></h3>
+          <h3><button type="button" aria-expanded="true" aria-controls="c-emitir"><span class="icone"><svg aria-hidden="true"><use href="#i-send"/></svg></span><span class="rotulo">Emissão na tela</span></button></h3>
           <div class="funcao-corpo" id="c-emitir"><p>Digite o CNPJ do tomador, escolha o serviço e informe o valor. O sistema confere tudo antes de enviar ao Sistema Nacional.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> Tomador preenchido pelo CNPJ e guardado</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> ISS retido, retenções federais e IBS/CBS</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Textos do Simples Nacional e do PROCON incluídos</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Envie a nota ao cliente por e-mail ou pelo WhatsApp</li></ul></div>
           <figure class="demo" data-demo="emitir">
             <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a emissão de uma nota do começo até a autorização" width="1380" height="900"><source src="/demos/emitir-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/emitir.mp4" type="video/mp4"></video>
           </figure>
         </article>
         <article class="funcao" id="f-lote">
-          <h3><button type="button" aria-expanded="false" aria-controls="c-lote"><span class="icone"><svg aria-hidden="true"><use href="#i-table"/></svg></span>Emissão em lote por planilha</button></h3>
+          <h3><button type="button" aria-expanded="false" aria-controls="c-lote"><span class="icone"><svg aria-hidden="true"><use href="#i-table"/></svg></span><span class="rotulo">Emissão em lote por planilha</span></button></h3>
           <div class="funcao-corpo" id="c-lote"><p>Cada linha da planilha vira uma nota. O sistema confere todas, mostra o que está errado e emite as prontas de uma vez.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> Até 500 notas por planilha</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Modelo em Excel com os seus serviços</li></ul></div>
           <figure class="demo" data-demo="lote">
             <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: uma planilha virando seis notas autorizadas" width="1380" height="900"><source src="/demos/lote-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/lote.mp4" type="video/mp4"></video>
           </figure>
         </article>
         <article class="funcao" id="f-recorrentes">
-          <h3><button type="button" aria-expanded="false" aria-controls="c-recorrentes"><span class="icone"><svg aria-hidden="true"><use href="#i-repeat"/></svg></span>Notas recorrentes</button></h3>
+          <h3><button type="button" aria-expanded="false" aria-controls="c-recorrentes"><span class="icone"><svg aria-hidden="true"><use href="#i-repeat"/></svg></span><span class="rotulo">Notas recorrentes</span></button></h3>
           <div class="funcao-corpo" id="c-recorrentes"><p>Honorários, mensalidades e contratos saem sozinhos todo mês, no dia escolhido, com a descrição ajustada ao mês.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> PDF e XML por e-mail e o PDF no WhatsApp do cliente</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Pause ou mude o dia quando quiser</li></ul></div>
           <figure class="demo" data-demo="recorrentes">
             <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a edição de uma nota que se repete todo mês" width="1380" height="900"><source src="/demos/recorrentes-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/recorrentes.mp4" type="video/mp4"></video>
@@ -366,21 +365,21 @@
       </div>
       <div class="palco">
         <article class="funcao ativa" id="f-fornecedor">
-          <h3><button type="button" aria-expanded="true" aria-controls="c-fornecedor"><span class="icone"><svg aria-hidden="true"><use href="#i-badge"/></svg></span>Check-up de fornecedor</button></h3>
+          <h3><button type="button" aria-expanded="true" aria-controls="c-fornecedor"><span class="icone"><svg aria-hidden="true"><use href="#i-badge"/></svg></span><span class="rotulo">Check-up de fornecedor</span></button></h3>
           <div class="funcao-corpo" id="c-fornecedor"><p>Digite o CNPJ ou importe os XMLs de compra e confira vários fornecedores de uma vez. A certidão federal de cada um vira uma nota de 0 a 100.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> A lista mostra se a certidão é negativa, positiva ou positiva com efeitos de negativa</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Nova certidão todo mês, com aviso se a nota cair</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> De 20 a 120 certidões por mês, conforme o plano</li></ul></div>
           <figure class="demo" data-demo="fornecedor">
             <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: fornecedores fictícios importados dos XMLs de compra e conferidos em lote, com a certidão e a nota de cada um" width="1380" height="900"><source src="/demos/fornecedor-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/fornecedor.mp4" type="video/mp4"></video>
           </figure>
         </article>
         <article class="funcao" id="f-simulador">
-          <h3><button type="button" aria-expanded="false" aria-controls="c-simulador"><span class="icone"><svg aria-hidden="true"><use href="#i-chart"/></svg></span>Simulador 2027</button></h3>
+          <h3><button type="button" aria-expanded="false" aria-controls="c-simulador"><span class="icone"><svg aria-hidden="true"><use href="#i-chart"/></svg></span><span class="rotulo">Simulador 2027</span></button></h3>
           <div class="funcao-corpo" id="c-simulador"><p>Envie os XMLs de um ano e compare o PIS e a COFINS de hoje com a CBS e o IBS, mês a mês, com os créditos das compras.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> Mostra quais fornecedores geram pouco crédito</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Sai em PDF</li></ul></div>
           <figure class="demo" data-demo="simulador">
             <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: o resultado de uma simulação, com o imposto de hoje e o de 2027" width="1380" height="900"><source src="/demos/simulador-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/simulador.mp4" type="video/mp4"></video>
           </figure>
         </article>
         <article class="funcao" id="f-produto">
-          <h3><button type="button" aria-expanded="false" aria-controls="c-produto"><span class="icone"><svg aria-hidden="true"><use href="#i-box"/></svg></span>Consulta de produtos</button></h3>
+          <h3><button type="button" aria-expanded="false" aria-controls="c-produto"><span class="icone"><svg aria-hidden="true"><use href="#i-box"/></svg></span><span class="rotulo">Consulta de produtos</span></button></h3>
           <div class="funcao-corpo" id="c-produto"><p>Digite o NCM ou o nome do produto e veja a classificação (cClassTrib), o CST, a redução e o Imposto Seletivo.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> A condição de cada redução aparece junto da alíquota</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Tabela oficial da Receita</li></ul></div>
           <figure class="demo" data-demo="produto">
             <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a tributação de um produto em 2027, com a condição de cada redução" width="1380" height="900"><source src="/demos/produto-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/produto.mp4" type="video/mp4"></video>
@@ -403,7 +402,7 @@
           <p>Crie um token, cole o endereço no seu assistente e peça em português. Você escolhe se ele pode emitir, quantas notas por dia e o valor máximo de cada uma.</p>
           <div class="conversa" role="group" aria-label="Exemplo de conversa com um assistente conectado por MCP">
             <p class="eu">Repita para a Horizonte a nota do mês passado, agora com a competência de dezembro.</p>
-            <p>Preparei no Contask NF: Clínica Bem Estar para Horizonte Comércio de Móveis, R$ 2.400,00, competência 12/2026. Posso emitir?</p>
+            <p>Preparei no Contask NF: Clínica Bem Estar para Horizonte Comércio de Móveis, R$&nbsp;2.400,00, competência 12/2026. Posso emitir?</p>
             <p class="eu">Sim</p>
             <p><svg aria-hidden="true"><use href="#i-check"/></svg> NFS-e nº 129 autorizada.</p>
           </div>
@@ -435,28 +434,28 @@
       </div>
       <div class="palco">
         <article class="funcao ativa" id="f-fechamento">
-          <h3><button type="button" aria-expanded="true" aria-controls="c-fechamento"><span class="icone"><svg aria-hidden="true"><use href="#i-badge"/></svg></span>Fechamento do mês</button></h3>
+          <h3><button type="button" aria-expanded="true" aria-controls="c-fechamento"><span class="icone"><svg aria-hidden="true"><use href="#i-badge"/></svg></span><span class="rotulo">Fechamento do mês</span></button></h3>
           <div class="funcao-corpo" id="c-fechamento"><p>Uma lista com o que está pronto e o que falta em cada cliente, com totais e retenções. Se uma nota chegar depois, o sistema avisa.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> Relatório e resumo por e-mail</li></ul></div>
           <figure class="demo" data-demo="fechamento">
             <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: o mês de uma empresa sendo concluído" width="1380" height="900"><source src="/demos/fechamento-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/fechamento.mp4" type="video/mp4"></video>
           </figure>
         </article>
         <article class="funcao" id="f-painel">
-          <h3><button type="button" aria-expanded="false" aria-controls="c-painel"><span class="icone"><svg aria-hidden="true"><use href="#i-chart"/></svg></span>Painel por competência</button></h3>
+          <h3><button type="button" aria-expanded="false" aria-controls="c-painel"><span class="icone"><svg aria-hidden="true"><use href="#i-chart"/></svg></span><span class="rotulo">Painel por competência</span></button></h3>
           <div class="funcao-corpo" id="c-painel"><p>Prestados, tomados, valor autorizado, canceladas e rejeitadas de cada empresa, com os últimos 6 meses.</p></div>
           <figure class="demo" data-demo="painel">
             <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: o painel de uma empresa mês a mês" width="1380" height="900"><source src="/demos/painel-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/painel.mp4" type="video/mp4"></video>
           </figure>
         </article>
         <article class="funcao" id="f-exportacao">
-          <h3><button type="button" aria-expanded="false" aria-controls="c-exportacao"><span class="icone"><svg aria-hidden="true"><use href="#i-zip"/></svg></span>Exportação e relatórios</button></h3>
+          <h3><button type="button" aria-expanded="false" aria-controls="c-exportacao"><span class="icone"><svg aria-hidden="true"><use href="#i-zip"/></svg></span><span class="rotulo">Exportação e relatórios</span></button></h3>
           <div class="funcao-corpo" id="c-exportacao"><p>Um ZIP com os XMLs e PDFs de um cliente ou de todos, uma pasta por empresa, junto do relatório em Excel ou PDF.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> Filtros por período, situação e tipo</li></ul></div>
           <figure class="demo" data-demo="exportacao">
             <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a exportação de 228 notas de todas as empresas" width="1380" height="900"><source src="/demos/exportacao-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/exportacao.mp4" type="video/mp4"></video>
           </figure>
         </article>
         <article class="funcao" id="f-consulta">
-          <h3><button type="button" aria-expanded="false" aria-controls="c-consulta"><span class="icone"><svg aria-hidden="true"><use href="#i-search"/></svg></span>Consulta tributária</button></h3>
+          <h3><button type="button" aria-expanded="false" aria-controls="c-consulta"><span class="icone"><svg aria-hidden="true"><use href="#i-search"/></svg></span><span class="rotulo">Consulta tributária</span></button></h3>
           <div class="funcao-corpo" id="c-consulta"><p>Descreva o serviço e veja os códigos, as alíquotas de IBS e CBS e o que reter. Alíquota que só vale com prazo ou requisito vem com o aviso ao lado.</p><ul><li><svg aria-hidden="true"><use href="#i-check"/></svg> Tabela oficial da Receita</li><li><svg aria-hidden="true"><use href="#i-check"/></svg> Orientação: não substitui a análise do contador</li></ul></div>
           <figure class="demo" data-demo="consulta">
             <video muted loop playsinline preload="none" controls aria-label="Gravação do sistema: a consulta de locação de imóvel, com os requisitos da alíquota de 3,65%" width="1380" height="900"><source src="/demos/consulta-cel.mp4" type="video/mp4" media="(max-width: 640px)"><source src="/demos/consulta.mp4" type="video/mp4"></video>
@@ -511,7 +510,7 @@
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Notas emitidas e recebidas buscadas sozinhas, sem limite de XML</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> DANFSe, exportação ZIP e relatórios</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Consulta tributária: reforma (IBS/CBS) e retenções</li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg> <a href="/reforma-tributaria/">Reforma tributária</a>: simulador 2027, produtos e 50 certidões de fornecedor por mês</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> <span><a href="/reforma-tributaria/">Reforma tributária</a>: simulador 2027, produtos e 50 certidões de fornecedor por mês</span></li>
             <li class="sem"><svg aria-hidden="true"><use href="#i-x"/></svg> Assistente de IA e conexão MCP</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Usuários ilimitados e suporte pelo WhatsApp</li>
           </ul>
@@ -526,7 +525,7 @@
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Notas emitidas e recebidas buscadas sozinhas, sem limite de XML</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> DANFSe, exportação ZIP e relatórios</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Consulta tributária: reforma (IBS/CBS) e retenções</li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg> <a href="/reforma-tributaria/">Reforma tributária</a>: simulador 2027, produtos e 80 certidões de fornecedor por mês</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> <span><a href="/reforma-tributaria/">Reforma tributária</a>: simulador 2027, produtos e 80 certidões de fornecedor por mês</span></li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Assistente de IA e conexão MCP</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Usuários ilimitados e suporte pelo WhatsApp</li>
           </ul>
@@ -541,7 +540,7 @@
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Notas emitidas e recebidas buscadas sozinhas, sem limite de XML</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> DANFSe, exportação ZIP e relatórios</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Consulta tributária: reforma (IBS/CBS) e retenções</li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg> <a href="/reforma-tributaria/">Reforma tributária</a>: simulador 2027, produtos e 120 certidões de fornecedor por mês</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> <span><a href="/reforma-tributaria/">Reforma tributária</a>: simulador 2027, produtos e 120 certidões de fornecedor por mês</span></li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Assistente de IA e conexão MCP</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Usuários ilimitados e suporte pelo WhatsApp</li>
           </ul>
@@ -558,7 +557,7 @@
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Notas emitidas e recebidas buscadas sozinhas, sem limite de XML</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> DANFSe, exportação ZIP e relatórios</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Consulta tributária: reforma (IBS/CBS) e retenções</li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg> <a href="/reforma-tributaria/">Reforma tributária</a>: simulador 2027, produtos e 20 certidões de fornecedor por mês</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> <span><a href="/reforma-tributaria/">Reforma tributária</a>: simulador 2027, produtos e 20 certidões de fornecedor por mês</span></li>
             <li class="sem"><svg aria-hidden="true"><use href="#i-x"/></svg> Assistente de IA e conexão MCP</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Usuários ilimitados e suporte pelo WhatsApp</li>
           </ul>
@@ -573,7 +572,7 @@
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Notas emitidas e recebidas buscadas sozinhas, sem limite de XML</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> DANFSe, exportação ZIP e relatórios</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Consulta tributária: reforma (IBS/CBS) e retenções</li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg> <a href="/reforma-tributaria/">Reforma tributária</a>: simulador 2027, produtos e 40 certidões de fornecedor por mês</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> <span><a href="/reforma-tributaria/">Reforma tributária</a>: simulador 2027, produtos e 40 certidões de fornecedor por mês</span></li>
             <li class="sem"><svg aria-hidden="true"><use href="#i-x"/></svg> Assistente de IA e conexão MCP</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Usuários ilimitados e suporte pelo WhatsApp</li>
           </ul>
@@ -588,7 +587,7 @@
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Notas emitidas e recebidas buscadas sozinhas, sem limite de XML</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> DANFSe, exportação ZIP e relatórios</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Consulta tributária: reforma (IBS/CBS) e retenções</li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg> <a href="/reforma-tributaria/">Reforma tributária</a>: simulador 2027, produtos e 60 certidões de fornecedor por mês</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg> <span><a href="/reforma-tributaria/">Reforma tributária</a>: simulador 2027, produtos e 60 certidões de fornecedor por mês</span></li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Assistente de IA e conexão MCP</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg> Usuários ilimitados e suporte pelo WhatsApp</li>
           </ul>

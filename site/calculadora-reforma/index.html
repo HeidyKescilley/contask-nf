@@ -55,8 +55,10 @@
   .com-unidade.pct input { padding-left: 14px !important; padding-right: 36px !important; }
   .com-unidade::before { content: attr(data-un); position: absolute; top: 0; bottom: 0; display: flex; align-items: center; color: var(--texto-2); font-size: 15px; pointer-events: none; left: 14px; }
   .com-unidade.pct::before { left: auto; right: 14px; }
-  .opcoes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-  .opcoes.tres { grid-template-columns: repeat(3, 1fr); }
+  /* As opções ficam numa linha só; sem espaço, a de sobra desce (nunca o texto quebra dentro da opção) */
+  .opcoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 188px), 1fr)); gap: 8px; }
+  .opcoes.tres { grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr)); }
+  .opcoes label { white-space: nowrap; }
   .opcoes label { position: relative; display: flex; align-items: center; justify-content: center; text-align: center; min-height: 48px; padding: 6px 10px;
     border-radius: 10px; border: 1px solid var(--borda-forte); background: var(--superficie); font-size: 14px; font-weight: 500; line-height: 1.25; cursor: pointer; transition: border-color .15s, background .15s; }
   .opcoes label:hover { border-color: var(--destaque); }
@@ -104,7 +106,7 @@
   .passo h2:focus, .sucesso:focus { outline: none; }
   .fontes { font-size: 14px; line-height: 22px; color: var(--texto-2); max-width: 78ch; }
   .fontes a { color: var(--destaque); font-weight: 500; }
-  @media (max-width: 560px) { .cartao-form { padding: 22px 18px; } .duas-col, .opcoes.tres { grid-template-columns: 1fr; } .busca { flex-direction: column; } .busca .botao { width: 100%; justify-content: center; } }
+  @media (max-width: 560px) { .cartao-form { padding: 22px 18px; } .duas-col { grid-template-columns: 1fr; } .busca { flex-direction: column; } .busca .botao { width: 100%; justify-content: center; } }
 </style>
 </head>
 <body>
