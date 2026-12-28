@@ -2,7 +2,7 @@ import {
   AlertTriangle, BadgeCheck, Calculator, Check, ChevronLeft, ChevronRight, CircleDashed, ClipboardCheck, ExternalLink, FileCode2,
   Info, Landmark, Lightbulb, Loader2, Lock, PackageOpen, Pencil, RotateCcw, Search, Settings2, Trash2, Truck, X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Copiar } from "@/components/Copiar";
 import { confirmar } from "@/components/confirmar";
@@ -467,7 +467,7 @@ function Analise({ d, c, fechar, manifestar }: { d: DetalheIcms; c: ConfigIcms; 
       </div>
 
       {item && <OpcoesItem notaId={d.id} item={item} itens={d.itens_detalhe} fechar={() => setItem(null)} ajustarAMao={() => { setManual(item); setItem(null); }} />}
-      {memoria && <Memoria item={memoria} fechar={() => setMemoria(null)} />}
+      {memoria && <Memoria item={memoria} d={d} c={c} fechar={() => setMemoria(null)} />}
       {manual && <AjustarItem nota={d.id} item={manual} itens={d.itens_detalhe} c={c} fechar={() => setManual(null)} />}
     </div>
   );
@@ -537,34 +537,176 @@ function LinhaOpcao({ o, escolhida, sugerida, ocupado, escolher }: { o: OpcaoIte
   );
 }
 
-const MEMORIA: Record<string, [string, "pct" | "reais"]> = {
-  base: ["Base de cálculo", "reais"], mva: ["MVA", "pct"], aliquota: ["Alíquota interna (DF)", "pct"], aliquota_df: ["Alíquota do DF", "pct"],
-  aliquota_origem: ["Alíquota da origem", "pct"], fcp: ["FCP", "pct"], icms_proprio: ["ICMS próprio (crédito)", "reais"],
-  icms_origem: ["ICMS da origem", "reais"], credito: ["Crédito da nota", "reais"], devida: ["Imposto devido", "reais"],
-  difal: ["DIFAL", "reais"], fcp_devido: ["FCP devido", "reais"], st_descontada: ["ST da nota descontada", "reais"],
+const FINALIDADE: Record<string, string> = { "1": "Normal", "2": "Complementar", "3": "Ajuste", "4": "Devolução" };
+const ORIGEM: Record<string, string> = {
+  "0": "Nacional", "1": "Estrangeira, importação direta", "2": "Estrangeira, mercado interno", "3": "Nacional, mais de 40% importado",
+  "4": "Nacional, processo produtivo básico", "5": "Nacional, até 40% importado", "6": "Estrangeira sem similar, importação direta",
+  "7": "Estrangeira sem similar, mercado interno", "8": "Nacional, mais de 70% importado",
+};
+const FORMULA: Record<string, string> = {
+  st: "(valor da operação + IPI) × (1 + MVA) × (alíquota interna + FCP) − crédito do ICMS",
+  difal: "base = (valor da operação + IPI − ICMS da origem) ÷ (1 − alíquota do DF); DIFAL = base × alíquota do DF − ICMS da origem",
+  antecipacao: "(valor da operação + IPI) × alíquota interna − ICMS da origem",
 };
 
-function Memoria({ item, fechar }: { item: ItemIcms; fechar: () => void }) {
+/** Par rótulo e valor da memória do cálculo. */
+function Dado({ r, children, largo }: { r: string; children: ReactNode; largo?: boolean }) {
+  return (
+    <div className={cn("min-w-0", largo && "sm:col-span-2")}>
+      <dt className="text-xs text-texto-2">{r}</dt>
+      <dd className="mt-0.5 text-sm [overflow-wrap:anywhere]">{children}</dd>
+    </div>
+  );
+}
+
+function Bloco({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <section className="border-t border-borda pt-3">
+      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-texto-2">{titulo}</h3>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-3">{children}</dl>
+    </section>
+  );
+}
+
+function Memoria({ item, d, c, fechar }: { item: ItemIcms; d: DetalheIcms; c: ConfigIcms; fechar: () => void }) {
   const o = item.opcoes.find((x) => x.id === (item.escolha ?? item.sugerida.opcao));
-  const calc = o?.calculo;
+  const k = (o?.calculo ?? {}) as Record<string, number | string | boolean>;
+  const n = (campo: string) => (k[campo] == null ? null : Number(k[campo]));
+  const r = (campo: string) => (n(campo) == null ? "—" : moeda(n(campo)!));
+  const p = (campo: string) => (n(campo) == null ? "—" : pct(n(campo)! * 100));
+  const tipo = o?.tipo ?? "nenhum";
+  const regra = o?.regra ?? item.regra;
+  const interna = tipo === "st" ? n("aliquota") : n("aliquota_df");
+  const inter = tipo === "st" ? (k.mva_interna ? null : n("aliquota_origem")) : n("aliquota_origem");
+  const fcpAliq = n("fcp");
+  const valorFinal = item.escolha ? item.imposto.valor : (o?.valor ?? 0);
+  const mvasTabela = regra && regra.tipo_base !== "MVA"
+    ? ([["Interna atacado", regra.mva_int_atac], ["Interna indústria", regra.mva_int_ind], ["Origem 4%", regra.mva_inter_4],
+      ["Origem 7%", regra.mva_inter_7], ["Origem 12%", regra.mva_inter_12]] as [string, number | null | undefined][]).filter(([, v]) => v != null)
+    : [];
   return (
     <Dialog open onOpenChange={(v) => !v && fechar()}>
-      <DialogContent titulo={`Memória do cálculo · item ${item.n_item}`} descricao={item.descricao}>
-        <p className="text-sm"><span className="text-texto-2">Tributação:</span> <strong>{o ? nomeOpcao(item, o.id) : "Sem escolha"}</strong></p>
-        {o && <p className="mt-1 text-sm text-texto-2">{o.motivo}</p>}
-        {calc ? (
-          <dl className="mt-3 divide-y divide-borda rounded-xl border border-borda text-sm">
-            {Object.entries(calc).filter(([k]) => MEMORIA[k]).map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-3 px-3 py-2">
-                <dt className="text-texto-2">{MEMORIA[k][0]}</dt>
-                <dd className="font-num">{MEMORIA[k][1] === "pct" ? pct(Number(v) * 100) : moeda(Number(v))}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : <p className="mt-3 text-sm text-texto-2">Sem conta para mostrar nesta opção.</p>}
-        <div className="mt-3 space-y-1 text-xs">
-          <p className="text-texto-2">{item.st_na_nota.texto ?? ""}</p>
-          {item.avisos.map((a) => <p key={a} className="text-rejeitada">{a}</p>)}
+      <DialogContent largo titulo="Detalhes do item e memória do cálculo" descricao={`Item ${item.n_item} · NF-e nº ${d.numero ?? "—"}${d.serie ? ` · série ${d.serie}` : ""}`}>
+        <div className="space-y-4">
+          <p className="flex min-w-0 items-center gap-1.5 text-sm"><span className="shrink-0 text-texto-2">Chave:</span><Copiar texto={d.chave} className="min-w-0 truncate font-num text-xs" /></p>
+
+          <div className="overflow-x-auto rounded-xl border border-borda">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead className="border-b border-borda text-left text-xs text-texto-2">
+                <tr><th className="px-3 py-2 font-medium">NCM</th><th className="px-3 py-2 font-medium">CFOP</th><th className="px-3 py-2 font-medium">CEST</th>
+                  <th className="px-3 py-2 font-medium">Descrição</th><th className="px-3 py-2 text-right font-medium">Valor</th><th className="px-3 py-2 text-right font-medium">Imposto</th></tr>
+              </thead>
+              <tbody><tr className="align-top">
+                <td className="px-3 py-2 font-num text-xs">{item.ncm || "—"}</td><td className="px-3 py-2 font-num text-xs">{item.cfop}</td>
+                <td className="px-3 py-2 font-num text-xs">{item.cest || "—"}</td><td className="px-3 py-2">{item.descricao}</td>
+                <td className="whitespace-nowrap px-3 py-2 text-right font-num text-xs">{moeda(item.valor_operacao)}</td>
+                <td className="whitespace-nowrap px-3 py-2 text-right font-num text-xs font-medium">{moeda(valorFinal)}</td>
+              </tr></tbody>
+            </table>
+          </div>
+
+          <section className="rounded-xl border border-borda p-3">
+            <h3 className="mb-2 text-sm font-semibold">Resumo</h3>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-3">
+              <Dado r="Tributação">{o ? nomeOpcao(item, o.id) : "Sem escolha"}{!item.escolha && o && <span className="block text-xs text-texto-2">sugestão do sistema</span>}</Dado>
+              <Dado r="Valor final"><strong className="font-num">{moeda(valorFinal)}</strong></Dado>
+              {tipo === "st" && <Dado r="MVA usada">{p("mva")}{o?.mva_tipo && <span className="text-texto-2"> · {o.mva_tipo.toLowerCase()}</span>}</Dado>}
+              {tipo === "st" && regra && <Dado r="Regra" largo>Item {regra.item}{regra.linha ? `, linha ${regra.linha}` : ""} · {regra.descricao}</Dado>}
+              {tipo === "st" && regra?.base_legal && <Dado r="Base legal">{regra.base_legal}</Dado>}
+              {FORMULA[tipo] && <Dado r="Fórmula" largo><span className="text-texto-2">{FORMULA[tipo]}</span></Dado>}
+            </dl>
+            {o?.motivo && <p className="mt-2.5 text-xs text-texto-2">{o.motivo}</p>}
+          </section>
+
+          <Bloco titulo="Identificação do item">
+            <Dado r="Produto" largo>{item.descricao}</Dado>
+            <Dado r="Código do produto">{item.codigo || "—"}</Dado>
+            <Dado r="NCM"><span className="font-num">{item.ncm || "—"}</span></Dado>
+            <Dado r="CEST"><span className="font-num">{item.cest || "—"}</span></Dado>
+            <Dado r="CFOP"><span className="font-num">{item.cfop}</span></Dado>
+            <Dado r="CST/CSOSN"><span className="font-num">{item.cst || "—"}</span></Dado>
+            <Dado r="Origem">{item.orig ? `${item.orig} · ${ORIGEM[item.orig] ?? ""}` : "—"}</Dado>
+            <Dado r="Quantidade"><span className="font-num">{item.quantidade.toLocaleString("pt-BR")} {item.unidade}</span></Dado>
+            <Dado r="Valor do produto"><span className="font-num">{moeda(item.v_prod)}</span></Dado>
+            <Dado r="Valor da operação"><span className="font-num">{moeda(item.valor_operacao)}</span></Dado>
+          </Bloco>
+
+          <Bloco titulo="Dados da NF-e e contexto tributário">
+            <Dado r="Número">{d.numero ?? "—"}</Dado>
+            <Dado r="Série">{d.serie ?? "—"}</Dado>
+            <Dado r="Emissão">{dataXml(d.data_emissao)}</Dado>
+            <Dado r="UF de origem">{d.emitente_uf ?? "—"}</Dado>
+            <Dado r="UF de destino">DF</Dado>
+            <Dado r="Regime do fornecedor">{d.regime_fornecedor}</Dado>
+            <Dado r="Frete"><span className="font-num">{moeda(item.v_frete)}</span></Dado>
+            <Dado r="Seguro"><span className="font-num">{moeda(item.v_seg)}</span></Dado>
+            <Dado r="Outras despesas"><span className="font-num">{moeda(item.v_outro)}</span></Dado>
+            <Dado r="Desconto"><span className="font-num">{moeda(item.v_desc)}</span></Dado>
+            <Dado r="Finalidade">{FINALIDADE[d.finalidade_nota] ?? d.finalidade_nota ?? "—"}</Dado>
+            <Dado r="Destinação">{rotulo(c.destinacoes, item.destinacao)}</Dado>
+          </Bloco>
+
+          {tipo !== "nenhum" && o?.calculo && (
+            <>
+              <Bloco titulo="Alíquotas">
+                <Dado r={tipo === "st" ? "Alíquota interna" : "Alíquota do DF (com FCP)"}><span className="font-num">{interna == null ? "—" : pct(interna * 100)}</span></Dado>
+                <Dado r="Alíquota interestadual"><span className="font-num">{inter == null ? "— (MVA interna)" : pct(inter * 100)}</span></Dado>
+                <Dado r="Diferença entre alíquotas"><span className="font-num">{interna != null && inter != null ? pct((interna - inter) * 100) : "—"}</span></Dado>
+                <Dado r="Alíquota do FCP"><span className="font-num">{fcpAliq == null ? "—" : pct(fcpAliq * 100)}</span></Dado>
+              </Bloco>
+
+              <Bloco titulo={tipo === "st" ? "Composição do cálculo por MVA" : tipo === "difal" ? "Composição do DIFAL (base dupla)" : "Composição da antecipação"}>
+                <Dado r="Valor da operação"><span className="font-num">{r("operacao")}</span></Dado>
+                <Dado r="IPI na base"><span className="font-num">{r("ipi")}</span></Dado>
+                {tipo === "st" && <>
+                  <Dado r="MVA utilizada"><span className="font-num">{p("mva")}</span></Dado>
+                  <Dado r="Base de débito"><span className="font-num">{r("base")}</span></Dado>
+                  <Dado r="Valor do débito"><span className="font-num">{r("debito")}</span></Dado>
+                  <Dado r="Base de crédito"><span className="font-num">{r("base_credito")}</span></Dado>
+                  <Dado r="Valor do crédito"><span className="font-num">{r("icms_proprio")}</span></Dado>
+                  <Dado r="ST devida"><strong className="font-num">{r("devida")}</strong></Dado>
+                </>}
+                {tipo === "difal" && <>
+                  <Dado r="ICMS da origem"><span className="font-num">{r("icms_origem")}</span></Dado>
+                  <Dado r="Base de cálculo"><span className="font-num">{r("base")}</span></Dado>
+                  <Dado r="Valor do débito"><span className="font-num">{r("debito")}</span></Dado>
+                  <Dado r="DIFAL"><strong className="font-num">{r("difal")}</strong></Dado>
+                  {n("st_descontada") ? <Dado r="ST da nota descontada"><span className="font-num">{r("st_descontada")}</span></Dado> : null}
+                </>}
+                {tipo === "antecipacao" && <>
+                  <Dado r="Base de cálculo"><span className="font-num">{r("base")}</span></Dado>
+                  <Dado r="Valor do débito"><span className="font-num">{r("debito")}</span></Dado>
+                  <Dado r="Crédito (ICMS da origem)"><span className="font-num">{r("credito")}</span></Dado>
+                  <Dado r="Antecipação devida"><strong className="font-num">{r("devida")}</strong></Dado>
+                </>}
+                <Dado r="FCP devido"><span className="font-num">{r("fcp_devido")}</span></Dado>
+              </Bloco>
+
+              {tipo === "st" && (o.mvas || mvasTabela.length > 0) && (
+                <section className="border-t border-borda pt-3">
+                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-texto-2">MVAs cadastradas</h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(o.mvas ? [["Original", o.mvas.original], ["Ajustada 4%", o.mvas.ajustada_4], ["Ajustada 7%", o.mvas.ajustada_7], ["Ajustada 12%", o.mvas.ajustada_12]] as [string, number][]
+                      : mvasTabela.map(([a, v]) => [a, Number(v) * 100] as [string, number])).map(([a, v]) => (
+                      <span key={a} className="rounded-md border border-borda px-2 py-1 text-xs"><span className="text-texto-2">{a}:</span> <span className="font-num font-medium">{pct(v)}</span></span>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
+          )}
+
+          <Bloco titulo="ST e FCP na nota do fornecedor">
+            <Dado r="Situação" largo>{item.st_na_nota.texto || (item.st_na_nota.tipo === "nenhuma" ? "Sem ST destacada na nota" : "—")}</Dado>
+            <Dado r="ST destacada"><span className="font-num">{moeda(item.st_na_nota.valor)}</span></Dado>
+            <Dado r="FCP-ST destacado"><span className="font-num">{moeda(item.st_na_nota.fcp)}</span></Dado>
+            <Dado r="ICMS próprio da nota"><span className="font-num">{moeda(item.v_icms)} ({pct(item.p_icms)})</span></Dado>
+          </Bloco>
+
+          <p className="border-t border-borda pt-3 text-xs text-texto-2">
+            {item.avisos.length ? item.avisos.map((a) => <span key={a} className="block text-rejeitada">{a}</span>) : "Avisos: nenhum."}
+          </p>
+          <div className="flex justify-end"><Button onClick={fechar}>Fechar</Button></div>
         </div>
       </DialogContent>
     </Dialog>

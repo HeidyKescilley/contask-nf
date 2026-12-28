@@ -133,7 +133,9 @@ def _regra(r: regras.Regra | None) -> dict | None:
         return None
     return {"id": r.id, "item": r.item, "linha": r.linha, "grupo": r.grupo, "descricao": r.descricao,
             "titulo_item": r.titulo_item, "tipo_base": r.tipo_base, "base_legal": r.base_legal,
-            "mva_original": _f(r.mva_original), "origem": r.origem_texto}
+            "mva_original": _f(r.mva_original), "origem": r.origem_texto,
+            "mva_inter_4": _f(r.mva_inter_4), "mva_inter_7": _f(r.mva_inter_7), "mva_inter_12": _f(r.mva_inter_12),
+            "mva_int_atac": _f(r.mva_int_atac), "mva_int_ind": _f(r.mva_int_ind)}
 
 
 def item_json(r: ResultadoItem, aj: IcmsAjuste | None) -> dict:
@@ -141,6 +143,8 @@ def item_json(r: ResultadoItem, aj: IcmsAjuste | None) -> dict:
     return {
         "n_item": i.n_item, "codigo": i.codigo, "descricao": i.descricao, "ncm": i.ncm, "cest": i.cest, "cfop": i.cfop,
         "cst": i.cst, "orig": i.orig, "valor_operacao": float(i.valor_operacao), "v_ipi": float(i.v_ipi),
+        "v_prod": float(i.v_prod), "v_desc": float(i.v_desc), "v_seg": float(i.v_seg), "v_outro": float(i.v_outro),
+        "quantidade": float(i.quantidade), "unidade": i.unidade,
         "v_icms": float(i.v_icms), "st_na_nota": {**r.st_na_nota, "valor": float(r.st_na_nota["valor"]),
                                                    "fcp": float(r.st_na_nota["fcp"])},
         "destinacao": r.destinacao, "destinacao_origem": r.destinacao_origem,
@@ -257,6 +261,10 @@ def opcoes_item(x: nfe_itens.Nota, i: nfe_itens.Item, perfil: Perfil, dest: str)
     for rg in candidatas(i):
         intra = _aliq_da_regra(i, rg)
         info = {"regra": _regra(rg), "obs": rg.obs, "aliquota_interna": float(intra * CEM)}
+        if rg.tipo_base == "MVA" and rg.mva_original is not None:
+            info["mvas"] = {"original": float(rg.mva_original * CEM), **{
+                f"ajustada_{int(a * CEM)}": float(calculo.mva_ajustada(rg.mva_original, a, intra) * CEM)
+                for a in (Decimal("0.04"), Decimal("0.07"), Decimal("0.12"))}}
         if rg.tipo_base == "MVA" and rg.mva_original is not None:
             ajustada = calculo.mva_ajustada(rg.mva_original, inter, intra)
             if ajustada != rg.mva_original:

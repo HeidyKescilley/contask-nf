@@ -175,7 +175,10 @@ def calcular_st(nota: Nota, i: Item, r: Regra, perfil: Perfil, ajuste: Ajuste | 
     devida = centavos(max(ZERO, base * (intra + r.fcp) - icms_proprio))
     return {"mva": mva, "aliquota": intra, "fcp": r.fcp, "aliquota_origem": intra if dentro else inter,
             "base": centavos(base), "icms_proprio": centavos(icms_proprio), "devida": devida,
-            "fcp_devido": min(devida, centavos(base * r.fcp))}
+            "fcp_devido": min(devida, centavos(base * r.fcp)),
+            # Só para a memória do cálculo na tela (não muda o valor)
+            "operacao": centavos(operacao), "ipi": centavos(i.v_ipi), "base_credito": centavos(operacao),
+            "debito": centavos(base * (intra + r.fcp)), "mva_interna": mva_interna, "tipo_base": r.tipo_base}
 
 
 def calcular_difal(nota: Nota, i: Item, perfil: Perfil, ajuste: Ajuste | None = None) -> dict:
@@ -190,7 +193,8 @@ def calcular_difal(nota: Nota, i: Item, perfil: Perfil, ajuste: Ajuste | None = 
     base = (operacao + i.v_ipi - icms_origem) / (UM - aliq)
     return {"aliquota_origem": inter, "aliquota_df": aliq, "icms_origem": centavos(icms_origem), "base": centavos(base),
             "difal": centavos(max(ZERO, base * aliq - icms_origem)), "fcp_devido": centavos(base * fcep),
-            "st_descontada": centavos(i.v_st)}
+            "st_descontada": centavos(i.v_st),
+            "operacao": centavos(operacao), "ipi": centavos(i.v_ipi), "fcp": fcep, "debito": centavos(base * aliq)}
 
 
 def calcular_antecipacao(nota: Nota, i: Item, perfil: Perfil, ajuste: Ajuste | None = None) -> dict:
@@ -204,7 +208,8 @@ def calcular_antecipacao(nota: Nota, i: Item, perfil: Perfil, ajuste: Ajuste | N
     credito = i.v_icms if i.v_icms > 0 else operacao * inter
     valor = centavos(max(ZERO, base * (sem_fcp + fcep) - credito))
     return {"aliquota_origem": inter, "aliquota_df": sem_fcp + fcep, "base": centavos(base),
-            "credito": centavos(credito), "devida": valor, "fcp_devido": min(valor, centavos(base * fcep))}
+            "credito": centavos(credito), "devida": valor, "fcp_devido": min(valor, centavos(base * fcep)),
+            "operacao": centavos(operacao), "ipi": centavos(i.v_ipi), "fcp": fcep, "debito": centavos(base * (sem_fcp + fcep))}
 
 
 # CFOP de saída do fornecedor que já diz a destinação (sem ele, vale o NCM do item contra a atividade da empresa)

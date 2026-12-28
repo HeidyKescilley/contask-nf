@@ -44,6 +44,7 @@ export interface Decisao { resposta: Resposta; valor: number; fcp: number; motiv
 export interface Regra {
   id: string; item: string; linha: string; grupo: string | null; descricao: string; titulo_item: string | null;
   tipo_base: string; base_legal: string | null; mva_original: number | null; origem: string | null;
+  mva_inter_4?: number | null; mva_inter_7?: number | null; mva_inter_12?: number | null; mva_int_atac?: number | null; mva_int_ind?: number | null;
 }
 export interface Ajuste { destinacao: string | null; tratamento: string; regra_id: string | null; aliquota_interna: number | null; mva: number | null }
 
@@ -51,11 +52,13 @@ export interface OpcaoItem {
   id: string; tipo: "st" | "difal" | "antecipacao" | "nenhum"; titulo: string; indicada: boolean;
   valor: number; fcp: number; resposta: Resposta; motivo: string; calculo: Record<string, number | string> | null;
   regra?: Regra; obs?: string; aliquota_interna?: number; mva_tipo?: "Ajustada" | "Original" | "Tabela"; mva_pct: number | null;
+  mvas?: { original: number; ajustada_4: number; ajustada_7: number; ajustada_12: number };
 }
 
 export interface ItemIcms {
   n_item: number; codigo: string; descricao: string; ncm: string; cest: string; cfop: string; cst: string; orig: string;
   valor_operacao: number; v_ipi: number; v_icms: number; v_frete: number; p_icms: number;
+  v_prod: number; v_desc: number; v_seg: number; v_outro: number; quantidade: number; unidade: string;
   opcoes: OpcaoItem[]; sugerida: { opcao: string | null; valor: number; motivo: string }; escolha: string | null;
   imposto: { tipo: string; valor: number; fcp: number };
   st_na_nota: { tipo: "nenhuma" | "destacada" | "retida_antes"; valor: number; fcp: number; texto?: string };
