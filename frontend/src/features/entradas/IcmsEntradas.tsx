@@ -382,10 +382,13 @@ function Analise({ d, c, fechar, manifestar }: { d: DetalheIcms; c: ConfigIcms; 
       )}
 
       <div className={cn("overflow-x-auto rounded-xl border border-borda", semIncidencia && !travada && "opacity-60")}>
-        <table className={cn("w-full text-sm", travada ? "min-w-[820px]" : "min-w-[960px]")}>
+        <table className={cn("w-full text-sm", travada ? "min-w-[1040px]" : "min-w-[1180px]")}>
           <thead className="border-b border-borda text-left text-xs text-texto-2">
             <tr>
               <th className="px-3 py-2 font-medium">Item</th>
+              <th className="px-3 py-2 font-medium">NCM</th>
+              <th className="px-3 py-2 font-medium">CFOP</th>
+              <th className="px-3 py-2 font-medium">CEST</th>
               <th className="px-3 py-2 font-medium">Destinação</th>
               <th className="px-3 py-2 text-right font-medium">Valor</th>
               <th className="px-3 py-2 text-right font-medium">ICMS</th>
@@ -404,12 +407,12 @@ function Analise({ d, c, fechar, manifestar }: { d: DetalheIcms; c: ConfigIcms; 
                 <tr key={i.n_item} className="border-b border-borda align-top last:border-0">
                   <td className="min-w-[220px] max-w-[300px] px-3 py-2.5">
                     <span className="line-clamp-2 font-medium [overflow-wrap:anywhere]">{i.descricao}</span>
-                    <span className="mt-0.5 block font-num text-xs text-texto-2">
-                      NCM {i.ncm || "—"} · CFOP {i.cfop}{i.cest ? ` · CEST ${i.cest}` : ""}
-                    </span>
                     {i.st_na_nota.tipo === "destacada" && <span className="mt-1 inline-flex"><Selo tom="destaque" icone={Truck}>ST na nota {moeda(i.st_na_nota.valor)}</Selo></span>}
                     {i.st_na_nota.tipo === "retida_antes" && <span className="mt-1 inline-flex"><Selo tom="destaque" icone={Truck}>ST recolhida antes</Selo></span>}
                   </td>
+                  <td className="whitespace-nowrap px-3 py-2.5 font-num text-xs tabular-nums">{i.ncm || "—"}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 font-num text-xs tabular-nums">{i.cfop || "—"}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 font-num text-xs tabular-nums">{i.cest || "—"}</td>
                   <td className="px-3 py-2.5 text-xs">{rotulo(c.destinacoes, i.destinacao)}{i.destinacao_origem === "item" && <span className="block text-texto-2">só este item</span>}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right font-num text-xs tabular-nums">{moeda(i.valor_operacao)}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right font-num text-xs tabular-nums">{pct(i.p_icms)}</td>
