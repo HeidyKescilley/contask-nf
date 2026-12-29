@@ -217,6 +217,11 @@ class DadosDps:
     evento: dict | None = None
     imovel: dict | None = None
     operacao: dict | None = None              # tpOper, tpEnteGov e gRefNFSe (grupo IBSCBS)
+    materiais: dict | None = None             # materiais da obra fora da base do ISS (itens 7.02 e 7.05)
+
+    @property
+    def valor_materiais(self) -> Decimal:
+        return Decimal((self.materiais or {}).get("valor") or "0")
 
     @property
     def id_dps(self) -> str:
@@ -376,6 +381,13 @@ def _validar_especiais(d: DadosDps, ibscbs: bool | None = None) -> None:
         if tipo in esp.TIPOS_COM_REFERENCIA and not op.get("notas_referenciadas"):
             raise DpsInvalida("Informe a chave da NFS-e " + ("do serviço já prestado" if tipo == "2" else
                               "do pagamento já recebido") + ": este tipo de operação exige a nota de referência (E0905).")
+    if d.materiais:
+        if not esp.aceita_materiais(d.ctribnac):
+            raise DpsInvalida(f"O serviço {cod} não tem dedução de materiais: ela só vale nos itens 7.02 e 7.05.")
+        if d.prestador.op_simples == "2":
+            raise DpsInvalida("O MEI não informa dedução de materiais na NFS-e.")
+        if d.valor_materiais >= d.valor - d.desconto_incondicionado:
+            raise DpsInvalida("O valor dos materiais deve ser menor que o valor do serviço menos o desconto.")
     for g, rotulo, cod_erro in ((d.obra, "da obra", "E0380"), (d.evento, "do evento", "E0398")):
         mun = ((g or {}).get("endereco") or {}).get("cod_municipio")
         if mun and mun != d.cod_municipio_prestacao:
@@ -459,6 +471,7 @@ def montar(d: DadosDps, leiaute: str | None = None) -> etree._Element:
     _e(_e(v, "vServPrest"), "vServ", _dec(d.valor))
     if d.desconto_incondicionado > 0:
         _e(_e(v, "vDescCondIncond"), "vDescIncond", _dec(d.desconto_incondicionado))
+    _materiais(v, d, nt009)
     tr = _e(v, "trib")
     tm = _e(tr, "tribMun")
     _trib_issqn(tm, d)
@@ -590,6 +603,63 @@ def _obra(s, d: DadosDps, issnet: bool = False) -> None:
         _e(g, "cCIB", o["cib"])
     else:
         _end_simples(g, o["endereco"])
+
+
+def _fornecedor(pai, doc: dict) -> None:
+    if doc.get("fornecedor_documento"):
+        f = _e(pai, "fornec")
+        _e(f, "CNPJ" if len(doc["fornecedor_documento"]) == 14 else "CPF", doc["fornecedor_documento"])
+        _e(f, "xNome", doc["fornecedor_nome"][:300])
+
+
+def _materiais(v, d: DadosDps, nt009: bool = False) -> None:
+    """Materiais fora da base do ISS (tipo 2 - Materiais), logo depois de vDescCondIncond.
+    NT 004 e ISSNet: vDedRed com vDR ou documentos/docDedRed. NT 009: vAjusteBC com vAjusteBCISSQN ou
+    documentos/docAjusteBC. Com documentos, o valor deduzido é a soma do usado em cada um."""
+    m = d.materiais
+    if not m:
+        return
+    docs = m.get("documentos") or []
+    if nt009:
+        g = _e(v, "vAjusteBC")
+        if not docs:
+            _e(g, "vAjusteBCISSQN", _dec(d.valor_materiais))
+            return
+        lista = _e(g, "documentos")
+        for doc in docs:
+            x = _e(lista, "docAjusteBC")
+            _e(x, "tpAjusteBC", 2)
+            _e(x, "vTotDoc", doc["valor_total"])
+            _e(x, "vAjusteAplic", doc["valor_usado"])
+            _e(x, "dtEmiDoc", doc["data"])
+            if doc["tipo"] in ("nfe", "nfse"):
+                df = _e(x, "dFeNacional")
+                _e(df, "tipoChaveDFe", 2 if doc["tipo"] == "nfe" else 1)
+                _e(df, "chaveDFe", doc["chave"])
+            else:
+                o = _e(x, "docOutro")
+                _e(o, "nDoc", doc["numero"][:255])
+                _e(o, "xDoc", doc["descricao"][:255])
+            _fornecedor(x, doc)
+        return
+    g = _e(v, "vDedRed")
+    if not docs:
+        _e(g, "vDR", _dec(d.valor_materiais))
+        return
+    lista = _e(g, "documentos")
+    for doc in docs:
+        x = _e(lista, "docDedRed")
+        if doc["tipo"] == "nfe":
+            _e(x, "chNFe", doc["chave"])
+        elif doc["tipo"] == "nfse":
+            _e(x, "chNFSe", doc["chave"])
+        else:
+            _e(x, "nDoc", f"{doc['numero']} - {doc['descricao']}"[:255])
+        _e(x, "tpDedRed", 2)
+        _e(x, "dtEmiDoc", doc["data"])
+        _e(x, "vDedutivelRedutivel", doc["valor_total"])
+        _e(x, "vDeducaoReducao", doc["valor_usado"])
+        _fornecedor(x, doc)
 
 
 def _evento(s, d: DadosDps, issnet: bool = False) -> None:
@@ -795,6 +865,7 @@ def montar_issnet(d: DadosDps) -> etree._Element:
     _e(_e(v, "vServPrest"), "vServ", _dec(d.valor))
     if d.desconto_incondicionado > 0:
         _e(_e(v, "vDescCondIncond"), "vDescIncond", _dec(d.desconto_incondicionado))
+    _materiais(v, d)
     tr = _e(v, "trib")
     tm = _e(tr, "tribMun")
     _trib_issqn(tm, d)

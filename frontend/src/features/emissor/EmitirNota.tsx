@@ -28,6 +28,10 @@ import { AbasEmissor } from "./Abas";
 import { CamposMunicipio } from "./CamposMunicipio";
 import { CamposEspeciais, CamposOperacao, ENTES, TIPOS_OPERACAO, operacaoCorpo, problemasOperacao, especiaisCorpo, especiaisDe, especiaisVazio, gruposPedidos, problemasEspeciais, type EspeciaisForm } from "./CamposEspeciais";
 import { CamposIbsCbs } from "./CamposIbsCbs";
+import {
+  CamposMateriais, aceitaMateriais, materiaisCorpo, materiaisDe, materiaisVazio, problemasMateriais, resumoMateriais, valorMateriais,
+  type MateriaisForm,
+} from "./CamposMateriais";
 import { ValidacaoDialog, validarNota, type ResultadoValidacao } from "./ValidacaoNota";
 import {
   CamposComercioExterior, CamposTomadorExterior, comexCorpo, comexDe, comexVazio, ehExterior, problemasComex, problemasExterior,
@@ -100,6 +104,8 @@ export interface Form {
   pcAliqCofins: string;
   /** obra, evento e imóvel: só os que o código do serviço pede vão na nota */
   especiais: EspeciaisForm;
+  /** materiais da obra fora da base do ISS (itens 7.02 e 7.05) */
+  materiais: MateriaisForm;
   /** tribISSQN escolhido (vazio: automático pelo código e pela exportação) e o tipo de imunidade */
   tribIss: string;
   tipoImunidade: string;
@@ -119,7 +125,7 @@ export function vazio(): Form {
     exterior: false, comex: comexVazio(), tomador: TOMADOR_VAZIO, salvarTomador: true, issRetido: false, aliquota: "",
     ret: { ret_pis: "", ret_cofins: "", ret_csll: "", ret_irrf: "", ret_cp: "" }, info: "", textoSimples: true, textoProcon: true, textoFixo: true,
     cindop: "", cclasstrib: "", pcCst: "", pcAliqPis: "", pcAliqCofins: "", especiais: especiaisVazio(),
-    tribIss: "", tipoImunidade: "" };
+    materiais: materiaisVazio(), tribIss: "", tipoImunidade: "" };
 }
 
 const doTomador = (t: Partial<Tomador> | null | undefined): Tomador =>
@@ -149,6 +155,8 @@ export function daNota(n: NotaEmitida | ModeloAdn, duplicar = false): Form {
     textoFixo: duplicar || (n.texto_fixo ?? true),
     // os códigos IBS/CBS da nota original (inclusive os escolhidos só nela)
     cindop: n.cindop ?? "", cclasstrib: n.cclasstrib ?? "", ...pisCofinsDe(n.piscofins), especiais: especiaisDe(n, duplicar),
+    // Ao duplicar, os materiais ficam de fora: cada nota tem os seus (a mesma nota de compra não se deduz duas vezes)
+    materiais: duplicar ? materiaisVazio() : materiaisDe(n.materiais),
     tribIss: n.tributacao_iss ?? "", tipoImunidade: n.tipo_imunidade ?? "" };
 }
 
@@ -169,7 +177,7 @@ export function doCorpo(d: CorpoEmissao): Form {
     info: d.info_complementar ?? "", textoSimples: d.texto_simples ?? true, textoProcon: d.texto_procon ?? true,
     textoFixo: d.texto_fixo ?? true,
     cindop: d.cindop ?? "", cclasstrib: d.cclasstrib ?? "", ...pisCofinsDe(d.piscofins), especiais: especiaisDe(d),
-    tribIss: d.tributacao_iss ?? "", tipoImunidade: d.tipo_imunidade ?? "",
+    materiais: materiaisDe(d.materiais), tribIss: d.tributacao_iss ?? "", tipoImunidade: d.tipo_imunidade ?? "",
   };
 }
 
@@ -406,7 +414,11 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
   // Retenções: a pessoa informa a alíquota; o valor em R$ sai dela, sobre o valor do serviço
   const retido = Object.fromEntries(RETENCOES.map((r) => [r.id, mei ? 0 : arredondar(valor * num(f.ret[r.id]) / 100)])) as Record<IdRet, number>;
   const federais = arredondar(RETENCOES.reduce((s, r) => s + retido[r.id], 0));
-  const issEstimado = issRetidoFinal && precisaAliquota && num(f.aliquota) ? arredondar(valor * num(f.aliquota) / 100) : null;
+  // Materiais da obra (7.02 e 7.05): saem só da base do ISS; o valor da nota e o líquido não mudam
+  const temMateriais = aceitaMateriais(ctribnacAtual);
+  const materiais = temMateriais ? valorMateriais(f.materiais) : 0;
+  const baseIss = arredondar(valor - desconto - materiais);
+  const issEstimado = issRetidoFinal && precisaAliquota && num(f.aliquota) ? arredondar(baseIss * num(f.aliquota) / 100) : null;
   const liquido = arredondar(valor - desconto - federais - (issEstimado ?? 0));
 
   const t = f.tomador;
@@ -442,6 +454,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
   if (!(valor > 0)) falta("valores", "Informe o valor do serviço.");
   if (f.valor && isNaN(lerValor(f.valor))) falta("valores", "Valor do serviço inválido. Use o formato 1.234,56.");
   if (desconto >= valor && desconto > 0) falta("valores", "O desconto deve ser menor que o valor.");
+  falta("valores", ...problemasMateriais(f.materiais, ctribnacAtual, valor - desconto, mei));
   const exterior = !f.semTomador && f.exterior;
   if (exterior) {
     falta("tomador", ...problemasExterior(t), ...problemasComex(f.comex));
@@ -479,7 +492,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
       ? { ...t, documento: "", nif: t.nif?.trim() || null, nao_nif: t.nif?.trim() ? null : t.nao_nif || null }
       : { ...t, documento: doc, pais: null, nif: null, nao_nif: null, cod_postal: null, cidade: null, estado_provincia: null },
     comercio_exterior: exterior ? comexCorpo(f.comex) : null,
-    ...especiaisCorpo(f.especiais, grupos, issnet), operacao,
+    ...especiaisCorpo(f.especiais, grupos, issnet), operacao, materiais: materiaisCorpo(f.materiais, ctribnacAtual),
     salvar_tomador: f.salvarTomador, iss_retido: issRetidoFinal,
     aliquota_iss: precisaAliquota && tribEfetiva === "1" && num(f.aliquota) ? num(f.aliquota).toFixed(2) : null,
     tributacao_iss: tribEfetiva, tipo_imunidade: tribEfetiva === "2" ? f.tipoImunidade || null : null,
@@ -996,6 +1009,14 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
             </Campo>
           </div>
 
+          {temMateriais && (
+            <Recolhivel titulo="Materiais da obra (fora da base do ISS)" className="mt-4" resumo={resumoMateriais(f.materiais)}
+              forcar={materiais > 0 || f.materiais.docs.length > 0}>
+              <CamposMateriais f={f.materiais} empresaId={empresa.id} base={arredondar(valor - desconto)}
+                mudar={(m) => setF((a) => ({ ...a, materiais: m }))} />
+            </Recolhivel>
+          )}
+
           <div className="mt-5 rounded-xl border border-borda p-4">
             <div className="mb-4 grid gap-3 sm:grid-cols-2">
               <Campo rotulo="Tributação do ISSQN"
@@ -1128,6 +1149,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
             {federais > 0 && <Linha rotulo="(−) Retenções federais" valor={moeda(federais)} />}
             {issRetidoFinal && <Linha rotulo="(−) ISS retido" valor={issEstimado !== null ? moeda(issEstimado) : "pela Sefin"} />}
             <div className="border-t border-borda pt-2"><Linha rotulo="Valor líquido estimado" valor={moeda(liquido > 0 ? liquido : 0)} forte /></div>
+            {materiais > 0 && <Linha rotulo="Base do ISS, sem os materiais" valor={moeda(baseIss > 0 ? baseIss : 0)} />}
           </dl>
           {problemas.length > 0 && (
             <div className="mt-4 text-xs text-texto-2">

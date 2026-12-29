@@ -40,7 +40,12 @@ def _nfse(chave: str, numero: int, dps: etree._Element) -> bytes:
         ret += _dec(inf, ".//n:vPis") + _dec(inf, ".//n:vCofins")
     iss_retido = inf.findtext(".//n:tpRetISSQN", namespaces=N) == "2"
     aliq = _dec(inf, ".//n:pAliq")
-    iss = (v * aliq / 100).quantize(Decimal("0.01")) if aliq else Decimal("0.00")
+    # Materiais da obra (vDR ou vAjusteBCISSQN, ou a soma dos documentos) saem só da base do ISS
+    ded = (_dec(inf, ".//n:vDedRed/n:vDR") + _dec(inf, ".//n:vAjusteBCISSQN")
+           + sum((Decimal(t) for t in inf.xpath(".//n:vDeducaoReducao/text() | .//n:vAjusteAplic/text()", namespaces=N)),
+                 Decimal("0")))
+    bc = v - _dec(inf, ".//n:vDescIncond") - ded
+    iss = (bc * aliq / 100).quantize(Decimal("0.01")) if aliq else Decimal("0.00")
     liq = v - _dec(inf, ".//n:vDescIncond") - ret - (iss if iss_retido else Decimal("0"))
     dh = datetime.now(BRASILIA).replace(microsecond=0).isoformat()
     corpo = etree.tostring(dps, encoding="unicode")
@@ -50,7 +55,7 @@ def _nfse(chave: str, numero: int, dps: etree._Element) -> bytes:
            f"<verAplic>Contask-Demonstracao</verAplic><ambGer>2</ambGer><tpEmis>1</tpEmis><procEmi>1</procEmi>"
            f"<cStat>100</cStat><dhProc>{dh}</dhProc><nDFSe>{numero}</nDFSe>"
            f"<emit><CNPJ>{prest}</CNPJ><xNome>{nome}</xNome></emit>"
-           f"<valores><vBC>{v:.2f}</vBC><pAliqAplic>{aliq:.2f}</pAliqAplic><vISSQN>{iss:.2f}</vISSQN>"
+           f"<valores>{f'<vCalcDR>{ded:.2f}</vCalcDR>' if ded else ''}<vBC>{bc:.2f}</vBC><pAliqAplic>{aliq:.2f}</pAliqAplic><vISSQN>{iss:.2f}</vISSQN>"
            f"<vTotalRet>{ret:.2f}</vTotalRet><vLiq>{liq:.2f}</vLiq></valores>{corpo}</infNFSe></NFSe>")
     return xml.encode("utf-8")
 

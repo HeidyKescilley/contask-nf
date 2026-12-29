@@ -60,18 +60,23 @@ def _emitente(inf, e: Empresa, cfg) -> None:
 def _valores(inf, nota: NotaEmitida) -> None:
     """Estimativa dos valores que a Sefin calcula na autorização. Sem alíquota informada (fora do Simples
     a alíquota é a do município), o ISS fica em branco e o líquido não desconta ISS retido."""
-    base = nota.valor_servico - nota.desconto
+    from app.emissor.especiais import valor_materiais
+    liquido = nota.valor_servico - nota.desconto
+    materiais = valor_materiais(nota.especiais)  # materiais da obra: saem só da base do ISS
+    base = liquido - materiais
     iss = (base * nota.aliquota_iss / 100).quantize(Decimal("0.01")) if nota.aliquota_iss else None
     federais = nota.ret_pis + nota.ret_cofins + nota.ret_csll + nota.ret_irrf + nota.ret_cp
     retido = federais + (iss if nota.iss_retido and iss else Decimal("0"))
     v = _e(inf, "valores")
+    if materiais > 0:
+        _e(v, "vCalcDR", f"{materiais:.2f}")
     _e(v, "vBC", f"{base:.2f}")
     if nota.aliquota_iss:
         _e(v, "pAliqAplic", f"{nota.aliquota_iss:.2f}")
         _e(v, "vISSQN", f"{iss:.2f}")
     if retido > 0:
         _e(v, "vTotalRet", f"{retido:.2f}")
-    _e(v, "vLiq", f"{max(base - retido, Decimal('0')):.2f}")
+    _e(v, "vLiq", f"{max(liquido - retido, Decimal('0')):.2f}")
 
 
 def nfse_previa(dps_raiz, e: Empresa, cfg, nota: NotaEmitida) -> bytes:

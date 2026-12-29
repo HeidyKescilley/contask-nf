@@ -265,7 +265,7 @@ def _dados(e: Empresa, cfg: EmissorEmpresa, nota: NotaEmitida) -> DadosDps:
         exportacao=bool((nota.comercio_exterior or {}).get("exportacao")),
         trib_issqn=((nota.especiais or {}).get("iss") or {}).get("tributacao"),
         tp_imunidade=((nota.especiais or {}).get("iss") or {}).get("imunidade"),
-        **{g: (nota.especiais or {}).get(g) for g in ("obra", "evento", "imovel", "operacao")},
+        **{g: (nota.especiais or {}).get(g) for g in ("obra", "evento", "imovel", "operacao", "materiais")},
     )
 
 

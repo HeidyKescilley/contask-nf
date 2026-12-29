@@ -263,7 +263,39 @@ def _especiais_do_xml(dps, ibs) -> dict:
         "imovel": {"cib": _t(base, "n:cCIB"), "inscricao_imobiliaria": _t(base, "n:inscImobFisc"),
                    "cod_municipio": _t(im, "n:cMun"), "endereco": _end_do_xml(base.find("n:end", N))}
         if base is not None else None,
+        "materiais": _materiais_do_xml(dps),
     }
+
+
+def _materiais_do_xml(dps) -> dict | None:
+    """Materiais da obra (tipo 2) da nota original: vDedRed (NT 004) ou vAjusteBC (NT 009)."""
+    valor = _t(dps, "n:valores/n:vDedRed/n:vDR") or _t(dps, "n:valores/n:vAjusteBC/n:vAjusteBCISSQN")
+    docs = []
+    for x in dps.findall("n:valores/n:vDedRed/n:documentos/n:docDedRed", N):
+        if _t(x, "n:tpDedRed") != "2":
+            continue
+        chave_nfe, chave_nfse, ndoc = _t(x, "n:chNFe"), _t(x, "n:chNFSe"), _t(x, "n:nDoc") or _t(x, "n:nDocFisc")
+        if not (chave_nfe or chave_nfse or ndoc):
+            continue
+        docs.append({"tipo": "nfe" if chave_nfe else "nfse" if chave_nfse else "outro", "chave": chave_nfe or chave_nfse,
+                     "numero": ndoc, "descricao": ndoc, "data": _t(x, "n:dtEmiDoc"),
+                     "valor_total": _t(x, "n:vDedutivelRedutivel"), "valor_usado": _t(x, "n:vDeducaoReducao"),
+                     "fornecedor_documento": _t(x, "n:fornec/n:CNPJ") or _t(x, "n:fornec/n:CPF"),
+                     "fornecedor_nome": _t(x, "n:fornec/n:xNome")})
+    for x in dps.findall("n:valores/n:vAjusteBC/n:documentos/n:docAjusteBC", N):
+        if _t(x, "n:tpAjusteBC") != "2":
+            continue
+        tipo_chave, chave = _t(x, "n:dFeNacional/n:tipoChaveDFe"), _t(x, "n:dFeNacional/n:chaveDFe")
+        if chave and tipo_chave not in ("1", "2"):
+            continue
+        docs.append({"tipo": {"1": "nfse", "2": "nfe"}.get(tipo_chave or "", "outro"), "chave": chave,
+                     "numero": _t(x, "n:docOutro/n:nDoc"), "descricao": _t(x, "n:docOutro/n:xDoc"),
+                     "data": _t(x, "n:dtEmiDoc"), "valor_total": _t(x, "n:vTotDoc"), "valor_usado": _t(x, "n:vAjusteAplic"),
+                     "fornecedor_documento": _t(x, "n:fornec/n:CNPJ") or _t(x, "n:fornec/n:CPF"),
+                     "fornecedor_nome": _t(x, "n:fornec/n:xNome")})
+    if docs:
+        return {"documentos": docs}
+    return {"valor": valor, "documentos": []} if valor else None
 
 
 @router.get("/empresas/{empresa_id}/notas/adn/{nota_id}/modelo")

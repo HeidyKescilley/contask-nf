@@ -191,6 +191,20 @@ EVENTO = _obj({"nome": S, "inicio": {"type": "string", "description": "dd/mm/aaa
 IMOVEL = _obj({"cib": {"type": "string", "description": "Cadastro Imobiliário Brasileiro (8 caracteres)."},
                "inscricao_imobiliaria": S, "cod_municipio": S, "endereco": ENDERECO})
 
+MATERIAIS = _obj({
+    "valor": {"type": "number", "description": "Valor total dos materiais fornecidos pelo prestador, em reais (quando "
+              "não vão os documentos)."},
+    "documentos": {"type": "array", "description": "Notas dos materiais, quando o município exige (no lugar do valor "
+                   "total: o valor deduzido é a soma do valor_usado).", "items": _obj({
+        "tipo": {"type": "string", "enum": ["nfe", "nfse", "outro"], "description": "nfe ou nfse (pela chave) ou outro."},
+        "chave": {"type": "string", "description": "Chave da NF-e (44 dígitos) ou da NFS-e (50 dígitos)."},
+        "numero": {"type": "string", "description": "Só no tipo outro: número do documento."},
+        "descricao": {"type": "string", "description": "Só no tipo outro: que documento é."},
+        "data": {"type": "string", "description": "Data de emissão, dd/mm/aaaa."},
+        "valor_total": {"type": "number", "description": "Valor do documento (vazio: igual ao usado)."},
+        "valor_usado": {"type": "number", "description": "Parte dos materiais usada nesta nota."},
+        "fornecedor_documento": S, "fornecedor_nome": S}, ["tipo", "data", "valor_usado"])}})
+
 OPERACAO = _obj({
     "tipo": {"type": "string", "enum": ["1", "2", "3", "4", "5"], "description":
              "1 serviço prestado agora e pagamento depois; 2 pagamento recebido agora de serviço já prestado; 3 serviço "
@@ -217,7 +231,9 @@ DEFINICOES: list[dict] = [
                     "por 10 minutos. Alguns serviços exigem dados a mais (a validação avisa): obra na construção "
                     "civil (CNO, CIB ou endereço), evento no item 12 e no 17.10 (nome, datas e endereço) e imóvel "
                     "quando a operação é com imóvel (CIB ou endereço); e, fora do Simples ou no DF, o tipo da operação "
-                    "nos serviços 10.05, 15.09, 17.12 e 25.05 e em venda para órgão público. Pergunte esses dados ao usuário; nunca invente.",
+                    "nos serviços 10.05, 15.09, 17.12 e 25.05 e em venda para órgão público. Nos itens 7.02 e 7.05 "
+                    "(obra), os materiais fornecidos pelo prestador podem sair da base do ISS (materiais): só quando o "
+                    "usuário informar o valor ou as notas dos materiais. Pergunte esses dados ao usuário; nunca invente.",
      "schema": _obj({
          "cnpj_prestador": CNPJ,
          "valor": {"type": "number", "description": "Valor do serviço em reais."},
@@ -236,7 +252,7 @@ DEFINICOES: list[dict] = [
                        "description": "Alíquotas retidas em %, sobre o valor do serviço (ex.: irrf 1.5, pis 0.65). "
                                       "O sistema calcula o valor em reais. Nunca informe o valor em reais aqui."},
          "informacoes_complementares": S,
-         "obra": OBRA, "evento": EVENTO, "imovel": IMOVEL, "operacao": OPERACAO,
+         "obra": OBRA, "evento": EVENTO, "imovel": IMOVEL, "operacao": OPERACAO, "materiais": MATERIAIS,
          "tributacao_iss": {"type": "string", "enum": ["1", "2", "3", "4"], "description":
                             "Tributação do ISSQN. Vazio: automático (99.xx.xx é 4, os demais 1). 2 imunidade (com "
                             "tipo_imunidade), 4 não incidência (quando a Sefin recusar com E0540). Só mude se o usuário "
@@ -488,7 +504,8 @@ def preparar_nota(ctx: Contexto, valor, cnpj_prestador: str | None = None, tomad
                   descricao: str | None = None, competencia: str | None = None, desconto=None, iss_retido: bool = False,
                   aliquota_iss=None, retencoes: dict | None = None, informacoes_complementares: str | None = None,
                   obra: dict | None = None, evento: dict | None = None, imovel: dict | None = None, operacao: dict | None = None,
-                  tributacao_iss: str | None = None, tipo_imunidade: str | None = None) -> dict:
+                  tributacao_iss: str | None = None, tipo_imunidade: str | None = None,
+                  materiais: dict | None = None) -> dict:
     from app.api.emissor import EmissaoIn, _entrada
     from app.api.publica import TomadorApiIn, _tomador
     from app.emissor import validacao
@@ -537,6 +554,12 @@ def preparar_nota(ctx: Contexto, valor, cnpj_prestador: str | None = None, tomad
     for nome, g in (("obra", obra), ("evento", evento), ("imovel", imovel)):
         if g and nome in pedidos:
             dados[nome] = g
+    if materiais and especiais.aceita_materiais(s.ctribnac):
+        docs = [{**d, "data": _iso(d.get("data"))} for d in materiais.get("documentos") or []]
+        dados["materiais"] = {"valor": str(_decimal(materiais["valor"], "Valor dos materiais"))
+                              if materiais.get("valor") and not docs else None,
+                              "documentos": [{k: (str(v) if isinstance(v, (int, float)) else v) for k, v in d.items()}
+                                             for d in docs]}
     from app.emissor.lote import leva_ibscbs
     if operacao and leva_ibscbs(db, e) and especiais.pede_operacao(s.ctribnac, operacao.get("ente_governamental")):
         dados["operacao"] = operacao
@@ -590,10 +613,14 @@ def resumo_emissao(db: Session, e: Empresa, s: ServicoEmissor, d: dict, ambiente
            for n, k in (("PIS", "ret_pis"), ("COFINS", "ret_cofins"), ("CSLL", "ret_csll"),
                         ("IRRF", "ret_irrf"), ("INSS", "ret_cp")) if Decimal(d[k] or 0)]
     retido = sum((Decimal(d[k] or 0) for k in ("ret_pis", "ret_cofins", "ret_csll", "ret_irrf", "ret_cp")), Decimal("0"))
+    materiais = _valor_materiais(d)
+    if materiais:
+        linhas.append(f"Materiais (fora da base do ISS): {brl(materiais)}")
+        linhas.append(f"Base do ISS: {brl(base - desconto - materiais)}")
     if d["iss_retido"]:
         if d.get("aliquota_iss"):
             aliq = Decimal(str(d["aliquota_iss"]))
-            iss = ((base - desconto) * aliq / 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            iss = ((base - desconto - materiais) * aliq / 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             ret.append(f"ISS {_pct(aliq)}% = {brl(iss)}")
             retido += iss
         else:
@@ -607,6 +634,14 @@ def resumo_emissao(db: Session, e: Empresa, s: ServicoEmissor, d: dict, ambiente
     if canal_conversa == "chat":
         linhas.append('Para emitir, responda "sim". Para mudar algo, diga o que mudar.')
     return "\n".join(linhas)
+
+
+def _valor_materiais(d: dict) -> Decimal:
+    m = d.get("materiais") or {}
+    docs = m.get("documentos") or []
+    if docs:
+        return sum((Decimal(str(x.get("valor_usado") or 0)) for x in docs), Decimal("0"))
+    return Decimal(str(m.get("valor") or 0))
 
 
 def _end_txt(e: dict | None) -> str:

@@ -96,6 +96,17 @@ def validar(db: Session, esc: int, ent, consultar_municipio: bool = True) -> dic
     finally:
         if nota in db:
             db.expunge(nota)
+    from app.emissor.especiais import valor_materiais
+    materiais = valor_materiais(nota.especiais)
+    if materiais > 0:
+        docs = len(((nota.especiais or {}).get("materiais") or {}).get("documentos") or [])
+        base = nota.valor_servico - nota.desconto - materiais
+        valor = lambda x: f"R$ {x:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")  # noqa: E731
+        itens.append(Item("materiais", "Materiais da obra", OK,
+                          f"{valor(materiais)} de materiais saem da base do ISS (base {valor(base)})"
+                          + (f", com {docs} documento{'s' if docs > 1 else ''}" if docs else "") + ". O valor da nota "
+                          "não muda. Cada município decide se aceita a dedução e se exige as notas dos materiais: "
+                          "guarde as notas de compra."))
 
     # 4. Parametrização do município (Sefin Nacional; o ISSNet do DF tem regras próprias)
     if canal != motor.NACIONAL:

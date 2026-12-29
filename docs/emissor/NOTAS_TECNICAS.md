@@ -199,3 +199,10 @@ de arquivos das páginas, a data de alteração de cada arquivo, o SHA-256 dos p
 cronograma da NT 009 e as notícias. Quando algo muda, avisa por e-mail os administradores e pelo WhatsApp os
 números de `equipe_whatsapp`. O histórico fica em Administração > Erros de emissão (`/api/admin/erros/leiaute`).
 Só lê páginas públicas.
+
+
+## Materiais da obra fora da base do ISS (desde 29/12/2026)
+- **Base legal:** LC 116, art. 7º, § 2º, I: nos itens 7.02 e 7.05 o valor dos materiais fornecidos pelo prestador não entra na base do ISS. Cada município regulamenta (aceita ou não, exige documentos, limita aos materiais com ICMS, como São Paulo).
+- **Onde vai:** tipo de dedução 2 - Materiais. NT 004 e ISSNet do DF: `valores/vDedRed` com `vDR` (valor total) ou `documentos/docDedRed` (`chNFe`, `chNFSe` ou `nDoc`, `tpDedRed`, `dtEmiDoc`, `vDedutivelRedutivel`, `vDeducaoReducao`, `fornec`). NT 009: `valores/vAjusteBC` com `vAjusteBCISSQN` ou `documentos/docAjusteBC` (`tpAjusteBC`, `vTotDoc`, `vAjusteAplic`, `dtEmiDoc`, `dFeNacional` ou `docOutro`, `fornec`). Sempre logo depois de `vDescCondIncond`.
+- **No Contask:** `especiais.materiais` da nota (`emissor/especiais.py`), só nos códigos 07.02.01, 07.02.02, 07.05.01 e 07.05.02; o valor é o total ou a soma do usado nos documentos. Só a base do ISS muda: valor da nota, líquido e retenções federais seguem sobre o valor do serviço. MEI não informa. Ao duplicar uma nota, os materiais ficam de fora.
+- **A conferir na produção restrita:** se o município do teste aceita a dedução para o código (a regra E0435 a E0442 confere a parametrização municipal) e se a NT 009 aplica o tipo 2 também à base do IBS/CBS.

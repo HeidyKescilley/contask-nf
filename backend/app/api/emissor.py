@@ -788,9 +788,32 @@ class OperacaoIn(BaseModel):
     notas_referenciadas: list[str] = Field(default_factory=list, max_length=99)
 
 
+class DocumentoMaterialIn(BaseModel):
+    """Documento dos materiais: NF-e ou NFS-e pela chave, ou outro documento pelo número e a descrição."""
+    tipo: str = Field(pattern="^(nfe|nfse|outro)$")
+    chave: str | None = Field(None, max_length=60)
+    numero: str | None = Field(None, max_length=255)
+    descricao: str | None = Field(None, max_length=255)
+    data: date
+    valor_total: Decimal | None = Field(None, ge=0)   # valor do documento; vazio: igual ao usado
+    valor_usado: Decimal = Field(gt=0)                # parte que sai da base do ISS desta nota
+    fornecedor_documento: str | None = Field(None, max_length=20)
+    fornecedor_nome: str | None = Field(None, max_length=300)
+
+
+class MateriaisIn(BaseModel):
+    """Itens 7.02 e 7.05: materiais fornecidos pelo prestador saem da base do ISS (LC 116, art. 7º, § 2º, I).
+    O valor total ou os documentos (aí o valor é a soma do usado em cada um)."""
+    valor: Decimal | None = Field(None, ge=0)
+    documentos: list[DocumentoMaterialIn] = Field(default_factory=list, max_length=100)
+
+
+GRUPOS_ESPECIAIS = ("obra", "evento", "imovel", "operacao", "materiais")
+
+
 def especiais_de(d) -> dict | None:
-    """obra, evento e imovel da entrada (EmissaoIn ou o corpo da API pública) para o motor."""
-    g = {k: getattr(d, k).model_dump(mode="json") for k in ("obra", "evento", "imovel", "operacao") if getattr(d, k, None)}
+    """obra, evento, imovel, operação e materiais da entrada (EmissaoIn ou o corpo da API pública) para o motor."""
+    g = {k: getattr(d, k).model_dump(mode="json") for k in GRUPOS_ESPECIAIS if getattr(d, k, None)}
     return g or None
 
 
@@ -826,6 +849,7 @@ class EmissaoIn(BaseModel):
     evento: EventoIn | None = None
     imovel: ImovelIn | None = None
     operacao: OperacaoIn | None = None
+    materiais: MateriaisIn | None = None  # só nos itens 7.02 e 7.05
     # Tributação do ISSQN (tribISSQN): 1 tributável, 2 imunidade, 3 exportação, 4 não incidência. Vazio: automático
     tributacao_iss: str | None = Field(None, pattern="^[1-4]$")
     tipo_imunidade: str | None = Field(None, pattern="^[0-5]$")  # só com tributacao_iss = 2
@@ -914,7 +938,7 @@ def _nota_out(db: Session, n: NotaEmitida) -> dict:
         "ctribnac": n.ctribnac, "ctribnac_formatado": tabelas.formatar_ctribnac(n.ctribnac),
         "cnbs": n.cnbs, "cnbs_formatado": tabelas.formatar_nbs(n.cnbs), "ctribmun": n.ctribmun,
         "canal": n.canal, "cindop": n.cindop, "cclasstrib": n.cclasstrib, "comercio_exterior": n.comercio_exterior,
-        **{g: (n.especiais or {}).get(g) for g in ("obra", "evento", "imovel", "operacao")},
+        **{g: (n.especiais or {}).get(g) for g in GRUPOS_ESPECIAIS},
         **tributacao_iss_out(n),
         "cod_municipio_prestacao": n.cod_municipio_prestacao,
         "valor_servico": f(n.valor_servico), "desconto": f(n.desconto), "iss_retido": n.iss_retido,

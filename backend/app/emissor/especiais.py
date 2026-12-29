@@ -16,12 +16,20 @@
   NFS-e da outra parte (E0905, E0906, E0907). Como o imóvel, só existe quando o grupo IBSCBS vai na DPS. No
   leiaute novo, 15.09 e 25.05 deixam de usar o tipo (NT 009, item 2.20): ver leva_operacao.
 
-Os dados ficam guardados na nota como {"obra": {...}, "evento": {...}, "imovel": {...}, "operacao": {...}}.
+- Materiais (valores/vDedRed na NT 004 e no ISSNet; valores/vAjusteBC na NT 009), só nos subitens 7.02 e 7.05:
+  a LC 116 (art. 7º, § 2º, I) exclui da base do ISS o valor dos materiais fornecidos pelo prestador. Vai o valor
+  total ou a lista dos documentos dos materiais (tipo 2 - Materiais: NF-e, NFS-e ou outro documento). Só a base
+  do ISS muda: o valor da nota, o líquido e as retenções federais continuam sobre o valor do serviço. Cada
+  município decide se aceita e se exige os documentos (parâmetros municipais).
+
+Os dados ficam guardados na nota como {"obra": {...}, "evento": {...}, "imovel": {...}, "operacao": {...},
+"materiais": {...}}.
 """
 from __future__ import annotations
 
 import re
 from datetime import date
+from decimal import Decimal, InvalidOperation
 
 # Subitens de construção civil (E0370): 07.02.01, 07.02.02, 07.04.01, 07.05.01, 07.05.02, 07.06.01,
 # 07.06.02, 07.07.01, 07.08.01, 07.17.01, 07.19.01, 14.14.03 e 14.14.04
@@ -29,6 +37,11 @@ CODIGOS_OBRA = {"070201", "070202", "070401", "070501", "070502", "070601", "070
                 "071701", "071901", "141403", "141404"}
 # cIndOp de operação com bem imóvel (tabela de indicadores da operação, Anexo VII)
 CINDOP_IMOVEL = {"020101", "020201", "020202", "020301", "020401"}
+# Subitens com dedução de materiais na base do ISS (LC 116, art. 7º, § 2º, I: itens 7.02 e 7.05)
+CODIGOS_MATERIAIS = {"070201", "070202", "070501", "070502"}
+TIPOS_DOC_MATERIAIS = {"nfe": "NF-e (chave de 44 dígitos)", "nfse": "NFS-e (chave de 50 dígitos)",
+                       "outro": "Outro documento (número e descrição)"}
+MAX_DOCS_MATERIAIS = 100
 GRUPOS = ("obra", "evento", "imovel")
 # Subitens que exigem o tipo da operação mesmo sem compra de governo (LC 214/2025, art. 254, III e IV)
 SUBITENS_OPERACAO = ("1005", "1509", "1712", "2505")
@@ -46,6 +59,11 @@ TIPOS_COM_REFERENCIA = ("2", "3")
 
 def pede_obra(ctribnac: str | None) -> bool:
     return (ctribnac or "") in CODIGOS_OBRA
+
+
+def aceita_materiais(ctribnac: str | None) -> bool:
+    """Construção civil dos itens 7.02 e 7.05: pode excluir os materiais da base do ISS."""
+    return (ctribnac or "") in CODIGOS_MATERIAIS
 
 
 def pede_evento(ctribnac: str | None) -> bool:
@@ -183,6 +201,71 @@ def _operacao(o: dict, ctribnac: str | None) -> dict | None:
     return {"tipo": tipo, "ente_governamental": ente, "notas_referenciadas": notas}
 
 
+def _valor(v, rotulo: str) -> Decimal:
+    try:
+        d = Decimal(str(v).replace(",", ".")) if v not in (None, "") else Decimal("0")
+    except InvalidOperation:
+        raise ValueError(f"Valor inválido em {rotulo}.") from None
+    if d < 0:
+        raise ValueError(f"O valor em {rotulo} não pode ser negativo.")
+    return d.quantize(Decimal("0.01"))
+
+
+def _doc_material(doc: dict, i: int) -> dict:
+    rot = f"documento {i} dos materiais"
+    tipo = str(doc.get("tipo") or "").strip().lower()
+    if tipo not in TIPOS_DOC_MATERIAIS:
+        raise ValueError(f"No {rot}, escolha o tipo: NF-e, NFS-e ou outro documento.")
+    saida = {"tipo": tipo, "chave": None, "numero": None, "descricao": None}
+    if tipo in ("nfe", "nfse"):
+        chave, tam = _dig(doc.get("chave")), 44 if tipo == "nfe" else 50
+        if len(chave) != tam:
+            raise ValueError(f"No {rot}, a chave da {'NF-e' if tipo == 'nfe' else 'NFS-e'} tem {tam} dígitos.")
+        if tipo == "nfse" and not chave_nfse_valida(chave):
+            raise ValueError(f"No {rot}, a chave da NFS-e não é válida.")
+        saida["chave"] = chave
+    else:
+        saida["numero"], saida["descricao"] = _txt(doc.get("numero"), 255), _txt(doc.get("descricao"), 255)
+        if not saida["numero"] or not saida["descricao"]:
+            raise ValueError(f"No {rot}, informe o número e a descrição do documento.")
+    try:
+        saida["data"] = date.fromisoformat(str(doc.get("data") or "")[:10]).isoformat()
+    except ValueError:
+        raise ValueError(f"No {rot}, informe a data de emissão.") from None
+    total, usado = _valor(doc.get("valor_total"), rot), _valor(doc.get("valor_usado"), rot)
+    if usado <= 0:
+        raise ValueError(f"No {rot}, informe o valor dos materiais usado nesta nota.")
+    if total and usado > total:
+        raise ValueError(f"No {rot}, o valor usado não pode passar do valor do documento.")
+    saida["valor_total"], saida["valor_usado"] = f"{total or usado:.2f}", f"{usado:.2f}"
+    fornec = _dig(doc.get("fornecedor_documento"))
+    if fornec and len(fornec) not in (11, 14):
+        raise ValueError(f"No {rot}, o CNPJ ou CPF do fornecedor está incompleto.")
+    saida["fornecedor_documento"] = fornec or None
+    saida["fornecedor_nome"] = _txt(doc.get("fornecedor_nome"), 300) if fornec else None
+    if fornec and not saida["fornecedor_nome"]:
+        raise ValueError(f"No {rot}, informe o nome do fornecedor.")
+    return saida
+
+
+def _materiais(m: dict) -> dict | None:
+    """{"valor": total} ou {"documentos": [...]} (o valor passa a ser a soma do usado em cada documento)."""
+    docs = [d for d in (m.get("documentos") or []) if any(d.get(k) for k in ("chave", "numero", "valor_usado"))]
+    if len(docs) > MAX_DOCS_MATERIAIS:
+        raise ValueError(f"Informe até {MAX_DOCS_MATERIAIS} documentos de materiais.")
+    if docs:
+        docs = [_doc_material(d, i) for i, d in enumerate(docs, 1)]
+        total = sum((Decimal(d["valor_usado"]) for d in docs), Decimal("0"))
+        return {"valor": f"{total:.2f}", "documentos": docs}
+    valor = _valor(m.get("valor"), "valor dos materiais")
+    return {"valor": f"{valor:.2f}", "documentos": []} if valor > 0 else None
+
+
+def valor_materiais(especiais: dict | None) -> Decimal:
+    m = (especiais or {}).get("materiais") or {}
+    return Decimal(m.get("valor") or "0")
+
+
 def normalizar(dados: dict | None, ctribnac: str | None, cindop: str | None) -> dict | None:
     """Limpa os grupos informados e guarda só os que o código pede (os demais seriam recusados pela Sefin).
     Erros de formato saem como ValueError com a mensagem para o usuário."""
@@ -195,6 +278,10 @@ def normalizar(dados: dict | None, ctribnac: str | None, cindop: str | None) -> 
             g = fn(dados[nome])
             if g:
                 saida[nome] = g
+    if dados.get("materiais") and aceita_materiais(ctribnac):
+        m = _materiais(dados["materiais"])
+        if m:
+            saida["materiais"] = m
     if dados.get("operacao"):
         op = _operacao(dados["operacao"], ctribnac)
         if op:

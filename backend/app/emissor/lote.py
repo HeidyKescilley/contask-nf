@@ -96,6 +96,9 @@ GRUPOS_COLUNAS = {
               + _endereco_cols("evento", "Evento"),
     "imovel": [("imovel_cib", "Imóvel: CIB", 12, "Locação e outras operações com imóvel: CIB ou o endereço do imóvel."),
                ("imovel_inscricao", "Imóvel: inscrição imobiliária", 16, "Opcional.")] + _endereco_cols("imovel", "Imóvel"),
+    # Itens 7.02 e 7.05: materiais fornecidos pelo prestador saem da base do ISS (só o valor total na planilha)
+    "materiais": [("materiais_valor", "Materiais (fora da base do ISS)", 18, "Itens 7.02 e 7.05: valor dos materiais "
+                   "fornecidos pelo prestador, em R$. Sai só da base do ISS. Deixe em branco se não houver.")],
     # Só fora do Simples ou no ISSNet do DF (grupo IBS/CBS)
     "operacao": [("operacao_tipo", "Tipo da operação (IBS/CBS)", 26, "Obrigatório nos serviços 10.05, 15.09, 17.12 e 25.05 e "
                   "em compra de governo: escolha na lista. Nos demais, deixe em branco."),
@@ -128,7 +131,9 @@ def leva_ibscbs(db: Session, e: Empresa) -> bool:
 def grupos_da_empresa(servicos: list[ServicoEmissor]) -> list[str]:
     from app.emissor import especiais
     pedidos = {g for s in servicos for g in especiais.grupos(s.ctribnac, s.cindop)}
-    return [g for g in especiais.GRUPOS if g in pedidos]
+    if any(especiais.aceita_materiais(s.ctribnac) for s in servicos):
+        pedidos.add("materiais")
+    return [g for g in (*especiais.GRUPOS, "materiais") if g in pedidos]
 
 
 def _norm(v) -> str:
@@ -217,7 +222,7 @@ def modelo(db: Session, e: Empresa, tipo: str) -> bytes:
     for k in ("aliq_pis", "aliq_cofins", "aliq_csll", "aliq_irrf", "aliq_cp"):
         for r in range(2, ultima + 1):
             ws[f"{letra(k)}{r}"].number_format = "0.00##"
-    for k in (("tomador_doc", "cep") + tuple(f"{g}_cep" for g in grupos if g != "operacao")
+    for k in (("tomador_doc", "cep") + tuple(f"{g}_cep" for g in grupos if g not in ("operacao", "materiais"))
               + (("operacao_notas",) if "operacao" in grupos else ())
               + (("ctribnac", "cnbs", "ctribmun", "cindop", "cclasstrib") if tipo == "codigos" else ())):
         for r in range(2, ultima + 1):
@@ -541,6 +546,10 @@ def _grupos_da_linha(d: dict, pedidos: list[str]) -> dict:
         saida["imovel"] = {"cib": _texto(d.get("imovel_cib")) or None,
                            "inscricao_imobiliaria": _texto(d.get("imovel_inscricao")) or None,
                            "cod_municipio": end["cod_municipio"] if end else None, "endereco": end}
+    if "materiais" in pedidos and _texto(d.get("materiais_valor")):
+        valor = _decimal(d.get("materiais_valor"), "Materiais")
+        if valor and valor > 0:
+            saida["materiais"] = {"valor": str(valor), "documentos": []}
     if preenchido("operacao"):
         tipo, ente = _texto(d.get("operacao_tipo"))[:1], _texto(d.get("operacao_ente"))[:1]
         if tipo and tipo not in especiais.TIPOS_OPERACAO:
@@ -582,7 +591,8 @@ def _corpo(db: Session, esc: int, e: Empresa, tipo: str, d: dict, servicos: list
     from app.emissor import especiais
     ctrib = s.ctribnac if s is not None else corpo["servico"]["ctribnac"]
     cindop = (s.cindop if s is not None else None) or corpo.get("cindop")
-    corpo.update(_grupos_da_linha(d, especiais.grupos(ctrib, cindop)))
+    pedidos = especiais.grupos(ctrib, cindop) + (["materiais"] if especiais.aceita_materiais(ctrib) else [])
+    corpo.update(_grupos_da_linha(d, pedidos))
     corpo["iss_retido"] = _sim(d.get("iss_retido"))
     aliq = _decimal(d.get("aliquota_iss"), "Alíquota do ISS")
     corpo["aliquota_iss"] = str(aliq) if aliq else None

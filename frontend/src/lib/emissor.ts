@@ -293,8 +293,23 @@ export interface ImovelNota { cib?: string | null; inscricao_imobiliaria?: strin
 /** Grupos que o código do serviço exige na nota. */
 /** Grupo IBS/CBS: tipo da operação (tpOper), ente governamental (tpEnteGov) e notas de referência (gRefNFSe). */
 export interface OperacaoNota { tipo: string | null; ente_governamental: string | null; notas_referenciadas: string[] }
+/** Documento dos materiais da obra: NF-e ou NFS-e pela chave, ou outro documento pelo número e a descrição. */
+export interface DocumentoMaterial {
+  tipo: "nfe" | "nfse" | "outro";
+  chave?: string | null;
+  numero?: string | null;
+  descricao?: string | null;
+  data: string;
+  valor_total?: string | number | null;
+  valor_usado: string | number;
+  fornecedor_documento?: string | null;
+  fornecedor_nome?: string | null;
+}
+/** Itens 7.02 e 7.05: materiais fornecidos pelo prestador, fora da base do ISS. Com documentos, o valor é a soma do usado. */
+export interface MateriaisNota { valor?: string | number | null; documentos: DocumentoMaterial[] }
 export interface GruposEspeciais {
   obra?: ObraNota | null; evento?: EventoNota | null; imovel?: ImovelNota | null; operacao?: OperacaoNota | null;
+  materiais?: MateriaisNota | null;
   /** tribISSQN: 1 tributável, 2 imunidade, 3 exportação, 4 não incidência (vazio: automático) */
   tributacao_iss?: string | null;
   tipo_imunidade?: string | null;

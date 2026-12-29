@@ -1,6 +1,6 @@
 # Contask NF: base de conhecimento para agentes de IA
 
-Atualizado em 28/12/2026. Fonte: o próprio sistema (`backend/app/core/planos.py`) e o site (contasknf.com.br).
+Atualizado em 29/12/2026. Fonte: o próprio sistema (`backend/app/core/planos.py`) e o site (contasknf.com.br).
 Quando um preço ou uma função mudar, atualize este arquivo e envie de novo ao agente.
 
 ---
@@ -143,6 +143,7 @@ Todos os planos da reforma trazem nota de risco, histórico e PDF da certidão, 
 - **Sem nota em dobro**: o número é reservado antes do envio; se a internet cair, o sistema confere no Sistema Nacional antes de reenviar.
 - **Cancelamento** na mesma tela, informando o motivo.
 - **Tomador no exterior**: exportação de serviço, com moeda e dados de comércio exterior.
+- **Materiais da obra (construção civil, itens 7.02 e 7.05)**: o valor dos materiais que a empresa forneceu sai da base do ISS (LC 116, art. 7º, § 2º, I). Informa-se o valor total ou as notas dos materiais (chave da NF-e ou da NFS-e, ou outro documento), e dá para escolher entre as NF-e de entrada que o sistema já capturou. O valor da nota e o que o cliente paga não mudam; só o ISS fica menor. Cada prefeitura decide se aceita a dedução e se exige as notas: a empresa deve guardar as notas de compra. MEI não usa. Também na planilha de lote (coluna do valor), na API e no assistente.
 - Emite com o certificado da própria empresa ou, na conta de escritório, pela procuração com o certificado da contabilidade.
 - **Ambiente**: produção (nota com valor fiscal) por padrão; homologação (teste, sem valor fiscal) escolhida empresa por empresa.
 
@@ -256,6 +257,8 @@ Todos os planos da reforma trazem nota de risco, histórico e PDF da certidão, 
 **Sou empresa e tenho mais de um CNPJ.** Empresa Plus (até 3) ou Empresa Pro (até 5). Mais que isso: plano de contador ou conversa com a equipe.
 
 **Serve para a minha cidade?** Se a cidade usa o Padrão Nacional (Emissor Nacional), sim; a lista das capitais está em https://contasknf.com.br/nfse/. Brasília: Simples e MEI emitem pelo Nacional, as demais têm só a busca no ISSNet. São Paulo: empresa fora do Simples emite pela Prefeitura. Outra cidade ou dúvida: confirmar com a equipe.
+
+**Dá para tirar o valor dos materiais da nota de obra?** Sim, nos serviços de construção dos itens 7.02 e 7.05: na emissão, abra "Materiais da obra (fora da base do ISS)" e informe o valor total ou as notas de compra dos materiais. O valor da nota continua o mesmo; o ISS é calculado sobre o restante. A prefeitura decide se aceita e pode pedir as notas: confirmar com o contador.
 
 **Sou pessoa física, dá para usar?** A nota sai sempre por um CNPJ. Se você pretende abrir empresa (MEI, por exemplo), a gente conversa quando ela estiver aberta.
 
