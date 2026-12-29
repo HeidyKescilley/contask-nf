@@ -183,8 +183,9 @@ def _t_agendar_followup(ctx: Contexto, a: dict) -> dict:
     for f in db.scalars(select(AtFollowup).where(AtFollowup.contato_id == c.id,
                                                   AtFollowup.situacao.in_(("sugerido", "agendado")))):
         f.situacao = "descartado"  # vale a retomada mais nova
+    from app.atendimento.apresentacao import corrigir
     db.add(AtFollowup(contato_id=c.id, quando=momento, motivo=(a.get("motivo") or "")[:300],
-                      texto=texto, situacao="agendado", origem="combinado" if quando else "luiza"))
+                      texto=corrigir(texto), situacao="agendado", origem="combinado" if quando else "luiza"))
     return {"ok": f"Retomada agendada {rotulo}." + (" Confirme o dia e o horário com a pessoa." if quando else
                                                    " Não precisa avisar a pessoa.")}
 

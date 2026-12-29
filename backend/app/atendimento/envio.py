@@ -119,6 +119,9 @@ def enfileirar(db: Session, c: AtContato, texto: str, origem: str, ref_id: int |
     """Mensagem ativa: entra na fila (nunca para quem pediu para sair)."""
     if c.optout or not (texto or "").strip():
         return None
+    if origem != "comunicado":  # o comunicado é escrito pela equipe e sai como ela escreveu
+        from app.atendimento.apresentacao import corrigir
+        texto = corrigir(texto)
     e = AtEnvio(contato_id=c.id, texto=texto.strip(), origem=origem, ref_id=ref_id, situacao="pendente")
     db.add(e)
     db.flush()

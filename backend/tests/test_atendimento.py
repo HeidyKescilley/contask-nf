@@ -715,3 +715,15 @@ def test_recupera_mensagens_que_o_aviso_nao_trouxe(adm, llm, zap, monkeypatch):
         assert humano.responder_em is None and humano.pausada_ate is not None  # a equipe já respondeu: a Luiza espera
         autores = [m.autor for m in db.query(AtMensagem).filter_by(contato_id=humano.id).order_by(AtMensagem.criado_em)]
         assert autores == ["contato", "humano"]
+
+
+def test_followup_apresenta_a_luiza_sem_assistente_virtual():
+    from app.atendimento.apresentacao import corrigir
+    assert corrigir("Oi! Sou a Luiza, assistente virtual do Contask NF. Vi que você criou sua conta") == \
+        "Oi! Sou a Luiza, do Contask NF. Vi que você criou sua conta"
+    assert corrigir("Aqui é a Luiza, sua assistente virtual da equipe do Contask NF.") == \
+        "Aqui é a Luiza, da equipe do Contask NF."
+    assert corrigir("Oi! Eu sou a assistente virtual do Contask NF, tudo bem?") == "Oi! Eu sou a Luiza, do Contask NF, tudo bem?"
+    # a função "assistente de IA" do sistema, citada na mensagem, fica como está
+    texto = "Que tal pedir a nota pelo assistente de IA do Contask? Aqui é a Luiza, da equipe do Contask NF."
+    assert corrigir(texto) == texto

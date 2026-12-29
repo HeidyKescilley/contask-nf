@@ -60,7 +60,8 @@ def escrever(db: Session, instrucao: str, referencia: str = "", contato_id: int 
     cfg = configuracao.obter(db)
     pedido = f"Atendente: {cfg.nome_agente or 'Luiza'}.\nO que escrever: {instrucao}\n\nReferência:\n{referencia or '-'}"
     texto = _chamar(db, prompt.ESCRITOR, pedido, "escrita", contato_id)
-    return texto.strip().strip('"').strip()
+    from app.atendimento.apresentacao import corrigir
+    return corrigir(texto.strip().strip('"').strip(), cfg.nome_agente or "Luiza")
 
 
 def _ultimas(db: Session, c: AtContato, n: int = 8) -> str:
@@ -111,7 +112,8 @@ def rodar_gestor(db: Session) -> AtRelatorio:
         except (TypeError, ValueError, AttributeError):
             continue
         c = validos.get(cid)
-        msg = str(f.get("mensagem") or "").strip()
+        from app.atendimento.apresentacao import corrigir
+        msg = corrigir(str(f.get("mensagem") or "").strip(), cfg.nome_agente or "Luiza")
         if c is None or c.optout or cid in agendados or not msg or contatos.da_equipe(db, c):
             continue
         db.add(AtFollowup(contato_id=cid, quando=agora() + timedelta(days=min(max(dias, 0), 14)),

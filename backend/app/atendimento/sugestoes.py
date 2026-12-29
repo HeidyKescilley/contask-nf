@@ -205,7 +205,8 @@ def gerar(db: Session, c: AtContato, esc: Escritorio | None, caso: str) -> AtFol
     sistema = INSTRUCAO.replace("{agente}", cfg.nome_agente or "Luiza") + "\n\n" + prompt.ESCRITOR
     pedido = f"Hoje é {_hoje():%d/%m/%Y}.\n\n{referencia(db, c, esc, caso)}"
     dados = gestor._json(gestor._chamar(db, sistema, pedido, "gestor", c.id))
-    msg = str(dados.get("mensagem") or "").strip().strip('"')
+    from app.atendimento.apresentacao import corrigir
+    msg = corrigir(str(dados.get("mensagem") or "").strip().strip('"'), cfg.nome_agente or "Luiza")
     if not dados.get("enviar") or not msg:
         return None
     try:
