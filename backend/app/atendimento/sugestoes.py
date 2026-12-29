@@ -131,6 +131,8 @@ acesso nem a palavra monitoramento.
 apresente como assistente virtual, robô ou IA.
 - Use só o que está na referência: não invente função, preço, desconto, prazo ou resultado. Oferta de 30% só se a \
 referência disser que vale. Funções com IA (assistente, WhatsApp, MCP) só se a referência disser que a conta tem IA.
+- Conta de empresa (não é escritório de contabilidade) emite as notas da própria empresa: nunca sugira cadastrar \
+empresas clientes nem trate a pessoa como contadora.
 - Pessoa conversou há pouco, pediu para parar ou não há nada útil a dizer: enviar=false.
 """
 

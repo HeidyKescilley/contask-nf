@@ -113,8 +113,11 @@ def uso_da_conta(db: Session, esc_id: int) -> dict:
     esc = db.get(Escritorio, esc_id)
     if esc is None:
         return {}
-    empresas = db.scalar(select(func.count()).select_from(Empresa).where(
-        Empresa.escritorio_id == esc_id, Empresa.is_contabilidade.is_(False), Empresa.ativa.is_(True))) or 0
+    # Na conta de empresa a própria empresa fica marcada como is_contabilidade: ela conta (não há clientes)
+    filtro_emp = [Empresa.escritorio_id == esc_id, Empresa.ativa.is_(True)]
+    if esc.tipo != "empresa":
+        filtro_emp.append(Empresa.is_contabilidade.is_(False))
+    empresas = db.scalar(select(func.count()).select_from(Empresa).where(*filtro_emp)) or 0
     certificados = db.scalar(select(func.count()).select_from(Certificado).where(Certificado.escritorio_id == esc_id)) or 0
     buscas = db.scalar(select(func.count()).select_from(BuscaJob).join(Empresa, Empresa.id == BuscaJob.empresa_id)
                        .where(Empresa.escritorio_id == esc_id, BuscaJob.status == "concluido")) or 0
@@ -155,7 +158,9 @@ def texto_uso(u: dict) -> str:
     ult = u.get("ultimo_acesso")
     partes = [
         f"conta com {u['dias_de_conta']} dias" if u.get("dias_de_conta") is not None else None,
-        f"{u['empresas']} empresa(s) cadastrada(s)",
+        (("empresa própria cadastrada" if u["empresas"] else "empresa própria ainda não cadastrada")
+         + " (conta de empresa: emite as notas da própria empresa, não cadastra clientes)"
+         if u.get("tipo") == "empresa" else f"{u['empresas']} empresa(s) cliente(s) cadastrada(s)"),
         "certificado cadastrado" if u["certificados"] else "sem certificado",
         f"{u['buscas_concluidas']} busca(s) de notas concluída(s)",
         f"{u['notas_autorizadas']} nota(s) emitida(s)" + (f", {u['notas_rejeitadas']} rejeitada(s)" if u["notas_rejeitadas"] else ""),
@@ -174,10 +179,12 @@ def proximo_passo(u: dict) -> str:
         return "criar a conta"
     if not u.get("ultimo_acesso"):
         return "entrar no sistema pela primeira vez (o acesso foi por e-mail)"
+    da_empresa = u.get("tipo") == "empresa"
     if not u["empresas"]:
-        return "cadastrar a primeira empresa"
+        return "cadastrar a própria empresa (Minha empresa)" if da_empresa else "cadastrar a primeira empresa cliente"
     if not u["certificados"]:
-        return "cadastrar o certificado digital ou a procuração (na tela Empresas)"
+        return ("enviar o certificado digital da empresa (Minha empresa)" if da_empresa
+                else "cadastrar o certificado digital ou a procuração (na tela Empresas)")
     if not u["ativada"]:
         return "emitir a primeira nota ou configurar uma recorrência"
     return "usar no dia a dia e escolher o plano"

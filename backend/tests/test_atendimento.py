@@ -727,3 +727,22 @@ def test_followup_apresenta_a_luiza_sem_assistente_virtual():
     # a função "assistente de IA" do sistema, citada na mensagem, fica como está
     texto = "Que tal pedir a nota pelo assistente de IA do Contask? Aqui é a Luiza, da equipe do Contask NF."
     assert corrigir(texto) == texto
+
+
+def test_conta_de_empresa_conta_a_propria_empresa_no_uso(adm, llm, zap):
+    """Conta de empresa: a própria empresa (marcada is_contabilidade) conta, e a Luiza não pede cadastro de clientes."""
+    from app.atendimento import base
+    from app.core.db import nova_sessao
+    from app.models import Empresa, Escritorio
+    with nova_sessao() as db:
+        esc = db.query(Escritorio).first()
+        esc.tipo = "empresa"
+        db.query(Empresa).filter(Empresa.escritorio_id == esc.id).delete()
+        db.add(Empresa(escritorio_id=esc.id, cnpj="11222333000181", razao_social="Própria", is_contabilidade=True, ativa=True))
+        db.commit()
+        u = base.uso_da_conta(db, esc.id)
+        assert u["empresas"] == 1
+        t = base.texto_uso(u)
+        assert "empresa própria cadastrada" in t and "cliente(s) cadastrada(s)" not in t
+        assert "empresa" not in base.proximo_passo(u) or "cliente" not in base.proximo_passo(u)
+        assert "cadastrar" not in base.proximo_passo(u) or "certificado" in base.proximo_passo(u)
