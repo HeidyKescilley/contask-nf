@@ -746,3 +746,18 @@ def test_conta_de_empresa_conta_a_propria_empresa_no_uso(adm, llm, zap):
         assert "empresa própria cadastrada" in t and "cliente(s) cadastrada(s)" not in t
         assert "empresa" not in base.proximo_passo(u) or "cliente" not in base.proximo_passo(u)
         assert "cadastrar" not in base.proximo_passo(u) or "certificado" in base.proximo_passo(u)
+
+
+def test_proximo_horario_da_fila():
+    from datetime import datetime
+    from types import SimpleNamespace
+    from app.atendimento import configuracao
+    from app.core import escritorios as regras
+    c = SimpleNamespace(hora_inicio=8, hora_fim=18, so_dias_uteis=True)
+    br = regras.BRASILIA
+    assert configuracao.proximo_horario(c, datetime(2026, 12, 29, 19, 10, tzinfo=br)) == datetime(2026, 12, 30, 8, 0, tzinfo=br)
+    assert configuracao.proximo_horario(c, datetime(2026, 12, 29, 7, 0, tzinfo=br)) == datetime(2026, 12, 29, 8, 0, tzinfo=br)
+    # sexta à noite: segunda às 8h
+    assert configuracao.proximo_horario(c, datetime(2027, 1, 1, 19, 0, tzinfo=br)) == datetime(2027, 1, 4, 8, 0, tzinfo=br)
+    agora = datetime(2026, 12, 29, 10, 0, tzinfo=br)
+    assert configuracao.proximo_horario(c, agora) == agora

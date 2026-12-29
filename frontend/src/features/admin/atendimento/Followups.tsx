@@ -7,9 +7,9 @@ import { EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
 import { Selo } from "@/components/selos";
 import { Segmentado } from "@/components/ui/abas";
 import { Button } from "@/components/ui/button";
-import { estiloTexto } from "@/components/ui/campos";
+import { Aviso, estiloTexto } from "@/components/ui/campos";
 import { formatarDataHora, formatarFone } from "@/lib/formato";
-import { ORIGEM_FOLLOWUP, pedir, type Followup } from "./tipos";
+import { ORIGEM_FOLLOWUP, pedir, type Followup, type Painel } from "./tipos";
 
 type Filtro = "abertos" | "enviados" | "todos";
 const SITUACAO: Record<string, { rotulo: string; tom: "ok" | "alerta" | "neutro" | "destaque" }> = {
@@ -39,6 +39,9 @@ export function Followups() {
     },
     onError: (e) => toast.error((e as Error).message),
   });
+  const painel = useQuery({ queryKey: ["admin", "atendimento", "painel"], queryFn: () => pedir<Painel>("/painel") });
+  const envio = painel.data?.envio;
+  const fila = painel.data?.fila ?? 0;
   const lista = q.data?.followups ?? [];
   const paraAprovar = lista.filter((f) => f.situacao === "sugerido");
   const todos = paraAprovar.length > 0 && paraAprovar.every((f) => marcados.has(f.id));
@@ -51,6 +54,13 @@ export function Followups() {
           itens={[{ id: "abertos", rotulo: "Abertos" }, { id: "enviados", rotulo: "Enviados" }, { id: "todos", rotulo: "Todos" }]} />
         <p className="text-xs text-texto-2">Saem pela fila, um por vez, só no horário configurado. Quem responde antes tem a retomada cancelada.</p>
       </div>
+      {envio && !envio.no_horario && fila > 0 && (
+        <Aviso tom="info">
+          Fora do horário de envio ({envio.hora_inicio}h às {envio.hora_fim}h{envio.so_dias_uteis ? ", dias úteis" : ""}).
+          {" "}{fila === 1 ? "A mensagem da fila sai" : `As ${fila} mensagens da fila saem uma por vez`} a partir de{" "}
+          {formatarDataHora(envio.proximo)}. O horário muda em Luiza &gt; Follow-ups e prospecção.
+        </Aviso>
+      )}
       {paraAprovar.length > 0 && (
         <div className="sticky top-2 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-borda bg-superficie p-3 shadow-sm">
           <label className="flex items-center gap-2 text-sm">

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import secrets
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -53,6 +53,19 @@ def no_horario(c: AtConfig, momento: datetime | None = None) -> bool:
     if c.so_dias_uteis and m.weekday() >= 5:
         return False
     return c.hora_inicio <= m.hour < c.hora_fim
+
+
+def proximo_horario(c: AtConfig, momento: datetime | None = None) -> datetime:
+    """Quando a fila volta a andar: agora, se já está no horário; senão o próximo início do horário."""
+    m = (momento or datetime.now(regras.BRASILIA)).astimezone(regras.BRASILIA)
+    if no_horario(c, m):
+        return m
+    d = m.replace(hour=c.hora_inicio, minute=0, second=0, microsecond=0)
+    if m.hour >= c.hora_inicio:
+        d += timedelta(days=1)
+    while c.so_dias_uteis and d.weekday() >= 5:
+        d += timedelta(days=1)
+    return d
 
 
 def token_agenda(db: Session, novo: bool = False) -> str:

@@ -57,6 +57,7 @@ export interface LinhaFunil {
 }
 export interface Painel {
   conversas_hoje: number; esperando_humano: number; fila: number; followups_sugeridos: number;
+  envio?: { no_horario: boolean; hora_inicio: number; hora_fim: number; so_dias_uteis: boolean; proximo: string };
   por_etapa: Record<string, number>; tokens_mes: number; respostas_luiza_hoje: number; erros_ia_mes: number;
   funil: { dias: number; canais: LinhaFunil[] };
 }
