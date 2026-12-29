@@ -1012,7 +1012,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
           {temMateriais && (
             <Recolhivel titulo="Materiais da obra (fora da base do ISS)" className="mt-4" resumo={resumoMateriais(f.materiais)}
               forcar={materiais > 0 || f.materiais.docs.length > 0}>
-              <CamposMateriais f={f.materiais} empresaId={empresa.id} base={arredondar(valor - desconto)}
+              <CamposMateriais f={f.materiais} empresaId={empresa.id} base={arredondar(valor - desconto)} simples={cfg?.op_simples === "3"}
                 mudar={(m) => setF((a) => ({ ...a, materiais: m }))} />
             </Recolhivel>
           )}

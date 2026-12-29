@@ -144,3 +144,39 @@ def test_planilha_de_lote_le_o_valor_dos_materiais():
     g = lote._grupos_da_linha({"materiais_valor": "1.250,00"}, ["obra", "materiais"])
     assert g["materiais"] == {"valor": "1250.00", "documentos": []}
     assert "materiais" not in lote._grupos_da_linha({"materiais_valor": "100"}, ["obra"])
+
+
+def test_e0441_aprendido_barra_antes_de_enviar(cliente, sefin):
+    from sqlalchemy import select
+
+    from app.core.db import nova_sessao
+    from app.emissor.catalogo_erros import ajuda
+    from app.models import EmissorEmpresa, FalhaEmissao, NotaEmitida
+    assert ajuda("E0441")["previne"] is True
+    e, _ = _pronta(cliente)
+    s = cliente.post(f"/api/emissor/empresas/{e['id']}/servicos",
+                     json={"descricao": "Reforma", "ctribnac": "070501", "cnbs": "101011100"}).json()
+    corpo = _emissao(e, s, obra={"endereco": {**END, "cod_municipio": None}}, materiais={"valor": "300.00"})
+    with nova_sessao() as db:
+        cfg = db.scalar(select(EmissorEmpresa).where(EmissorEmpresa.empresa_id == e["id"]))
+        cfg.op_simples = "3"
+        db.commit()
+    r = cliente.post("/api/emissor/notas", json=corpo)  # sem recusa conhecida: vai
+    assert r.status_code == 201, r.text
+    with nova_sessao() as db:  # a Sefin recusou uma nota do mesmo município e código com E0441
+        n = db.get(NotaEmitida, r.json()["id"])
+        db.add(FalhaEmissao(escritorio_id=n.escritorio_id, empresa_id=n.empresa_id, nota_id=n.id, codigo="E0441",
+                            canal="nacional", ambiente=n.ambiente, origem="tela"))
+        db.commit()
+    enviadas = len(sefin.recebidas)
+    r = cliente.post("/api/emissor/notas", json=corpo)
+    assert r.status_code == 422 and "E0441" in r.text, r.text
+    assert len(sefin.recebidas) == enviadas  # nada foi à Sefin
+    v = cliente.post("/api/emissor/notas/validar", json=corpo).json()
+    assert any(i["situacao"] == "erro" and "E0441" in i["detalhe"] for i in v["itens"]), v
+    sem = {k: v for k, v in corpo.items() if k != "materiais"}
+    assert cliente.post("/api/emissor/notas", json=sem).status_code == 201  # sem os materiais, sai
+    s2 = cliente.post(f"/api/emissor/empresas/{e['id']}/servicos",  # outro código do mesmo município: não é barrado
+                      json={"descricao": "Obra", "ctribnac": "070201", "cnbs": "101011100"}).json()
+    r = cliente.post("/api/emissor/notas", json={**corpo, "servico_id": s2["id"]})
+    assert r.status_code == 201, r.text

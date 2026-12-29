@@ -68,6 +68,14 @@ CATALOGO: dict[str, dict] = {
         "solucao": "Em Corrigir e reenviar, escolha 1 - Operação tributável em Tributação do ISSQN e envie de novo.",
         "quem": "cliente", "previne": False,
     },
+    "E0441": {
+        "titulo": "Município não aceita dedução para empresa do Simples",
+        "causa": "A nota trouxe dedução (por exemplo, os materiais da obra nos itens 7.02 e 7.05), mas a parametrização do "
+                 "município de incidência não permite dedução neste código de serviço para ME ou EPP do Simples Nacional.",
+        "solucao": "Em Corrigir e reenviar, tire os materiais da obra e envie de novo, com o ISS sobre o valor do serviço. "
+                   "Depois da primeira recusa, o Contask já avisa antes de enviar para o mesmo município e código.",
+        "quem": "cliente", "previne": True,
+    },
     "E0718": {
         "titulo": "Procuração não vale na homologação",
         "causa": "A produção restrita (homologação) da Sefin não reconhece procurações: só aceita o certificado da empresa.",

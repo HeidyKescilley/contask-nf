@@ -107,8 +107,10 @@ function Valor({ rotulo, valor, mudar, ajuda, obrigatorio }: {
   );
 }
 
-export function CamposMateriais({ f, mudar, empresaId, base }: {
+export function CamposMateriais({ f, mudar, empresaId, base, simples }: {
   f: MateriaisForm; mudar: (f: MateriaisForm) => void; empresaId: number;
+  /** ME ou EPP do Simples Nacional: muitos municípios recusam a dedução (E0441) */
+  simples?: boolean;
   /** valor do serviço menos o desconto: a base do ISS antes dos materiais */
   base: number;
 }) {
@@ -121,6 +123,12 @@ export function CamposMateriais({ f, mudar, empresaId, base }: {
         Na construção civil (itens 7.02 e 7.05), o valor dos materiais que a empresa forneceu sai da base do ISS. O valor
         da nota e o que o tomador paga não mudam. Cada município decide se aceita e se exige as notas dos materiais.
       </p>
+      {simples && (
+        <Aviso tom="alerta">
+          Empresa do Simples Nacional: muitos municípios não aceitam essa dedução para ME e EPP, e a Sefin recusa a nota
+          (erro E0441). Confirme com o contador antes de emitir.
+        </Aviso>
+      )}
       <div role="radiogroup" aria-label="Como informar os materiais" className="flex flex-wrap gap-2">
         {([["valor", "Valor total"], ["documentos", "Notas dos materiais"]] as const).map(([modo, rotulo]) => (
           <button key={modo} type="button" role="radio" aria-checked={f.modo === modo}

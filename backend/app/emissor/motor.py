@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Callable
 
 from lxml import etree
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.certificados import carregar_pfx, situacao_validade
@@ -389,8 +390,28 @@ def _preencher(db: Session, nota: NotaEmitida, e: Empresa, cfg: EmissorEmpresa, 
         raise ErroEmissao(str(ex)) from None
 
 
+# E0441: o município de incidência não aceita dedução (materiais) no código para ME/EPP do Simples. A API de
+# parâmetros municipais não publica essa regra: o Contask aprende com as recusas já recebidas (qualquer escritório).
+MSG_E0441 = ("O município de incidência não aceita a dedução dos materiais neste código de serviço para empresa do Simples "
+             "Nacional (a Sefin já recusou assim, erro E0441). Tire os materiais e emita com o ISS sobre o valor do serviço.")
+
+
+def materiais_recusados(db: Session, cfg: EmissorEmpresa | None, cod_municipio: str | None, ctribnac: str | None) -> bool:
+    """True se o município já recusou dedução neste código para ME/EPP do Simples (E0441 registrado)."""
+    from app.models import FalhaEmissao
+    if cfg is None or cfg.op_simples != "3" or not cod_municipio or not ctribnac:
+        return False
+    return db.scalar(select(FalhaEmissao.id).join(NotaEmitida, NotaEmitida.id == FalhaEmissao.nota_id)
+                     .where(FalhaEmissao.codigo == "E0441", NotaEmitida.cod_municipio_prestacao == cod_municipio,
+                            NotaEmitida.ctribnac == ctribnac).limit(1)) is not None
+
+
 def _xml_assinado(db: Session, e: Empresa, cfg: EmissorEmpresa, nota: NotaEmitida, leiaute: str | None = None) -> bytes:
     from app.api.emissor import certificado_emissor
+    from app.emissor.especiais import valor_materiais
+    if nota.canal not in (PREFEITURA_SP, ISSNET_DF) and valor_materiais(nota.especiais) > 0 and \
+            materiais_recusados(db, cfg, nota.cod_municipio_prestacao, nota.ctribnac):
+        raise DpsInvalida(MSG_E0441)
     if nota.canal == PREFEITURA_SP:
         # A mensagem é assinada no envio (soap.ClienteSaoPaulo); aqui só o conteúdo, para validar e guardar
         try:
