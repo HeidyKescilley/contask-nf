@@ -262,6 +262,22 @@ def test_limites_do_chat(cliente, llm):
     assert cliente.post(f"/api/assistente/conversas/{cid}/mensagens", json={"texto": "oi"}).status_code == 429
 
 
+def test_uso_livre_nao_tem_limite_do_dia_nem_do_mes(cliente, llm):
+    from app.core.db import nova_sessao
+    from app.models import Escritorio
+    _ligar(cliente, limites={"mensagens_minuto": 50, "mensagens_dia": 1, "tokens_mes_escritorio": 1000000,
+                             "caracteres_mensagem": 2000, "ferramentas_mensagem": 8})
+    cid = _conversa(cliente)
+    _msg(cliente, cid, "oi")
+    r = cliente.post(f"/api/assistente/conversas/{cid}/mensagens", json={"texto": "oi"})
+    assert r.status_code == 429  # conta comum: limite
+    with nova_sessao() as db:
+        for e in db.query(Escritorio):
+            e.uso_livre = True
+        db.commit()
+    _msg(cliente, cid, "oi de novo")  # uso livre: segue sem limite
+
+
 def test_confirmacao_regra_fixa():
     from app.assistente.confirmacao import eh_confirmacao
     for t in ("sim", "Sim!", "pode emitir", "confirmo", "ok, pode", "isso mesmo, sim"):

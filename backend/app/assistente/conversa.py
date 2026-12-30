@@ -51,6 +51,12 @@ def _por_minuto(usuario_id: int, limite: int) -> bool:
 def _conferir_limites(db: Session, u: Usuario, texto: str, lim: dict) -> None:
     if len(texto) > lim["caracteres_mensagem"]:
         raise Bloqueio(f"Mensagem longa demais (máximo de {lim['caracteres_mensagem']} caracteres).", 422)
+    from app.models import Escritorio
+    esc = db.get(Escritorio, u.escritorio_id) if u.escritorio_id else None
+    if esc is not None and esc.uso_livre:  # uso livre: sem limite de mensagens do dia nem do mês (só o anti-rajada)
+        if not _por_minuto(u.id, lim["mensagens_minuto"]):
+            raise Bloqueio("Muitas mensagens seguidas. Espere um minuto.", 429)
+        return
     dia = agora() - timedelta(days=1)
     n = db.scalar(select(func.count()).select_from(IaUso).where(IaUso.usuario_id == u.id, IaUso.criado_em >= dia)) or 0
     if n >= lim["mensagens_dia"]:
