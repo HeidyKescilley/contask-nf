@@ -856,9 +856,11 @@ def exportacao_arquivo(exportacao_id: int, ctx: Contexto = Depends(contexto), db
 def openapi(request: Request):
     """Especificação OpenAPI só da API pública (para importar no Postman, Insomnia etc.). Não exige chave."""
     from fastapi.openapi.utils import get_openapi
-    esquema = get_openapi(title="Contask NF - API de NFS-e", version="1.0",
-                          description="Emissão de NFS-e, PDF (DANFSe) e XML. Autenticação: Authorization: Bearer <chave>.",
-                          routes=[r for r in router.routes if getattr(r, "include_in_schema", True)])
+    from app.api.publica_nfe import router as router_nfe
+    esquema = get_openapi(title="Contask NF - API de NFS-e, NF-e e NFC-e", version="1.12",
+                          description="Emissão de NFS-e, NF-e e NFC-e, PDF e XML. Autenticação: Authorization: Bearer <chave>.",
+                          routes=[r for r in list(router.routes) + list(router_nfe.routes)
+                                  if getattr(r, "include_in_schema", True)])
     esquema["servers"] = [{"url": str(request.base_url).rstrip("/")}]
     esquema.setdefault("components", {})["securitySchemes"] = {"chave": {"type": "http", "scheme": "bearer"}}
     esquema["security"] = [{"chave": []}]
@@ -868,7 +870,8 @@ def openapi(request: Request):
 def rotas_documentadas() -> list[tuple[str, str]]:
     """(método, caminho) de cada rota pública, para o teste que confere a documentação."""
     saida_ = []
-    for r in router.routes:
+    from app.api.publica_nfe import router as router_nfe
+    for r in list(router.routes) + list(router_nfe.routes):
         for m in sorted(getattr(r, "methods", []) or []):
             if m != "HEAD":
                 saida_.append((m, re.sub(r"\{[^}]+\}", "{id}", r.path)))

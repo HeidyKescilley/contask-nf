@@ -38,6 +38,14 @@ const EmissaoLote = tela(() => import("@/features/emissor/EmissaoLote"), "Emissa
 const NotasEmitidas = tela(() => import("@/features/emissor/NotasEmitidas"), "NotasEmitidas");
 const EditarRecorrente = tela(() => import("@/features/emissor/Recorrentes"), "EditarRecorrente");
 const Recorrentes = tela(() => import("@/features/emissor/Recorrentes"), "Recorrentes");
+const NotasNfe = tela(() => import("@/features/emissor-mercadoria/paginas"), "NotasNfe");
+const EmitirNfe = tela(() => import("@/features/emissor-mercadoria/paginas"), "EmitirNfe");
+const EmpresasNfe = tela(() => import("@/features/emissor-mercadoria/paginas"), "EmpresasNfe");
+const CadastroNfe = tela(() => import("@/features/emissor-mercadoria/paginas"), "CadastroNfe");
+const NotasNfce = tela(() => import("@/features/emissor-mercadoria/paginas"), "NotasNfce");
+const EmitirNfce = tela(() => import("@/features/emissor-mercadoria/paginas"), "EmitirNfce");
+const EmpresasNfce = tela(() => import("@/features/emissor-mercadoria/paginas"), "EmpresasNfce");
+const CadastroNfce = tela(() => import("@/features/emissor-mercadoria/paginas"), "CadastroNfce");
 const Administracao = tela(() => import("@/features/admin/Administracao"), "Administracao");
 const Acessos = tela(() => import("@/features/admin/Acessos"), "Acessos");
 const Leads = tela(() => import("@/features/admin/Leads"), "Leads");
@@ -129,6 +137,14 @@ const rotas = createBrowserRouter([
       { path: "emissor/empresas", element: <EmpresasEmissoras /> },
       { path: "emissor/empresas/:id", element: <EmpresaEmissor /> },
       { path: "emissor/tomadores", element: <Tomadores /> },
+      { path: "emissor-nfe", element: <NotasNfe /> },
+      { path: "emissor-nfe/emitir", element: <EmitirNfe /> },
+      { path: "emissor-nfe/empresas", element: <EmpresasNfe /> },
+      { path: "emissor-nfe/empresas/:id", element: <CadastroNfe /> },
+      { path: "emissor-nfce", element: <NotasNfce /> },
+      { path: "emissor-nfce/emitir", element: <EmitirNfce /> },
+      { path: "emissor-nfce/empresas", element: <EmpresasNfce /> },
+      { path: "emissor-nfce/empresas/:id", element: <CadastroNfce /> },
       { path: "empresas", element: <SoContador><ListaEmpresas /></SoContador> },
       { path: "empresas/nova", element: <SoContador><NovaEmpresa /></SoContador> },
       { path: "empresas/importar", element: <SoContador><ImportarEmpresas /></SoContador> },

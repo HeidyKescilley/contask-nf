@@ -20,7 +20,7 @@ from app.models import BuscaJob, Empresa, Escritorio, NotaEmitida, UsoEvento
 
 DIAS = 90
 # Funções que aparecem como atalho (o front tem o nome, o ícone e a rota de cada uma)
-CATALOGO = ["notas", "entradas", "exportacao", "fechamento", "emissor", "lote", "recorrentes", "consulta", "assistente",
+CATALOGO = ["notas", "entradas", "exportacao", "fechamento", "emissor", "emissor_nfe", "emissor_nfce", "lote", "recorrentes", "consulta", "assistente",
             "whatsapp_conectar", "mcp", "api", "empresas", "reforma", "reforma_simulador", "reforma_fornecedores",
             "reforma_produtos", "icms_entrada", "reforma_precificacao"]
 COM_IA = {"assistente", "whatsapp_conectar", "mcp"}
@@ -30,6 +30,8 @@ COMBINA = {
     "exportacao": ["fechamento", "api"],
     "fechamento": ["exportacao", "reforma_simulador"],
     "emissor": ["whatsapp_conectar", "recorrentes", "assistente", "lote"],
+    "emissor_nfe": ["emissor_nfce", "entradas"],
+    "emissor_nfce": ["emissor_nfe", "entradas"],
     "recorrentes": ["whatsapp_conectar", "lote"],
     "lote": ["recorrentes", "api"],
     "assistente": ["whatsapp_conectar", "mcp"],

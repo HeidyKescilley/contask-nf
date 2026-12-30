@@ -7,8 +7,8 @@
  * uma rota pública não estiver documentada (campo `rota`, no formato "MÉTODO /api/v1/caminho").
  */
 
-export const VERSAO = "1.11";
-export const ATUALIZADA_EM = "26/12/2026";
+export const VERSAO = "1.12";
+export const ATUALIZADA_EM = "30/12/2026";
 export const URL_BASE = "https://app.contasknf.com.br/api/v1";
 
 export type Obrigatorio = "sim" | "não" | "condicional";
@@ -1019,6 +1019,138 @@ Authorization: Bearer cnf_prod_...`,
     titulo: "Especificação OpenAPI",
     resumo: "Descrição da API em OpenAPI 3, para importar no Postman, no Insomnia ou gerar um cliente. Não exige chave.",
   },
+  {
+    id: "nfe-cadastro",
+    rota: "GET /api/v1/empresas/{id}/nfe",
+    titulo: "Consultar o cadastro de NF-e da empresa",
+    resumo: "Inscrição estadual, endereço do emitente, séries, próximos números e o que falta para emitir NF-e ou NFC-e. A empresa precisa ser MEI ou Simples Nacional e ter o certificado A1 próprio.",
+  },
+  {
+    id: "nfe-cadastro-gravar",
+    rota: "PUT /api/v1/empresas/{id}/nfe",
+    titulo: "Gravar o cadastro de NF-e da empresa",
+    resumo: "Informa a inscrição estadual, o endereço, as séries e a alíquota de crédito do CSOSN 101. A UF e o município podem vir do cadastro da empresa.",
+    campos: [
+      { titulo: "Campos", itens: [
+        { nome: "inscricao_estadual", tipo: "texto", obrigatorio: "sim", descricao: "IE da empresa, só letras e números." },
+        { nome: "logradouro, numero, bairro, cep, municipio, uf, codigo_municipio", tipo: "texto", obrigatorio: "condicional", descricao: "Endereço do emitente. O que faltar é pedido em pendencias." },
+        { nome: "serie_nfe / serie_nfce", tipo: "número", obrigatorio: "não", descricao: "Série da NF-e e da NFC-e (padrão 1)." },
+        { nome: "p_cred_sn", tipo: "número", obrigatorio: "condicional", descricao: "Alíquota de crédito do Simples, exigida no CSOSN 101." },
+      ] },
+    ],
+  },
+  {
+    id: "nfe-validar",
+    rota: "POST /api/v1/nfe/validar",
+    titulo: "Validar uma NF-e sem enviar",
+    resumo: "Monta, assina e confere o XML no schema oficial. Não gasta número e não fala com a SEFAZ.",
+  },
+  {
+    id: "nfe-emitir",
+    rota: "POST /api/v1/nfe",
+    titulo: "Emitir NF-e (modelo 55)",
+    resumo: "Emite NF-e de mercadoria para empresa MEI ou do Simples. Informe CFOP, NCM e CSOSN de cada item. Produção só com liberação; o padrão é homologação.",
+    campos: [
+      { titulo: "Campos", itens: [
+        { nome: "referencia", tipo: "texto", obrigatorio: "não", descricao: "Identificador do seu sistema. A mesma referência não gera outra nota." },
+        { nome: "emitente_cnpj", tipo: "texto", obrigatorio: "condicional", descricao: "CNPJ da empresa. Dispensável se a chave estiver presa a uma empresa." },
+        { nome: "destinatario", tipo: "objeto", obrigatorio: "sim", descricao: "Documento, nome e endereço do destinatário." },
+        { nome: "itens", tipo: "lista", obrigatorio: "sim", descricao: "codigo, descricao, ncm, cfop, quantidade, valor_unitario, csosn (101, 102, 400 ou 500)." },
+        { nome: "pagamento", tipo: "objeto", obrigatorio: "não", descricao: "forma (tPag, padrão 01 dinheiro) e valor." },
+      ] },
+    ],
+    exemplos: [{
+      titulo: "Emitir NF-e de um item",
+      linguagem: "json",
+      codigo: `{
+  "referencia": "PEDIDO-2001",
+  "destinatario": {
+    "documento": "11444777000161",
+    "nome": "Cliente Teste Ltda",
+    "endereco": {
+      "logradouro": "SBS Quadra 2", "numero": "10", "bairro": "Asa Sul",
+      "cep": "70040902", "codigo_municipio": "5300108", "municipio": "Brasilia", "uf": "DF"
+    }
+  },
+  "itens": [{
+    "codigo": "SKU-1", "descricao": "Camiseta", "ncm": "61091000", "cfop": "5102",
+    "quantidade": 1, "valor_unitario": 50.00, "csosn": "102"
+  }]
+}`,
+    }],
+  },
+  {
+    id: "nfe-lista",
+    rota: "GET /api/v1/nfe",
+    titulo: "Listar NF-e emitidas",
+    resumo: "Lista as NF-e da conta, com filtro por referência, situação e CNPJ do emitente.",
+  },
+  {
+    id: "nfe-obter",
+    rota: "GET /api/v1/nfe/{id}",
+    titulo: "Consultar uma NF-e",
+    resumo: "Situação, chave, protocolo, itens e links do XML.",
+  },
+  {
+    id: "nfe-xml",
+    rota: "GET /api/v1/nfe/{id}/xml",
+    titulo: "Baixar o XML da NF-e",
+    resumo: "Arquivo procNFe da nota autorizada.",
+  },
+  {
+    id: "nfe-cancelar",
+    rota: "POST /api/v1/nfe/{id}/cancelamento",
+    titulo: "Cancelar uma NF-e",
+    resumo: "Envia o evento 110111. A justificativa precisa ter de 15 a 255 caracteres.",
+  },
+  {
+    id: "nfe-consulta",
+    rota: "POST /api/v1/nfe/{id}/consulta",
+    titulo: "Consultar a NF-e na SEFAZ",
+    resumo: "Pergunta a situação pela chave. Use quando a emissão ficou pendente.",
+  },
+  {
+    id: "nfce-validar",
+    rota: "POST /api/v1/nfce/validar",
+    titulo: "Validar uma NFC-e sem enviar",
+    resumo: "Igual à validação da NF-e, no modelo 65. Destinatário é opcional.",
+  },
+  {
+    id: "nfce-emitir",
+    rota: "POST /api/v1/nfce",
+    titulo: "Emitir NFC-e (modelo 65)",
+    resumo: "Venda ao consumidor. QR Code versão 3, sem CSC. MEI só com CSOSN 102.",
+  },
+  {
+    id: "nfce-lista",
+    rota: "GET /api/v1/nfce",
+    titulo: "Listar NFC-e emitidas",
+    resumo: "Lista as NFC-e da conta.",
+  },
+  {
+    id: "nfce-obter",
+    rota: "GET /api/v1/nfce/{id}",
+    titulo: "Consultar uma NFC-e",
+    resumo: "Situação, chave, QR Code e links do XML.",
+  },
+  {
+    id: "nfce-xml",
+    rota: "GET /api/v1/nfce/{id}/xml",
+    titulo: "Baixar o XML da NFC-e",
+    resumo: "Arquivo procNFe da nota autorizada.",
+  },
+  {
+    id: "nfce-cancelar",
+    rota: "POST /api/v1/nfce/{id}/cancelamento",
+    titulo: "Cancelar uma NFC-e",
+    resumo: "Evento 110111. A NFC-e tem prazo curto de cancelamento na SEFAZ.",
+  },
+  {
+    id: "nfce-consulta",
+    rota: "POST /api/v1/nfce/{id}/consulta",
+    titulo: "Consultar a NFC-e na SEFAZ",
+    resumo: "Pergunta a situação pela chave.",
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -1146,6 +1278,13 @@ export const BOAS_PRATICAS: string[] = [
 ];
 
 export const HISTORICO: { versao: string; data: string; mudancas: string[] }[] = [
+  {
+    versao: "1.12",
+    data: "30/12/2026",
+    mudancas: [
+      "Emissão de NF-e (modelo 55) e NFC-e (modelo 65) para MEI e Simples Nacional: cadastro da empresa, validação, emissão, lista, XML, consulta e cancelamento. Homologação por padrão; produção fechada até liberação.",
+    ],
+  },
   {
     versao: "1.11",
     data: "29/12/2026",

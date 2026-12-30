@@ -1,4 +1,4 @@
-import { Activity, Headset, CreditCard, PackageSearch, CalendarCheck2, Calculator, AlertOctagon, BarChart3, Bot, Code2, Database, MessageCircle, MessagesSquare, ArrowDownToLine, Inbox, ArrowUpFromLine, PackageOpen, Building2, FileArchive, LayoutDashboard, Landmark, Link2, Receipt, ReceiptText, Settings, ScrollText, ShieldCheck, Target, UserCog, type LucideIcon } from "lucide-react";
+import { Activity, Headset, CreditCard, PackageSearch, CalendarCheck2, Calculator, AlertOctagon, BarChart3, Bot, Code2, Database, MessageCircle, MessagesSquare, ArrowDownToLine, Inbox, ArrowUpFromLine, Package, PackageOpen, Building2, FileArchive, LayoutDashboard, Landmark, Link2, Receipt, ReceiptText, Settings, ScrollText, ShieldCheck, ShoppingCart, Target, UserCog, type LucideIcon } from "lucide-react";
 
 export interface ItemNav {
   rota: string;
@@ -19,6 +19,8 @@ export const NAVEGACAO: ItemNav[] = [
   { rota: "/fechamento", rotulo: "Fechamento do mês", icone: CalendarCheck2, descricao: "Pendências, totais e retenções de cada empresa" },
   { rota: "/exportacoes", rotulo: "Exportações", icone: FileArchive, descricao: "ZIP com XMLs e relatório" },
   { rota: "/emissor", rotulo: "Emissor NFS-e", icone: ReceiptText, descricao: "Empresas emissoras, serviços e tomadores" },
+  { rota: "/emissor-nfe", rotulo: "Emissor NF-e", icone: Package, descricao: "Notas de mercadoria, modelo 55" },
+  { rota: "/emissor-nfce", rotulo: "Emissor NFC-e", icone: ShoppingCart, descricao: "Vendas ao consumidor, modelo 65" },
   { rota: "/assistente", rotulo: "Assistente", icone: MessagesSquare, descricao: "Emitir notas conversando", assistente: true },
   { rota: "/consulta", rotulo: "Consulta tributária", icone: Calculator, descricao: "IBS/CBS da reforma e retenções de um serviço" },
   { rota: "/reforma", rotulo: "Reforma tributária", icone: Landmark, descricao: "Simulador 2027, produtos, fornecedores e créditos (em teste)" },
@@ -37,6 +39,8 @@ export const NAVEGACAO_EXTRA: ItemNav[] = [
 /** Conta de empresa: o emissor primeiro e "Minha empresa" no lugar da lista de empresas. */
 export const NAVEGACAO_EMPRESA: ItemNav[] = [
   { rota: "/emissor", rotulo: "Emissor NFS-e", icone: ReceiptText, descricao: "Emitir notas, serviços e tomadores" },
+  { rota: "/emissor-nfe", rotulo: "Emissor NF-e", icone: Package, descricao: "Notas de mercadoria, modelo 55" },
+  { rota: "/emissor-nfce", rotulo: "Emissor NFC-e", icone: ShoppingCart, descricao: "Vendas ao consumidor, modelo 65" },
   { rota: "/assistente", rotulo: "Assistente", icone: MessagesSquare, descricao: "Emitir notas conversando", assistente: true },
   { rota: "/dashboard", rotulo: "Dashboard", icone: LayoutDashboard, descricao: "Visão mensal da empresa" },
   { rota: "/prestados", rotulo: "Notas emitidas", icone: ArrowUpFromLine, descricao: "Serviços prestados (saídas)" },
