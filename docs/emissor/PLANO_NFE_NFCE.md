@@ -1,6 +1,6 @@
 # Plano: API de NF-e (modelo 55) e NFC-e (modelo 65)
 
-Data: 30/12/2026. Recorte: empresas **MEI** e **Simples Nacional**. Telas depois.
+Data: 30/12/2026. Recorte: empresas **MEI** e **Simples Nacional**. Telas em `/emissor-nfe` e `/emissor-nfce`, sempre em homologação.
 
 ## Objetivo
 
@@ -38,7 +38,7 @@ O sistema do cliente emite NF-e e NFC-e pela API pública, no mesmo estilo da NF
 
 ## Fora deste recorte
 
-Telas, MCP, DANFE/DANFCE, carta de correção, inutilização, contingência, Lucro Presumido/Real, IBPT/`vTotTrib`, grupo IBS/CBS da NT 2025.002 (rejeição 1115 suspensa), CSC antigo.
+MCP, DANFE/DANFCE, carta de correção, inutilização, contingência, Lucro Presumido/Real, IBPT/`vTotTrib`, grupo IBS/CBS da NT 2025.002 (rejeição 1115 suspensa), CSC antigo. As telas ligam a emissão empresa por empresa e usam as rotas de sessão `/api/emissor-nfe` e `/api/emissor-nfce`.
 
 ## Homologação (quando houver A1 e IE)
 

@@ -1,6 +1,6 @@
 import {
   ArrowUpFromLine, Calculator, CalendarCheck2, Code2, FileArchive, Building2, Landmark, MessageCircle, MessagesSquare,
-  PackageOpen, PackageSearch, Plug, ReceiptText, Repeat, ShieldCheck, Sheet, Tag, Truck, type LucideIcon,
+  Package, PackageOpen, PackageSearch, Plug, ReceiptText, Repeat, ShieldCheck, Sheet, ShoppingCart, Tag, Truck, type LucideIcon,
 } from "lucide-react";
 
 export interface Funcao { rota: string; rotulo: string; descricao: string; icone: LucideIcon }
@@ -12,6 +12,8 @@ export const FUNCOES: Record<string, Funcao> = {
   exportacao: { rota: "/exportacoes", rotulo: "Exportações", descricao: "ZIP com os XMLs e o relatório do mês", icone: FileArchive },
   fechamento: { rota: "/fechamento", rotulo: "Fechamento do mês", descricao: "Pendências, totais e retenções de cada empresa", icone: CalendarCheck2 },
   emissor: { rota: "/emissor", rotulo: "Emissor de NFS-e", descricao: "Emita e envie a nota ao cliente", icone: ReceiptText },
+  emissor_nfe: { rota: "/emissor-nfe", rotulo: "Emissor de NF-e", descricao: "Emita a nota de mercadoria", icone: Package },
+  emissor_nfce: { rota: "/emissor-nfce", rotulo: "Emissor de NFC-e", descricao: "Emita a venda ao consumidor", icone: ShoppingCart },
   lote: { rota: "/emissor/lote", rotulo: "Emissão em lote", descricao: "Uma planilha vira várias notas", icone: Sheet },
   recorrentes: { rota: "/emissor/recorrentes", rotulo: "Notas recorrentes", descricao: "Honorários e mensalidades saem sozinhos todo mês", icone: Repeat },
   consulta: { rota: "/consulta", rotulo: "Consulta tributária", descricao: "IBS/CBS e retenções de um serviço", icone: Calculator },

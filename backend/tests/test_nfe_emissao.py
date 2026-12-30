@@ -169,6 +169,42 @@ def test_rejeicao_ncm_e_mei_csosn(cliente, sefaz_nfe):
     assert r.status_code == 422 and "MEI" in r.json()["detail"]
 
 
+def test_telas_emitem_nfe_e_nfce_pela_sessao(cliente, sefaz_nfe):
+    e = _pronta_nfe(cliente)
+    lista = cliente.get("/api/emissor-nfe/empresas").json()
+    assert any(x["id"] == e["id"] and x["emite"] is False for x in lista)
+    bloqueada = cliente.post(f"/api/emissor-nfe/empresas/{e['id']}/notas", json=_corpo_nfe())
+    assert bloqueada.status_code == 422
+    cad = cliente.put(f"/api/emissor-nfe/empresas/{e['id']}", json={
+        "inscricao_estadual": "123456789", "logradouro": "SBS Quadra 2", "numero": "10",
+        "bairro": "Asa Sul", "cep": "70040902", "codigo_municipio": "5300108",
+        "municipio": "Brasilia", "uf": "DF", "emite": True,
+    })
+    assert cad.status_code == 200, cad.text
+    assert cad.json()["pronta"] is True and cad.json()["emite"] is True
+    r = cliente.post(f"/api/emissor-nfe/empresas/{e['id']}/notas/validar", json=_corpo_nfe())
+    assert r.status_code == 200 and r.json()["ok"] is True
+    r = cliente.post(f"/api/emissor-nfe/empresas/{e['id']}/notas", json=_corpo_nfe(referencia="TELA-1"))
+    assert r.status_code == 201, r.text
+    n = r.json()
+    assert n["situacao"] == "autorizada" and n["ambiente"] == "homologacao"
+    assert n["links"]["xml"].startswith("/api/emissor-nfe/notas/")
+    xml = cliente.get(n["links"]["xml"])
+    assert xml.status_code == 200 and b"nfeProc" in xml.content
+    lista_notas = cliente.get(f"/api/emissor-nfe/empresas/{e['id']}/notas").json()
+    assert lista_notas["total"] == 1 and lista_notas["totais"]["autorizadas"] == 1
+    canc = cliente.post(f"/api/emissor-nfe/notas/{n['id']}/cancelamento",
+                        json={"justificativa": "Cancelamento de teste da tela"})
+    assert canc.status_code == 200 and canc.json()["situacao"] == "cancelada"
+
+    cliente.put("/api/emissor-nfce/empresas/emissao", json={"empresa_ids": [e["id"]], "emite": True})
+    corpo = {"itens": [{"codigo": "PAO", "descricao": "Pao", "ncm": "19059090", "cfop": "5102",
+                        "quantidade": 1, "valor_unitario": 5, "csosn": "102"}]}
+    r = cliente.post(f"/api/emissor-nfce/empresas/{e['id']}/notas", json=corpo)
+    assert r.status_code == 201, r.text
+    assert r.json()["modelo"] == 65 and r.json()["qr_code"]
+
+
 def test_producao_fechada(cliente, sefaz_nfe, monkeypatch):
     e = _pronta_nfe(cliente)
     chave = _chave(cliente, ambiente="producao")

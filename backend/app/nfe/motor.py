@@ -118,7 +118,7 @@ def _completar_do_cadastro(e: Empresa, cfg: EmissorNfe) -> None:
 def pendencias(db: Session, e: Empresa, cfg: EmissorNfe) -> list[str]:
     faltas = []
     if certificado_para(db, e) is None:
-        faltas.append("Envie o certificado A1 (e-CNPJ) da própria empresa. A SEFAZ não aceita procuração na NF-e.")
+        faltas.append("Envie o certificado A1 (e-CNPJ) da própria empresa. A SEFAZ não aceita procuração na NF-e nem na NFC-e.")
     if not (cfg.inscricao_estadual or "").strip():
         faltas.append("Informe a inscrição estadual da empresa.")
     if not cfg.uf or cfg.uf not in __import__("app.sefaz.distribuicao", fromlist=["UF_IBGE"]).UF_IBGE:
@@ -184,7 +184,7 @@ def _valor(itens: list[Item]) -> Decimal:
 def _cliente(db: Session, e: Empresa, amb: int, modelo: int, uf: str, pfx: bytes, senha: str) -> ClienteNfe:
     if eh_demonstracao(db, e.escritorio_id):
         from app.nfe import simulada
-        return simulada.cliente(amb, modelo, uf, pfx, senha)
+        return simulada.cliente(amb, modelo, uf, pfx=pfx, senha=senha)
     return fabrica_cliente(amb, modelo, uf, pfx, senha)
 
 

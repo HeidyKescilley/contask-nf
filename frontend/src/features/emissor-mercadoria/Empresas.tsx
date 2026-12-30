@@ -1,0 +1,188 @@
+import { useMutation } from "@tanstack/react-query";
+import { Building2, CheckCircle2, ShieldAlert } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, Navigate, useParams } from "react-router-dom";
+import { toast } from "sonner";
+import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
+import { Selo } from "@/components/selos";
+import { Button } from "@/components/ui/button";
+import { Aviso, Campo, Input } from "@/components/ui/campos";
+import { api } from "@/lib/api";
+import { nomeExibicao } from "@/lib/empresas";
+import {
+  nomeModelo, prefixoApi, rotaTela, useAtualizarMercadoria, useEmpresasMercadoria,
+  type EmpresaMercadoria, type ModeloMercadoria,
+} from "@/lib/emissorMercadoria";
+import { formatarData, mascararCnpj } from "@/lib/formato";
+import { useContaEmpresa } from "@/lib/sessao";
+import { AbasMercadoria } from "./Abas";
+
+export function EmpresasMercadoria({ modelo }: { modelo: ModeloMercadoria }) {
+  const nome = nomeModelo(modelo);
+  const base = rotaTela(modelo);
+  const lista = useEmpresasMercadoria(modelo);
+  const contaEmpresa = useContaEmpresa();
+  const atualizar = useAtualizarMercadoria();
+  const [busca, setBusca] = useState("");
+  const ligar = useMutation({
+    mutationFn: ({ id, emite }: { id: number; emite: boolean }) =>
+      api(`${prefixoApi(modelo)}/empresas/emissao`, { method: "PUT", body: JSON.stringify({ empresa_ids: [id], emite }) }),
+    onSuccess: () => atualizar(),
+    onError: (e) => toast.error((e as Error).message),
+  });
+
+  if (contaEmpresa && lista.data?.length === 1) {
+    const id = lista.data[0].id;
+    return <Navigate to={`${base}/empresas/${id}?empresa=${id}`} replace />;
+  }
+
+  const visiveis = (lista.data ?? []).filter((e) => {
+    const t = busca.trim().toLowerCase();
+    if (!t) return true;
+    return `${e.razao_social} ${e.apelido ?? ""} ${e.cnpj}`.toLowerCase().includes(t);
+  });
+  const emitindo = (lista.data ?? []).filter((e) => e.emite).length;
+
+  return (
+    <>
+      <Cabecalho titulo={`Emissor de ${nome}`} descricao="Escolha quais empresas emitem e configure a inscrição estadual, o endereço e a série." />
+      <AbasMercadoria modelo={modelo} />
+      {lista.isLoading && <Esqueleto className="h-64 w-full" />}
+      {lista.isError && <EstadoErro mensagem={(lista.error as Error).message} tentarDeNovo={() => lista.refetch()} />}
+      {lista.data && lista.data.length === 0 && <EstadoVazio icone={Building2} titulo="Nenhuma empresa cadastrada">Cadastre a empresa e o certificado próprio para emitir.</EstadoVazio>}
+      {lista.data && lista.data.length > 0 && (
+        <>
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <Input className="max-w-xs" placeholder="Nome, apelido ou CNPJ" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar empresa" />
+            <span className="ml-auto text-sm text-texto-2">{emitindo} de {lista.data.length} emitem {nome}</span>
+          </div>
+          <div className="overflow-x-auto rounded-2xl border border-borda bg-superficie shadow-1">
+            <table className="w-full text-sm">
+              <thead className="bg-superficie-2 text-left text-xs text-texto-2">
+                <tr>
+                  <th className="px-3 py-2.5 font-medium">Emite</th>
+                  <th className="px-3 py-2.5 font-medium">Empresa</th>
+                  <th className="px-3 py-2.5 font-medium">Certificado para emitir</th>
+                  <th className="px-3 py-2.5 font-medium">Inscrição estadual</th>
+                  <th className="px-3 py-2.5 font-medium">Situação</th>
+                  <th className="px-3 py-2.5"><span className="sr-only">Abrir</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {visiveis.map((e) => (
+                  <tr key={e.id} className="border-t border-borda">
+                    <td className="px-3 py-2.5">
+                      <input type="checkbox" className="size-4 accent-destaque" checked={e.emite} aria-label={`Emitir ${nome} por ${nomeExibicao(e)}`}
+                        onChange={(ev) => ligar.mutate({ id: e.id, emite: ev.target.checked })} />
+                    </td>
+                    <td className="px-3 py-2.5"><div className="font-medium">{nomeExibicao(e)}</div><div className="text-xs text-texto-2">{mascararCnpj(e.cnpj)}</div></td>
+                    <td className="px-3 py-2.5">
+                      {e.certificado
+                        ? <Selo tom="ok" icone={CheckCircle2}>Válido até {formatarData(e.certificado.validade)}</Selo>
+                        : <Selo tom="alerta" icone={ShieldAlert}>Sem certificado próprio</Selo>}
+                    </td>
+                    <td className="px-3 py-2.5">{e.inscricao_estadual || "—"}</td>
+                    <td className="px-3 py-2.5">
+                      {!e.emite ? <span className="text-texto-2">—</span>
+                        : e.pronta ? <Selo tom="ok" icone={CheckCircle2}>Pronta para emitir</Selo>
+                        : <Selo tom="alerta" icone={ShieldAlert}>{e.pendencias[0] || "Com pendência"}</Selo>}
+                    </td>
+                    <td className="px-3 py-2.5 text-right"><Link className="font-medium text-destaque" to={`${base}/empresas/${e.id}?empresa=${e.id}`}>Abrir</Link></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+export function CadastroMercadoria({ modelo }: { modelo: ModeloMercadoria }) {
+  const { id } = useParams();
+  const empresaId = Number(id);
+  const nome = nomeModelo(modelo);
+  const lista = useEmpresasMercadoria(modelo);
+  const empresa = lista.data?.find((e) => e.id === empresaId) ?? null;
+  return (
+    <>
+      <Cabecalho titulo={`Emissor de ${nome}`} descricao={empresa ? `Cadastro de ${nomeExibicao(empresa)}.` : "Cadastro da empresa para emitir."} />
+      <AbasMercadoria modelo={modelo} />
+      {lista.isLoading && <Esqueleto className="h-64 w-full" />}
+      {lista.isError && <EstadoErro mensagem={(lista.error as Error).message} tentarDeNovo={() => lista.refetch()} />}
+      {lista.data && !empresa && <EstadoVazio icone={Building2} titulo="Empresa não encontrada">Escolha a empresa na lista.</EstadoVazio>}
+      {empresa && <FormularioCadastro modelo={modelo} empresa={empresa} />}
+    </>
+  );
+}
+
+function FormularioCadastro({ modelo, empresa }: { modelo: ModeloMercadoria; empresa: EmpresaMercadoria }) {
+  const atualizar = useAtualizarMercadoria();
+  const [form, setForm] = useState({
+    inscricao_estadual: empresa.inscricao_estadual ?? "",
+    serie: String(empresa.serie),
+    p_cred_sn: empresa.p_cred_sn == null ? "" : String(empresa.p_cred_sn),
+    cep: empresa.endereco.cep ?? "",
+    uf: empresa.endereco.uf ?? "",
+    municipio: empresa.endereco.municipio ?? "",
+    codigo_municipio: empresa.endereco.codigo_municipio ?? "",
+    logradouro: empresa.endereco.logradouro ?? "",
+    numero: empresa.endereco.numero ?? "",
+    bairro: empresa.endereco.bairro ?? "",
+    complemento: empresa.endereco.complemento ?? "",
+  });
+  useEffect(() => {
+    setForm({
+      inscricao_estadual: empresa.inscricao_estadual ?? "",
+      serie: String(empresa.serie),
+      p_cred_sn: empresa.p_cred_sn == null ? "" : String(empresa.p_cred_sn),
+      cep: empresa.endereco.cep ?? "",
+      uf: empresa.endereco.uf ?? "",
+      municipio: empresa.endereco.municipio ?? "",
+      codigo_municipio: empresa.endereco.codigo_municipio ?? "",
+      logradouro: empresa.endereco.logradouro ?? "",
+      numero: empresa.endereco.numero ?? "",
+      bairro: empresa.endereco.bairro ?? "",
+      complemento: empresa.endereco.complemento ?? "",
+    });
+  }, [empresa]);
+  const salvar = useMutation({
+    mutationFn: () => api(`${prefixoApi(modelo)}/empresas/${empresa.id}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        inscricao_estadual: form.inscricao_estadual,
+        logradouro: form.logradouro, numero: form.numero, complemento: form.complemento || null,
+        bairro: form.bairro, cep: form.cep, codigo_municipio: form.codigo_municipio,
+        municipio: form.municipio, uf: form.uf,
+        ...(modelo === 65 ? { serie_nfce: Number(form.serie) } : { serie_nfe: Number(form.serie) }),
+        p_cred_sn: form.p_cred_sn ? Number(form.p_cred_sn) : null,
+        emite: true,
+      }),
+    }),
+    onSuccess: () => { atualizar(); toast.success("Cadastro salvo."); },
+    onError: (e) => toast.error((e as Error).message),
+  });
+  const set = (campo: keyof typeof form, valor: string) => setForm({ ...form, [campo]: valor });
+  return (
+    <form className="space-y-4 rounded-2xl border border-borda bg-superficie p-4 shadow-1" onSubmit={(ev) => { ev.preventDefault(); salvar.mutate(); }}>
+      {empresa.pendencias.length > 0 && <Aviso tom="alerta">{empresa.pendencias.join(" ")}</Aviso>}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Campo rotulo="Inscrição estadual" obrigatorio>{(p) => <Input {...p} value={form.inscricao_estadual} onChange={(e) => set("inscricao_estadual", e.target.value)} />}</Campo>
+        <Campo rotulo={`Série da ${nomeModelo(modelo)}`}>{(p) => <Input {...p} value={form.serie} onChange={(e) => set("serie", e.target.value)} />}</Campo>
+        <Campo rotulo="Próximo número" ajuda="O número anda sozinho a cada emissão.">{(p) => <Input {...p} value={empresa.proximo_numero} readOnly />}</Campo>
+        <Campo rotulo="Alíquota de crédito do Simples" ajuda="Obrigatória no CSOSN 101.">{(p) => <Input {...p} value={form.p_cred_sn} onChange={(e) => set("p_cred_sn", e.target.value)} />}</Campo>
+        <Campo rotulo="CEP" obrigatorio>{(p) => <Input {...p} value={form.cep} onChange={(e) => set("cep", e.target.value)} />}</Campo>
+        <Campo rotulo="UF" obrigatorio>{(p) => <Input {...p} value={form.uf} maxLength={2} onChange={(e) => set("uf", e.target.value.toUpperCase())} />}</Campo>
+        <Campo rotulo="Município" obrigatorio>{(p) => <Input {...p} value={form.municipio} onChange={(e) => set("municipio", e.target.value)} />}</Campo>
+        <Campo rotulo="Código IBGE" obrigatorio>{(p) => <Input {...p} value={form.codigo_municipio} onChange={(e) => set("codigo_municipio", e.target.value)} />}</Campo>
+        <Campo rotulo="Bairro" obrigatorio>{(p) => <Input {...p} value={form.bairro} onChange={(e) => set("bairro", e.target.value)} />}</Campo>
+        <Campo rotulo="Logradouro" obrigatorio className="sm:col-span-2">{(p) => <Input {...p} value={form.logradouro} onChange={(e) => set("logradouro", e.target.value)} />}</Campo>
+        <Campo rotulo="Número" obrigatorio>{(p) => <Input {...p} value={form.numero} onChange={(e) => set("numero", e.target.value)} />}</Campo>
+        <Campo rotulo="Complemento">{(p) => <Input {...p} value={form.complemento} onChange={(e) => set("complemento", e.target.value)} />}</Campo>
+      </div>
+      <p className="text-sm text-texto-2">O certificado precisa ser o e-CNPJ da própria empresa. Envie-o no cadastro da empresa.</p>
+      <Button type="submit" variante="primario" disabled={salvar.isPending}>Salvar cadastro</Button>
+    </form>
+  );
+}

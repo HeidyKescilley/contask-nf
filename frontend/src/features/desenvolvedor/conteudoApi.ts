@@ -1019,121 +1019,6 @@ Authorization: Bearer cnf_prod_...`,
     titulo: "Especificação OpenAPI",
     resumo: "Descrição da API em OpenAPI 3, para importar no Postman, no Insomnia ou gerar um cliente. Não exige chave.",
   },
-];
-
-// ---------------------------------------------------------------------------
-// Recursos da plataforma, limites, exemplos e histórico
-// ---------------------------------------------------------------------------
-
-export const COMPLEMENTOS: SecaoDoc[] = [
-  {
-    id: "envio-mensal",
-    titulo: "Envio mensal dos XMLs (para o contador)",
-    paragrafos: [
-      "Configurado na plataforma, em Desenvolvedor > Envio mensal dos XMLs, empresa por empresa: no dia 1º de cada mês, o Contask envia por e-mail um ZIP com os XMLs de todas as NFS-e do mês anterior. Exemplo: no dia 1º de dezembro saem as notas de novembro.",
-      "O ZIP traz as pastas autorizadas e canceladas (com o evento de cancelamento) e o resumo.csv com número, data, tomador, valor, situação e chave de cada nota. Cancelamentos feitos no mês de notas de meses anteriores também vão, na pasta eventos.",
-    ],
-    lista: [
-      "Entram as notas de produção com data de emissão no mês, emitidas pelo Contask (pela API ou pela tela) e também as emitidas fora dele que chegaram pelo ADN.",
-      "Mês sem nota: o e-mail sai do mesmo jeito, avisando que não houve emissão.",
-      "Até 5 destinatários. Arquivos grandes são divididos em partes.",
-      "Ao ligar, o primeiro envio é o do mês corrente, no dia 1º seguinte. Meses passados podem ser enviados na hora, pelo botão Enviar agora.",
-      "Se o e-mail falhar, o Contask tenta de novo ao longo do dia (até 5 vezes) e mostra o erro na plataforma.",
-    ],
-  },
-  {
-    id: "limites",
-    titulo: "Limites",
-    tabela: {
-      colunas: ["Limite", "Valor"],
-      linhas: [
-        ["Chamadas por chave", "120 por minuto (acima disso: 429 com Retry-After)"],
-        ["Chaves ativas por conta", "20"],
-        ["Destinatários por e-mail", "5"],
-        ["E-mails de notas por conta", "200 a cada 24 horas"],
-        ["Registro das chamadas na plataforma", "30 dias"],
-        ["Teste grátis", "1 emissão; XML e e-mail só no plano pago"],
-      ],
-    },
-  },
-  {
-    id: "registro",
-    titulo: "Registro das chamadas",
-    paragrafos: [
-      "Em Desenvolvedor > Registro de chamadas você vê as chamadas dos últimos 30 dias: data, chave, método, rota, resultado (HTTP), tempo e a mensagem de erro. O corpo das requisições e os dados do tomador não são guardados.",
-    ],
-  },
-];
-
-export const EXEMPLOS_CODIGO: Exemplo[] = [
-  {
-    titulo: "JavaScript (Node.js 18+)",
-    linguagem: "javascript",
-    codigo: `const resposta = await fetch("${URL_BASE}/nfse", {
-  method: "POST",
-  headers: {
-    "Authorization": \`Bearer \${process.env.CONTASK_API_KEY}\`,
-    "Content-Type": "application/json",
-  },
-  body: JSON.stringify({
-    referencia: pedido.id,
-    valor: pedido.total,
-    tomador: { documento: cliente.cnpj, email: cliente.email },
-  }),
-});
-const corpo = await resposta.json();
-if (resposta.status === 201 || resposta.status === 200) {
-  console.log("NFS-e", corpo.numero_nfse, corpo.links.pdf);
-} else if (resposta.status === 202) {
-  // pendente: repita a mesma chamada (mesma referencia) em alguns minutos
-} else {
-  console.error(corpo.detail);
-}`,
-  },
-  {
-    titulo: "Python (requests)",
-    linguagem: "python",
-    codigo: `import os
-import requests
-
-URL = "${URL_BASE}"
-CABECALHOS = {"Authorization": f"Bearer {os.environ['CONTASK_API_KEY']}"}
-
-r = requests.post(f"{URL}/nfse", headers=CABECALHOS, timeout=60, json={
-    "referencia": "PEDIDO-1001",
-    "valor": 1500.00,
-    "tomador": {"documento": "11444777000161", "email": "financeiro@cliente.com.br"},
-})
-nota = r.json()
-if r.status_code in (200, 201):
-    pdf = requests.get(URL + nota["links"]["pdf"].removeprefix("/api/v1"), headers=CABECALHOS, timeout=60)
-    open(f"NFSe_{nota['numero_nfse']}.pdf", "wb").write(pdf.content)
-else:
-    print(r.status_code, nota["detail"])`,
-  },
-  {
-    titulo: "PHP (cURL)",
-    linguagem: "php",
-    codigo: `<?php
-$ch = curl_init("${URL_BASE}/nfse");
-curl_setopt_array($ch, [
-    CURLOPT_POST => true,
-    CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_TIMEOUT => 60,
-    CURLOPT_HTTPHEADER => [
-        "Authorization: Bearer " . getenv("CONTASK_API_KEY"),
-        "Content-Type: application/json",
-    ],
-    CURLOPT_POSTFIELDS => json_encode([
-        "referencia" => "PEDIDO-1001",
-        "valor" => 1500.00,
-        "tomador" => ["documento" => "11444777000161"],
-    ]),
-]);
-$corpo = json_decode(curl_exec($ch), true);
-$status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-echo $status === 201 ? "NFS-e " . $corpo["numero_nfse"] : $corpo["detail"];`,
-  },
   {
     id: "nfe-cadastro",
     rota: "GET /api/v1/empresas/{id}/nfe",
@@ -1265,6 +1150,121 @@ echo $status === 201 ? "NFS-e " . $corpo["numero_nfse"] : $corpo["detail"];`,
     rota: "POST /api/v1/nfce/{id}/consulta",
     titulo: "Consultar a NFC-e na SEFAZ",
     resumo: "Pergunta a situação pela chave.",
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Recursos da plataforma, limites, exemplos e histórico
+// ---------------------------------------------------------------------------
+
+export const COMPLEMENTOS: SecaoDoc[] = [
+  {
+    id: "envio-mensal",
+    titulo: "Envio mensal dos XMLs (para o contador)",
+    paragrafos: [
+      "Configurado na plataforma, em Desenvolvedor > Envio mensal dos XMLs, empresa por empresa: no dia 1º de cada mês, o Contask envia por e-mail um ZIP com os XMLs de todas as NFS-e do mês anterior. Exemplo: no dia 1º de dezembro saem as notas de novembro.",
+      "O ZIP traz as pastas autorizadas e canceladas (com o evento de cancelamento) e o resumo.csv com número, data, tomador, valor, situação e chave de cada nota. Cancelamentos feitos no mês de notas de meses anteriores também vão, na pasta eventos.",
+    ],
+    lista: [
+      "Entram as notas de produção com data de emissão no mês, emitidas pelo Contask (pela API ou pela tela) e também as emitidas fora dele que chegaram pelo ADN.",
+      "Mês sem nota: o e-mail sai do mesmo jeito, avisando que não houve emissão.",
+      "Até 5 destinatários. Arquivos grandes são divididos em partes.",
+      "Ao ligar, o primeiro envio é o do mês corrente, no dia 1º seguinte. Meses passados podem ser enviados na hora, pelo botão Enviar agora.",
+      "Se o e-mail falhar, o Contask tenta de novo ao longo do dia (até 5 vezes) e mostra o erro na plataforma.",
+    ],
+  },
+  {
+    id: "limites",
+    titulo: "Limites",
+    tabela: {
+      colunas: ["Limite", "Valor"],
+      linhas: [
+        ["Chamadas por chave", "120 por minuto (acima disso: 429 com Retry-After)"],
+        ["Chaves ativas por conta", "20"],
+        ["Destinatários por e-mail", "5"],
+        ["E-mails de notas por conta", "200 a cada 24 horas"],
+        ["Registro das chamadas na plataforma", "30 dias"],
+        ["Teste grátis", "1 emissão; XML e e-mail só no plano pago"],
+      ],
+    },
+  },
+  {
+    id: "registro",
+    titulo: "Registro das chamadas",
+    paragrafos: [
+      "Em Desenvolvedor > Registro de chamadas você vê as chamadas dos últimos 30 dias: data, chave, método, rota, resultado (HTTP), tempo e a mensagem de erro. O corpo das requisições e os dados do tomador não são guardados.",
+    ],
+  },
+];
+
+export const EXEMPLOS_CODIGO: Exemplo[] = [
+  {
+    titulo: "JavaScript (Node.js 18+)",
+    linguagem: "javascript",
+    codigo: `const resposta = await fetch("${URL_BASE}/nfse", {
+  method: "POST",
+  headers: {
+    "Authorization": \`Bearer \${process.env.CONTASK_API_KEY}\`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    referencia: pedido.id,
+    valor: pedido.total,
+    tomador: { documento: cliente.cnpj, email: cliente.email },
+  }),
+});
+const corpo = await resposta.json();
+if (resposta.status === 201 || resposta.status === 200) {
+  console.log("NFS-e", corpo.numero_nfse, corpo.links.pdf);
+} else if (resposta.status === 202) {
+  // pendente: repita a mesma chamada (mesma referencia) em alguns minutos
+} else {
+  console.error(corpo.detail);
+}`,
+  },
+  {
+    titulo: "Python (requests)",
+    linguagem: "python",
+    codigo: `import os
+import requests
+
+URL = "${URL_BASE}"
+CABECALHOS = {"Authorization": f"Bearer {os.environ['CONTASK_API_KEY']}"}
+
+r = requests.post(f"{URL}/nfse", headers=CABECALHOS, timeout=60, json={
+    "referencia": "PEDIDO-1001",
+    "valor": 1500.00,
+    "tomador": {"documento": "11444777000161", "email": "financeiro@cliente.com.br"},
+})
+nota = r.json()
+if r.status_code in (200, 201):
+    pdf = requests.get(URL + nota["links"]["pdf"].removeprefix("/api/v1"), headers=CABECALHOS, timeout=60)
+    open(f"NFSe_{nota['numero_nfse']}.pdf", "wb").write(pdf.content)
+else:
+    print(r.status_code, nota["detail"])`,
+  },
+  {
+    titulo: "PHP (cURL)",
+    linguagem: "php",
+    codigo: `<?php
+$ch = curl_init("${URL_BASE}/nfse");
+curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_TIMEOUT => 60,
+    CURLOPT_HTTPHEADER => [
+        "Authorization: Bearer " . getenv("CONTASK_API_KEY"),
+        "Content-Type: application/json",
+    ],
+    CURLOPT_POSTFIELDS => json_encode([
+        "referencia" => "PEDIDO-1001",
+        "valor" => 1500.00,
+        "tomador" => ["documento" => "11444777000161"],
+    ]),
+]);
+$corpo = json_decode(curl_exec($ch), true);
+$status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+echo $status === 201 ? "NFS-e " . $corpo["numero_nfse"] : $corpo["detail"];`,
   },
 ];
 

@@ -1818,6 +1818,8 @@ class EmissorNfe(Base):
     proximo_nfce: Mapped[int] = mapped_column(Integer, default=1)
     p_cred_sn: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     producao_liberada: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    emite_nfe: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    emite_nfce: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
 
 

@@ -139,6 +139,9 @@ class Sefin:
         return httpx.Response(404, json={"erro": {"codigo": "E404"}})
 SEFIN = Sefin()
 motor.fabrica_cliente = lambda amb, pfx, senha: ClienteSefin(ambiente=amb, transport=httpx.MockTransport(SEFIN))
+from app.nfe import motor as motor_nfe, simulada as sefaz_nfe  # noqa: E402
+_SEFAZ_NFE = sefaz_nfe.SefazSimulada()
+motor_nfe.fabrica_cliente = lambda amb, modelo, uf, pfx, senha: sefaz_nfe.cliente(amb, modelo, uf, _SEFAZ_NFE, pfx, senha)
 
 # --- IA: só escolhe a ferramenta; o resumo, a trava do "sim" e a emissão são os do sistema -----------------
 class Roteiro:
