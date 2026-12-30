@@ -10,6 +10,7 @@ def app_teste(tmp_path, monkeypatch):
     monkeypatch.setenv("CONTASK_FRONTEND_DIST", str(tmp_path / "dist"))
     monkeypatch.setenv("CONTASK_FILA_ATIVA", "false")
     monkeypatch.setenv("CONTASK_EMISSOR_PRODUCAO", "false")  # nunca herdar a produção do .env real
+    monkeypatch.setenv("CONTASK_NFE_PRODUCAO", "false")
     monkeypatch.setenv("CONTASK_LEIAUTE_PRODUCAO", "nt004")
     from app.core import config as cfgmod, cripto, db, termos
     cfgmod.config.cache_clear()
@@ -86,6 +87,16 @@ def _sem_rede_ibge(monkeypatch):
     monkeypatch.setattr(ibge, "_baixar", lambda uf, cliente=None: {"DF": {"BRASILIA": "5300108"},
                                                                     "SP": {"SAO PAULO": "3550308"}}.get(uf))
     monkeypatch.setattr(municipio, "_consultar_cnpj", lambda e: None)
+
+
+@pytest.fixture(autouse=True)
+def _sem_rede_sefaz_nfe(monkeypatch):
+    """Testes nunca chamam a SEFAZ de NF-e/NFC-e de verdade (os da emissão usam a SEFAZ simulada)."""
+    from app.nfe import motor
+
+    def _bloqueada(*_a, **_k):
+        raise AssertionError("teste tentou chamar a SEFAZ de NF-e de verdade")
+    monkeypatch.setattr(motor, "fabrica_cliente", _bloqueada)
 
 
 def entrar_admin(c, email: str = "teste@contask.local", senha: str = SENHA_TESTE) -> None:

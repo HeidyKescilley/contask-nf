@@ -1796,3 +1796,61 @@ class IcmsGuia(Base):
     itens: Mapped[list] = mapped_column(JSON)  # "nfe_entrada_id-n_item"
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class EmissorNfe(Base):
+    """Cadastro da empresa para emitir NF-e e NFC-e (IE, endereço, séries)."""
+    __tablename__ = "emissor_nfe"
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"), primary_key=True)
+    inscricao_estadual: Mapped[str | None] = mapped_column(String(20))
+    crt: Mapped[str | None] = mapped_column(String(1))  # 1 Simples | 4 MEI
+    logradouro: Mapped[str | None] = mapped_column(String(60))
+    numero: Mapped[str | None] = mapped_column(String(60))
+    complemento: Mapped[str | None] = mapped_column(String(60))
+    bairro: Mapped[str | None] = mapped_column(String(60))
+    cep: Mapped[str | None] = mapped_column(String(8))
+    cod_municipio: Mapped[str | None] = mapped_column(String(7))
+    municipio: Mapped[str | None] = mapped_column(String(60))
+    uf: Mapped[str | None] = mapped_column(String(2))
+    serie_nfe: Mapped[int] = mapped_column(Integer, default=1)
+    serie_nfce: Mapped[int] = mapped_column(Integer, default=1)
+    proximo_nfe: Mapped[int] = mapped_column(Integer, default=1)
+    proximo_nfce: Mapped[int] = mapped_column(Integer, default=1)
+    p_cred_sn: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    producao_liberada: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class NotaMercadoria(Base):
+    """NF-e (55) ou NFC-e (65) emitida pelo Contask."""
+    __tablename__ = "nota_mercadoria"
+    __table_args__ = (
+        UniqueConstraint("empresa_id", "referencia", name="uq_nota_mercadoria_empresa_referencia"),
+        UniqueConstraint("ambiente", "chave", name="uq_nota_mercadoria_ambiente_chave"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"), index=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"), index=True)
+    modelo: Mapped[int] = mapped_column(Integer)  # 55 NF-e | 65 NFC-e
+    ambiente: Mapped[int] = mapped_column(Integer)
+    serie: Mapped[int] = mapped_column(Integer)
+    numero: Mapped[int] = mapped_column(Integer)
+    cnf: Mapped[str] = mapped_column(String(8))
+    chave: Mapped[str | None] = mapped_column(String(44), index=True)
+    situacao: Mapped[str] = mapped_column(String(12), index=True)
+    referencia: Mapped[str | None] = mapped_column(String(60))
+    natureza: Mapped[str | None] = mapped_column(String(60))
+    destinatario: Mapped[dict | None] = mapped_column(JSON)
+    itens: Mapped[list] = mapped_column(JSON)
+    pagamento: Mapped[dict | None] = mapped_column(JSON)
+    valor: Mapped[Decimal] = mapped_column(Numeric(15, 2))
+    protocolo: Mapped[str | None] = mapped_column(String(20))
+    c_stat: Mapped[str | None] = mapped_column(String(4))
+    mensagem: Mapped[str | None] = mapped_column(Text)
+    qr_code: Mapped[str | None] = mapped_column(Text)
+    xml_path: Mapped[str | None] = mapped_column(String(300))
+    xml_cancelamento_path: Mapped[str | None] = mapped_column(String(300))
+    chave_api_id: Mapped[int | None] = mapped_column(ForeignKey("chave_api.id", ondelete="SET NULL"))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    autorizada_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
