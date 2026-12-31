@@ -32,7 +32,18 @@ COPY backend/requirements.txt backend/requirements.txt
 RUN pip install --no-cache-dir -r backend/requirements.txt
 # Modelo de transcrição dos áudios do assistente, baixado no build: no uso, nada sai do servidor
 ENV CONTASK_WHISPER_DIR=/app/modelos/whisper CONTASK_WHISPER_MODELO=small HF_HUB_OFFLINE=1
-RUN HF_HUB_OFFLINE=0 python -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8', download_root='/app/modelos/whisper')"
+# A cópia local (modelos/, preenchida pelo deploy/atualizar.sh a partir da imagem em uso) evita depender do Hugging Face,
+# que às vezes recusa o download (429). Sem ela, baixa com novas tentativas.
+COPY modelos/ /app/modelos/
+RUN if ls /app/modelos/whisper/models--Systran--faster-whisper-small/snapshots/*/model.bin >/dev/null 2>&1; then \
+      echo "Modelo de transcrição da cópia local"; \
+    else \
+      for espera in 0 60 180 300 600; do \
+        sleep $espera; \
+        HF_HUB_OFFLINE=0 python -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8', download_root='/app/modelos/whisper')" && break; \
+        [ $espera -eq 600 ] && exit 1; \
+      done; \
+    fi
 COPY backend/ backend/
 # Rascunhos dos Termos de Uso e do contrato: ponto de partida da primeira versão (Administração > Termos)
 COPY docs/juridico/ docs/juridico/

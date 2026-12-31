@@ -17,6 +17,12 @@ agendar_backup
 bash "$CODIGO/deploy/backup.sh"
 
 echo "==> Imagem"
+# Modelo de transcrição: reaproveita o da imagem em uso (o build não depende do Hugging Face; ver modelos/LEIA-ME.md)
+if [ ! -d "$CODIGO/modelos/whisper" ] && docker image inspect "$IMAGEM" >/dev/null 2>&1; then
+  tmp_modelo="$(docker create "$IMAGEM")"
+  docker cp "$tmp_modelo:/app/modelos/whisper" "$CODIGO/modelos/whisper" || rm -rf "$CODIGO/modelos/whisper"
+  docker rm "$tmp_modelo" >/dev/null
+fi
 docker build -t "$IMAGEM" "$CODIGO"
 construir_danfse
 

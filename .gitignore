@@ -23,3 +23,7 @@ backups/
 
 frontend/tsconfig.tsbuildinfo
 *.tsbuildinfo
+
+# Modelo de transcrição copiado para o build (ver modelos/LEIA-ME.md)
+modelos/*
+!modelos/LEIA-ME.md
