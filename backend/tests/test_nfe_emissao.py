@@ -219,3 +219,93 @@ def test_producao_fechada(cliente, sefaz_nfe, monkeypatch):
     # sem CONTASK_NFE_PRODUCAO a nota sai em homologação
     assert r.status_code == 201, r.text
     assert r.json()["ambiente"] == "homologacao"
+
+
+def test_xml_com_frete_transportadora_volumes_e_devolucao():
+    from app.emissor import assinatura
+    d = _dados()
+    d.itens.append(Item(codigo="SKU2", descricao="Bermuda", ncm="62034200", cfop="5102", unidade="UN",
+                        quantidade=Decimal("1"), valor_unitario=Decimal("30.00"), csosn="102"))
+    d.transporte = {"modalidade": "1", "valor_frete": "10.00", "valor_seguro": "1.00",
+                    "transportadora": {"documento": CLIENTE, "nome": "Transportes Teste", "uf": "DF",
+                                       "municipio": "Brasilia", "endereco": "SIA Trecho 1"},
+                    "veiculo": {"placa": "ABC1D23", "uf": "DF"},
+                    "volumes": [{"quantidade": 2, "especie": "CAIXA", "peso_liquido": "3.5", "peso_bruto": "4"}]}
+    nfe, chave, _ = montar(d)
+    chave_priv, cert = assinatura.carregar_chave(criar_pfx("EMPRESA PROPRIA LTDA", cnpj=OUTRO), SENHA)
+    assinar(nfe, chave_priv, cert)
+    validar_xsd(nfe)
+    fretes = [Decimal(x.text) for x in nfe.findall(".//n:prod/n:vFrete", NS)]
+    assert sum(fretes) == Decimal("10.00") and len(fretes) == 2
+    assert nfe.find(".//n:ICMSTot/n:vFrete", NS).text == "10.00"
+    assert nfe.find(".//n:ICMSTot/n:vNF", NS).text == "91.00"  # 50 + 30 + 10 de frete + 1 de seguro
+    assert nfe.find(".//n:transp/n:modFrete", NS).text == "1"
+    assert nfe.find(".//n:transporta/n:xNome", NS).text == "Transportes Teste"
+    assert nfe.find(".//n:veicTransp/n:placa", NS).text == "ABC1D23"
+    assert nfe.find(".//n:vol/n:pesoL", NS).text == "3.500"
+    assert nfe.find(".//n:detPag/n:vPag", NS).text == "91.00"
+    # devolução exige a chave da nota de origem e leva o NFref
+    d2 = _dados()
+    d2.finalidade = 4
+    with pytest.raises(Exception, match="chave"):
+        montar(d2)
+    d2.nfe_referenciada = chave
+    nfe2, _, _ = montar(d2)
+    assinar(nfe2, chave_priv, cert)
+    validar_xsd(nfe2)
+    assert nfe2.find(".//n:ide/n:NFref/n:refNFe", NS).text == chave
+
+
+def test_destinatario_cpf_invalido_e_indicador_ie():
+    from app.nfe import motor
+    from app.nfe.validacao import NotaInvalida
+    d = _dados()
+    d.destinatario.documento = "12345678900"
+    with pytest.raises(NotaInvalida, match="CPF ou CNPJ do destinatário"):
+        montar(d)
+    assert motor.indicador_ie({"inscricao_estadual": "0745123400191"}) == "1"
+    assert motor.indicador_ie({"inscricao_estadual": "ISENTO"}) == "2"
+    assert motor.indicador_ie({"inscricao_estadual": ""}) == "9"
+    # sem IE: não contribuinte e consumidor final; com IE: contribuinte, a IE vai no XML
+    nfe, _, _ = montar(_dados())
+    assert nfe.find(".//n:dest/n:indIEDest", NS).text == "9" and nfe.find(".//n:ide/n:indFinal", NS).text == "1"
+    d3 = _dados()
+    d3.destinatario.ie, d3.destinatario.ind_ie = "0745123400191", "1"
+    nfe3, _, _ = montar(d3)
+    assert nfe3.find(".//n:dest/n:IE", NS).text == "0745123400191" and nfe3.find(".//n:ide/n:indFinal", NS).text == "0"
+
+
+def test_rascunho_e_reenvio_da_rejeitada_pela_tela(cliente, sefaz_nfe):
+    e = _pronta_nfe(cliente)
+    cliente.put(f"/api/emissor-nfe/empresas/{e['id']}", json={
+        "inscricao_estadual": "123456789", "logradouro": "SBS Quadra 2", "numero": "10",
+        "bairro": "Asa Sul", "cep": "70040902", "codigo_municipio": "5300108",
+        "municipio": "Brasilia", "uf": "DF", "emite": True,
+    })
+    corpo = _corpo_nfe(transporte={"modalidade": "0", "valor_frete": 5}, informacoes="Pedido 10")
+    r = cliente.post(f"/api/emissor-nfe/empresas/{e['id']}/rascunhos", json=corpo)
+    assert r.status_code == 201, r.text
+    rasc = r.json()
+    assert rasc["situacao"] == "rascunho" and rasc["numero"] == 0 and rasc["valor"] == 55
+    assert rasc["transporte"]["valor_frete"] == "5" or float(rasc["transporte"]["valor_frete"]) == 5
+    assert rasc["informacoes"] == "Pedido 10"
+    # edita: NCM errado, salva e envia -> rejeitada com número
+    corpo["itens"][0]["ncm"] = "00000000"
+    assert cliente.put(f"/api/emissor-nfe/notas/{rasc['id']}", json=corpo).status_code == 200
+    r = cliente.post(f"/api/emissor-nfe/notas/{rasc['id']}/emitir")
+    assert r.status_code == 422, r.text
+    numero = cliente.get(f"/api/emissor-nfe/notas/{rasc['id']}").json()["numero"]
+    assert numero >= 1
+    # corrige a rejeitada e reenvia: mesmo número, autorizada
+    corpo["itens"][0]["ncm"] = "61091000"
+    assert cliente.put(f"/api/emissor-nfe/notas/{rasc['id']}", json=corpo).status_code == 200
+    r = cliente.post(f"/api/emissor-nfe/notas/{rasc['id']}/emitir")
+    assert r.status_code == 201, r.text
+    assert r.json()["situacao"] == "autorizada" and r.json()["numero"] == numero
+    # autorizada não se edita nem se apaga
+    assert cliente.put(f"/api/emissor-nfe/notas/{rasc['id']}", json=corpo).status_code == 409
+    assert cliente.delete(f"/api/emissor-nfe/notas/{rasc['id']}").status_code == 409
+    outro = cliente.post(f"/api/emissor-nfe/empresas/{e['id']}/rascunhos", json=corpo).json()
+    assert cliente.delete(f"/api/emissor-nfe/notas/{outro['id']}").status_code == 200
+    ncm = cliente.get("/api/emissor-nfe/ncm?q=camiseta").json()
+    assert isinstance(ncm, list)

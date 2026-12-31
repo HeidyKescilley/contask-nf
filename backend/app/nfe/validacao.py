@@ -13,6 +13,14 @@ class NotaInvalida(ValueError):
     pass
 
 
+def conferir_documento(doc: str, de_quem: str) -> None:
+    """CPF (11) ou CNPJ (14) com os dígitos verificadores certos."""
+    from app.fiscal.documentos import cnpj_valido, cpf_valido
+    ok = cpf_valido(doc) if len(doc) == 11 else cnpj_valido(doc) if len(doc) == 14 else False
+    if not ok:
+        raise NotaInvalida(f"O CPF ou CNPJ {de_quem} não é válido. Confira os números.")
+
+
 def crt_de(op_simples: str | None, regime: str | None) -> str:
     """CRT 4 = MEI, 1 = Simples. Outro regime fica de fora deste recorte."""
     if op_simples == "2":

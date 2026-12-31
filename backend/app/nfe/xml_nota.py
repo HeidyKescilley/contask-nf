@@ -12,7 +12,7 @@ from lxml import etree
 from app.nfe import chave as chaves
 from app.nfe import qrcode as qr
 from app.nfe.endpoints import cuf
-from app.nfe.validacao import NotaInvalida, conferir_item, conferir_pagamento, crt_de
+from app.nfe.validacao import NotaInvalida, conferir_documento, conferir_item, conferir_pagamento, crt_de
 
 NS = "http://www.portalfiscal.inf.br/nfe"
 BRASILIA = timezone(timedelta(hours=-3))
@@ -104,6 +104,8 @@ class DadosNota:
     ind_final: int | None = None
     ind_pres: int | None = None
     p_cred_sn: Decimal | None = None
+    transporte: dict | None = None  # modalidade, valor_frete, valor_seguro, transportadora, veiculo, volumes
+    nfe_referenciada: str | None = None  # chave da nota de origem (devolução)
     avisos: list[str] = field(default_factory=list)
 
 
@@ -135,6 +137,64 @@ def _icms(item: Item, p_cred: Decimal | None) -> str:
     return f"<ICMS><{tag}><orig>{orig}</orig><CSOSN>{item.csosn}</CSOSN></{tag}></ICMS>"
 
 
+MODALIDADES_FRETE = {"0", "1", "2", "3", "4", "9"}
+
+
+def _ratear(total: Decimal, bases: list[Decimal]) -> list[Decimal]:
+    """Divide o frete (ou o seguro) entre os itens pelo valor de cada um; o último leva a sobra dos centavos."""
+    total = total.quantize(Q, rounding=ROUND_HALF_UP)
+    if not total or not bases:
+        return [Decimal("0")] * len(bases)
+    soma = sum(bases) or Decimal(len(bases))
+    partes = [((b if sum(bases) else Decimal(1)) * total / soma).quantize(Q, rounding=ROUND_HALF_UP) for b in bases]
+    partes[-1] += total - sum(partes)
+    return partes
+
+
+def _transp(t: dict | None, modelo: int, id_dest: int) -> str:
+    t = t or {}
+    mod = str(t.get("modalidade") if t.get("modalidade") is not None else "9")
+    if mod not in MODALIDADES_FRETE:
+        raise NotaInvalida("Modalidade do frete inválida: use 0, 1, 2, 3, 4 ou 9.")
+    if modelo == 65:
+        return "<transp><modFrete>9</modFrete></transp>"
+    partes = [f"<transp><modFrete>{mod}</modFrete>"]
+    tr = t.get("transportadora") or {}
+    if any(tr.get(k) for k in ("documento", "nome", "inscricao_estadual", "endereco", "municipio", "uf")):
+        doc = _dig(tr.get("documento"))
+        if doc:
+            conferir_documento(doc, "da transportadora")
+        tag = "CPF" if len(doc) == 11 else "CNPJ"
+        ie = _ie(tr.get("inscricao_estadual"))
+        partes.append(
+            "<transporta>" + (f"<{tag}>{doc}</{tag}>" if doc else "")
+            + (f"<xNome>{_txt(tr.get('nome'), 60)}</xNome>" if tr.get("nome") else "")
+            + (f"<IE>{ie}</IE>" if ie else "")
+            + (f"<xEnder>{_txt(tr.get('endereco'), 60)}</xEnder>" if tr.get("endereco") else "")
+            + (f"<xMun>{_txt(tr.get('municipio'), 60)}</xMun>" if tr.get("municipio") else "")
+            + (f"<UF>{str(tr.get('uf')).upper()[:2]}</UF>" if tr.get("uf") else "")
+            + "</transporta>")
+    v = t.get("veiculo") or {}
+    placa = "".join(c for c in str(v.get("placa") or "").upper() if c.isalnum())
+    if placa and id_dest == 1:  # a SEFAZ não aceita o grupo do veículo em operação interestadual
+        partes.append(f"<veicTransp><placa>{placa}</placa>"
+                      + (f"<UF>{str(v.get('uf')).upper()[:2]}</UF>" if v.get("uf") else "")
+                      + "</veicTransp>")
+    for vol in t.get("volumes") or []:
+        if not any(vol.get(k) for k in ("quantidade", "especie", "marca", "numeracao", "peso_liquido", "peso_bruto")):
+            continue
+        partes.append(
+            "<vol>" + (f"<qVol>{int(vol['quantidade'])}</qVol>" if vol.get("quantidade") else "")
+            + (f"<esp>{_txt(vol.get('especie'), 60)}</esp>" if vol.get("especie") else "")
+            + (f"<marca>{_txt(vol.get('marca'), 60)}</marca>" if vol.get("marca") else "")
+            + (f"<nVol>{_txt(vol.get('numeracao'), 60)}</nVol>" if vol.get("numeracao") else "")
+            + (f"<pesoL>{_q(vol.get('peso_liquido'), Decimal('0.001'))}</pesoL>" if vol.get("peso_liquido") else "")
+            + (f"<pesoB>{_q(vol.get('peso_bruto'), Decimal('0.001'))}</pesoB>" if vol.get("peso_bruto") else "")
+            + "</vol>")
+    partes.append("</transp>")
+    return "".join(partes)
+
+
 def montar(d: DadosNota) -> tuple[etree._Element, str, str]:
     """Devolve (NFe sem assinatura, chave, cNF)."""
     if d.modelo not in (55, 65):
@@ -164,6 +224,24 @@ def montar(d: DadosNota) -> tuple[etree._Element, str, str]:
     if d.modelo == 55:
         if dest is None or not _dig(dest.documento) or not dest.nome or dest.endereco is None:
             raise NotaInvalida("A NF-e exige destinatário com documento, nome e endereço.")
+    if dest is not None and _dig(dest.documento):
+        conferir_documento(_dig(dest.documento), "do destinatário")
+    if dest is not None and dest.ind_ie == "1" and not _ie(dest.ie):
+        raise NotaInvalida("Destinatário contribuinte do ICMS: informe a inscrição estadual.")
+    ref = _dig(d.nfe_referenciada)
+    if d.finalidade == 4 and len(ref) != 44:
+        raise NotaInvalida("Nota de devolução: informe a chave (44 dígitos) da nota de origem.")
+    if ref and len(ref) != 44:
+        raise NotaInvalida("A chave da nota referenciada precisa ter 44 dígitos.")
+    transp = d.transporte or {}
+    v_frete_total = _d(transp.get("valor_frete")) if d.modelo == 55 else Decimal("0")
+    v_seg_total = _d(transp.get("valor_seguro")) if d.modelo == 55 else Decimal("0")
+    if v_frete_total < 0 or v_seg_total < 0:
+        raise NotaInvalida("O valor do frete e o do seguro não podem ser negativos.")
+    bases = [(_d(it.quantidade) * _d(it.valor_unitario)).quantize(Q, rounding=ROUND_HALF_UP) - _d(it.desconto)
+             for it in d.itens]
+    fretes = _ratear(v_frete_total, bases)
+    seguros = _ratear(v_seg_total, bases)
     if d.modelo == 65:
         if dest and dest.endereco is None and _dig(dest.documento):
             # NFC-e aceita destinatário só com CPF/CNPJ e nome
@@ -185,6 +263,8 @@ def montar(d: DadosNota) -> tuple[etree._Element, str, str]:
         ean = it.ean or "SEM GTIN"
         cest = f"<CEST>{_dig(it.cest)}</CEST>" if it.cest and _dig(it.cest) else ""
         vdesc = f"<vDesc>{_m(desc)}</vDesc>" if desc else ""
+        vfrete = f"<vFrete>{_m(fretes[i - 1])}</vFrete>" if fretes[i - 1] else ""
+        vseg = f"<vSeg>{_m(seguros[i - 1])}</vSeg>" if seguros[i - 1] else ""
         dets.append(
             f'<det nItem="{i}"><prod><cProd>{_txt(it.codigo, 60)}</cProd><cEAN>{ean}</cEAN>'
             f"<xProd>{_txt(xprod, 120)}</xProd><NCM>{_dig(it.ncm)}</NCM>{cest}"
@@ -192,19 +272,23 @@ def montar(d: DadosNota) -> tuple[etree._Element, str, str]:
             f"<qCom>{_q(q)}</qCom><vUnCom>{_q(vu, Decimal('0.0000000001'))}</vUnCom>"
             f"<vProd>{_m(bruto)}</vProd><cEANTrib>{ean}</cEANTrib>"
             f"<uTrib>{_txt(it.unidade or 'UN', 6)}</uTrib><qTrib>{_q(q)}</qTrib>"
-            f"<vUnTrib>{_q(vu, Decimal('0.0000000001'))}</vUnTrib>{vdesc}<indTot>1</indTot></prod>"
+            f"<vUnTrib>{_q(vu, Decimal('0.0000000001'))}</vUnTrib>{vfrete}{vseg}{vdesc}<indTot>1</indTot></prod>"
             f"<imposto>{_icms(it, d.p_cred_sn)}"
             f"<PIS><PISOutr><CST>49</CST><vBC>0.00</vBC><pPIS>0.00</pPIS><vPIS>0.00</vPIS></PISOutr></PIS>"
             f"<COFINS><COFINSOutr><CST>49</CST><vBC>0.00</vBC><pCOFINS>0.00</pCOFINS><vCOFINS>0.00</vCOFINS></COFINSOutr></COFINS>"
             f"</imposto></det>"
         )
 
-    v_nf = (v_prod - v_desc).quantize(Q, rounding=ROUND_HALF_UP)
+    v_frete = sum(fretes, Decimal("0"))
+    v_seg = sum(seguros, Decimal("0"))
+    v_nf = (v_prod - v_desc + v_frete + v_seg).quantize(Q, rounding=ROUND_HALF_UP)
     pag = conferir_pagamento(d.pagamento, v_nf)
     if pag["valor"] == 0:
         pag["valor"] = v_nf
 
-    ind_final = d.ind_final if d.ind_final is not None else (1 if d.modelo == 65 else 0)
+    # NF-e para quem não é contribuinte do ICMS (pessoa física, por exemplo) é sempre a consumidor final
+    nao_contrib = dest is None or (dest.ind_ie or "9") == "9"
+    ind_final = d.ind_final if d.ind_final is not None else (1 if d.modelo == 65 or nao_contrib else 0)
     ind_pres = d.ind_pres if d.ind_pres is not None else 1
     id_dest = 1
     if d.modelo == 55 and dest and dest.endereco and dest.endereco.uf.upper() != uf:
@@ -236,17 +320,18 @@ def montar(d: DadosNota) -> tuple[etree._Element, str, str]:
         f"<cMunFG>{_dig(emit.endereco.cod_municipio)}</cMunFG><tpImp>{4 if d.modelo == 65 else 1}</tpImp>"
         f"<tpEmis>1</tpEmis><cDV>{chave[-1]}</cDV><tpAmb>{d.ambiente}</tpAmb>"
         f"<finNFe>{d.finalidade}</finNFe><indFinal>{ind_final}</indFinal><indPres>{ind_pres}</indPres>"
-        f"<procEmi>0</procEmi><verProc>ContaskNF 1.0</verProc></ide>"
+        f"<procEmi>0</procEmi><verProc>ContaskNF 1.0</verProc>"
+        + (f"<NFref><refNFe>{ref}</refNFe></NFref>" if ref else "") + f"</ide>"
         f"<emit><CNPJ>{_dig(emit.documento)}</CNPJ><xNome>{_txt(emit.nome, 60)}</xNome>{fant}"
         f"{_ender('enderEmit', emit.endereco)}<IE>{ie}</IE><CRT>{crt}</CRT></emit>"
         f"{dest_xml}{''.join(dets)}"
         f"<total><ICMSTot><vBC>0.00</vBC><vICMS>0.00</vICMS><vICMSDeson>0.00</vICMSDeson>"
         f"<vFCP>0.00</vFCP><vBCST>0.00</vBCST><vST>0.00</vST><vFCPST>0.00</vFCPST>"
-        f"<vFCPSTRet>0.00</vFCPSTRet><vProd>{_m(v_prod)}</vProd><vFrete>0.00</vFrete>"
-        f"<vSeg>0.00</vSeg><vDesc>{_m(v_desc)}</vDesc><vII>0.00</vII><vIPI>0.00</vIPI>"
+        f"<vFCPSTRet>0.00</vFCPSTRet><vProd>{_m(v_prod)}</vProd><vFrete>{_m(v_frete)}</vFrete>"
+        f"<vSeg>{_m(v_seg)}</vSeg><vDesc>{_m(v_desc)}</vDesc><vII>0.00</vII><vIPI>0.00</vIPI>"
         f"<vIPIDevol>0.00</vIPIDevol><vPIS>0.00</vPIS><vCOFINS>0.00</vCOFINS>"
         f"<vOutro>0.00</vOutro><vNF>{_m(v_nf)}</vNF></ICMSTot></total>"
-        f"<transp><modFrete>9</modFrete></transp>"
+        f"{_transp(d.transporte, d.modelo, id_dest)}"
         f"<pag><detPag><tPag>{pag['forma']}</tPag><vPag>{_m(pag['valor'])}</vPag></detPag></pag>"
     )
     if d.informacoes:

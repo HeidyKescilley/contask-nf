@@ -1845,6 +1845,8 @@ class NotaMercadoria(Base):
     destinatario: Mapped[dict | None] = mapped_column(JSON)
     itens: Mapped[list] = mapped_column(JSON)
     pagamento: Mapped[dict | None] = mapped_column(JSON)
+    # Resto do pedido (frete, informações, operação, finalidade, nota referenciada): reabre o rascunho e a rejeitada
+    extras: Mapped[dict | None] = mapped_column(JSON)
     valor: Mapped[Decimal] = mapped_column(Numeric(15, 2))
     protocolo: Mapped[str | None] = mapped_column(String(20))
     c_stat: Mapped[str | None] = mapped_column(String(4))

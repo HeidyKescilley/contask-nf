@@ -59,6 +59,22 @@ export interface ItemMercadoria {
   desconto: number;
 }
 
+export interface VolumeNota { quantidade?: number | null; especie?: string; marca?: string; numeracao?: string; peso_liquido?: number | null; peso_bruto?: number | null }
+
+export interface TransporteNota {
+  modalidade: string; // 0 emitente, 1 destinatário, 2 terceiros, 3 próprio remetente, 4 próprio destinatário, 9 sem frete
+  valor_frete?: number | string | null;
+  valor_seguro?: number | string | null;
+  transportadora?: { documento?: string; nome?: string; inscricao_estadual?: string; endereco?: string; municipio?: string; uf?: string } | null;
+  veiculo?: { placa?: string; uf?: string } | null;
+  volumes?: VolumeNota[] | null;
+}
+
+export interface DestinatarioNota {
+  documento?: string; nome?: string; inscricao_estadual?: string | null; indicador_ie?: string | null; email?: string | null;
+  endereco?: { logradouro?: string; numero?: string; complemento?: string; bairro?: string; cep?: string; cod_municipio?: string; codigo_municipio?: string; municipio?: string; uf?: string } | null;
+}
+
 export interface NotaMercadoria {
   id: number;
   modelo: number;
@@ -71,8 +87,16 @@ export interface NotaMercadoria {
   c_stat: string | null;
   mensagem: string | null;
   valor: number;
-  destinatario: { documento?: string; nome?: string } | null;
+  destinatario: DestinatarioNota | null;
   itens: ItemMercadoria[];
+  natureza: string | null;
+  pagamento: { forma?: string; valor?: number | null } | null;
+  transporte: TransporteNota | null;
+  informacoes: string | null;
+  finalidade: number | null;
+  tipo_operacao: number | null;
+  nfe_referenciada: string | null;
+  operacao: string | null;
   qr_code: string | null;
   criado_em: string | null;
   links: { xml: string };

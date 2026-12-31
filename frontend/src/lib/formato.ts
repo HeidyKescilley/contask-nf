@@ -33,6 +33,23 @@ export function cnpjValido(v: string) {
     dv(c.slice(0, 13), [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(c[13]);
 }
 
+export function cpfValido(v: string) {
+  const c = (v ?? "").replace(/\D/g, "");
+  if (c.length !== 11 || new Set(c).size === 1) return false;
+  const digito = (n: number) => {
+    const soma = [...c.slice(0, n)].reduce((s, ch, i) => s + Number(ch) * (n + 1 - i), 0);
+    const r = (soma * 10) % 11;
+    return r === 10 ? 0 : r;
+  };
+  return digito(9) === Number(c[9]) && digito(10) === Number(c[10]);
+}
+
+/** CPF (11 dígitos) ou CNPJ (14) com os dígitos verificadores certos. */
+export function documentoValido(v: string) {
+  const d = limparCnpj(v);
+  return d.length === 11 ? cpfValido(d) : d.length === 14 ? cnpjValido(d) : false;
+}
+
 export function formatarData(iso: string | null | undefined) {
   if (!iso) return "—";
   // Só a data (aaaa-mm-dd): sem converter de fuso, senão vira o dia anterior no Brasil

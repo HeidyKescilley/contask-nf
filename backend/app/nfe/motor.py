@@ -154,8 +154,32 @@ def _pessoa_dest(d: dict | None) -> Pessoa | None:
                             uf=end.get("uf") or "", cep=end.get("cep") or "",
                             complemento=end.get("complemento"))
     return Pessoa(documento=_dig(d.get("documento")), nome=d.get("nome") or "",
-                  ie=d.get("inscricao_estadual"), ind_ie=str(d.get("indicador_ie") or "9"),
+                  ie=d.get("inscricao_estadual"), ind_ie=indicador_ie(d),
                   endereco=endereco, email=d.get("email"))
+
+
+def indicador_ie(d: dict) -> str:
+    """1 contribuinte (tem IE), 2 isento de IE, 9 não contribuinte. Sem indicador: vem da inscrição informada."""
+    if d.get("indicador_ie") in ("1", "2", "9"):
+        return d["indicador_ie"]
+    ie = "".join(c for c in str(d.get("inscricao_estadual") or "") if c.isalnum()).upper()
+    if ie == "ISENTO":
+        return "2"
+    return "1" if ie else "9"
+
+
+EXTRAS = ("transporte", "informacoes", "finalidade", "tipo_operacao", "nfe_referenciada", "consumidor_final", "presenca",
+          "operacao")
+
+
+def _extras(entrada: dict) -> dict:
+    return {k: entrada.get(k) for k in EXTRAS if entrada.get(k) not in (None, "", {})}
+
+
+def entrada_da_nota(n: NotaMercadoria) -> dict:
+    """O pedido completo guardado na nota (para reenviar o rascunho ou a rejeitada)."""
+    return {"referencia": n.referencia, "natureza": n.natureza, "destinatario": n.destinatario,
+            "itens": n.itens, "pagamento": n.pagamento, **(n.extras or {})}
 
 
 def _itens(lista: list[dict]) -> list[Item]:
@@ -174,10 +198,13 @@ def _itens(lista: list[dict]) -> list[Item]:
     return saida
 
 
-def _valor(itens: list[Item]) -> Decimal:
+def _valor(itens: list[Item], entrada: dict | None = None, modelo: int = 55) -> Decimal:
     total = Decimal("0")
     for it in itens:
         total += (it.quantidade * it.valor_unitario - it.desconto)
+    t = (entrada or {}).get("transporte") or {}
+    if modelo == 55:
+        total += Decimal(str(t.get("valor_frete") or 0)) + Decimal(str(t.get("valor_seguro") or 0))
     return total.quantize(Decimal("0.01"))
 
 
@@ -210,6 +237,9 @@ def _dados(db: Session, e: Empresa, cfg: EmissorNfe, modelo: int, amb: int, seri
         destinatario=dest, pagamento=entrada.get("pagamento"),
         informacoes=entrada.get("informacoes"), cnf=cnf, p_cred_sn=cfg.p_cred_sn,
         ind_final=entrada.get("consumidor_final"), ind_pres=entrada.get("presenca"),
+        tipo=int(entrada.get("tipo_operacao") if entrada.get("tipo_operacao") is not None else 1),
+        finalidade=int(entrada.get("finalidade") or 1),
+        transporte=entrada.get("transporte"), nfe_referenciada=entrada.get("nfe_referenciada"),
     )
 
 
@@ -235,11 +265,34 @@ def validar(db: Session, e: Empresa, modelo: int, entrada: dict, ambiente_chave:
     if modelo == 65:
         qr_url = qr.montar(chave, amb, cfg.uf)
     return {"ok": True, "chave": chave, "numero": numero, "serie": serie, "ambiente": amb,
-            "xml": xml.decode(), "qr_code": qr_url, "valor": float(_valor(_itens(entrada["itens"])))}
+            "xml": xml.decode(), "qr_code": qr_url, "valor": float(_valor(_itens(entrada["itens"]), entrada, modelo))}
+
+
+def salvar_rascunho(db: Session, e: Empresa, modelo: int, entrada: dict,
+                    nota: NotaMercadoria | None = None) -> NotaMercadoria:
+    """Guarda a nota sem enviar e sem gastar número. A rejeitada também pode ser corrigida e guardada."""
+    if nota is not None and nota.situacao not in ("rascunho", "rejeitada"):
+        raise ErroEmissao("Só o rascunho e a nota rejeitada podem ser editados.", 409)
+    if nota is None:
+        cfg = config_nfe(db, e)
+        nota = NotaMercadoria(escritorio_id=e.escritorio_id, empresa_id=e.id, modelo=modelo,
+                              ambiente=ambiente(cfg, "homologacao"), serie=0, numero=0, cnf="00000000",
+                              situacao="rascunho", criado_em=agora())
+        db.add(nota)
+    nota.natureza = (entrada.get("natureza") or "VENDA")[:60]
+    nota.destinatario = entrada.get("destinatario")
+    nota.itens = entrada.get("itens") or []
+    nota.pagamento = entrada.get("pagamento")
+    nota.extras = _extras(entrada)
+    nota.valor = _valor(_itens(nota.itens), entrada, modelo)
+    db.commit()
+    db.refresh(nota)
+    return nota
 
 
 def emitir(db: Session, e: Empresa, modelo: int, entrada: dict, *, ambiente_chave: str | None = None,
-           chave_api_id: int | None = None) -> NotaMercadoria:
+           chave_api_id: int | None = None, nota: NotaMercadoria | None = None) -> NotaMercadoria:
+    """`nota`: rascunho (ganha número agora) ou rejeitada (mantém o número e troca o cNF)."""
     cfg = config_nfe(db, e)
     faltas = pendencias(db, e, cfg)
     if faltas:
@@ -250,30 +303,37 @@ def emitir(db: Session, e: Empresa, modelo: int, entrada: dict, *, ambiente_chav
 
     referencia = entrada.get("referencia")
     existente = None
-    if referencia:
+    if nota is not None:
+        if nota.situacao not in ("rascunho", "rejeitada"):
+            raise ErroEmissao("Esta nota já foi enviada.", 409)
+        existente = nota
+    elif referencia:
         existente = db.scalar(select(NotaMercadoria).where(NotaMercadoria.empresa_id == e.id,
                                                           NotaMercadoria.referencia == referencia))
-        if existente is not None and existente.situacao not in ("rejeitada", "pendente"):
+        if existente is not None and existente.situacao not in ("rejeitada", "pendente", "rascunho"):
             return existente
 
     with _trava(e.id):
         db.refresh(cfg)
         if existente is not None and existente.situacao == "pendente" and existente.chave:
             return _recuperar(db, e, existente)
-        if existente is None:
+        if existente is None or existente.situacao == "rascunho":
             if modelo == 65:
                 serie, numero = cfg.serie_nfce, cfg.proximo_nfce
                 cfg.proximo_nfce = numero + 1
             else:
                 serie, numero = cfg.serie_nfe, cfg.proximo_nfe
                 cfg.proximo_nfe = numero + 1
+        if existente is not None and existente.situacao == "rascunho":
+            existente.serie, existente.numero, existente.ambiente = serie, numero, amb
+        if existente is None:
             nota = NotaMercadoria(
                 escritorio_id=e.escritorio_id, empresa_id=e.id, modelo=modelo, ambiente=amb,
                 serie=serie, numero=numero, cnf="00000000", situacao="enviando",
                 referencia=referencia, natureza=entrada.get("natureza") or "VENDA",
                 destinatario=entrada.get("destinatario"), itens=entrada["itens"],
-                pagamento=entrada.get("pagamento"), valor=_valor(_itens(entrada["itens"])),
-                chave_api_id=chave_api_id, criado_em=agora(),
+                pagamento=entrada.get("pagamento"), valor=_valor(_itens(entrada["itens"]), entrada, modelo),
+                extras=_extras(entrada), chave_api_id=chave_api_id, criado_em=agora(),
             )
             db.add(nota)
             db.flush()
@@ -283,7 +343,9 @@ def emitir(db: Session, e: Empresa, modelo: int, entrada: dict, *, ambiente_chav
             nota.itens = entrada["itens"]
             nota.destinatario = entrada.get("destinatario")
             nota.pagamento = entrada.get("pagamento")
-            nota.valor = _valor(_itens(entrada["itens"]))
+            nota.natureza = (entrada.get("natureza") or "VENDA")[:60]
+            nota.extras = _extras(entrada)
+            nota.valor = _valor(_itens(entrada["itens"]), entrada, modelo)
         try:
             nfe, chave, cnf = montar(_dados(db, e, cfg, modelo, amb, nota.serie, nota.numero, entrada,
                                             cnf=None if nota.situacao else nota.cnf))
@@ -404,7 +466,7 @@ def saida(n: NotaMercadoria) -> dict:
         "serie": n.serie, "numero": n.numero, "chave": n.chave, "protocolo": n.protocolo,
         "c_stat": n.c_stat, "mensagem": n.mensagem, "referencia": n.referencia,
         "natureza": n.natureza, "valor": float(n.valor), "destinatario": n.destinatario,
-        "itens": n.itens, "pagamento": n.pagamento, "qr_code": n.qr_code,
+        "itens": n.itens, "pagamento": n.pagamento, "qr_code": n.qr_code, **{k: (n.extras or {}).get(k) for k in EXTRAS},
         "criado_em": _utc(n.criado_em).isoformat() if n.criado_em else None,
         "autorizada_em": _utc(n.autorizada_em).isoformat() if n.autorizada_em else None,
         "links": {

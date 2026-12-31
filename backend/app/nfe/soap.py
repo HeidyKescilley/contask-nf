@@ -5,6 +5,7 @@ import logging
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import httpx
 from lxml import etree
@@ -19,6 +20,9 @@ NS = "http://www.portalfiscal.inf.br/nfe"
 NS_SOAP12 = "http://www.w3.org/2003/05/soap-envelope"
 _PARSER = etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=False)
 BRASILIA = timezone(timedelta(hours=-3))
+# Os web services da SEFAZ usam certificado da ICP-Brasil, que não está na lista comum (certifi). As raízes v5, v10,
+# v11 e v12 vêm do ITI (acraiz.icpbrasil.gov.br) e entram só para montar a cadeia: a verificação continua ligada.
+CADEIA_ICP = Path(__file__).with_name("cadeia_icp_brasil.crt")
 
 
 class ErroSefazNfe(Exception):
@@ -103,7 +107,9 @@ class ClienteNfe:
         if transport is not None:
             kwargs["transport"] = transport
         else:
-            kwargs["verify"] = ssl_context(pfx, senha)
+            ctx = ssl_context(pfx, senha)
+            ctx.load_verify_locations(cafile=str(CADEIA_ICP))
+            kwargs["verify"] = ctx
         self._http = httpx.Client(**kwargs)
         self._pfx, self._senha = pfx, senha
 

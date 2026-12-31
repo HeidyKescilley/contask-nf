@@ -7,7 +7,7 @@
  * uma rota pública não estiver documentada (campo `rota`, no formato "MÉTODO /api/v1/caminho").
  */
 
-export const VERSAO = "1.12";
+export const VERSAO = "1.13";
 export const ATUALIZADA_EM = "30/12/2026";
 export const URL_BASE = "https://app.contasknf.com.br/api/v1";
 
@@ -1054,9 +1054,15 @@ Authorization: Bearer cnf_prod_...`,
       { titulo: "Campos", itens: [
         { nome: "referencia", tipo: "texto", obrigatorio: "não", descricao: "Identificador do seu sistema. A mesma referência não gera outra nota." },
         { nome: "emitente_cnpj", tipo: "texto", obrigatorio: "condicional", descricao: "CNPJ da empresa. Dispensável se a chave estiver presa a uma empresa." },
-        { nome: "destinatario", tipo: "objeto", obrigatorio: "sim", descricao: "Documento, nome e endereço do destinatário." },
-        { nome: "itens", tipo: "lista", obrigatorio: "sim", descricao: "codigo, descricao, ncm, cfop, quantidade, valor_unitario, csosn (101, 102, 400 ou 500)." },
-        { nome: "pagamento", tipo: "objeto", obrigatorio: "não", descricao: "forma (tPag, padrão 01 dinheiro) e valor." },
+        { nome: "destinatario", tipo: "objeto", obrigatorio: "sim", descricao: "documento (CPF ou CNPJ, com os dígitos verificadores conferidos), nome, endereco e a situação no ICMS: indicador_ie 1 (contribuinte, exige inscricao_estadual; vale para produtor rural com CPF), 2 (isento) ou 9 (não contribuinte). Sem indicador_ie: 1 se vier a inscricao_estadual, 2 se ela for ISENTO, senão 9." },
+        { nome: "natureza", tipo: "texto", obrigatorio: "não", descricao: "Natureza da operação (padrão VENDA)." },
+        { nome: "itens", tipo: "lista", obrigatorio: "sim", descricao: "codigo, descricao, ncm, cfop, quantidade, valor_unitario, csosn (101, 102, 400 ou 500), desconto (opcional)." },
+        { nome: "transporte", tipo: "objeto", obrigatorio: "não", descricao: "Frete da nota. modalidade: 0 por conta do emitente (CIF), 1 do destinatário (FOB), 2 de terceiros, 3 transporte próprio do remetente, 4 próprio do destinatário, 9 sem frete (padrão). valor_frete e valor_seguro entram no total da nota, divididos entre os itens. transportadora (documento, nome, inscricao_estadual, endereco, municipio, uf), veiculo (placa, uf; não vai em operação interestadual) e volumes (lista: quantidade, especie, marca, numeracao, peso_liquido, peso_bruto em kg). Na NFC-e é sempre sem frete." },
+        { nome: "tipo_operacao", tipo: "número", obrigatorio: "não", descricao: "1 saída (padrão) ou 0 entrada (nota de entrada emitida pela própria empresa, com CFOP 1xxx ou 2xxx)." },
+        { nome: "finalidade", tipo: "número", obrigatorio: "não", descricao: "1 normal (padrão) ou 4 devolução, que exige nfe_referenciada." },
+        { nome: "nfe_referenciada", tipo: "texto", obrigatorio: "condicional", descricao: "Chave (44 dígitos) da nota de origem: obrigatória na devolução, opcional em retornos e remessas." },
+        { nome: "pagamento", tipo: "objeto", obrigatorio: "não", descricao: "forma (tPag, padrão 01 dinheiro; 90 sem pagamento) e valor." },
+        { nome: "informacoes", tipo: "texto", obrigatorio: "não", descricao: "Informações complementares impressas na nota." },
       ] },
     ],
     exemplos: [{
@@ -1076,6 +1082,30 @@ Authorization: Bearer cnf_prod_...`,
     "codigo": "SKU-1", "descricao": "Camiseta", "ncm": "61091000", "cfop": "5102",
     "quantidade": 1, "valor_unitario": 50.00, "csosn": "102"
   }]
+}`,
+    }, {
+      titulo: "NF-e com frete por conta do destinatário",
+      linguagem: "json",
+      codigo: `{
+  "referencia": "PEDIDO-2002",
+  "destinatario": {
+    "documento": "11444777000161", "nome": "Cliente Teste Ltda",
+    "indicador_ie": "1", "inscricao_estadual": "0745123400191",
+    "endereco": {
+      "logradouro": "SBS Quadra 2", "numero": "10", "bairro": "Asa Sul",
+      "cep": "70040902", "codigo_municipio": "5300108", "municipio": "Brasilia", "uf": "DF"
+    }
+  },
+  "itens": [{
+    "codigo": "SKU-1", "descricao": "Camiseta", "ncm": "61091000", "cfop": "5102",
+    "quantidade": 10, "valor_unitario": 50.00, "csosn": "102"
+  }],
+  "transporte": {
+    "modalidade": "1", "valor_frete": 35.00,
+    "transportadora": { "documento": "11222333000181", "nome": "Transportes Exemplo Ltda", "uf": "DF" },
+    "volumes": [{ "quantidade": 2, "especie": "CAIXA", "peso_bruto": 8.5 }]
+  },
+  "pagamento": { "forma": "15" }
 }`,
     }],
   },
@@ -1278,6 +1308,15 @@ export const BOAS_PRATICAS: string[] = [
 ];
 
 export const HISTORICO: { versao: string; data: string; mudancas: string[] }[] = [
+  {
+    versao: "1.13",
+    data: "31/12/2026",
+    mudancas: [
+      "NF-e e NFC-e: campo transporte (modalidade do frete, valor do frete e do seguro, transportadora, veículo e volumes); frete e seguro entram no total da nota.",
+      "NF-e e NFC-e: tipo_operacao (entrada ou saída), finalidade (normal ou devolução) e nfe_referenciada (chave da nota de origem, obrigatória na devolução).",
+      "NF-e e NFC-e: o CPF ou CNPJ do destinatário tem os dígitos verificadores conferidos, e a inscrição estadual vai na nota com o indicador_ie (1 contribuinte, 2 isento, 9 não contribuinte).",
+    ],
+  },
   {
     versao: "1.12",
     data: "30/12/2026",

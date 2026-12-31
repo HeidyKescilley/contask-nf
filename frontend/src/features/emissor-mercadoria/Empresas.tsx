@@ -15,6 +15,8 @@ import {
 } from "@/lib/emissorMercadoria";
 import { formatarData, mascararCnpj } from "@/lib/formato";
 import { useContaEmpresa } from "@/lib/sessao";
+import { CamposMunicipio } from "@/features/emissor/CamposMunicipio";
+import { apenasDigitos, mascararCep } from "@/lib/emissor";
 import { AbasMercadoria } from "./Abas";
 
 export function EmpresasMercadoria({ modelo }: { modelo: ModeloMercadoria }) {
@@ -172,10 +174,12 @@ function FormularioCadastro({ modelo, empresa }: { modelo: ModeloMercadoria; emp
         <Campo rotulo={`Série da ${nomeModelo(modelo)}`}>{(p) => <Input {...p} value={form.serie} onChange={(e) => set("serie", e.target.value)} />}</Campo>
         <Campo rotulo="Próximo número" ajuda="O número anda sozinho a cada emissão.">{(p) => <Input {...p} value={empresa.proximo_numero} readOnly />}</Campo>
         <Campo rotulo="Alíquota de crédito do Simples" ajuda="Obrigatória no CSOSN 101.">{(p) => <Input {...p} value={form.p_cred_sn} onChange={(e) => set("p_cred_sn", e.target.value)} />}</Campo>
-        <Campo rotulo="CEP" obrigatorio>{(p) => <Input {...p} value={form.cep} onChange={(e) => set("cep", e.target.value)} />}</Campo>
-        <Campo rotulo="UF" obrigatorio>{(p) => <Input {...p} value={form.uf} maxLength={2} onChange={(e) => set("uf", e.target.value.toUpperCase())} />}</Campo>
-        <Campo rotulo="Município" obrigatorio>{(p) => <Input {...p} value={form.municipio} onChange={(e) => set("municipio", e.target.value)} />}</Campo>
-        <Campo rotulo="Código IBGE" obrigatorio>{(p) => <Input {...p} value={form.codigo_municipio} onChange={(e) => set("codigo_municipio", e.target.value)} />}</Campo>
+        <Campo rotulo="CEP" obrigatorio>{(p) => <Input {...p} inputMode="numeric" value={mascararCep(form.cep)} onChange={(e) => set("cep", apenasDigitos(e.target.value))} />}</Campo>
+        <div className="grid grid-cols-4 gap-3 sm:col-span-2">
+          <CamposMunicipio codigo={form.codigo_municipio} uf={form.uf} nome={form.municipio} obrigatorio
+            classeUf="col-span-1" classeMunicipio="col-span-3"
+            aoMudar={(m) => setForm((f) => ({ ...f, codigo_municipio: m.codigo, municipio: m.nome, uf: m.uf }))} />
+        </div>
         <Campo rotulo="Bairro" obrigatorio>{(p) => <Input {...p} value={form.bairro} onChange={(e) => set("bairro", e.target.value)} />}</Campo>
         <Campo rotulo="Logradouro" obrigatorio className="sm:col-span-2">{(p) => <Input {...p} value={form.logradouro} onChange={(e) => set("logradouro", e.target.value)} />}</Campo>
         <Campo rotulo="Número" obrigatorio>{(p) => <Input {...p} value={form.numero} onChange={(e) => set("numero", e.target.value)} />}</Campo>

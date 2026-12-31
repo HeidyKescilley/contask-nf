@@ -211,6 +211,51 @@ def _montar(modelo: int) -> APIRouter:
             return JSONResponse(corpo, status_code=201)
         return JSONResponse(corpo, status_code=202)
 
+    @r.get("/ncm")
+    def ncm(q: str = ""):
+        """NCM pelo código ou pelas palavras do produto (tabela oficial da Receita)."""
+        from app.reforma import produtos
+        return produtos.sugerir(q, 12)
+
+    @r.post("/empresas/{empresa_id}/rascunhos", status_code=201)
+    def criar_rascunho(empresa_id: int, d: NotaMercadoriaIn, request: Request, db: Session = Depends(sessao)):
+        e = obter_empresa(db, empresa_id, escritorio_atual(request))
+        _exigir_ligada(db, e, modelo)
+        return _saida(motor.salvar_rascunho(db, e, modelo, _entrada(d)))
+
+    @r.put("/notas/{nota_id}")
+    def editar(nota_id: int, d: NotaMercadoriaIn, request: Request, db: Session = Depends(sessao)):
+        n = _nota(db, escritorio_atual(request), nota_id, modelo)
+        try:
+            return _saida(motor.salvar_rascunho(db, db.get(Empresa, n.empresa_id), modelo, _entrada(d), n))
+        except motor.ErroEmissao as ex:
+            raise HTTPException(ex.status, str(ex)) from None
+
+    @r.delete("/notas/{nota_id}")
+    def apagar_rascunho(nota_id: int, request: Request, db: Session = Depends(sessao)):
+        n = _nota(db, escritorio_atual(request), nota_id, modelo)
+        if n.situacao != "rascunho":
+            raise HTTPException(409, "Só o rascunho pode ser apagado.")
+        db.delete(n)
+        db.commit()
+        return {"ok": True}
+
+    @r.post("/notas/{nota_id}/emitir")
+    def emitir_salva(nota_id: int, request: Request, db: Session = Depends(sessao)):
+        """Envia o rascunho (ganha o número agora) ou reenvia a rejeitada corrigida (mesmo número)."""
+        n = _nota(db, escritorio_atual(request), nota_id, modelo)
+        e = db.get(Empresa, n.empresa_id)
+        _exigir_ligada(db, e, modelo)
+        try:
+            n = motor.emitir(db, e, modelo, motor.entrada_da_nota(n), ambiente_chave="homologacao", nota=n)
+        except motor.ErroEmissao as ex:
+            raise HTTPException(ex.status, str(ex)) from None
+        corpo = _saida(n)
+        if n.situacao == "rejeitada":
+            return JSONResponse({"detail": f"A nota foi rejeitada: {n.c_stat or ''} {n.mensagem or ''}".strip(),
+                                 "nota": corpo}, status_code=422)
+        return JSONResponse(corpo, status_code=201 if n.situacao == "autorizada" else 202)
+
     @r.get("/notas/{nota_id}")
     def obter_nota(nota_id: int, request: Request, db: Session = Depends(sessao)):
         return _saida(_nota(db, escritorio_atual(request), nota_id, modelo))

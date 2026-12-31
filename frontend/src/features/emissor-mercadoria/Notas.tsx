@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Building2, CheckCircle2, Clock, Download, MoreHorizontal, Plus, Search, XCircle } from "lucide-react";
+import { AlertTriangle, Building2, CheckCircle2, Clock, Download, FilePen, MoreHorizontal, Pencil, Plus, Search, Trash2, XCircle } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -32,6 +32,7 @@ function SeloSituacao({ situacao }: { situacao: string }) {
   if (situacao === "autorizada") return <Selo tom="ok" icone={CheckCircle2}>Autorizada</Selo>;
   if (situacao === "cancelada") return <Selo tom="erro" icone={XCircle}>Cancelada</Selo>;
   if (situacao === "rejeitada") return <Selo tom="alerta" icone={AlertTriangle}>Rejeitada</Selo>;
+  if (situacao === "rascunho") return <Selo tom="neutro" icone={FilePen}>Rascunho</Selo>;
   return <Selo tom="destaque" icone={Clock}>{situacao === "pendente" ? "Pendente" : "Enviando"}</Selo>;
 }
 
@@ -60,6 +61,11 @@ export function NotasMercadoria({ modelo }: { modelo: ModeloMercadoria }) {
   const consultar = useMutation({
     mutationFn: (id: number) => api<NotaMercadoria>(`${apiBase}/notas/${id}/consulta`, { method: "POST" }),
     onSuccess: (n) => { atualizar(); toast.success(`${nome} nº ${n.numero}: ${n.situacao}.`); },
+    onError: (e) => toast.error((e as Error).message),
+  });
+  const apagar = useMutation({
+    mutationFn: (id: number) => api(`${apiBase}/notas/${id}`, { method: "DELETE" }),
+    onSuccess: () => { atualizar(); toast.success("Rascunho apagado."); },
     onError: (e) => toast.error((e as Error).message),
   });
   const comEmpresa = (rota: string) => `${rota}${rota.includes("?") ? "&" : "?"}empresa=${empresa?.id ?? selecionada?.id ?? ""}`;
@@ -102,6 +108,7 @@ export function NotasMercadoria({ modelo }: { modelo: ModeloMercadoria }) {
                     <option value="autorizada">Autorizada</option>
                     <option value="cancelada">Cancelada</option>
                     <option value="rejeitada">Rejeitada</option>
+                    <option value="rascunho">Rascunho</option>
                     <option value="pendente">Pendente</option>
                   </Select>
                 )}
@@ -131,7 +138,7 @@ export function NotasMercadoria({ modelo }: { modelo: ModeloMercadoria }) {
                   <tbody>
                     {notas.data.dados.map((n) => (
                       <tr key={n.id} className="border-t border-borda">
-                        <td className="px-3 py-2.5"><div className="font-medium">nº {n.numero}</div><div className="text-xs text-texto-2">Série {n.serie}</div></td>
+                        <td className="px-3 py-2.5">{n.situacao === "rascunho" ? <div className="font-medium text-texto-2">Sem número</div> : <><div className="font-medium">nº {n.numero}</div><div className="text-xs text-texto-2">Série {n.serie}</div></>}</td>
                         <td className="px-3 py-2.5 font-num">{formatarData(n.criado_em)}</td>
                         <td className="px-3 py-2.5">
                           <div>{n.destinatario?.nome || (modelo === 65 ? "Consumidor não identificado" : "—")}</div>
@@ -141,11 +148,15 @@ export function NotasMercadoria({ modelo }: { modelo: ModeloMercadoria }) {
                         <td className="px-3 py-2.5"><SeloSituacao situacao={n.situacao} /></td>
                         <td className="px-3 py-2.5 text-right">
                           <DropdownMenu>
-                            <DropdownMenuTrigger asChild><Button tamanho="icone" variante="fantasma" aria-label={`Ações da ${nome} nº ${n.numero}`}><MoreHorizontal /></Button></DropdownMenuTrigger>
+                            <DropdownMenuTrigger asChild><Button tamanho="icone" variante="fantasma" aria-label={n.situacao === "rascunho" ? `Ações do rascunho de ${nome}` : `Ações da ${nome} nº ${n.numero}`}><MoreHorizontal /></Button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               {n.situacao === "autorizada" && <DropdownMenuItem asChild><a href={n.links.xml}><Download /> Baixar XML</a></DropdownMenuItem>}
                               {(n.situacao === "pendente" || n.situacao === "enviando") && <DropdownMenuItem onSelect={() => consultar.mutate(n.id)}>Consultar na SEFAZ</DropdownMenuItem>}
                               {n.situacao === "autorizada" && <DropdownMenuItem onSelect={() => setCancelando(n)}>Cancelar</DropdownMenuItem>}
+                              {(n.situacao === "rascunho" || n.situacao === "rejeitada") && (
+                                <DropdownMenuItem asChild><Link to={comEmpresa(`${base}/emitir?nota=${n.id}`)}><Pencil /> {n.situacao === "rascunho" ? "Continuar e emitir" : "Corrigir e emitir de novo"}</Link></DropdownMenuItem>
+                              )}
+                              {n.situacao === "rascunho" && <DropdownMenuItem onSelect={() => apagar.mutate(n.id)}><Trash2 /> Apagar rascunho</DropdownMenuItem>}
                               {n.situacao === "rejeitada" && n.mensagem && <DropdownMenuItem disabled>{n.c_stat} {n.mensagem}</DropdownMenuItem>}
                             </DropdownMenuContent>
                           </DropdownMenu>

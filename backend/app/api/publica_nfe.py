@@ -61,6 +61,40 @@ class PagamentoNfeIn(BaseModel):
     valor: Decimal | None = None
 
 
+class TransportadoraNfeIn(BaseModel):
+    documento: str | None = None
+    nome: str | None = Field(None, max_length=60)
+    inscricao_estadual: str | None = None
+    endereco: str | None = Field(None, max_length=60)
+    municipio: str | None = Field(None, max_length=60)
+    uf: str | None = Field(None, min_length=2, max_length=2)
+
+
+class VeiculoNfeIn(BaseModel):
+    placa: str | None = Field(None, max_length=8)
+    uf: str | None = Field(None, min_length=2, max_length=2)
+
+
+class VolumeNfeIn(BaseModel):
+    quantidade: int | None = Field(None, ge=0)
+    especie: str | None = Field(None, max_length=60)
+    marca: str | None = Field(None, max_length=60)
+    numeracao: str | None = Field(None, max_length=60)
+    peso_liquido: Decimal | None = Field(None, ge=0)
+    peso_bruto: Decimal | None = Field(None, ge=0)
+
+
+class TransporteNfeIn(BaseModel):
+    """Frete da NF-e. Modalidade: 0 emitente (CIF), 1 destinatário (FOB), 2 terceiros, 3 próprio remetente,
+    4 próprio destinatário, 9 sem frete. Na NFC-e vale sempre 9."""
+    modalidade: str = Field("9", pattern="^[012349]$")
+    valor_frete: Decimal | None = Field(None, ge=0)
+    valor_seguro: Decimal | None = Field(None, ge=0)
+    transportadora: TransportadoraNfeIn | None = None
+    veiculo: VeiculoNfeIn | None = None
+    volumes: list[VolumeNfeIn] | None = None
+
+
 class NotaMercadoriaIn(BaseModel):
     referencia: str | None = Field(None, min_length=1, max_length=60, pattern=r"^[A-Za-z0-9._:/\-]+$")
     emitente_cnpj: str | None = None
@@ -71,6 +105,11 @@ class NotaMercadoriaIn(BaseModel):
     informacoes: str | None = Field(None, max_length=5000)
     consumidor_final: int | None = Field(None, ge=0, le=1)
     presenca: int | None = Field(None, ge=0, le=9)
+    transporte: TransporteNfeIn | None = None
+    tipo_operacao: int | None = Field(None, ge=0, le=1)  # 0 entrada, 1 saída (padrão)
+    finalidade: int | None = Field(None, ge=1, le=4)  # 1 normal, 4 devolução (exige nfe_referenciada)
+    nfe_referenciada: str | None = Field(None, max_length=60)
+    operacao: str | None = Field(None, max_length=40)  # rótulo da operação escolhida na tela
 
 
 class CadastroNfeIn(BaseModel):
@@ -112,6 +151,8 @@ def _entrada(d: NotaMercadoriaIn) -> dict:
         "itens": [i.model_dump(mode="json") for i in d.itens],
         "pagamento": d.pagamento.model_dump(mode="json") if d.pagamento else None,
         "informacoes": d.informacoes, "consumidor_final": d.consumidor_final, "presenca": d.presenca,
+        "transporte": d.transporte.model_dump(mode="json", exclude_none=True) if d.transporte else None,
+        "tipo_operacao": d.tipo_operacao, "finalidade": d.finalidade, "nfe_referenciada": d.nfe_referenciada, "operacao": d.operacao,
     }
 
 
@@ -208,6 +249,8 @@ def _rotas(modelo: int, prefixo: str):
             stmt = stmt.where(NotaMercadoria.referencia == referencia)
         if situacao:
             stmt = stmt.where(NotaMercadoria.situacao == situacao)
+        else:  # rascunho da tela só aparece quando pedido
+            stmt = stmt.where(NotaMercadoria.situacao != "rascunho")
         total = db.scalar(select(func.count()).select_from(stmt.subquery()))
         notas = db.scalars(stmt.order_by(NotaMercadoria.id.desc()).offset((pagina - 1) * por_pagina).limit(por_pagina))
         return {"dados": [motor.saida(n) for n in notas], "pagina": pagina, "por_pagina": por_pagina, "total": total}

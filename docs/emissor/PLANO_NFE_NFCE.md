@@ -48,3 +48,12 @@ MCP, DANFE/DANFCE, carta de correção, inutilização, contingência, Lucro Pre
 4. Rejeição proposital (NCM inválido) e reenvio com o mesmo número.
 5. Cancelamento.
 6. Produção continua fechada.
+
+## Ajustes de 31/12/2026
+
+- **TLS com a SEFAZ**: os servidores da SEFAZ (SVRS, SP e outros) usam certificado ICP-Brasil (AC SERPRO, AC SOLUTI), cuja raiz não está no `certifi`. Sem ela a conexão falhava com "A SEFAZ recusou a conexão com o certificado (TLS)". As raízes oficiais v5, v10, v11 e v12 (acraiz.icpbrasil.gov.br) ficam em `app/nfe/cadeia_icp_brasil.crt` e são carregadas no `ClienteNfe`.
+- **Frete** (`transporte`): modalidade (0, 1, 2, 3, 4, 9), valor do frete e do seguro (rateados por item em `vFrete`/`vSeg`, somados no `vNF`), transportadora, veículo (só em operação no estado, idDest 1) e volumes. NFC-e sempre `modFrete` 9.
+- **Destinatário**: CPF/CNPJ com dígito conferido; `indIEDest` 1, 2 ou 9 (produtor rural com CPF pode ser 1); `indFinal` 1 para não contribuinte e NFC-e.
+- **Operação**: `tipo_operacao` (tpNF), `finalidade` 4 (devolução) com `NFref`. A tela tem o seletor de operação (venda, compra, remessa, retorno, devolução) que preenche natureza e CFOP e troca 5↔6 e 1↔2 pelo destino.
+- **Rascunho e reenvio**: a tela salva a nota sem enviar (`situacao` rascunho, sem número) e a nota rejeitada pode ser corrigida e emitida de novo com o mesmo número (`PUT /notas/{id}`, `POST /notas/{id}/emitir`). Os campos extras ficam em `nota_mercadoria.extras`.
+- NCM pela busca da base oficial (`/ncm?q=`, a mesma da reforma) e CFOP por lista com descrição (`frontend/src/lib/cfop.ts`); município pela lista do IBGE.

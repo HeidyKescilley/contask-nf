@@ -295,7 +295,7 @@ function ListaProblemas({ itens, aoIr }: { itens: Problema[]; aoIr?: () => void 
  * Parte opcional do formulário: fechada, mostra em uma linha o que há dentro. `forcar` abre sozinho (falta algo,
  * é obrigatório nesta nota ou já tem valor), e nunca fecha sozinho: nenhum campo some enquanto a pessoa preenche.
  */
-function Recolhivel({ titulo, resumo, forcar, children, className }: {
+export function Recolhivel({ titulo, resumo, forcar, children, className }: {
   titulo: string; resumo: ReactNode; forcar: boolean; children: ReactNode; className?: string;
 }) {
   const [aberto, setAberto] = useState(forcar);
