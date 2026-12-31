@@ -15,7 +15,7 @@ const PREFIXO_UF: Record<string, string> = {
 
 export const ufDoCodigo = (c?: string | null) => (c && c.length === 7 ? PREFIXO_UF[c.slice(0, 2)] ?? "" : "");
 
-const semAcento = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, " ").trim().toUpperCase();
+export const semAcento = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, " ").trim().toUpperCase();
 
 /** Municípios da UF (lista do IBGE, servida pelo backend). */
 export function useMunicipios(uf: string) {
@@ -91,7 +91,7 @@ export function CamposMunicipio({ codigo, uf, nome, aoMudar, rotulo = "Municípi
           <Select {...p} value={codigo} disabled={!ufSel || q.isLoading}
             onChange={(ev) => { const m = lista.find((x) => x.codigo === ev.target.value); aoMudar({ codigo: m?.codigo ?? "", nome: m?.nome ?? "", uf: ufSel }); }}>
             <option value="">{textoVazio}</option>
-            {foraDaLista && <option value={codigo}>{nome || `Código ${codigo}`}</option>}
+            {foraDaLista && <option value={codigo}>{nome || "Município fora da lista: escolha de novo"}</option>}
             {lista.map((m) => <option key={m.codigo} value={m.codigo}>{m.nome}</option>)}
           </Select>
         )}

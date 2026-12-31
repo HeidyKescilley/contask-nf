@@ -447,7 +447,7 @@ export function Formulario({ empresa, inicial, notaInicial = null, rascunhoId = 
   else if (mostraIbs && (!cindopFinal || !cclasstribFinal)) falta("servico", "Escolha o cIndOp e o cClassTrib (IBS/CBS) da nota.");
   if (issnet && usaNota && !f.servicoNota?.ctribmun) falta("servico", "Informe o código municipal do DF (cTribMun) do serviço.");
   if (saoPaulo && usaNota && (f.servicoNota?.ctribmun ?? "").length !== 5) falta("servico", "Informe o código do serviço na Prefeitura de São Paulo (5 dígitos).");
-  if (f.localPrestacao && apenasDigitos(f.localPrestacao).length !== 7) falta("servico", "O local da prestação deve ter o código IBGE de 7 dígitos.");
+  if (f.localPrestacao && apenasDigitos(f.localPrestacao).length !== 7) falta("servico", "Escolha o local da prestação na lista de municípios.");
   falta("servico", ...problemasEspeciais(f.especiais, grupos, issnet, f.localPrestacao));
   falta("servico", ...problemasOperacao(f.especiais.operacao, ctribnacAtual, mostraIbs, modoRec, !f.semTomador && !f.exterior && doc.length === 14));
   if (!f.descricao.trim()) falta("servico", "Informe a descrição do serviço.");

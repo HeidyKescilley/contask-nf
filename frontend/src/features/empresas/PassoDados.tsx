@@ -1,14 +1,15 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Loader2 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link } from "react-router-dom";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
-import { Aviso, Campo, Input, Select } from "@/components/ui/campos";
+import { Aviso, Campo, Input } from "@/components/ui/campos";
 import { api, type ConsultaCnpj } from "@/lib/api";
-import { cnpjValido, limparCnpj, mascararCnpj, UFS } from "@/lib/formato";
+import { CamposMunicipio } from "@/features/emissor/CamposMunicipio";
+import { cnpjValido, limparCnpj, mascararCnpj } from "@/lib/formato";
 
 const esquema = z.object({
   cnpj: z.string().refine(cnpjValido, "CNPJ inválido: confira os dígitos."),
@@ -34,6 +35,7 @@ export function PassoDados({ inicial, aoContinuar, cnpjBloqueado, rotuloContinua
   cnpjBloqueado?: boolean;
   rotuloContinuar?: string;
 }) {
+  const [codMun, setCodMun] = useState("");
   const form = useForm<DadosEmpresa>({ resolver: zodResolver(esquema), defaultValues: inicial, mode: "onTouched" });
   const { register, handleSubmit, watch, setValue, formState: { errors } } = form;
   const regCnpj = register("cnpj");
@@ -124,15 +126,13 @@ export function PassoDados({ inicial, aoContinuar, cnpjBloqueado, rotuloContinua
           </Campo>
         )}
         <div className="grid grid-cols-[90px_1fr] gap-4 sm:grid-cols-[110px_1fr]">
-          <Campo rotulo="UF">
-            {(p) => (
-              <Select {...p} {...register("uf")}>
-                <option value="">—</option>
-                {UFS.map((u) => <option key={u}>{u}</option>)}
-              </Select>
-            )}
-          </Campo>
-          <Campo rotulo="Município">{(p) => <Input {...p} {...register("municipio")} />}</Campo>
+          <CamposMunicipio codigo={codMun} uf={watch("uf")} nome={watch("municipio")} classeUf="" classeMunicipio=""
+            aoMudar={(m) => {
+              const ufAntes = watch("uf");
+              setCodMun(m.codigo);
+              setValue("uf", m.uf, { shouldDirty: true });
+              if (m.nome || m.uf !== ufAntes) setValue("municipio", m.nome, { shouldDirty: true });
+            }} />
         </div>
         <Campo rotulo="Situação cadastral" ajuda="Vem da Receita, pela BrasilAPI.">
           {(p) => <Input {...p} {...register("situacao_cadastral")} placeholder="Ex.: ATIVA" />}

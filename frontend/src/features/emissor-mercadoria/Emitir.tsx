@@ -49,13 +49,13 @@ const DEST_VAZIO: Destino = {
 
 interface Frete {
   modalidade: string; valor_frete: string; valor_seguro: string;
-  t_documento: string; t_nome: string; t_ie: string; t_endereco: string; t_municipio: string; t_uf: string;
+  t_documento: string; t_nome: string; t_ie: string; t_endereco: string; t_municipio: string; t_uf: string; t_cod: string;
   placa: string; placa_uf: string;
   v_quantidade: string; v_especie: string; v_marca: string; v_numeracao: string; v_peso_liquido: string; v_peso_bruto: string;
 }
 const FRETE_VAZIO: Frete = {
   modalidade: "9", valor_frete: "", valor_seguro: "", t_documento: "", t_nome: "", t_ie: "", t_endereco: "", t_municipio: "",
-  t_uf: "", placa: "", placa_uf: "", v_quantidade: "", v_especie: "", v_marca: "", v_numeracao: "", v_peso_liquido: "", v_peso_bruto: "",
+  t_uf: "", t_cod: "", placa: "", placa_uf: "", v_quantidade: "", v_especie: "", v_marca: "", v_numeracao: "", v_peso_liquido: "", v_peso_bruto: "",
 };
 
 const num = (v: string | number | null | undefined) => Number(String(v ?? "").replace(",", ".")) || 0;
@@ -121,7 +121,7 @@ export function EmitirMercadoria({ modelo }: { modelo: ModeloMercadoria }) {
       setFrete({
         modalidade: t.modalidade ?? "9", valor_frete: t.valor_frete ? String(t.valor_frete) : "", valor_seguro: t.valor_seguro ? String(t.valor_seguro) : "",
         t_documento: t.transportadora?.documento ?? "", t_nome: t.transportadora?.nome ?? "", t_ie: t.transportadora?.inscricao_estadual ?? "",
-        t_endereco: t.transportadora?.endereco ?? "", t_municipio: t.transportadora?.municipio ?? "", t_uf: t.transportadora?.uf ?? "",
+        t_endereco: t.transportadora?.endereco ?? "", t_municipio: t.transportadora?.municipio ?? "", t_uf: t.transportadora?.uf ?? "", t_cod: "",
         placa: t.veiculo?.placa ?? "", placa_uf: t.veiculo?.uf ?? "",
         v_quantidade: v.quantidade ? String(v.quantidade) : "", v_especie: v.especie ?? "", v_marca: v.marca ?? "", v_numeracao: v.numeracao ?? "",
         v_peso_liquido: v.peso_liquido ? String(v.peso_liquido) : "", v_peso_bruto: v.peso_bruto ? String(v.peso_bruto) : "",
@@ -499,10 +499,9 @@ export function EmitirMercadoria({ modelo }: { modelo: ModeloMercadoria }) {
                         <Campo rotulo="Nome ou razão social" className="col-span-6 sm:col-span-4">{(p) => <Input {...p} value={frete.t_nome} maxLength={60} onChange={(e) => setF("t_nome", e.target.value)} />}</Campo>
                         <Campo rotulo="Inscrição estadual" className="col-span-6 sm:col-span-2">{(p) => <Input {...p} value={frete.t_ie} onChange={(e) => setF("t_ie", e.target.value)} />}</Campo>
                         <Campo rotulo="Endereço" className="col-span-6 sm:col-span-4">{(p) => <Input {...p} value={frete.t_endereco} maxLength={60} onChange={(e) => setF("t_endereco", e.target.value)} />}</Campo>
-                        <Campo rotulo="Município" className="col-span-4">{(p) => <Input {...p} value={frete.t_municipio} maxLength={60} onChange={(e) => setF("t_municipio", e.target.value)} />}</Campo>
-                        <Campo rotulo="UF" className="col-span-2">
-                          {(p) => <Select {...p} value={frete.t_uf} onChange={(e) => setF("t_uf", e.target.value)}><option value="">—</option>{UFS.map((u) => <option key={u}>{u}</option>)}</Select>}
-                        </Campo>
+                        <CamposMunicipio codigo={frete.t_cod} uf={frete.t_uf} nome={frete.t_municipio}
+                          classeUf="col-span-2" classeMunicipio="col-span-4"
+                          aoMudar={(m) => setFrete((f) => ({ ...f, t_cod: m.codigo, t_municipio: m.nome, t_uf: m.uf }))} />
                         <Campo rotulo="Placa do veículo" className="col-span-4" ajuda={outroEstado ? "Em operação interestadual a placa não vai na nota (regra da SEFAZ)." : undefined}>
                           {(p) => <Input {...p} value={frete.placa} maxLength={8} onChange={(e) => setF("placa", e.target.value.toUpperCase())} />}
                         </Campo>

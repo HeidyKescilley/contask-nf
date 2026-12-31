@@ -134,6 +134,7 @@ O painel destaca quem está em atraso, mas a suspensão é sempre manual. Um tes
 | Estado, memória e disco | `bash contask.sh estado` |
 | Log | `bash contask.sh logs 200` |
 | Publicar nova versão | `bash atualizar.sh` (faz backup antes) |
+| Publicação automática | ligada desde 31/12/2026: a cada 2 minutos `auto_atualizar.sh` (timer `contask-auto`) publica o commit novo da main. Registro em `/var/log/contask-auto.log`; commit que falhou não é tentado de novo até vir outro. Instalar: `bash instalar_auto.sh`; desligar: `systemctl disable --now contask-auto.timer` |
 | Backup agora | `bash backup.sh` |
 
 Configurações em `/opt/contask/contask.conf` (cadastro, emissão em produção, limite de XMLs, destino do backup). Depois de mudar, rode `bash contask.sh reiniciar`.

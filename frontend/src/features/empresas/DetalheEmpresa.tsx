@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Loader2, ReceiptText, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { CamposMunicipio, semAcento } from "@/features/emissor/CamposMunicipio";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Copiar } from "@/components/Copiar";
@@ -8,7 +9,7 @@ import { AcoesBuscaEmpresa } from "@/features/buscas/CentralBuscas";
 import { EstadoErro, Esqueleto } from "@/components/estados";
 import { SeloAcesso, SeloBusca, SeloCertificado } from "@/components/selos";
 import { Button } from "@/components/ui/button";
-import { Aviso, Campo, Input, Select } from "@/components/ui/campos";
+import { Aviso, Campo, Input } from "@/components/ui/campos";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { PainelIssnet } from "@/features/issnet/Issnet";
 import { InterruptorCaptura } from "@/features/entradas/InterruptorCaptura";
@@ -16,7 +17,7 @@ import { PainelIcmsEmpresa } from "@/features/entradas/AjustesIcms";
 import { ImportarXml } from "@/features/notas/ImportarXml";
 import { api, apiForm, type Empresa, type EmpresaCriada } from "@/lib/api";
 import { nomeExibicao, useAtualizarEmpresas, useContabilidade } from "@/lib/empresas";
-import { formatarData, formatarDataHora, formatarDoc, limparCnpj, UFS } from "@/lib/formato";
+import { formatarData, formatarDataHora, formatarDoc, limparCnpj } from "@/lib/formato";
 import { useContaEmpresa } from "@/lib/sessao";
 import { CertificadoUpload, type CertificadoEscolhido } from "./CertificadoUpload";
 import { EscolhaCertificado, type Modo } from "./NovaEmpresa";
@@ -96,8 +97,9 @@ function FormDados({ e, aoSalvar }: { e: Empresa; aoSalvar: () => void }) {
     onSuccess: () => { aoSalvar(); toast.success("Dados salvos."); },
   });
   const mudou = d.razao_social !== e.razao_social || d.nome_fantasia !== (e.nome_fantasia ?? "") ||
-    d.apelido !== (e.apelido ?? "") || d.uf !== (e.uf ?? "") || d.municipio !== (e.municipio ?? "") ||
+    d.apelido !== (e.apelido ?? "") || d.uf !== (e.uf ?? "") || semAcento(d.municipio) !== semAcento(e.municipio ?? "") ||
     d.numero !== (e.numero ?? "");
+  const [codMun, setCodMun] = useState("");
   const set = (k: keyof typeof d) => (ev: { target: { value: string } }) => setD({ ...d, [k]: ev.target.value });
 
   return (
@@ -114,10 +116,8 @@ function FormDados({ e, aoSalvar }: { e: Empresa; aoSalvar: () => void }) {
           </Campo>
         )}
         <div className="grid grid-cols-[110px_1fr] gap-4">
-          <Campo rotulo="UF">
-            {(p) => <Select {...p} value={d.uf} onChange={set("uf")}><option value="">—</option>{UFS.map((u) => <option key={u}>{u}</option>)}</Select>}
-          </Campo>
-          <Campo rotulo="Município">{(p) => <Input {...p} value={d.municipio} onChange={set("municipio")} />}</Campo>
+          <CamposMunicipio codigo={codMun} uf={d.uf} nome={d.municipio} classeUf="" classeMunicipio=""
+            aoMudar={(m) => { setCodMun(m.codigo); setD((x) => ({ ...x, uf: m.uf, municipio: m.nome || (m.uf === x.uf ? x.municipio : "") })); }} />
         </div>
         <div className="flex items-end justify-end gap-3">
           {salvar.isError && <span className="text-sm text-cancelada">{(salvar.error as Error).message}</span>}

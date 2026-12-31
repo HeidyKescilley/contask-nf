@@ -147,7 +147,7 @@ export function especiaisCorpo(f: EspeciaisForm, grupos: Grupo[], issnet: boolea
 function problemasEndereco(e: EnderecoForm, onde: string): string[] {
   const p: string[] = [];
   if (apenasDigitos(e.cep).length !== 8) p.push(`Informe o CEP ${onde}.`);
-  if (e.cod_municipio && apenasDigitos(e.cod_municipio).length !== 7) p.push(`O código IBGE ${onde} deve ter 7 dígitos.`);
+  if (e.cod_municipio && apenasDigitos(e.cod_municipio).length !== 7) p.push(`Escolha o município ${onde} na lista.`);
   if (!e.logradouro.trim() || !e.numero.trim() || !e.bairro.trim()) p.push(`Complete o endereço ${onde}: logradouro, número e bairro.`);
   return p;
 }
@@ -180,7 +180,7 @@ export function problemasEspeciais(f: EspeciaisForm, grupos: Grupo[], issnet: bo
     const i = f.imovel, id = ident(i.ident);
     if (id === "cib" && !cibOk(i.cib)) p.push("O CIB do imóvel tem 8 caracteres (7 mais o dígito).");
     if (id === "endereco") p.push(...problemasEndereco(i.end, "do imóvel"));
-    if (i.cod_municipio && apenasDigitos(i.cod_municipio).length !== 7) p.push("O código IBGE do município do imóvel deve ter 7 dígitos.");
+    if (i.cod_municipio && apenasDigitos(i.cod_municipio).length !== 7) p.push("Escolha o município do imóvel na lista.");
   }
   return p;
 }
