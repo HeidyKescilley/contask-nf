@@ -89,6 +89,10 @@ class TomadorIn(BaseModel):
     cod_postal: str | None = None
     cidade: str | None = None
     estado_provincia: str | None = None
+    # NF-e: situação no ICMS (1 contribuinte, 2 isento, 9 não contribuinte) e inscrição estadual.
+    # Só mudam quando vêm no pedido (a tela da NFS-e não manda e não apaga).
+    indicador_ie: str | None = Field(None, pattern="^[129]$")
+    inscricao_estadual: str | None = Field(None, max_length=20)
 
 
 class ComercioExteriorIn(BaseModel):
@@ -317,7 +321,7 @@ def _tomador_out(t: Tomador) -> dict:
     return {c: getattr(t, c) for c in ("id", "documento", "nome", "inscricao_municipal", "cep", "cod_municipio",
                                        "municipio", "uf", "logradouro", "numero", "complemento", "bairro",
                                        "telefone", "email", "pais", "nif", "nao_nif", "cod_postal", "cidade",
-                                       "estado_provincia", "atualizado_em")}
+                                       "estado_provincia", "indicador_ie", "inscricao_estadual", "atualizado_em")}
 
 
 def _documento(v: str) -> str:
@@ -385,6 +389,12 @@ def _validar_tomador(d: TomadorIn) -> dict:
                   inscricao_municipal=_txt(d.inscricao_municipal), municipio=_txt(d.municipio),
                   uf=(_txt(d.uf) or "").upper()[:2] or None, logradouro=_txt(d.logradouro),
                   numero=_txt(d.numero), complemento=_txt(d.complemento), bairro=_txt(d.bairro))
+    if {"indicador_ie", "inscricao_estadual"} & d.model_fields_set:
+        ie = re.sub(r"[^0-9A-Za-z]", "", d.inscricao_estadual or "").upper() or None
+        ind = d.indicador_ie or ("2" if ie == "ISENTO" else "1" if ie else "9")
+        if ind == "1" and (not ie or ie == "ISENTO"):
+            raise HTTPException(422, "Contribuinte do ICMS: informe a inscrição estadual.")
+        campos.update(indicador_ie=ind, inscricao_estadual=ie if ind == "1" else None)
     return campos
 
 

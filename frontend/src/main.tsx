@@ -46,6 +46,8 @@ const NotasNfce = tela(() => import("@/features/emissor-mercadoria/paginas"), "N
 const EmitirNfce = tela(() => import("@/features/emissor-mercadoria/paginas"), "EmitirNfce");
 const EmpresasNfce = tela(() => import("@/features/emissor-mercadoria/paginas"), "EmpresasNfce");
 const CadastroNfce = tela(() => import("@/features/emissor-mercadoria/paginas"), "CadastroNfce");
+const CadastrosNfe = tela(() => import("@/features/emissor-mercadoria/paginas"), "CadastrosNfe");
+const CadastrosNfce = tela(() => import("@/features/emissor-mercadoria/paginas"), "CadastrosNfce");
 const Administracao = tela(() => import("@/features/admin/Administracao"), "Administracao");
 const Acessos = tela(() => import("@/features/admin/Acessos"), "Acessos");
 const Leads = tela(() => import("@/features/admin/Leads"), "Leads");
@@ -140,10 +142,12 @@ const rotas = createBrowserRouter([
       { path: "emissor-nfe", element: <NotasNfe /> },
       { path: "emissor-nfe/emitir", element: <EmitirNfe /> },
       { path: "emissor-nfe/empresas", element: <EmpresasNfe /> },
+      { path: "emissor-nfe/cadastros", element: <CadastrosNfe /> },
       { path: "emissor-nfe/empresas/:id", element: <CadastroNfe /> },
       { path: "emissor-nfce", element: <NotasNfce /> },
       { path: "emissor-nfce/emitir", element: <EmitirNfce /> },
       { path: "emissor-nfce/empresas", element: <EmpresasNfce /> },
+      { path: "emissor-nfce/cadastros", element: <CadastrosNfce /> },
       { path: "emissor-nfce/empresas/:id", element: <CadastroNfce /> },
       { path: "empresas", element: <SoContador><ListaEmpresas /></SoContador> },
       { path: "empresas/nova", element: <SoContador><NovaEmpresa /></SoContador> },

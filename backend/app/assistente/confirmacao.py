@@ -14,7 +14,8 @@ AFIRMA_EMISSAO = {"emite", "emita", "emitir", "emitida"}
 AFIRMA_CANCELAMENTO = {"cancela", "cancele", "cancelar", "cancelada"}
 AFIRMA_CONFIGURACAO = {"salva", "salve", "salvar", "configura", "configure", "configurar", "cadastra", "cadastre",
                        "cadastrar"}
-AFIRMA_TIPO = {"emissao": AFIRMA_EMISSAO, "cancelamento": AFIRMA_CANCELAMENTO, "configuracao": AFIRMA_CONFIGURACAO}
+AFIRMA_TIPO = {"emissao": AFIRMA_EMISSAO, "cancelamento": AFIRMA_CANCELAMENTO, "configuracao": AFIRMA_CONFIGURACAO,
+               "nfe_emissao": AFIRMA_EMISSAO, "nfe_cancela": AFIRMA_CANCELAMENTO}
 NEGA = {"nao", "nem", "mas", "porem", "errado", "errada", "espera", "espere", "aguarde", "aguarda", "altera",
         "alterar", "altere", "muda", "mudar", "mude", "troca", "trocar", "troque", "corrige", "corrigir", "corrija",
         "antes", "depois", "outro", "outra", "menos", "mais", "exceto", "talvez"}

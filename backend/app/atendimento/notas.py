@@ -149,6 +149,30 @@ def pdfs(db: Session, n: Notas, c: AtContato | None = None) -> list[tuple[str, b
         else:
             legenda = f"NFS-e nº {numero} autorizada."
         saida.append((nome, p.pdf, legenda))
+    saida += _danfes(db, n)
+    return saida
+
+
+def _danfes(db: Session, n: Notas) -> list[tuple[str, bytes, str]]:
+    """DANFE das NF-e emitidas (ou canceladas) nesta resposta."""
+    from app.models import NotaMercadoria
+    from app.nfe import motor as motor_nfe
+    saida, vistos = [], set()
+    for a in n.ctx.anexos:
+        nid = a.get("nfe_id")
+        if not isinstance(nid, int) or nid in vistos:
+            continue
+        vistos.add(nid)
+        nota = db.get(NotaMercadoria, nid)
+        if nota is None or nota.escritorio_id != n.usuario.escritorio_id:
+            continue
+        try:
+            nome, pdf = motor_nfe.danfe_pdf(nota)
+        except motor_nfe.ErroEmissao as e:
+            log.warning("DANFE da NF-e %s não saiu pelo WhatsApp: %s", nota.id, e)
+            continue
+        legenda = f"NF-e nº {nota.numero} cancelada." if nota.situacao == "cancelada" else f"NF-e nº {nota.numero} autorizada."
+        saida.append((nome, pdf, legenda))
     return saida
 
 
@@ -161,7 +185,7 @@ def _ja_mandou(db: Session, c: AtContato, nome: str) -> bool:
 
 def _fora(linha: str) -> bool:
     """Linhas do assistente que só limitam o assunto da conversa (a Luiza também atende vendas e suporte)."""
-    return linha.startswith(("Você é o Assistente de Emissão", "e cancelar NFS-e das empresas da conta dele")) or \
+    return linha.startswith(("Você é o Assistente de Emissão", "e cancelar NFS-e e NF-e")) or \
         "Atenda apenas" in linha or "qualquer outro assunto" in linha
 
 

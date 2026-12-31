@@ -13,7 +13,7 @@ import { ACEITOS, AnexosDaMensagem, AreaSoltar, ArquivosPendentes, BarraGravando
 import { useEstadoAssistente } from "./estado";
 
 export interface Conversa { id: number; titulo: string; atualizado_em: string }
-interface NotaAnexa { nota_id: number; numero_nfse: string | null }
+interface NotaAnexa { nota_id?: number; numero_nfse?: string | null; nfe_id?: number; numero?: number; cancelada?: boolean }
 interface Mensagem { id: number; papel: "usuario" | "assistente" | "resumo" | "aviso"; texto: string; dados: { notas?: NotaAnexa[]; anexos?: AnexoMsg[] } | null; criado_em: string }
 interface ConversaCompleta extends Conversa { mensagens: Mensagem[] }
 
@@ -209,9 +209,11 @@ function Balao({ m }: { m: Mensagem }) {
     <div className="max-w-[85%] rounded-2xl rounded-bl-md bg-superficie-2 px-3.5 py-2 text-sm">
       <p className="whitespace-pre-wrap">{m.texto}</p>
       {m.dados?.notas?.map((n) => (
-        <a key={n.nota_id} href={`/api/emissor/notas/${n.nota_id}/danfse`} target="_blank" rel="noreferrer"
-          className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-borda bg-superficie px-2.5 py-1 text-xs font-medium hover:bg-superficie-2">
-          <FileText className="size-3.5" aria-hidden /> PDF da nota{n.numero_nfse ? ` nº ${n.numero_nfse}` : ""}
+        <a key={n.nfe_id ? `nfe-${n.nfe_id}` : n.nota_id}
+          href={n.nfe_id ? `/api/emissor-nfe/notas/${n.nfe_id}/danfe` : `/api/emissor/notas/${n.nota_id}/danfse`} target="_blank" rel="noreferrer"
+          className="mt-2 mr-2 inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-borda bg-superficie px-2.5 py-1 text-xs font-medium hover:bg-superficie-2">
+          <FileText className="size-3.5" aria-hidden />
+          {n.nfe_id ? `DANFE da NF-e nº ${n.numero ?? ""}` : `PDF da nota${n.numero_nfse ? ` nº ${n.numero_nfse}` : ""}`}
         </a>
       ))}
     </div>

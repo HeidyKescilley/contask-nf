@@ -136,6 +136,9 @@ export interface Tomador {
   documento: string;
   nome: string;
   inscricao_municipal?: string | null;
+  /** NF-e: 1 contribuinte do ICMS, 2 isento, 9 não contribuinte */
+  indicador_ie?: "1" | "2" | "9" | null;
+  inscricao_estadual?: string | null;
   cep?: string | null;
   cod_municipio?: string | null;
   municipio?: string | null;

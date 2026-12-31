@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Building2, CheckCircle2, Clock, Download, FilePen, MoreHorizontal, Pencil, Plus, Search, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, Building2, CheckCircle2, Clock, Download, FilePen, FileText, MoreHorizontal, Pencil, Plus, Search, Trash2, XCircle } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -151,6 +151,7 @@ export function NotasMercadoria({ modelo }: { modelo: ModeloMercadoria }) {
                             <DropdownMenuTrigger asChild><Button tamanho="icone" variante="fantasma" aria-label={n.situacao === "rascunho" ? `Ações do rascunho de ${nome}` : `Ações da ${nome} nº ${n.numero}`}><MoreHorizontal /></Button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               {n.situacao === "autorizada" && <DropdownMenuItem asChild><a href={n.links.xml}><Download /> Baixar XML</a></DropdownMenuItem>}
+                              {["autorizada", "cancelada"].includes(n.situacao) && n.links.danfe && <DropdownMenuItem asChild><a href={n.links.danfe} target="_blank" rel="noreferrer"><FileText /> Ver DANFE</a></DropdownMenuItem>}
                               {(n.situacao === "pendente" || n.situacao === "enviando") && <DropdownMenuItem onSelect={() => consultar.mutate(n.id)}>Consultar na SEFAZ</DropdownMenuItem>}
                               {n.situacao === "autorizada" && <DropdownMenuItem onSelect={() => setCancelando(n)}>Cancelar</DropdownMenuItem>}
                               {(n.situacao === "rascunho" || n.situacao === "rejeitada") && (

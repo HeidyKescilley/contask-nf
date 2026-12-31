@@ -41,7 +41,11 @@ export interface EmpresaMercadoria {
   serie: number;
   proximo_numero: number;
   p_cred_sn: number | null;
-  ambiente: "homologacao";
+  ambiente: "producao" | "homologacao";
+  /** o servidor permite produção (a empresa escolhe no cadastro) */
+  producao_disponivel: boolean;
+  /** tem logo para o DANFE */
+  logo: boolean;
   certificado: { titular_nome: string; validade: string; situacao: string } | null;
   pendencias: string[];
   pronta: boolean;
@@ -57,6 +61,52 @@ export interface ItemMercadoria {
   valor_unitario: number;
   csosn: string;
   desconto: number;
+  origem?: string;
+  cest?: string | null;
+  ean?: string | null;
+}
+
+/** Produto cadastrado da empresa (Emissor NF-e > Produtos e clientes). */
+export interface ProdutoNfe {
+  id: number;
+  empresa_id: number;
+  codigo: string;
+  descricao: string;
+  ncm: string;
+  cest: string | null;
+  gtin: string | null;
+  unidade: string;
+  valor_unitario: number | null;
+  csosn: string;
+  cfop: string | null;
+  origem: string;
+  ativo: boolean;
+}
+
+export const ORIGENS = [
+  ["0", "0 · Nacional"], ["1", "1 · Estrangeira, importação direta"], ["2", "2 · Estrangeira, adquirida no mercado interno"],
+  ["3", "3 · Nacional, conteúdo de importação acima de 40%"], ["4", "4 · Nacional, processo produtivo básico"],
+  ["5", "5 · Nacional, conteúdo de importação até 40%"], ["6", "6 · Estrangeira, importação direta sem similar (CAMEX)"],
+  ["7", "7 · Estrangeira, mercado interno sem similar (CAMEX)"], ["8", "8 · Nacional, conteúdo de importação acima de 70%"],
+] as const;
+
+export const CSOSN = [
+  ["101", "101 · Tributada com permissão de crédito"], ["102", "102 · Tributada sem permissão de crédito"],
+  ["400", "400 · Não tributada"], ["500", "500 · ICMS cobrado antes por substituição tributária"],
+] as const;
+
+export const SITUACOES_ICMS = [
+  ["9", "Não contribuinte (sem inscrição estadual)"], ["1", "Contribuinte do ICMS (com inscrição estadual)"],
+  ["2", "Isento de inscrição estadual"],
+] as const;
+
+/** Produto -> item da nota (o CFOP vem da operação, salvo o do cadastro se a operação for venda). */
+export function itemDoProduto(p: ProdutoNfe, cfopOperacao: string): Partial<ItemMercadoria> {
+  return {
+    codigo: p.codigo, descricao: p.descricao, ncm: p.ncm, unidade: p.unidade || "UN",
+    valor_unitario: p.valor_unitario ?? 0, csosn: p.csosn || "102", origem: p.origem || "0",
+    cest: p.cest, ean: p.gtin, cfop: cfopOperacao,
+  };
 }
 
 export interface VolumeNota { quantidade?: number | null; especie?: string; marca?: string; numeracao?: string; peso_liquido?: number | null; peso_bruto?: number | null }
@@ -99,7 +149,7 @@ export interface NotaMercadoria {
   operacao: string | null;
   qr_code: string | null;
   criado_em: string | null;
-  links: { xml: string };
+  links: { xml: string; danfe?: string };
 }
 
 export interface ListaNotasMercadoria {

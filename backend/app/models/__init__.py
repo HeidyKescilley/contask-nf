@@ -542,6 +542,31 @@ class Tomador(Base):
     cod_postal: Mapped[str | None] = mapped_column(String(11))
     cidade: Mapped[str | None] = mapped_column(String(60))
     estado_provincia: Mapped[str | None] = mapped_column(String(60))
+    # NF-e: situação no ICMS (1 contribuinte com IE, 2 isento, 9 não contribuinte) e a inscrição estadual
+    indicador_ie: Mapped[str | None] = mapped_column(String(1))
+    inscricao_estadual: Mapped[str | None] = mapped_column(String(20))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
+
+
+class ProdutoNfe(Base):
+    """Produto da empresa para a NF-e e a NFC-e, reaproveitado nas próximas notas."""
+    __tablename__ = "produto_nfe"
+    __table_args__ = (UniqueConstraint("empresa_id", "codigo", name="uq_produto_nfe_empresa_codigo"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    escritorio_id: Mapped[int] = mapped_column(ForeignKey("escritorio.id", ondelete="CASCADE"), index=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"), index=True)
+    codigo: Mapped[str] = mapped_column(String(60))
+    descricao: Mapped[str] = mapped_column(String(120))
+    ncm: Mapped[str] = mapped_column(String(8))
+    cest: Mapped[str | None] = mapped_column(String(7))
+    gtin: Mapped[str | None] = mapped_column(String(14))
+    unidade: Mapped[str] = mapped_column(String(6), default="UN")
+    valor_unitario: Mapped[Decimal | None] = mapped_column(Numeric(15, 4))
+    csosn: Mapped[str] = mapped_column(String(3), default="102")
+    cfop: Mapped[str | None] = mapped_column(String(4))  # sugestão; a operação da nota decide
+    origem: Mapped[str] = mapped_column(String(1), default="0")
+    ativo: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("1"))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
 
@@ -1818,6 +1843,7 @@ class EmissorNfe(Base):
     proximo_nfce: Mapped[int] = mapped_column(Integer, default=1)
     p_cred_sn: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     producao_liberada: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    logo_path: Mapped[str | None] = mapped_column(String(300))  # logo do DANFE (PNG em dados/)
     emite_nfe: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
     emite_nfce: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)

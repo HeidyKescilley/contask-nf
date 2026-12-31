@@ -340,6 +340,7 @@ def emitir(db: Session, e: Empresa, modelo: int, entrada: dict, *, ambiente_chav
         else:
             nota = existente
             nota.situacao = "enviando"
+            nota.ambiente = amb  # a rejeitada corrigida sai no ambiente atual da empresa
             nota.itens = entrada["itens"]
             nota.destinatario = entrada.get("destinatario")
             nota.pagamento = entrada.get("pagamento")
@@ -473,3 +474,49 @@ def saida(n: NotaMercadoria) -> dict:
             "xml": f"/api/v1/{'nfce' if n.modelo == 65 else 'nfe'}/{n.id}/xml",
         },
     }
+
+
+def danfe_pdf(n: NotaMercadoria) -> tuple[str, bytes]:
+    """(nome do arquivo, PDF) do DANFE da NF-e autorizada (ou cancelada, com a marca)."""
+    from app.nfe import danfe
+    if n.modelo != 55:
+        raise ErroEmissao("O DANFE é da NF-e (modelo 55).", 422)
+    arq = config().dados_dir / n.xml_path if n.xml_path else None
+    if arq is None or not arq.is_file():
+        raise ErroEmissao("A nota ainda não foi autorizada.", 409)
+    return f"NFe_{n.numero}.pdf", danfe.gerar(arq.read_bytes(), cancelada=n.situacao == "cancelada",
+                                              logo=logo_da_empresa(n.empresa_id))
+
+
+def logo_da_empresa(empresa_id: int) -> bytes | None:
+    from app.core.db import nova_sessao
+    with nova_sessao() as db:
+        cfg = db.get(EmissorNfe, empresa_id)
+        caminho = cfg.logo_path if cfg else None
+    arq = config().dados_dir / caminho if caminho else None
+    return arq.read_bytes() if arq is not None and arq.is_file() else None
+
+
+def gravar_logo(db: Session, e: Empresa, conteudo: bytes) -> str:
+    """Confere a imagem (PNG, JPG ou WebP), reduz para no máximo 600 x 300 e guarda como PNG."""
+    from io import BytesIO
+
+    from PIL import Image, UnidentifiedImageError
+    if len(conteudo) > 2 * 1024 * 1024:
+        raise ErroEmissao("A logo pode ter até 2 MB.")
+    try:
+        img = Image.open(BytesIO(conteudo))
+        if img.format not in ("PNG", "JPEG", "WEBP"):
+            raise ErroEmissao("Envie a logo em PNG, JPG ou WebP.")
+        img.load()
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+        raise ErroEmissao("Não deu para ler a imagem. Envie a logo em PNG, JPG ou WebP.") from None
+    img = img.convert("RGBA")
+    img.thumbnail((600, 300))
+    saida = BytesIO()
+    img.save(saida, format="PNG", optimize=True)
+    cfg = config_nfe(db, e)
+    caminho = _gravar(f"nfe/{e.cnpj}/logo.png", saida.getvalue())
+    cfg.logo_path = caminho
+    db.commit()
+    return caminho

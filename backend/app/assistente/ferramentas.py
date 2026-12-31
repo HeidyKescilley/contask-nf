@@ -20,7 +20,7 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -349,17 +349,22 @@ DEFINICOES += [
      "schema": _obj({"rascunho_id": {"type": "integer", "description": "Rascunho devolvido por preparar_configuracao."}})},
 ]
 
-ESCRITA = {"emitir_nota", "cancelar_nota"}
+ESCRITA = {"emitir_nota", "cancelar_nota", "emitir_nfe", "cancelar_nfe"}
 CONFIGURACAO = {"salvar_configuracao"}
+
+
+def _todas() -> list[dict]:
+    from app.assistente import nfe
+    return DEFINICOES + nfe.DEFINICOES
 
 
 def definicoes(canal: str, token: TokenMcp | None = None) -> list[dict]:
     """No MCP, emitir e cancelar só aparecem com o escopo "emitir" e salvar a configuração com o "configurar"."""
     if canal != "mcp":
-        return DEFINICOES
+        return _todas()
     from app.assistente import escritorio
     fora = (set() if token and token.emitir else ESCRITA) | (set() if token and token.configurar else CONFIGURACAO)
-    return [d for d in DEFINICOES if d["name"] not in fora] + escritorio.definicoes(token)
+    return [d for d in _todas() if d["name"] not in fora] + escritorio.definicoes(token)
 
 
 # ---------------------------------------------------------------------------
@@ -376,6 +381,8 @@ def executar(ctx: Contexto, nome: str, args: dict) -> dict:
     funcs.update({n: getattr(configurar, n) for n in ("empresas_para_configurar", "consultar_cnpj",
                                                       "buscar_codigo_servico", "preparar_configuracao",
                                                       "salvar_configuracao")})
+    from app.assistente import nfe
+    funcs.update(nfe.FUNCOES)
     if ctx.canal == "mcp":
         from app.assistente import escritorio
         funcs.update(escritorio.FUNCOES)
@@ -477,7 +484,10 @@ def buscar_tomador(ctx: Contexto, documento: str | None = None, nome: str | None
 
 def _tomador_out(t: Tomador) -> dict:
     return {"documento": doc_fmt(t.documento) if not t.documento.startswith("EX") else "exterior", "nome": t.nome,
-            "municipio": t.municipio, "uf": t.uf, "email": t.email}
+            "municipio": t.municipio, "uf": t.uf, "email": t.email,
+            "situacao_icms": {"1": "contribuinte", "2": "isento", "9": "não contribuinte"}.get(t.indicador_ie or ""),
+            "inscricao_estadual": t.inscricao_estadual,
+            "endereco_completo": bool(t.cep and t.cod_municipio and t.logradouro and t.bairro)}
 
 
 def _servico(ctx: Contexto, e: Empresa, servico_id) -> ServicoEmissor:
@@ -749,13 +759,15 @@ def _rascunho_confirmado(ctx: Contexto, tipo: str, rascunho_id, marcar: bool = T
                 raise ErroFerramenta("Este token não pode configurar empresas. Ligue o escopo no perfil do Contask NF.")
         elif t is None or not t.emitir:
             raise ErroFerramenta("Este token não pode emitir nem cancelar. Ligue o escopo no perfil do Contask NF.")
-        if tipo == "emissao":
+        if tipo in ("emissao", "nfe_emissao"):
             if r.valor is not None and Decimal(r.valor) > Decimal(t.valor_maximo):
                 raise ErroFerramenta(f"O valor passa do máximo por nota deste token ({brl(t.valor_maximo)}).")
             from app.emissor.dps import BRASILIA
             inicio = datetime.now(BRASILIA).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
             feitas = db.scalar(select(func.count()).select_from(IaRascunho).where(
-                IaRascunho.token_id == t.id, IaRascunho.tipo == "emissao", IaRascunho.nota_id.is_not(None),
+                IaRascunho.token_id == t.id,
+                or_(and_(IaRascunho.tipo == "emissao", IaRascunho.nota_id.is_not(None)),
+                    IaRascunho.tipo == "nfe_feita"),
                 IaRascunho.usado_em >= inicio)) or 0
             if feitas >= t.limite_dia:
                 raise ErroFerramenta(f"Limite de {t.limite_dia} notas por dia deste token atingido.")
