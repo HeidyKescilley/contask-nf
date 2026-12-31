@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { confirmar } from "@/components/confirmar";
 import { Cabecalho, EstadoErro, EstadoVazio, Esqueleto } from "@/components/estados";
 import { Selo } from "@/components/selos";
+import { AbasBotoes } from "@/components/ui/abas";
 import { Button } from "@/components/ui/button";
 import { Aviso, Campo, Input } from "@/components/ui/campos";
 import { api } from "@/lib/api";
@@ -30,6 +31,7 @@ export function WhatsAppAdmin() {
   const qc = useQueryClient();
   const [qr, setQr] = useState<Conexao | null>(null);
   const [pareamento, setPareamento] = useState("");
+  const [forma, setForma] = useState<"qr" | "codigo">("qr");
   const [teste, setTeste] = useState("");
   const conectando = !!qr;
 
@@ -54,6 +56,11 @@ export function WhatsAppAdmin() {
   });
 
   const estado = sit.data?.estado;
+  // Número que estava conectado: já vem preenchido para gerar o código.
+  useEffect(() => {
+    if (!pareamento && sit.data?.numero && sit.data.estado !== "open") setPareamento(formatarFone(sit.data.numero));
+  }, [sit.data?.numero, sit.data?.estado]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Conectou: some o QR Code. Enquanto espera, o QR Code é renovado antes de vencer.
   useEffect(() => {
     if (estado === "open" && qr) { setQr(null); setPareamento(""); toast.success("WhatsApp conectado."); }
@@ -113,22 +120,28 @@ export function WhatsAppAdmin() {
                   Use um número só para o Contask (o comercial, por exemplo), com o WhatsApp instalado no celular.
                   O celular precisa ficar com internet para as mensagens saírem.
                 </p>
-                <div className="flex flex-wrap gap-2">
-                  <Button variante="primario" onClick={() => conectar.mutate(undefined)} disabled={conectar.isPending}>
-                    {conectar.isPending ? <Loader2 className="animate-spin" /> : <QrCode />} Mostrar o QR Code
-                  </Button>
-                </div>
-                <div className="space-y-1.5 border-t border-borda pt-4">
-                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
-                    <Campo rotulo="Ou conecte com código">
-                      {(p) => <Input {...p} inputMode="tel" value={pareamento} placeholder="(61) 99999-9999" onChange={(e) => setPareamento(e.target.value)} />}
-                    </Campo>
-                    <Button variante="secundario" onClick={() => conectar.mutate(pareamento)} disabled={!pareamento.trim() || conectar.isPending}>
-                      <Smartphone /> Gerar código
+                <AbasBotoes<"qr" | "codigo"> rotulo="Forma de conectar" valor={forma} aoTrocar={setForma}
+                  itens={[{ id: "qr", rotulo: <><QrCode className="size-4" aria-hidden /> QR Code</> }, { id: "codigo", rotulo: <><Smartphone className="size-4" aria-hidden /> Código no celular</> }]} />
+                {forma === "qr" ? (
+                  <div className="space-y-2">
+                    <p className="text-xs text-texto-2">Mostra um QR Code para ler com a câmera do celular do número.</p>
+                    <Button variante="primario" onClick={() => conectar.mutate(undefined)} disabled={conectar.isPending}>
+                      {conectar.isPending ? <Loader2 className="animate-spin" /> : <QrCode />} Mostrar o QR Code
                     </Button>
                   </div>
-                  <p className="text-xs text-texto-2">Para quando o QR Code não puder ser lido: informe o número e digite no celular o código de 8 letras.</p>
-                </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+                      <Campo rotulo="Número do WhatsApp do Contask">
+                        {(p) => <Input {...p} inputMode="tel" value={pareamento} placeholder="(61) 99999-9999" onChange={(e) => setPareamento(e.target.value)} />}
+                      </Campo>
+                      <Button variante="primario" onClick={() => conectar.mutate(pareamento)} disabled={!pareamento.trim() || conectar.isPending}>
+                        {conectar.isPending ? <Loader2 className="animate-spin" /> : <Smartphone />} Gerar código
+                      </Button>
+                    </div>
+                    <p className="text-xs text-texto-2">Sem câmera: o sistema mostra um código de 8 letras para digitar no celular, em Conectar com número de telefone.</p>
+                  </div>
+                )}
               </div>
             )}
 

@@ -39,6 +39,9 @@ def _situacao() -> dict:
         saida["estado"] = whatsapp.estado()
         if saida["estado"] == "open":
             saida.update(whatsapp.perfil())
+        elif saida["estado"] in ("close", "connecting"):
+            # O último número conectado já vem preenchido para gerar o código de pareamento
+            saida["numero"] = whatsapp.perfil().get("numero")
     except whatsapp.ErroWhatsapp as e:
         saida["estado"], saida["erro"] = "erro", str(e)
     return saida
