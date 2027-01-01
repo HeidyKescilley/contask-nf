@@ -22,7 +22,7 @@ DIAS = 90
 # Funções que aparecem como atalho (o front tem o nome, o ícone e a rota de cada uma)
 CATALOGO = ["notas", "entradas", "exportacao", "fechamento", "emissor", "emissor_nfe", "emissor_nfce", "lote", "recorrentes", "consulta", "assistente",
             "whatsapp_conectar", "mcp", "api", "empresas", "reforma", "reforma_simulador", "reforma_fornecedores",
-            "reforma_produtos", "icms_entrada", "reforma_precificacao"]
+            "reforma_produtos", "icms_entrada", "reforma_precificacao", "saidas_nfe"]
 COM_IA = {"assistente", "whatsapp_conectar", "mcp"}
 # Quem usa a chave costuma gostar destas
 COMBINA = {
@@ -30,7 +30,8 @@ COMBINA = {
     "exportacao": ["fechamento", "api"],
     "fechamento": ["exportacao", "reforma_simulador"],
     "emissor": ["whatsapp_conectar", "recorrentes", "assistente", "lote"],
-    "emissor_nfe": ["emissor_nfce", "entradas"],
+    "emissor_nfe": ["saidas_nfe", "emissor_nfce", "entradas"],
+    "saidas_nfe": ["emissor_nfe", "exportacao"],
     "emissor_nfce": ["emissor_nfe", "entradas"],
     "recorrentes": ["whatsapp_conectar", "lote"],
     "lote": ["recorrentes", "api"],

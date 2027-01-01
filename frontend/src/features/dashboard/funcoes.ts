@@ -1,6 +1,6 @@
 import {
   ArrowUpFromLine, Calculator, CalendarCheck2, Code2, FileArchive, Building2, Landmark, MessageCircle, MessagesSquare,
-  Package, PackageOpen, PackageSearch, Plug, ReceiptText, Repeat, ShieldCheck, Sheet, ShoppingCart, Tag, Truck, type LucideIcon,
+  Package, PackageCheck, PackageOpen, PackageSearch, Plug, ReceiptText, Repeat, ShieldCheck, Sheet, ShoppingCart, Tag, Truck, type LucideIcon,
 } from "lucide-react";
 
 export interface Funcao { rota: string; rotulo: string; descricao: string; icone: LucideIcon }
@@ -9,6 +9,7 @@ export interface Funcao { rota: string; rotulo: string; descricao: string; icone
 export const FUNCOES: Record<string, Funcao> = {
   notas: { rota: "/prestados", rotulo: "Notas prestadas e tomadas", descricao: "As NFS-e de cada empresa, buscadas sozinhas", icone: ArrowUpFromLine },
   entradas: { rota: "/entradas", rotulo: "NF-e de entrada", descricao: "Compras de mercadorias direto da SEFAZ", icone: PackageOpen },
+  saidas_nfe: { rota: "/saidas", rotulo: "NF-e de saída", descricao: "Vendas emitidas em outro sistema, para duplicar", icone: PackageCheck },
   exportacao: { rota: "/exportacoes", rotulo: "Exportações", descricao: "ZIP com os XMLs e o relatório do mês", icone: FileArchive },
   fechamento: { rota: "/fechamento", rotulo: "Fechamento do mês", descricao: "Pendências, totais e retenções de cada empresa", icone: CalendarCheck2 },
   emissor: { rota: "/emissor", rotulo: "Emissor de NFS-e", descricao: "Emita e envie a nota ao cliente", icone: ReceiptText },

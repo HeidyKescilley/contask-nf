@@ -857,7 +857,7 @@ def openapi(request: Request):
     """Especificação OpenAPI só da API pública (para importar no Postman, Insomnia etc.). Não exige chave."""
     from fastapi.openapi.utils import get_openapi
     from app.api.publica_nfe import router as router_nfe
-    esquema = get_openapi(title="Contask NF - API de NFS-e, NF-e e NFC-e", version="1.13",
+    esquema = get_openapi(title="Contask NF - API de NFS-e, NF-e e NFC-e", version="1.14",
                           description="Emissão de NFS-e, NF-e e NFC-e, PDF e XML. Autenticação: Authorization: Bearer <chave>.",
                           routes=[r for r in list(router.routes) + list(router_nfe.routes)
                                   if getattr(r, "include_in_schema", True)])

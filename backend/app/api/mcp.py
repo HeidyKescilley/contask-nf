@@ -85,7 +85,7 @@ def _pdf(n: NotaEmitida) -> bytes | None:
     return conteudo
 
 
-TIPOS_ARQUIVO = ("exportacao", "nfse", "danfse", "nfe")
+TIPOS_ARQUIVO = ("exportacao", "nfse", "danfse", "nfe", "nfe_saida")
 
 
 def link_arquivo(base: str, tipo: str, ident: int) -> str:
@@ -120,6 +120,13 @@ def arquivo_assinado(assinado: str):
                 return sem
             nome = nome_arquivo(db.get(Empresa, x.empresa_id), Filtros.model_validate(x.filtros))
             return FileResponse(dados / x.zip_path, media_type="application/zip", filename=nome,
+                                headers={"Cache-Control": "no-store"})
+        if tipo == "nfe_saida":
+            from app.models import NfeSaida
+            n = db.get(NfeSaida, ident)
+            if n is None or not n.xml_path or not (dados / n.xml_path).is_file():
+                return sem
+            return FileResponse(dados / n.xml_path, media_type="application/xml", filename=f"{n.chave}.xml",
                                 headers={"Cache-Control": "no-store"})
         if tipo == "nfe":
             n = db.get(NfeEntrada, ident)

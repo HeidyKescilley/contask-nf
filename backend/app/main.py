@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api import (
     acessos, admin, admin_atendimento, admin_cobrancas, admin_whatsapp, assinatura, consulta, termos, admin_assistente, admin_erros, admin_resultados, assistente, auth, buscas, dashboard, desenvolvedor, emissor, links, reforma,
-    calculadora, emissor_mercadoria, emissor_notas, empresas, entradas, exportacoes, fechamento, icms_entradas, importacao, importacao_certificados, importacao_xml, issnet, leads, mcp,
+    calculadora, emissor_mercadoria, emissor_notas, empresas, entradas, exportacoes, fechamento, icms_entradas, importacao, importacao_certificados, importacao_xml, issnet, leads, mcp, saidas_nfe,
     monitoramento, notas, precificacao, publica, publica_nfe, sistema, uso,
 )
 from app.core import cripto
@@ -187,6 +187,7 @@ def criar_app() -> FastAPI:
     app.include_router(sistema.router)
     app.include_router(empresas.router)
     app.include_router(entradas.router)
+    app.include_router(saidas_nfe.router)
     app.include_router(icms_entradas.router)
     app.include_router(precificacao.router)
     app.include_router(calculadora.publico)

@@ -381,7 +381,7 @@ function Cartoes({ itens, carregando, marcadas, marcar, abrir }: { itens: NotaEn
   );
 }
 
-function TabelaEsqueleto() {
+export function TabelaEsqueleto() {
   return (
     <div className="space-y-px overflow-hidden rounded-2xl border border-borda bg-superficie shadow-1" aria-label="Carregando notas">
       {Array.from({ length: 6 }).map((_, i) => <div key={i} className="flex gap-4 px-4 py-3"><Esqueleto className="h-9 flex-1" /><Esqueleto className="h-9 w-24" /><Esqueleto className="h-9 w-28" /></div>)}
@@ -389,7 +389,7 @@ function TabelaEsqueleto() {
   );
 }
 
-function Paginacao({ pagina, paginas, total, limite, ir }: { pagina: number; paginas: number; total: number; limite: number; ir: (p: number) => void }) {
+export function Paginacao({ pagina, paginas, total, limite, ir }: { pagina: number; paginas: number; total: number; limite: number; ir: (p: number) => void }) {
   const ini = (pagina - 1) * limite + 1;
   const fim = Math.min(pagina * limite, total);
   return (

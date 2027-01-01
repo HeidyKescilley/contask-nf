@@ -7,7 +7,7 @@
  * uma rota pública não estiver documentada (campo `rota`, no formato "MÉTODO /api/v1/caminho").
  */
 
-export const VERSAO = "1.13";
+export const VERSAO = "1.14";
 export const ATUALIZADA_EM = "30/12/2026";
 export const URL_BASE = "https://app.contasknf.com.br/api/v1";
 
@@ -921,7 +921,7 @@ Authorization: Bearer cnf_prod_...`,
     titulo: "Exportar as notas por período (em lote)",
     resumo: "Gera um ZIP com os XMLs (e, se pedido, os PDFs e os eventos) e o relatório, de uma, várias ou todas as empresas. O ZIP é gerado em segundo plano: acompanhe pelo GET e baixe pelo /arquivo.",
     detalhes: [
-      "Pastas do ZIP: prestados ou tomados, dentro deles o tipo de nota (NFS-e, NF-e) e uma pasta por empresa no padrão número-nome. Exemplo: prestados/NFS-e/1001-Contelb/<chave>.xml e tomados/NF-e/1001-Contelb/<chave>.xml. Sem número, a pasta é só o nome.",
+      "Pastas do ZIP: prestados ou tomados, dentro deles o tipo de nota (NFS-e, NF-e) e uma pasta por empresa no padrão número-nome. Exemplo: prestados/NFS-e/1001-Contelb/<chave>.xml e tomados/NF-e/1001-Contelb/<chave>.xml. As NF-e de saída importadas (emitidas pela empresa fora do Contask) vão em prestados/NF-e/<empresa>/ e o cancelamento delas em eventos/NF-e/<empresa>/. Sem número, a pasta é só o nome.",
       "PDFs ficam em PDF/ dentro da pasta da empresa; eventos em eventos/NFS-e/<empresa>/. Várias empresas: os relatórios ficam em relatorios/ e o resumo_empresas na raiz.",
     ],
     campos: [
@@ -935,8 +935,8 @@ Authorization: Bearer cnf_prod_...`,
           { nome: "status", tipo: "texto", descricao: "autorizada (padrão), cancelada, rejeitada ou todas." },
           { nome: "relatorio", tipo: "texto", descricao: "xlsx (padrão) ou pdf." },
           { nome: "incluir_xml / incluir_pdf / incluir_eventos", tipo: "booleano", descricao: "XMLs (padrão: sim), DANFSe e XMLs dos eventos (padrão: não). PDF só no plano pago." },
-          { nome: "incluir_nfe", tipo: "booleano", descricao: "NF-e de entrada em tomados/NF-e. Padrão: sim." },
-          { nome: "documento", tipo: "texto", descricao: "ambos (padrão), nfse (só NFS-e) ou nfe (só NF-e de entrada, pela data de emissão)." },
+          { nome: "incluir_nfe", tipo: "booleano", descricao: "NF-e de entrada em tomados/NF-e e NF-e de saída importadas em prestados/NF-e (conforme o tipo). Padrão: sim." },
+          { nome: "documento", tipo: "texto", descricao: "ambos (padrão), nfse (só NFS-e) ou nfe (só NF-e, pela data de emissão: entradas com tipo tomados, saídas importadas com prestados, as duas com ambos)." },
           { nome: "por_destinacao", tipo: "booleano", descricao: "Com documento nfe: uma pasta por destinação do manifesto, em tomados/NF-e/<empresa>/<destinação>/ (Revenda, Uso e consumo, Ativo imobilizado...; sem manifesto, Sem destinacao). Padrão: não." },
         ],
       },
@@ -979,7 +979,7 @@ Authorization: Bearer cnf_prod_...`,
     id: "importar",
     rota: "POST /api/v1/importacoes",
     titulo: "Importar XMLs de notas que não estão no sistema",
-    resumo: "Envia XMLs soltos, em ZIP ou em RAR: NFS-e que não chegaram pelo Portal Nacional e NF-e anteriores à captura. É a mesma importação da tela Exportações. Cada nota vai para a empresa da conta que é prestadora, tomadora ou destinatária dela; nota que já existe é ignorada.",
+    resumo: "Envia XMLs soltos, em ZIP ou em RAR: NFS-e que não chegaram pelo Portal Nacional e NF-e anteriores à captura. É a mesma importação da tela Exportações. Cada nota vai para a empresa da conta que é prestadora, tomadora ou destinatária dela; a NF-e emitida pela própria empresa vai para as NF-e de saída. Nota que já existe é ignorada.",
     detalhes: [
       "A nota importada fica marcada como importada e sai nas exportações normalmente.",
       "Até 50 arquivos por envio e 100 MB por arquivo. Para mais, junte em um ZIP.",
@@ -1001,8 +1001,8 @@ Authorization: Bearer cnf_prod_...`,
         titulo: "Resposta (200)",
         linguagem: "json",
         codigo: `{ "arquivos_xml": 42, "notas_novas": 30, "duplicadas": 8, "eventos_novos": 2, "sem_empresa": 1, "invalidos": 0,
-  "nao_nfse": 0, "nfe_novas": 3, "nfe_completadas": 0,
-  "empresas": [{ "id": 12, "cnpj": "12345678000190", "numero": "1001", "nome": "Contelb", "prestadas": 20, "tomadas": 10, "entradas": 3 }],
+  "nao_nfse": 0, "nfe_novas": 3, "nfe_completadas": 0, "nfe_saidas": 2,
+  "empresas": [{ "id": 12, "cnpj": "12345678000190", "numero": "1001", "nome": "Contelb", "prestadas": 20, "tomadas": 10, "entradas": 3, "saidas": 2 }],
   "avisos": [] }`,
       },
     ],
@@ -1308,6 +1308,14 @@ export const BOAS_PRATICAS: string[] = [
 ];
 
 export const HISTORICO: { versao: string; data: string; mudancas: string[] }[] = [
+  {
+    versao: "1.14",
+    data: "01/01/2027",
+    mudancas: [
+      "Importação (POST /importacoes): a NF-e emitida pela própria empresa vai para as NF-e de saída, não para as entradas. A resposta traz nfe_saidas e, por empresa, saidas.",
+      "Exportação (POST /exportacoes): as NF-e de saída importadas saem em prestados/NF-e/<empresa>/ e o cancelamento em eventos/NF-e/<empresa>/. Com documento nfe, o tipo escolhe entradas (tomados), saídas (prestados) ou as duas (ambos, o padrão).",
+    ],
+  },
   {
     versao: "1.13",
     data: "31/12/2026",

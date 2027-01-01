@@ -269,7 +269,7 @@ def test_nfe_separada_por_destinacao(cliente, emp):
     assert len(nomes) == 4 and all(n.startswith("tomados/NF-e/Ação/") for n in nomes)  # nada de NFS-e
     pastas = sorted({n.split("/")[3] for n in nomes})
     assert pastas == ["Revenda", "Sem destinacao", "Uso e consumo"]
-    assert x["documento"] == "NF-e" and x["referencia"] == "Entrada"
+    assert x["documento"] == "NF-e" and x["referencia"] == "Entrada e saída"
     assert x["resumo"]["destinacoes"] == {"Revenda": 2, "Uso e consumo": 1, "Sem destinação": 1}
     assert "NF-e_" in z.headers["content-disposition"]
     ws = load_workbook(io.BytesIO(zf.read("relatorio.xlsx")))["NF-e de entrada"]

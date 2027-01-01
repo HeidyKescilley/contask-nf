@@ -1,4 +1,4 @@
-import { Activity, Headset, CreditCard, PackageSearch, CalendarCheck2, Calculator, AlertOctagon, BarChart3, Bot, Code2, Database, MessageCircle, MessagesSquare, ArrowDownToLine, Inbox, ArrowUpFromLine, Package, PackageOpen, Building2, FileArchive, LayoutDashboard, Landmark, Link2, Receipt, ReceiptText, Settings, ScrollText, ShieldCheck, ShoppingCart, Target, UserCog, type LucideIcon } from "lucide-react";
+import { Activity, Headset, CreditCard, PackageSearch, CalendarCheck2, Calculator, AlertOctagon, BarChart3, Bot, Code2, Database, MessageCircle, MessagesSquare, ArrowDownToLine, Inbox, ArrowUpFromLine, Package, PackageCheck, PackageOpen, Building2, FileArchive, LayoutDashboard, Landmark, Link2, Receipt, ReceiptText, Settings, ScrollText, ShieldCheck, ShoppingCart, Target, UserCog, type LucideIcon } from "lucide-react";
 
 export interface ItemNav {
   rota: string;
@@ -16,6 +16,7 @@ export const NAVEGACAO: ItemNav[] = [
   { rota: "/tomados", rotulo: "Serviços Tomados", icone: ArrowDownToLine, descricao: "Notas recebidas (entradas)" },
   { rota: "/prestados", rotulo: "Serviços Prestados", icone: ArrowUpFromLine, descricao: "Notas emitidas (saídas)" },
   { rota: "/entradas", rotulo: "NF-e de entrada", icone: PackageOpen, descricao: "Compras de mercadorias (SEFAZ)" },
+  { rota: "/saidas", rotulo: "NF-e de saída", icone: PackageCheck, descricao: "Vendas emitidas em outro sistema (XML importado)" },
   { rota: "/fechamento", rotulo: "Fechamento do mês", icone: CalendarCheck2, descricao: "Pendências, totais e retenções de cada empresa" },
   { rota: "/exportacoes", rotulo: "Exportações", icone: FileArchive, descricao: "ZIP com XMLs e relatório" },
   { rota: "/emissor", rotulo: "Emissor NFS-e", icone: ReceiptText, descricao: "Empresas emissoras, serviços e tomadores" },
@@ -46,6 +47,7 @@ export const NAVEGACAO_EMPRESA: ItemNav[] = [
   { rota: "/prestados", rotulo: "Notas emitidas", icone: ArrowUpFromLine, descricao: "Serviços prestados (saídas)" },
   { rota: "/tomados", rotulo: "Notas recebidas", icone: ArrowDownToLine, descricao: "Serviços tomados (entradas)" },
   { rota: "/entradas", rotulo: "NF-e de entrada", icone: PackageOpen, descricao: "Compras de mercadorias (SEFAZ)" },
+  { rota: "/saidas", rotulo: "NF-e de saída", icone: PackageCheck, descricao: "Vendas emitidas em outro sistema (XML importado)" },
   { rota: "/fechamento", rotulo: "Fechamento do mês", icone: CalendarCheck2, descricao: "Pendências, totais e retenções de cada empresa" },
   { rota: "/exportacoes", rotulo: "Exportações", icone: FileArchive, descricao: "ZIP com XMLs e relatório" },
   { rota: "/consulta", rotulo: "Consulta tributária", icone: Calculator, descricao: "IBS/CBS da reforma e retenções de um serviço" },

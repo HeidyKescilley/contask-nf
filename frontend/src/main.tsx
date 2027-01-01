@@ -26,6 +26,7 @@ const ImportarCertificados = tela(() => import("@/features/empresas/ImportarCert
 const PaginaNotas = tela(() => import("@/features/notas/PaginaNotas"), "PaginaNotas");
 const Fechamento = tela(() => import("@/features/fechamento/Fechamento"), "Fechamento");
 const PaginaEntradas = tela(() => import("@/features/entradas/PaginaEntradas"), "PaginaEntradas");
+const PaginaSaidas = tela(() => import("@/features/saidas/PaginaSaidas"), "PaginaSaidas");
 const IcmsEntradas = tela(() => import("@/features/entradas/IcmsEntradas"), "IcmsEntradas");
 const ManifestoEntradas = tela(() => import("@/features/entradas/ManifestoEntradas"), "ManifestoEntradas");
 const Dashboard = tela(() => import("@/features/dashboard/Dashboard"), "Dashboard");
@@ -126,6 +127,7 @@ const rotas = createBrowserRouter([
       { path: "tomados", element: <PaginaNotas key="tomada" papel="tomada" /> },
       { path: "prestados", element: <PaginaNotas key="prestada" papel="prestada" /> },
       { path: "entradas", element: <PaginaEntradas /> },
+      { path: "saidas", element: <PaginaSaidas /> },
       { path: "entradas/icms", element: <IcmsEntradas /> },
       { path: "entradas/manifesto", element: <ManifestoEntradas /> },
       { path: "fechamento", element: <Fechamento /> },

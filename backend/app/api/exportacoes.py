@@ -53,7 +53,7 @@ def _out(db: Session, x: Exportacao) -> dict:
             "status": x.status, "filtros": x.filtros,
             "descricao": f.descricao(), "total_notas": x.total_notas, "erro": x.erro, "criado_em": x.criado_em,
             "escopo": f.escopo, "arquivo": nome_arquivo(e, f), "disponivel": pronta,
-            "documento": documento, "referencia": "Entrada" if f.documento == "nfe" else REFERENCIA[f.tipo],
+            "documento": documento, "referencia": REFERENCIA[f.tipo],
             "inicio": f.inicio, "fim": f.fim, "status_notas": STATUS_FILTRO[f.status],
             "resumo": x.resumo, "relatorio": pronta and bool((x.resumo or {}).get("relatorio") or x.zip_path)}
 

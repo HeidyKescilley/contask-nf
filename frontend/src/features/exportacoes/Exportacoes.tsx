@@ -189,13 +189,13 @@ export function Exportacoes() {
 
       <Dialog open={doc !== null} onOpenChange={(o) => { if (!o && !gerar.isPending) setDoc(null); }}>
         <DialogContent largo titulo={`Exportar ${nfe ? "NF-e" : "NFS-e"}`}
-          descricao={nfe ? "XMLs das NF-e de entrada em ZIP, com relatório." : "XMLs das NFS-e prestadas e tomadas em ZIP, com relatório."}>
+          descricao={nfe ? "XMLs das NF-e de entrada e de saída importadas em ZIP, com relatório." : "XMLs das NFS-e prestadas e tomadas em ZIP, com relatório."}>
         {doc && (
         <form id="form-exportacao" onSubmit={(e) => { e.preventDefault(); gerar.mutate(); }}>
           <Grupo rotulo="Empresas" ajuda={nfe
             ? (f.escopo === "todas"
-              ? "Um único ZIP: tomados/NF-e e uma pasta por empresa (número-nome, ex.: 1001-Contelb). Fica na aba Gerais do histórico."
-              : "Pastas: tomados/NF-e e a pasta da empresa (número-nome, ex.: 1001-Contelb).")
+              ? "Um único ZIP: tomados/NF-e (entradas) e prestados/NF-e (saídas), com uma pasta por empresa (número-nome, ex.: 1001-Contelb). Fica na aba Gerais do histórico."
+              : "Pastas: tomados/NF-e (entradas) e prestados/NF-e (saídas), com a pasta da empresa (número-nome, ex.: 1001-Contelb).")
             : f.escopo === "todas"
               ? "Um único ZIP: prestados e tomados, dentro deles NFS-e e uma pasta por empresa (número-nome, ex.: 1001-Contelb). Os relatórios ficam em relatorios/ e o resumo geral na raiz. Fica na aba Gerais do histórico."
               : "Pastas: prestados e tomados, depois NFS-e e a pasta da empresa (número-nome, ex.: 1001-Contelb)."}>
@@ -203,6 +203,12 @@ export function Exportacoes() {
               opcoes={[{ id: "empresa", rotulo: `Só ${nomeExibicao(empresa)}` }, { id: "todas", rotulo: `Todas as empresas (${ativas} ${ativas === 1 ? "ativa" : "ativas"})` }]} />
           </Grupo>
           {nfe && (
+            <Grupo rotulo="Notas" ajuda="Saídas: as NF-e que a empresa emitiu em outro sistema e foram enviadas por XML.">
+              <Opcoes nome="Notas" valor={f.tipo} aoMudar={(v) => set("tipo", v)}
+                opcoes={[{ id: "tomados", rotulo: "Entradas" }, { id: "prestados", rotulo: "Saídas" }, { id: "ambos", rotulo: "Entradas e saídas" }]} />
+            </Grupo>
+          )}
+          {nfe && f.tipo !== "prestados" && (
             <Grupo rotulo="Pastas" ajuda="A destinação vem do manifesto de cada nota (NF-e de entrada: marque as notas e indique a destinação). Nota sem destinação vai para a pasta Sem destinação.">
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.por_destinacao} onChange={(e) => set("por_destinacao", e.target.checked)} className="size-4 accent-[var(--destaque)]" /> Separar por destinação (Revenda, Uso e consumo, Ativo imobilizado…)</label>
             </Grupo>

@@ -50,6 +50,15 @@ DEFINICOES: list[dict] = [
     {"name": "ver_nfe_de_entrada",
      "description": "Detalhe de uma NF-e de entrada (itens, impostos) e o link para o XML.",
      "schema": _obj({"nfe_id": {"type": "integer"}}, ["nfe_id"])},
+    {"name": "nfe_de_saida",
+     "description": "NF-e de saída importadas: notas de mercadoria que a empresa emitiu em outro sistema e foram "
+                    "enviadas por XML (as emitidas pelo Contask ficam no emissor). Por período de emissão, com o link do "
+                    "XML e, em dados_para_duplicar (quando pedido), destinatário, itens e frete para preparar_nfe.",
+     "schema": _obj({"empresa": {"type": "string", "description": "CNPJ ou número da empresa."}, **PERIODO,
+                     "situacao": {"type": "string", "enum": ["autorizada", "cancelada"]},
+                     "busca": {"type": "string", "description": "Número, chave, valor ou nome do cliente."},
+                     "duplicar_id": {"type": "integer", "description": "id de uma nota da lista: traz os dados dela para duplicar."},
+                     "pagina": {"type": "integer", "minimum": 1}}, ["empresa"])},
     {"name": "resumo_do_mes",
      "description": "Totais do mês por empresa: NFS-e prestadas e tomadas (valor autorizado, ISS, ISS retido e retenções "
                     "federais) e NF-e de entrada. Bom para conferir o mês de todos os clientes de uma vez.",
@@ -320,6 +329,25 @@ def ver_nota_capturada(ctx, nota_id: int) -> dict:
 
 def nfe_de_entrada(ctx, **k) -> dict:
     return _chamar(ig.nfe_entradas, ctx.db, _escopo(ctx), k.pop("empresa", None), **k)
+
+
+def nfe_de_saida(ctx, empresa: str, inicio: str | None = None, fim: str | None = None, situacao: str | None = None,
+                 busca: str | None = None, duplicar_id: int | None = None, pagina: int = 1) -> dict:
+    from app.api import saidas_nfe as sa
+    from app.core.escritorios import em_teste
+    e = _emp(ctx, empresa)
+    if duplicar_id:
+        n = _chamar(sa.obter, ctx.db, int(duplicar_id), ctx.escritorio_id)
+        if n.empresa_id != e.id:
+            from app.assistente.ferramentas import ErroFerramenta
+            raise ErroFerramenta("Essa nota não é desta empresa.")
+        return {"nota": sa.item(n), "dados_para_duplicar": _chamar(sa.copia, n.id, ctx.db, ctx.escritorio_id)}
+    r = _chamar(sa.listar, e.id, q=busca or "", inicio=inicio, fim=fim, situacao=situacao or "", page=int(pagina or 1),
+                db=ctx.db, esc=ctx.escritorio_id)
+    if not em_teste(ctx.db, ctx.escritorio_id):  # XML só no plano contratado, como na tela
+        for it in r["itens"]:
+            it["link_xml"] = _link(ctx, "nfe_saida", it["id"])
+    return r
 
 
 def ver_nfe_de_entrada(ctx, nfe_id: int) -> dict:

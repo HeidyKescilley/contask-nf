@@ -49,6 +49,7 @@ FUNCOES = [
     ("emissor_nfce", "Emissor de NFC-e", ["/emissor-nfce"], ["emissao_nfce", "cancelamento_nfce"]),
     ("cadastros_nfe", "NF-e: produtos e clientes", ["/emissor-nfe/cadastros", "/emissor-nfce/cadastros"],
      ["produto_nfe", "logo_danfe"]),
+    ("saidas_nfe", "NF-e de saída importadas", ["/saidas"], ["saida_xml", "saida_danfe", "saida_duplicar"]),
     ("emissor_sp", "Emissão pela Prefeitura de São Paulo", [], []),
     ("lote", "Emissão em lote", ["/emissor/lote"], ["lote_modelo", "lote_planilha", "emissao_lote"]),
     ("recorrentes", "Notas recorrentes", ["/emissor/recorrentes"], ["recorrente"]),
@@ -106,6 +107,7 @@ LANCADAS_EM = {
     "icms_entrada": date(2026, 12, 26), "entradas_manifesto": date(2026, 12, 27), "reforma_precificacao": date(2026, 12, 26),
     "certificados_lote": date(2026, 12, 27),
     "emissor_nfe": date(2026, 12, 30), "emissor_nfce": date(2026, 12, 30), "cadastros_nfe": date(2026, 12, 31),
+    "saidas_nfe": date(2027, 1, 1),
 }
 DIAS_NOVA = 60  # até quando a função aparece como nova na adoção
 DIAS_REGISTRO_API = 30  # api_requisicao guarda 30 dias; antes disso valem as notas emitidas pela API

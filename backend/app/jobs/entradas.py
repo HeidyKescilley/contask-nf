@@ -187,6 +187,8 @@ class ResultadoImportacao:
     sem_autorizacao: int = 0
     nao_nfe: int = 0
     por_empresa: dict[int, int] = field(default_factory=dict)  # empresa_id -> notas novas
+    saidas_novas: int = 0  # NF-e emitidas pela própria empresa (app.nfe.saidas)
+    por_empresa_saidas: dict[int, int] = field(default_factory=dict)
     avisos: list[str] = field(default_factory=list)
 
 
@@ -214,9 +216,22 @@ def importar_nfe(db: Session, por_cnpj: dict[str, list[Empresa]], xmls: list[tup
             r.sem_autorizacao += 1
             r.avisos.append(f"{nome}: NF-e sem o protocolo de autorização (envie o XML autorizado, nfeProc).")
             continue
-        donos = por_cnpj.get(lido.destinatario_doc or "", [])
+        # Emitida pela empresa do escritório: vai para as NF-e de saída (não é entrada dela)
+        from app.nfe import saidas
+        emitentes = [e for e in por_cnpj.get(lido.emitente_doc or "", [])]
+        for empresa in emitentes:
+            estado = saidas.gravar(db, empresa, lido, dados)
+            if estado == "duplicada":
+                r.duplicadas += 1
+            elif estado == "nova":
+                r.saidas_novas += 1
+                r.por_empresa_saidas[empresa.id] = r.por_empresa_saidas.get(empresa.id, 0) + 1
+            else:
+                r.completadas += 1
+        donos = [e for e in por_cnpj.get(lido.destinatario_doc or "", []) if e not in emitentes]
         if not donos:
-            r.sem_empresa += 1
+            if not emitentes:
+                r.sem_empresa += 1
             continue
         for empresa in donos:
             n = db.scalar(select(NfeEntrada).where(NfeEntrada.empresa_id == empresa.id, NfeEntrada.chave == lido.chave))
@@ -242,14 +257,19 @@ def importar_nfe(db: Session, por_cnpj: dict[str, list[Empresa]], xmls: list[tup
     for ev, dados in eventos:
         alvos = db.scalars(select(NfeEntrada.empresa_id).where(NfeEntrada.chave == ev.chave,
                                                                 NfeEntrada.empresa_id.in_(list(empresas)))).all()
+        from app.nfe import saidas
+        de_saida = saidas.aplicar_evento(db, list(empresas), ev, dados)
+        if de_saida:
+            r.eventos_novos += 1
         if not alvos:
-            r.sem_empresa += 1
+            if not de_saida:
+                r.sem_empresa += 1
             continue
         for empresa_id in alvos:
             _gravar_evento(db, empresas[empresa_id], ev, DocZip(nsu=None, schema="", xml=dados), {}, r_ev,
                            origem="importacao")
             tocadas.setdefault(empresa_id, set()).add(ev.chave)
-    r.eventos_novos = r_ev.eventos
+    r.eventos_novos += r_ev.eventos
     for empresa_id, chaves in tocadas.items():
         recalcular(db, empresa_id, chaves)
     return r

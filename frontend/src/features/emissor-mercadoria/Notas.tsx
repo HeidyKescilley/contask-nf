@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Building2, CheckCircle2, Clock, Download, FilePen, FileText, MoreHorizontal, Pencil, Plus, Search, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, Building2, CheckCircle2, Clock, CopyPlus, Download, FilePen, FileText, MoreHorizontal, Pencil, Plus, Search, Trash2, XCircle } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -156,6 +156,9 @@ export function NotasMercadoria({ modelo }: { modelo: ModeloMercadoria }) {
                               {n.situacao === "autorizada" && <DropdownMenuItem onSelect={() => setCancelando(n)}>Cancelar</DropdownMenuItem>}
                               {(n.situacao === "rascunho" || n.situacao === "rejeitada") && (
                                 <DropdownMenuItem asChild><Link to={comEmpresa(`${base}/emitir?nota=${n.id}`)}><Pencil /> {n.situacao === "rascunho" ? "Continuar e emitir" : "Corrigir e emitir de novo"}</Link></DropdownMenuItem>
+                              )}
+                              {["autorizada", "cancelada", "denegada"].includes(n.situacao) && (
+                                <DropdownMenuItem asChild><Link to={comEmpresa(`${base}/emitir?copiar=${n.id}`)}><CopyPlus /> Duplicar</Link></DropdownMenuItem>
                               )}
                               {n.situacao === "rascunho" && <DropdownMenuItem onSelect={() => apagar.mutate(n.id)}><Trash2 /> Apagar rascunho</DropdownMenuItem>}
                               {n.situacao === "rejeitada" && n.mensagem && <DropdownMenuItem disabled>{n.c_stat} {n.mensagem}</DropdownMenuItem>}

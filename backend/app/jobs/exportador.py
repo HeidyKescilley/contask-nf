@@ -8,6 +8,8 @@ Estrutura do ZIP (a mesma para uma empresa ou várias; a pasta da empresa é "<n
     tomados/NF-e/<empresa>/<chave>.xml          (NF-e de entrada capturadas na SEFAZ)
     tomados/NF-e/<empresa>/<destinação>/<chave>.xml   (exportação de NF-e separada por destinação:
                                                  Revenda, Uso e consumo... e "Sem destinação" sem manifesto)
+    prestados/NF-e/<empresa>/<chave>.xml        (NF-e de saída importadas: emitidas pela empresa fora do Contask)
+    eventos/NF-e/<empresa>/<chave>_110111.xml   (cancelamento da NF-e de saída, quando importado)
     eventos/NFS-e/<empresa>/<chave>_<codigo>_<nsu>.xml   (opcional)
     relatorio.xlsx | relatorio.pdf              (uma empresa)
     relatorios/<empresa>.xlsx + resumo_empresas.xlsx   (várias empresas)
@@ -38,7 +40,7 @@ from sqlalchemy.orm import Session
 from app.api.notas import filtros_notas
 from app.core.config import config
 from app.fiscal.status import DESCRICOES
-from app.models import DocumentoDfe, Empresa, EventoNota, Exportacao, IcmsManifesto, NfeEntrada, Nota
+from app.models import DocumentoDfe, Empresa, EventoNota, Exportacao, IcmsManifesto, NfeEntrada, NfeSaida, Nota
 from app.relatorios.estilo import BRASILIA
 from .barramento import barramento
 from .conferencia_issnet import ConferenciaIssnet
@@ -93,6 +95,13 @@ class Filtros(BaseModel):
         return self.incluir_nfe and self.incluir_xml and self.tipo != "prestados" and self.status != "rejeitada"
 
     @property
+    def com_nfe_saida(self) -> bool:
+        """NF-e emitidas pela empresa (importadas): vão em prestados/NF-e."""
+        if self.documento == "nfse" or self.status == "rejeitada" or self.tipo == "tomados":
+            return False
+        return self.documento == "nfe" or (self.incluir_nfe and self.incluir_xml)
+
+    @property
     def com_nfse(self) -> bool:
         return self.documento != "nfe"
 
@@ -102,7 +111,7 @@ class Filtros(BaseModel):
                     "selecionadas": [("Empresas", f"{len(self.empresas or [])} empresa(s) escolhida(s) (uma pasta por empresa)")]}
         if self.documento == "nfe":
             return empresas.get(self.escopo, []) + [
-                ("Documento", "NF-e de entrada"),
+                ("Documento", {"tomados": "NF-e de entrada", "prestados": "NF-e de saída"}.get(self.tipo, "NF-e de entrada e de saída")),
                 ("Período", f"{f(self.inicio)} a {f(self.fim)} (emissão)" if (self.inicio or self.fim) else "Todo o período"),
                 ("Status", {"todas": "Todas (inclui canceladas)", "autorizada": "Autorizadas", "cancelada": "Canceladas",
                             "rejeitada": "Rejeitadas"}[self.status]),
@@ -135,7 +144,7 @@ def selecionar_notas(db: Session, empresa_id: int, f: Filtros) -> list[Nota]:
 
 def selecionar_nfe(db: Session, empresa_id: int, f: Filtros) -> list[NfeEntrada]:
     """NF-e de entrada da empresa no período (pela data de emissão; NF-e não tem competência)."""
-    if not f.com_nfe:
+    if not f.com_nfe or (f.documento == "nfe" and f.tipo == "prestados"):
         return []
     conds = [NfeEntrada.empresa_id == empresa_id]
     if f.inicio:
@@ -145,6 +154,20 @@ def selecionar_nfe(db: Session, empresa_id: int, f: Filtros) -> list[NfeEntrada]
     if f.status in ("autorizada", "cancelada"):
         conds.append(NfeEntrada.situacao == f.status)
     return list(db.scalars(select(NfeEntrada).where(*conds).order_by(NfeEntrada.data_emissao, NfeEntrada.id)))
+
+
+def selecionar_saidas(db: Session, empresa_id: int, f: Filtros) -> list[NfeSaida]:
+    """NF-e de saída importadas da empresa no período (pela data de emissão)."""
+    if not f.com_nfe_saida:
+        return []
+    conds = [NfeSaida.empresa_id == empresa_id]
+    if f.inicio:
+        conds.append(NfeSaida.data_emissao >= datetime.combine(f.inicio, datetime.min.time()))
+    if f.fim:
+        conds.append(NfeSaida.data_emissao < datetime.combine(f.fim + timedelta(days=1), datetime.min.time()))
+    if f.status in ("autorizada", "cancelada"):
+        conds.append(NfeSaida.situacao == f.status)
+    return list(db.scalars(select(NfeSaida).where(*conds).order_by(NfeSaida.data_emissao, NfeSaida.id)))
 
 
 def pasta_destinacao(rotulo: str) -> str:
@@ -208,8 +231,10 @@ def _previa_empresa(db: Session, empresa_id: int, f: Filtros) -> dict:
         por_status[n.status]["valor"] += n.valor_servico or Decimal(0)
     eventos = len(selecionar_eventos(db, empresa_id, {n.chave for n in notas})) if f.incluir_eventos else 0
     nfes = selecionar_nfe(db, empresa_id, f)
-    nfe = len(nfes)
+    saidas = len(selecionar_saidas(db, empresa_id, f))
+    nfe = len(nfes) + saidas
     return {
+        "nfe_saidas": saidas,
         "destinacoes": contar_destinacoes(destinacoes_nfe(db, nfes)) if f.documento == "nfe" else {},
         "total": len(notas),
         "nfe": nfe,
@@ -226,12 +251,12 @@ def previa(db: Session, empresa_id: int, f: Filtros) -> dict:
     """Prévia da empresa ou, no escopo "todas", a soma de todas + o detalhe por empresa."""
     if not f.varias:
         return _previa_empresa(db, empresa_id, f)
-    total = {"total": 0, "nfe": 0, "prestadas": 0, "tomadas": 0, "eventos": 0, "arquivos_xml": 0, "arquivos_pdf": 0,
+    total = {"total": 0, "nfe": 0, "nfe_saidas": 0, "prestadas": 0, "tomadas": 0, "eventos": 0, "arquivos_xml": 0, "arquivos_pdf": 0,
              "por_status": {s: {"quantidade": 0, "valor": Decimal("0.00")} for s in ROTULO_STATUS}, "empresas": [],
              "destinacoes": {}}
     for e in empresas_do_escopo(db, empresa_id, f):
         p = _previa_empresa(db, e.id, f)
-        for k in ("total", "nfe", "prestadas", "tomadas", "eventos", "arquivos_xml", "arquivos_pdf"):
+        for k in ("total", "nfe", "nfe_saidas", "prestadas", "tomadas", "eventos", "arquivos_xml", "arquivos_pdf"):
             total[k] += p[k]
         for d, q in p["destinacoes"].items():
             total["destinacoes"][d] = total["destinacoes"].get(d, 0) + q
@@ -309,6 +334,7 @@ class Resumo:
     pdf_no_zip: int = 0
     pdf_ausentes: list[str] = field(default_factory=list)
     nfe: list[NfeEntrada] = field(default_factory=list)
+    saidas: list[NfeSaida] = field(default_factory=list)  # NF-e emitidas pela empresa (importadas)
     destinacao: dict[int, str] = field(default_factory=dict)  # id da NF-e -> rótulo da destinação
     # NF-e só com o resumo: o XML completo ainda não existe (a SEFAZ entrega depois da Ciência da Operação)
     aguardando: list[str] = field(default_factory=list)
@@ -432,6 +458,23 @@ def relatorio_xlsx(r: Resumo) -> bytes:
             wf.column_dimensions[col].width = w
         wf.freeze_panes = "A2"
 
+    if r.saidas:
+        ws2 = wb.create_sheet("NF-e de saída")
+        ws2.append(["Chave de acesso", "Número", "Série", "Emissão", "Destinatário (CNPJ/CPF)", "Destinatário", "UF",
+                    "Natureza", "Valor total", "ICMS", "IPI", "Situação"])
+        for c in ws2[1]:
+            c.font, c.fill = negrito, cinza
+        for n in r.saidas:
+            ws2.append([n.chave, n.numero, n.serie, n.data_emissao.replace(tzinfo=None) if n.data_emissao else None,
+                        n.destinatario_doc, n.destinatario_nome, n.destinatario_uf, n.natureza, n.valor_total,
+                        n.valor_icms, n.valor_ipi, n.situacao])
+            ws2.cell(ws2.max_row, 4).number_format = "dd/mm/yyyy hh:mm"
+            for col in (9, 10, 11):
+                ws2.cell(ws2.max_row, col).number_format = '"R$" #,##0.00'
+        for col, w in zip("ABCDEFGHIJKL", (54, 10, 7, 17, 20, 40, 5, 30, 15, 13, 13, 12)):
+            ws2.column_dimensions[col].width = w
+        ws2.freeze_panes = "A2"
+
     if r.filtros.incluir_eventos and r.eventos:
         we = wb.create_sheet("Eventos")
         we.append(["Chave de acesso", "Código", "Evento", "Data", "NSU"])
@@ -463,6 +506,7 @@ def _escrever_empresa(z: zipfile.ZipFile, db: Session, empresa: Empresa, f: Filt
     dados = config().dados_dir
     notas = selecionar_notas(db, empresa.id, f)
     nfes = selecionar_nfe(db, empresa.id, f)
+    saidas = selecionar_saidas(db, empresa.id, f)
     eventos = selecionar_eventos(db, empresa.id, {n.chave for n in notas}) if f.incluir_eventos else []
     destinacao = destinacoes_nfe(db, nfes)
     ausentes: list[str] = []
@@ -487,6 +531,16 @@ def _escrever_empresa(z: zipfile.ZipFile, db: Session, empresa: Empresa, f: Filt
             sub = f"{pasta_destinacao(destinacao[n.id])}/" if f.por_destinacao else ""
             z.write(p, f"tomados/NF-e/{pasta}/{sub}{n.chave}.xml")
             no_zip += 1
+        for n in saidas:
+            p = dados / n.xml_path if n.xml_path else None
+            if p is None or not p.is_file():
+                ausentes.append(f"{n.chave} (NF-e de saída)")
+                continue
+            z.write(p, f"prestados/NF-e/{pasta}/{n.chave}.xml")
+            no_zip += 1
+            if n.xml_cancelamento_path and (dados / n.xml_cancelamento_path).is_file():
+                z.write(dados / n.xml_cancelamento_path, f"eventos/NF-e/{pasta}/{n.chave}_110111.xml")
+                no_zip += 1
     pdf_no_zip, pdf_ausentes = 0, []
     if f.incluir_pdf:
         from fastapi import HTTPException
@@ -525,7 +579,7 @@ def _escrever_empresa(z: zipfile.ZipFile, db: Session, empresa: Empresa, f: Filt
         conf = conferir_issnet(db, empresa, notas, prestados=f.tipo != "tomados", tomados=f.tipo != "prestados")
         conf = conf if conf.aplica else None
     r = Resumo(empresa=empresa, filtros=f, gerado_em=gerado_em, notas=notas, eventos=eventos,
-               xml_no_zip=no_zip, ausentes=ausentes, aguardando=aguardando, pdf_no_zip=pdf_no_zip, pdf_ausentes=pdf_ausentes, nfe=nfes,
+               xml_no_zip=no_zip, ausentes=ausentes, aguardando=aguardando, pdf_no_zip=pdf_no_zip, pdf_ausentes=pdf_ausentes, nfe=nfes, saidas=saidas,
                destinacao=destinacao, sem_xml_proprio=sem_proprio, issnet=conf)
     if f.relatorio == "xlsx":
         z.writestr(f"{relatorio}.xlsx", relatorio_xlsx(r))
@@ -570,7 +624,7 @@ def resumo_empresas_xlsx(resumos: list[Resumo], f: Filtros, gerado_em: datetime)
     pastas = pastas_unicas([r.empresa for r in resumos])
     for r in resumos:
         linha = _linha_resumo(r)
-        ws.append([pastas[r.empresa.id] if (r.notas or r.nfe) else "(sem notas no filtro)", r.empresa.cnpj, r.empresa.razao_social]
+        ws.append([pastas[r.empresa.id] if (r.notas or r.nfe or r.saidas) else "(sem notas no filtro)", r.empresa.cnpj, r.empresa.razao_social]
                   + linha + [_situacao_issnet(r)])
         ws.cell(ws.max_row, 8).number_format = '"R$" #,##0.00'
         tot = [a + b for a, b in zip(tot, linha)]
@@ -619,11 +673,11 @@ def gerar(db: Session, exp: Exportacao) -> None:
     ausentes = sum(len(r.ausentes) for r in resumos)
     sem_pdf = sum(len(r.pdf_ausentes) for r in resumos)
     aguardando = sum(len(r.aguardando) for r in resumos)
-    exp.total_notas = sum(len(r.notas) + len(r.nfe) for r in resumos)
+    exp.total_notas = sum(len(r.notas) + len(r.nfe) + len(r.saidas) for r in resumos)
     todas: dict[int, str] = {}
     for r in resumos:
         todas.update(r.destinacao)
-    exp.resumo = {"nfse": sum(len(r.notas) for r in resumos), "nfe": sum(len(r.nfe) for r in resumos),
+    exp.resumo = {"nfse": sum(len(r.notas) for r in resumos), "nfe": sum(len(r.nfe) + len(r.saidas) for r in resumos), "nfe_saidas": sum(len(r.saidas) for r in resumos),
                   "destinacoes": contar_destinacoes(todas),
                   "relatorio": ("resumo_empresas" if f.varias else "relatorio") + "." + f.relatorio}
     exp.zip_path = destino.relative_to(dados).as_posix()

@@ -9,8 +9,8 @@ import { cn } from "@/lib/utils";
 
 interface Resultado {
   arquivos_xml: number; notas_novas: number; duplicadas: number; eventos_novos: number;
-  sem_empresa: number; invalidos: number; nao_nfse: number; nfe_novas: number; nfe_completadas: number;
-  empresas: { id: number; nome: string; prestadas: number; tomadas: number; entradas: number }[];
+  sem_empresa: number; invalidos: number; nao_nfse: number; nfe_novas: number; nfe_completadas: number; nfe_saidas?: number;
+  empresas: { id: number; nome: string; prestadas: number; tomadas: number; entradas: number; saidas?: number }[];
   avisos: string[];
 }
 
@@ -108,9 +108,10 @@ export function ResumoImportacao({ r }: { r: Resultado }) {
             <div className="flex items-start gap-3 rounded-xl border border-autorizada/30 bg-autorizada-suave p-3">
         <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-autorizada" aria-hidden />
         <div className="text-sm">
-          <p className="font-medium">{r.notas_novas || r.nfe_novas
+          <p className="font-medium">{r.notas_novas || r.nfe_novas || r.nfe_saidas
             ? [r.notas_novas ? plural(r.notas_novas, "NFS-e adicionada", "NFS-e adicionadas") : "",
-               r.nfe_novas ? plural(r.nfe_novas, "NF-e de entrada adicionada", "NF-e de entrada adicionadas") : ""].filter(Boolean).join(" e ")
+               r.nfe_novas ? plural(r.nfe_novas, "NF-e de entrada adicionada", "NF-e de entrada adicionadas") : "",
+               r.nfe_saidas ? plural(r.nfe_saidas, "NF-e de saída adicionada", "NF-e de saída adicionadas") : ""].filter(Boolean).join(" e ")
             : "Nenhuma nota nova"}
             {r.nfe_completadas ? `, ${plural(r.nfe_completadas, "NF-e completada", "NF-e completadas")} com o XML` : ""}
             {r.eventos_novos ? `, ${plural(r.eventos_novos, "evento", "eventos")} (cancelamentos etc.)` : ""}.</p>
@@ -130,16 +131,17 @@ export function ResumoImportacao({ r }: { r: Resultado }) {
           </div>
         ))}
       </dl>
-      {r.sem_empresa > 0 && <p className="text-xs text-texto-2">"De outras empresas": na NFS-e, nem o prestador nem o tomador estão cadastrados na sua conta; na NF-e, a destinatária não está. Cadastre a empresa e envie de novo.</p>}
+      {r.sem_empresa > 0 && <p className="text-xs text-texto-2">"De outras empresas": na NFS-e, nem o prestador nem o tomador estão cadastrados na sua conta; na NF-e, nem a emitente nem a destinatária estão. Cadastre a empresa e envie de novo.</p>}
       {r.empresas.length > 0 && (
         <div className="overflow-hidden rounded-xl border border-borda">
           <table className="w-full text-sm">
-            <thead className="bg-superficie-2/50 text-left text-xs text-texto-2"><tr><th className="px-3 py-2 font-medium">Empresa</th><th className="px-3 py-2 text-right font-medium">Prestadas</th><th className="px-3 py-2 text-right font-medium">Tomadas</th><th className="px-3 py-2 text-right font-medium">NF-e entrada</th></tr></thead>
+            <thead className="bg-superficie-2/50 text-left text-xs text-texto-2"><tr><th className="px-3 py-2 font-medium">Empresa</th><th className="px-3 py-2 text-right font-medium">Prestadas</th><th className="px-3 py-2 text-right font-medium">Tomadas</th><th className="px-3 py-2 text-right font-medium">NF-e entrada</th><th className="px-3 py-2 text-right font-medium">NF-e saída</th></tr></thead>
             <tbody>
               {r.empresas.map((e) => (
                 <tr key={e.id} className="border-t border-borda"><td className="px-3 py-2">{e.nome}</td>
                   <td className="px-3 py-2 text-right font-num tabular-nums">{e.prestadas}</td><td className="px-3 py-2 text-right font-num tabular-nums">{e.tomadas}</td>
-                  <td className="px-3 py-2 text-right font-num tabular-nums">{e.entradas}</td></tr>
+                  <td className="px-3 py-2 text-right font-num tabular-nums">{e.entradas}</td>
+                  <td className="px-3 py-2 text-right font-num tabular-nums">{e.saidas ?? 0}</td></tr>
               ))}
             </tbody>
           </table>
@@ -165,6 +167,7 @@ function invalidar(qc: ReturnType<typeof useQueryClient>, r: Resultado) {
     qc.invalidateQueries({ queryKey: ["dashboard"] });
   }
   if (r.nfe_novas || r.nfe_completadas || r.eventos_novos) qc.invalidateQueries({ queryKey: ["entradas"] });
+  if (r.nfe_saidas || r.eventos_novos) qc.invalidateQueries({ queryKey: ["saidas"] });
   qc.invalidateQueries({ queryKey: ["exportacoes", "previa"] });
 }
 

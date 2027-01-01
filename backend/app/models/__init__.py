@@ -1145,6 +1145,42 @@ class NfeEntrada(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
 
 
+class NfeSaida(Base):
+    """NF-e emitida pela empresa fora do Contask (XML importado): lista de saídas, exportação e base para duplicar."""
+    __tablename__ = "nfe_saida"
+    __table_args__ = (
+        UniqueConstraint("empresa_id", "chave", name="uq_nfe_saida_empresa_chave"),
+        Index("ix_nfe_saida_empresa_emissao", "empresa_id", "data_emissao"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"))
+    chave: Mapped[str] = mapped_column(String(44))
+    destinatario_doc: Mapped[str | None] = mapped_column(String(14), index=True)
+    destinatario_nome: Mapped[str | None] = mapped_column(String(200))
+    destinatario_uf: Mapped[str | None] = mapped_column(String(2))
+    numero: Mapped[str | None] = mapped_column(String(9))
+    serie: Mapped[str | None] = mapped_column(String(3))
+    modelo: Mapped[str | None] = mapped_column(String(2))
+    natureza: Mapped[str | None] = mapped_column(String(60))
+    tipo_operacao: Mapped[str | None] = mapped_column(String(1))  # tpNF: 0 entrada, 1 saída
+    finalidade: Mapped[str | None] = mapped_column(String(1))
+    data_emissao: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    valor_total: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    valor_produtos: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    valor_icms: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    valor_icms_st: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    valor_ipi: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    valor_frete: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    valor_desconto: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    protocolo: Mapped[str | None] = mapped_column(String(20))
+    autorizada_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    situacao: Mapped[str] = mapped_column(String(12), default="autorizada")  # autorizada|cancelada
+    xml_path: Mapped[str | None] = mapped_column(String(500))
+    xml_cancelamento_path: Mapped[str | None] = mapped_column(String(500))
+    origem: Mapped[str | None] = mapped_column(String(12), default="importada")
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
 class NfeEvento(Base):
     """Sem FK para a nota: o evento pode chegar antes dela."""
     __tablename__ = "nfe_evento"

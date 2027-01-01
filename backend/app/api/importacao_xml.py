@@ -55,7 +55,7 @@ def resumo_out(r) -> dict:
     return {
         "arquivos_xml": r.arquivos_xml, "notas_novas": r.notas_novas, "duplicadas": r.duplicadas,
         "eventos_novos": r.eventos_novos, "sem_empresa": r.sem_empresa, "invalidos": r.invalidos, "nao_nfse": r.nao_nfse,
-        "nfe_novas": r.nfe_novas, "nfe_completadas": r.nfe_completadas,
+        "nfe_novas": r.nfe_novas, "nfe_completadas": r.nfe_completadas, "nfe_saidas": r.nfe_saidas,
         "empresas": [{"id": k, **v} for k, v in r.empresas.items()], "avisos": r.avisos,
     }
 

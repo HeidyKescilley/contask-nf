@@ -350,6 +350,7 @@ class Resumo:
     nao_nfse: int = 0  # nem NFS-e nem NF-e
     nfe_novas: int = 0  # NF-e de entrada (destinadas a empresas do escritório)
     nfe_completadas: int = 0  # resumo capturado que o XML completou
+    nfe_saidas: int = 0  # NF-e emitidas pelas empresas do escritório (NF-e de saída)
     empresas: dict = field(default_factory=dict)  # empresa_id -> {"nome", "prestadas", "tomadas", "entradas"}
     avisos: list = field(default_factory=list)
 
@@ -465,4 +466,9 @@ def importar(db, escritorio_id: int, arquivos: list[tuple[str, bytes]], somente_
             emp = empresas[emp_id]
             info = r.empresas.setdefault(emp_id, {"nome": emp.apelido or emp.razao_social, "prestadas": 0, "tomadas": 0, "entradas": 0})
             info["entradas"] += qtd
+        r.nfe_saidas = rn.saidas_novas
+        for emp_id, qtd in rn.por_empresa_saidas.items():
+            emp = empresas[emp_id]
+            info = r.empresas.setdefault(emp_id, {"nome": emp.apelido or emp.razao_social, "prestadas": 0, "tomadas": 0, "entradas": 0})
+            info["saidas"] = info.get("saidas", 0) + qtd
     return r

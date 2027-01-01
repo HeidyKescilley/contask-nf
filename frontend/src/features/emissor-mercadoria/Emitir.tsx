@@ -67,6 +67,9 @@ export function EmitirMercadoria({ modelo }: { modelo: ModeloMercadoria }) {
   const navegar = useNavigate();
   const [params, setParams] = useSearchParams();
   const notaId = Number(params.get("nota")) || null;
+  // Duplicar: nota emitida pelo Contask (copiar) ou NF-e de saída importada (copiar_saida); sai nova, com novo número
+  const copiarId = Number(params.get("copiar")) || null;
+  const copiarSaidaId = Number(params.get("copiar_saida")) || null;
   const { empresa: selecionada, carregando } = useEmpresaSelecionada();
   const empresas = useEmpresasMercadoria(modelo);
   const empresa = (empresas.data ?? []).find((e) => e.id === selecionada?.id) ?? null;
@@ -96,13 +99,22 @@ export function EmitirMercadoria({ modelo }: { modelo: ModeloMercadoria }) {
     queryFn: () => api<NotaMercadoria>(`${apiBase}/notas/${notaId}`),
     enabled: !!notaId,
   });
-  const carregada = useRef<number | null>(null);
+  const copia = useQuery({
+    queryKey: ["emissor-mercadoria", modelo, "copia", copiarId, copiarSaidaId],
+    queryFn: (): Promise<Partial<NotaMercadoria>> => copiarSaidaId
+      ? api<Partial<NotaMercadoria>>(`/api/saidas/${copiarSaidaId}/copia`)
+      : api<NotaMercadoria>(`${apiBase}/notas/${copiarId}`),
+    enabled: !notaId && (!!copiarId || !!copiarSaidaId),
+    staleTime: Infinity,
+  });
+  const carregada = useRef<string | null>(null);
   useEffect(() => {
-    const n = salva.data;
-    if (!n || carregada.current === n.id) return;
-    carregada.current = n.id;
+    const n = (salva.data ?? copia.data) as Partial<NotaMercadoria> | undefined;
+    const marca = salva.data ? `nota-${salva.data.id}` : copia.data ? `copia-${copiarId ?? ""}-${copiarSaidaId ?? ""}` : null;
+    if (!n || !marca || carregada.current === marca) return;
+    carregada.current = marca;
     if (n.operacao) setOperacao(n.operacao);
-    setNatureza(n.natureza || operacaoPorId(n.operacao).natureza);
+    setNatureza(n.natureza || operacaoPorId(n.operacao ?? "venda").natureza);
     const d = n.destinatario;
     setSemConsumidor(modelo === 65 && !d?.documento);
     if (d) {
@@ -130,7 +142,8 @@ export function EmitirMercadoria({ modelo }: { modelo: ModeloMercadoria }) {
     setReferenciada(n.nfe_referenciada ?? "");
     setForma(n.pagamento?.forma ?? "01");
     setInformacoes(n.informacoes ?? "");
-  }, [salva.data, modelo]);
+    if (!salva.data) toast.success("Dados da nota copiados. Confira e emita: sai uma nota nova, com novo número.");
+  }, [salva.data, copia.data, modelo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Destino fora da UF da empresa: CFOP de operação interestadual (5102 -> 6102), e volta ao mudar
   useEffect(() => {
@@ -194,8 +207,8 @@ export function EmitirMercadoria({ modelo }: { modelo: ModeloMercadoria }) {
       ? await api<NotaMercadoria>(`${apiBase}/notas/${notaId}`, { method: "PUT", body: JSON.stringify(corpo()) })
       : await api<NotaMercadoria>(`${apiBase}/empresas/${empresa!.id}/rascunhos`, { method: "POST", body: JSON.stringify(corpo()) });
     if (!notaId) {
-      carregada.current = n.id;
-      setParams((p) => { const q = new URLSearchParams(p); q.set("nota", String(n.id)); return q; }, { replace: true });
+      carregada.current = `nota-${n.id}`;
+      setParams((p) => { const q = new URLSearchParams(p); q.set("nota", String(n.id)); q.delete("copiar"); q.delete("copiar_saida"); return q; }, { replace: true });
     }
     return n;
   };
